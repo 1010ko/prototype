@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>供应商端 - 处理中订单</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/i18n.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <style>
+        .page-header { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white; padding: 28px 32px; border-radius: 12px; margin-bottom: 24px; }
+        .page-header h1 { font-size: 24px; display: flex; align-items: center; gap: 12px; margin: 0 0 6px 0; }
+        
+
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+        .kpi { background: white; border-radius: 12px; border: 1px solid #e5e7eb; padding: 18px; text-align: center; }
+        .kpi-icon { width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;margin:0 auto 10px; }
+        .kpi-icon.pending { background:#fef3c7;color:#d97706; } .kpi-icon.processing { background:#dbeafe;color:#2563eb; } .kpi-icon.expired { background:#fee2e2;color:#dc2626; } .kpi-icon.today { background:#ecfdf5;color:#059669; }
+        .kpi-num { font-size:26px;font-weight:800;color:#111827; }
+        .kpi-lbl { font-size:12px;color:#6b7280;margin-top:4px; }
+
+        .tab-bar { display:flex; gap:0; background:white; border-radius:12px; border:1px solid #e5e7eb; padding:4px; margin-bottom:20px; overflow-x:auto; }
+        .tab-btn { padding:11px 22px; font-size:13px; font-weight:500; color:#6b7280; cursor:pointer; border-radius:8px; transition:all 0.2s; white-space:nowrap; border:none; background:transparent; display:flex; align-items:center; gap:6px; }
+        .tab-btn:hover { color:#374151; background:#f3f4f6; }
+        .tab-btn.active { background:var(--primary-color); color: #1f2937; font-weight:600; }
+        .tab-count { background:rgba(255,255,255,0.25); padding:1px 7px; border-radius:10px; font-size:11px; }
+
+        .order-card { background: white; border-radius: 12px; border: 1px solid #e5e7eb; margin-bottom: 14px; overflow: hidden; transition: all 0.2s; }
+        .order-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+        .order-card-head { padding: 16px 20px; border-bottom: 1px solid #f3f4f6; display: flex; justify-content: space-between; align-items: center; }
+        .order-id-group { display: flex; align-items: center; gap: 12px; }
+        .order-id { font-family: monospace; font-size: 15px; font-weight: 700; color: var(--primary-color); }
+        .order-time { font-size: 12px; color: #9ca3af; }
+        .order-status-badge { padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .status-waiting { background: #fef3c7; color: #d97706; }
+        .status-processing { background: #dbeafe; color: #2563eb; }
+        .status-shipped { background: #ecfdf5; color: #059669; }
+        .status-expired { background: #fee2e2; color: #dc2626; }
+
+        .order-card-body { padding: 20px; }
+        .order-product { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+        .order-prod-img { width: 56px; height: 56px; border-radius: 10px; background: linear-gradient(135deg, #e0e7ff, #c7d2fe); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+        .order-prod-name { font-size: 15px; font-weight: 600; color: #111827; }
+        .order-prod-sku { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+        .order-prod-price { font-size: 18px; font-weight: 700; color: #111827; margin-left: auto; }
+
+        .order-meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; background: #fafafa; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+        .meta-item { text-align: center; }
+        .meta-val { font-size: 15px; font-weight: 700; color: #111827; }
+        .meta-lbl { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+
+        .order-timeline { display: flex; align-items: center; gap: 0; margin-bottom: 16px; padding: 0 10px; }
+        .tl-step { display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; }
+        .tl-dot { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; z-index: 1; }
+        .tl-dot.done { background: #ffffff; color: #1f2937; }
+        .tl-dot.current { background: var(--primary-color); color: #1f2937; animation: pulse 2s infinite; }
+        .tl-dot.pending { background: #e5e7eb; color: #9ca3af; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+        .tl-label { font-size: 11px; color: #6b7280; margin-top: 6px; white-space: nowrap; }
+        .tl-line { position: absolute; top: 12px; left: calc(50% + 14px); width: calc(100% - 28px); height: 2px; background: #e5e7eb; }
+        .tl-line.done-bg { background: #ffffff; }
+        .tl-step:last-child .tl-line { display: none; }
+
+        .order-actions { display: flex; gap: 10px; justify-content: flex-end; padding-top: 14px; border-top: 1px solid #f3f4f6; }
+
+        @media(max-width:1024px){ .kpi-row{grid-template-columns:repeat(2,1fr);} .order-meta-grid{grid-template-columns:repeat(2,1fr);} }
+        @media(max-width:768px){ .kpi-row{grid-template-columns:1fr 1fr;} .order-meta-grid{grid-template-columns:1fr 1fr;} .order-timeline{flex-wrap:wrap; gap:8px;} }
+    </style>
+    <script src="common.js"></script></head>
+<body>
+    <header class="header" role="banner">
+        <main class="main-content" role="main">
+<div class="logo">FuloMax</div>
+        <nav class="header-right" role="navigation" aria-label="顶部导航">
+            <button class="header-icon-btn" aria-label="通知"><i class="fas fa-bell"></i><span class="badge">3</span></button>
+            <div class="lang-switch"><span>中文</span><i class="fas fa-chevron-down"></i></div>
+            <div class="admin-avatar avatar-gradient-warning" title="供应商">供</div>
+        </nav>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+
+    <div class="page-header">
+        <h1><i class="fas fa-tasks" style="color:#60a5fa;"></i> 处理中订单</h1>
+        
+    </div>
+
+    <div class="kpi-row">
+        <div class="kpi"><div class="kpi-icon pending"><i class="fas fa-clock"></i></div><div class="kpi-num">23</div><div class="kpi-lbl">待确认</div></div>
+        <div class="kpi"><div class="kpi-icon processing"><i class="fas fa-spinner"></i></div><div class="kpi-num">45</div><div class="kpi-lbl">处理中</div></div>
+        <div class="kpi"><div class="kpi-icon today"><i class="fas fa-calendar-day"></i></div><div class="kpi-num">38</div><div class="kpi-lbl">今日新增</div></div>
+        <div class="kpi"><div class="kpi-icon expired"><i class="fas fa-exclamation-triangle"></i></div><div class="kpi-num">2</div><div class="kpi-lbl">即将超时</div></div>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchTab(this,'all')"><i class="fas fa-list"></i> 全部 <span class="tab-count">68</span></button>
+        <button class="tab-btn" onclick="switchTab(this,'waiting')"><i class="fas fa-hourglass-half"></i> 待确认 <span class="tab-count">23</span></button>
+        <button class="tab-btn" onclick="switchTab(this,'processing')"><i class="fas fa-cog"></i> 履约处理中 <span class="tab-count">45</span></button>
+        <button class="tab-btn" onclick="switchTab(this,'shipped')"><i class="fas fa-truck"></i> 已发货 <span class="tab-count">12</span></button>
+        <button class="tab-btn" onclick="switchTab(this,'exception')"><i class="fas fa-exclamation-circle"></i> 异常 <span class="tab-count">3</span></button>
+    </div>
+
+    <div id="orderList">
+        <div class="order-card">
+            <div class="order-card-head">
+                <div class="order-id-group">
+                    <span class="order-id">ORD-SUP-20260422001</span>
+                    <span class="order-time">04-22 09:31 下单</span>
+                    <span style="padding:2px 8px; border-radius:6px; font-size:11px; background:#ede9fe; color:#7c3aed;">来自分销商</span>
+                </div>
+                <span class="order-status-badge status-waiting"><i class="fas fa-clock"></i> 待确认</span>
+            </div>
+            <div class="order-card-body">
+                <div class="order-product">
+                    <div class="order-prod-img">🎬</div>
+                    <div><div class="order-prod-name">Netflix Premium 年度会员 × 1</div><div class="order-prod-sku">SKU: NF-YR-001 · 自动发货</div></div>
+                    <div class="order-prod-price">¥218.00</div>
+                </div>
+                <div class="order-meta-grid">
+                    <div class="meta-item"><div class="meta-val">快乐购分销店铺</div><div class="meta-lbl">采购方</div></div>
+                    <div class="meta-item"><div class="meta-val">U888</div><div class="meta-lbl">终端用户</div></div>
+                    <div class="meta-item"><div class="meta-val">微信支付</div><div class="meta-lbl">支付方式</div></div>
+                    <div class="meta-item"><div class="meta-val" style="color:#d97706;">剩余 28分钟</div><div class="meta-lbl">确认超时</div></div>
+                </div>
+                <div class="order-timeline">
+                    <div class="tl-step"><div class="tl-dot done"><i class="fas fa-check"></i></div><div class="tl-label">下单</div><div class="tl-line done-bg"></div></div>
+                    <div class="tl-step"><div class="tl-dot current"><i class="fas fa-hourglass-half"></i></div><div class="tl-label">待确认</div><div class="tl-line"></div></div>
+                    <div class="tl-step"><div class="tl-dot pending"><i class="fas fa-box"></i></div><div class="tl-label">备货</div><div class="tl-line"></div></div>
+                    <div class="tl-step"><div class="tl-dot pending"><i class="fas fa-paper-plane"></i></div><div class="tl-label">发货</div><div class="tl-line"></div></div>
+                    <div class="tl-step"><div class="tl-dot pending"><i class="fas fa-check-double"></i></div><div class="tl-label">完成</div></div>
+                </div>
+                <div class="order-actions">
+                    <button class="btn-text" onclick="viewOrderDetail('ORD-SUP-22001')">查看详情</button>
+                    <span class="action-divider"></span>
+                    <button class="btn-text btn-text-danger" onclick="rejectOrder('ORD-SUP-22001')">拒绝接单</button>
+                    <span class="action-divider"></span>
+                    <button class="btn-text btn-text-success" onclick="acceptOrder('ORD-SUP-22001')">确认接单</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="order-card">
+            <div class="order-card-head">
+                <div class="order-id-group">
+                    <span class="order-id">ORD-SUP-20260422002</span>
+                    <span class="order-time">04-22 08:45 下单</span>
+                    <span style="padding:2px 8px; border-radius:6px; font-size:11px; background:#dbeafe; color:#2563eb;">来自代理</span>
+                </div>
+                <span class="order-status-badge status-processing"><i class="fas fa-spinner fa-spin"></i> 履约中</span>
+            </div>
+            <div class="order-card-body">
+                <div class="order-product">
+                    <div class="order-prod-img">🎵</div>
+                    <div><div class="order-prod-name">Spotify 家庭版 年度 × 2</div><div class="order-prod-sku">SKU: SP-FM-002 · 自动发货</div></div>
+                    <div class="order-prod-price">¥256.00</div>
+                </div>
+                <div class="order-meta-grid">
+                    <div class="meta-item"><div class="meta-val">华东区域代理</div><div class="meta-lbl">采购方</div></div>
+                    <div class="meta-item"><div class="meta-val">U556</div><div class="meta-lbl">终端用户</div></div>
+                    <div class="meta-item"><div class="meta-val">钱包余额</div><div class="meta-lbl">支付方式</div></div>
+                    <div class="meta-item"><div class="meta-val" style="color:#2563eb;">已用时 45分钟</div><div class="meta-lbl">履约耗时</div></div>
+                </div>
+                <div class="order-timeline">
+                    <div class="tl-step"><div class="tl-dot done"><i class="fas fa-check"></i></div><div class="tl-label">下单</div><div class="tl-line done-bg"></div></div>
+                    <div class="tl-step"><div class="tl-dot done"><i class="fas fa-check"></i></div><div class="tl-label">已确认</div><div class="tl-line done-bg"></div></div>
+                    <div class="tl-step"><div class="tl-dot current"><i class="fas fa-cog fa-spin"></i></div><div class="tl-label">自动发货</div><div class="tl-line"></div></div>
+                    <div class="tl-step"><div class="tl-dot pending"><i class="fas fa-paper-plane"></i></div><div class="tl-label">通知用户</div><div class="tl-line"></div></div>
+                    <div class="tl-step"><div class="tl-dot pending"><i class="fas fa-check-double"></i></div><div class="tl-label">完成</div></div>
+                </div>
+                <div class="order-actions">
+                    <button class="btn-text" onclick="viewOrderDetail('ORD-SUP-22002')">查看详情</button>
+                    <span class="action-divider"></span>
+                    <button class="btn-text btn-text-warning" onclick="manualFulfill('ORD-SUP-22002')">手动发货</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="order-card" style="border-left: 4px solid #ef4444;">
+            <div class="order-card-head">
+                <div class="order-id-group">
+                    <span class="order-id">ORD-SUP-20260421088</span>
+                    <span class="order-time">04-21 22:10 下单</span>
+                    <span style="padding:2px 8px; border-radius:6px; font-size:11px; background:#fee2e2; color:#dc2626;">⚠️ 异常</span>
+                </div>
+                <span class="order-status-badge status-expired"><i class="fas fa-exclamation-triangle"></i> 发货失败</span>
+            </div>
+            <div class="order-card-body">
+                <div class="order-product">
+                    <div class="order-prod-img">🎮</div>
+                    <div><div class="order-prod-name">Steam 礼品卡 $20 × 1</div><div class="order-prod-sku">SKU: GM-ST-015 · 卡密发货</div></div>
+                    <div class="order-prod-price">¥145.00</div>
+                </div>
+                <div class="order-meta-grid">
+                    <div class="meta-item"><div class="meta-val">优选生活馆</div><div class="meta-lbl">采购方</div></div>
+                    <div class="meta-item"><div class="meta-val">U223</div><div class="meta-lbl">终端用户</div></div>
+                    <div class="meta-item"><div class="meta-val">支付宝</div><div class="meta-lbl">支付方式</div></div>
+                    <div class="meta-item"><div class="meta-val" style="color:#ef4444;">卡密库存不足</div><div class="meta-lbl">异常原因</div></div>
+                </div>
+                <div style="background:#fef2f2; border-radius:8px; padding:12px; font-size:13px; color:#991b1b; margin-bottom:14px;">
+                    <strong>⚠️ 异常详情：</strong>上游卡密接口返回库存不足class="tag tag-danger">。当前库存仅剩 3 张，无法满足该订单需求。建议先补充卡密库存后重试。
+                </div>
+                <div class="order-actions">
+                    <button class="btn-text" onclick="viewOrderDetail('ORD-SUP-21088')">查看详情</button>
+                    <span class="action-divider"></span>
+                    <button class="btn-text btn-text-warning" onclick="retryOrder('ORD-SUP-21088')">重试发货</button>
+                    <span class="action-divider"></span>
+                    <button class="btn-text btn-text-danger" onclick="escalateException('ORD-SUP-21088')">升级处理</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="order-card">
+            <div class="order-card-head">
+                <div class="order-id-group">
+                    <span class="order-id">ORD-SUP-20260421076</span>
+                    <span class="order-time">04-21 19:30 下单</span>
+                    <span style="padding:2px 8px; border-radius:6px; font-size:11px; background:#ede9fe; color:#7c3aed;">来自分销商</span>
+                </div>
+                <span class="order-status-badge status-shipped"><i class="fas fa-truck"></i> 已发货</span>
+            </div>
+            <div class="order-card-body">
+                <div class="order-product">
+                    <div class="order-prod-img">📺</div>
+                    <div><div class="order-prod-name">Bilibili 大会员年度 × 1</div><div class="order-prod-sku">SKU: BL-YR-003 · 自动发货</div></div>
+                    <div class="order-prod-price">¥148.00</div>
+                </div>
+                <div class="order-meta-grid">
+                    <div class="meta-item"><div class="meta-val">快乐购分销店铺</div><div class="meta-lbl">采购方</div></div>
+                    <div class="meta-item"><div class="meta-val">U888</div><div class="meta-lbl">终端用户</div></div>
+                    <div class="meta-item"><div class="meta-val">微信支付</div><div class="meta-lbl">支付方式</div></div>
+                    <div class="meta-item"><div class="meta-val" style="color:#059669;">总耗时 3分钟</div><div class="meta-lbl">履约效率</div></div>
+                </div>
+                <div class="order-timeline">
+                    <div class="tl-step"><div class="tl-dot done"><i class="fas fa-check"></i></div><div class="tl-label">下单</div><div class="tl-line done-bg"></div></div>
+                    <div class="tl-step"><div class="tl-dot done"><i class="fas fa-check"></i></div><div class="tl-label">已确认</div><div class="tl-line done-bg"></div></div>
+                    <div class="tl-step"><div class="tl-dot done"><i class="fas fa-check"></i></div><div class="tl-label">自动发货</div><div class="tl-line done-bg"></div></div>
+                    <div class="tl-step"><div class="tl-dot done"><i class="fas fa-check"></i></div><div class="tl-label">已通知</div><div class="tl-line done-bg"></div></div>
+                    <div class="tl-step"><div class="tl-dot current"><i class="fas fa-check-double"></i></div><div class="tl-label">完成</div></div>
+                </div>
+                <div class="order-actions">
+                    <button class="btn-text" onclick="viewOrderDetail('ORD-SUP-21076')">查看详情</button>
+                    <span class="action-divider"></span>
+                    <button class="btn-text" onclick="goTo('completed-orders.html')">查看已完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(el, filter) {
+            document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            showToast(`切换视图: ${filter}`, 'info');
+        }
+        function acceptOrder(id) { showConfirmModal('✅ 确认接单', `确定接受订单 ${id} 吗？\n\n确认后将进入自动履约流程。`, () => showToast(`订单 ${id} 已确认，开始履约`, 'success')); }
+        function rejectOrder(id) { showConfirmModal('❌ 拒绝接单', `确定拒绝订单 ${id} 吗？\n\n请填写拒绝原因。`, () => showToast(`订单 ${id} 已拒绝`, 'info')); }
+        function viewOrderDetail(id) { location.href = 'order-detail.html?id=' + id; }
+        function manualFulfill(id) { showToast(`手动发货: ${id}`, 'info'); }
+        function retryOrder(id) { showConfirmModal('🔄 重试发货', `确定重试订单 ${id} 的发货操作吗？`, () => showToast('重试中...', 'info')); }
+        function escalateException(id) { showToast(`异常订单 ${id} 已升级至平台客服处理`, 'warning'); }
+    </script>
+
+</main></body>
+</html>

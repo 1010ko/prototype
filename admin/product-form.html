@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 创建商品</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <style>
+        .form-container { max-width: 1200px; margin: 0 auto; }
+        
+        /* ===== 步骤指示器 ===== */
+        .wizard-steps { display: flex; justify-content: center; gap: 0; margin-bottom: 32px; background: var(--bg-primary); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-sm); }
+        .wizard-step { flex: 1; text-align: center; position: relative; padding: 12px 16px; cursor: pointer; transition: all 0.3s; }
+        .wizard-step.active { background: rgba(37,99,235,0.05); border-radius: var(--radius-md); }
+        .wizard-step.completed { background: rgba(22,163,74,0.05); border-radius: var(--radius-md); }
+        .step-number { width: 36px; height: 36px; border-radius: 50%; background: var(--neutral-200); color: var(--text-tertiary); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; transition: all 0.3s; }
+        .wizard-step.active .step-number { background: var(--primary-600); color: white; box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
+        .wizard-step.completed .step-number { background: var(--success-600); color: white; }
+        .step-label { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
+        .wizard-step.active .step-label { color: var(--primary-600); font-weight: 600; }
+        .wizard-step.completed .step-label { color: var(--success-600); }
+
+        /* ===== 表单区域 ===== */
+        .form-section { display: none; animation: fadeInUp 0.4s ease; }
+        .form-section.active { display: block; }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-card { background: var(--bg-primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 28px; margin-bottom: 24px; }
+        .form-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-primary); }
+        .form-card-title { font-size: 17px; font-weight: 600; color: var(--text-primary); }
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+
+        /* ===== 目标市场选择 ===== */
+        .market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 16px; }
+        .market-item { border: 2px solid var(--border-primary); border-radius: var(--radius-md); padding: 16px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; }
+        .market-item:hover { border-color: var(--primary-300); transform: translateY(-2px); }
+        .market-item.selected { border-color: var(--primary-600); background: rgba(37,99,235,0.04); }
+        .market-flag { font-size: 32px; margin-bottom: 8px; }
+        .market-name { font-size: 13px; font-weight: 500; color: var(--text-primary); }
+        .market-check { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-600); color: white; display: none; align-items: center; justify-content: center; font-size: 12px; }
+        .market-item.selected .market-check { display: flex; }
+
+        /* ===== Tab切换（按地区配置）===== */
+        .region-tabs { display: flex; gap: 4px; background: var(--bg-secondary); padding: 4px; border-radius: var(--radius-md); margin-bottom: 20px; overflow-x: auto; }
+        .region-tab { padding: 10px 20px; border-radius: 6px; font-size: 14px; font-weight: 500; color: var(--text-tertiary); white-space: nowrap; cursor: pointer; transition: all 0.2s; border: none; background: transparent; }
+        .region-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.5); }
+        .region-tab.active { background: var(--bg-primary); color: var(--primary-600); font-weight: 600; box-shadow: var(--shadow-sm); }
+
+        .region-content { display: none; }
+        .region-content.active { display: block; animation: fadeInUp 0.3s ease; }
+
+        /* ===== SKU卡片 ===== */
+        .sku-list { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+        .sku-card { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); overflow: hidden; transition: all 0.3s; }
+        .sku-card:hover { border-color: var(--primary-300); box-shadow: var(--shadow-md); }
+        .sku-card-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(37,99,235,0.02)); border-bottom: 1px solid var(--border-primary); }
+        .sku-index { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--primary-700); }
+        .sku-card-body { padding: 18px; }
+
+        /* 字段标签样式 */
+        .field-with-badge { position: relative; }
+        .field-with-badge input { padding-right: 110px; }
+        .field-badge { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; white-space: nowrap; }
+        .field-badge-primary { background: #eff6ff; color: #1e40af; }
+        .field-badge-warning { background: #fffbeb; color: #92400e; }
+        .field-badge-info { background: #eff6ff; color: #1e40af; }
+
+        /* 弹窗样式 */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: 1000; display: none; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: var(--bg-primary); border-radius: var(--radius-lg); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); width: 90%; max-width: 450px; animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { font-size: 16px; font-weight: 600; margin: 0; }
+        .modal-close { background: none; border: none; font-size: 22px; color: var(--text-tertiary); cursor: pointer; line-height: 1; }
+        .modal-body { padding: 24px; }
+        .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border-primary); display: flex; justify-content: flex-end; gap: 12px; }
+
+        /* 底部操作栏 */
+        .wizard-footer { display: flex; justify-content: space-between; align-items: center; padding: 24px 0; background: var(--bg-primary); border-top: 1px solid var(--border-primary); margin-top: 24px; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+        
+        .hidden { display: none !important; }
+
+        /* ===== 图片上传 ===== */
+        .image-upload-area {
+            border: 2px dashed var(--border-primary);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            background: var(--bg-secondary);
+            transition: border-color 0.2s;
+        }
+        .image-upload-area:hover { border-color: var(--primary-400); }
+        .image-upload-trigger {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 20px;
+            cursor: pointer;
+            color: var(--text-tertiary);
+            transition: color 0.2s;
+        }
+        .image-upload-trigger:hover { color: var(--primary-600); }
+        .image-upload-trigger i { font-size: 36px; color: var(--primary-400); }
+        .image-upload-trigger span { font-size: 14px; font-weight: 500; }
+        .upload-hint { font-size: 12px; color: var(--text-quaternary); }
+        .image-preview-list {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+        .image-preview-item {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            border: 1px solid var(--border-primary);
+            background: var(--bg-primary);
+        }
+        .image-preview-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .image-remove-btn {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.6);
+            color: white;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .image-preview-item:hover .image-remove-btn { opacity: 1; }
+    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar avatar-blue">管</div>
+        </div>
+    </header>
+
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content">
+        <div class="page-header">
+            <div class="page-header-left">
+                <a href="product-list.html" class="btn btn-default btn-sm" style="margin-right: 12px;">
+                    返回列表
+                </a>
+                <div class="page-title" id="pageTitleText">
+                    创建商品
+                </div>
+                <div class="page-subtitle">两步创建：基础信息 → 按地区配置SKU与上架设置</div>
+            </div>
+            <div class="page-actions">
+            </div>
+        </div>
+
+        <div class="form-container">
+            <!-- 步骤指示器 -->
+            <div class="wizard-steps">
+                <div class="wizard-step active" id="step1Indicator" onclick="goStep(1)">
+                    <div class="step-number">1</div>
+                    <div class="step-label">基础信息</div>
+                </div>
+                <div class="wizard-step" id="step2Indicator" onclick="goStep(2)">
+                    <div class="step-number">2</div>
+                    <div class="step-label">按地区配置</div>
+                </div>
+            </div>
+
+            <!-- Step 1: 基础信息 -->
+            <div class="form-section active" id="step1Content">
+                <!-- SPU基础信息 -->
+                <div class="form-card">
+                    <div class="form-card-header">
+                        
+                        <span class="form-card-title">SPU通用属性</span>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">商品名称 <span class="required">*</span></label>
+                            <input type="text" class="form-input" id="productName" placeholder="输入商品名称（2~80字）" maxlength="80">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">所属分类 <span class="required">*</span></label>
+                            <select class="form-input" id="category">
+                                <option value="">请选择分类</option>
+                                <option value="phone">手机数码</option>
+                                <option value="video">视频会员</option>
+                                <option value="music">音乐娱乐</option>
+                                <option value="game">游戏充值</option>
+                                <option value="other">其他</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">品牌 <span class="required">*</span></label>
+                            <select class="form-input" id="brand">
+                                <option value="">请选择品牌</option>
+                                <option value="apple">Apple</option>
+                                <option value="google">Google</option>
+                                <option value="spotify">Spotify</option>
+                                <option value="netflix">Netflix</option>
+                                <option value="amazon">Amazon</option>
+                                <option value="tencent">腾讯</option>
+                                <option value="netease">网易</option>
+                                <option value="other">其他</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">关联模板</label>
+                            <select class="form-input" id="template">
+                                <option value="">无模板</option>
+                                <option value="giftcard">数字礼品卡模板</option>
+                                <option value="subscription">订阅服务模板</option>
+                                <option value="game">游戏充值模板</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">SPU编号</label>
+                            <input type="text" class="form-input" id="spuCode" readonly placeholder="自动生成">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">商品描述</label>
+                        <textarea class="form-input" id="description" rows="3" placeholder="简短描述（用于列表页展示）" maxlength="200"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">商品标签</label>
+                        <input type="text" class="form-input" id="tags" placeholder="输入标签，用逗号分隔（如：热门,虚拟商品）">
+                    </div>
+
+                    <!-- 通用商品主图 -->
+                    <div class="form-group" style="margin-top:20px;">
+                        <label class="form-label">通用商品主图 <span class="required">*</span></label>
+                        <div class="image-upload-area" id="mainImageUpload">
+                            <div class="image-upload-trigger" onclick="document.getElementById('mainImageInput').click()">
+                                <span>点击上传图片</span>
+                                <span class="upload-hint">支持 JPG/PNG/WebP，建议尺寸 800×800px</span>
+                            </div>
+                            <input type="file" id="mainImageInput" accept="image/jpeg,image/png,image/webp" multiple style="display:none;" onchange="handleMainImageUpload(this)">
+                            <div class="image-preview-list" id="mainImagePreviewList">
+                                <div class="image-preview-item" data-index="0">
+                                    <img src="https://via.placeholder.com/800x800/E8F0FE/1A73E8?text=%E4%B8%BB%E5%9B%BE1" loading="lazy" decoding="async">
+                                    <button class="image-remove-btn" onclick="removeMainImage(0)" aria-label="删除图片">&times;</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 目标市场选择 -->
+                <div class="form-card">
+                    <div class="form-card-header">
+                        
+                        <span class="form-card-title">目标市场 <span class="required">*</span></span>
+                        <span style="font-size:13px;color:var(--text-tertiary);">至少选1个</span>
+                    </div>
+                    <p style="font-size:13px;color:var(--text-tertiary);margin-bottom:12px;">选择目标市场后，Step 2 将为每个市场生成独立的配置Tab</p>
+                    <div class="market-grid" id="marketGrid">
+                        <div class="market-item" data-market="cn" onclick="toggleMarket(this)">
+                            <div class="market-check"></div>
+                            <div class="market-flag">🇨🇳</div>
+                            <div class="market-name">中国大陆</div>
+                        </div>
+                        <div class="market-item" data-market="us" onclick="toggleMarket(this)">
+                            <div class="market-check"></div>
+                            <div class="market-flag">🇺🇸</div>
+                            <div class="market-name">美国</div>
+                        </div>
+                        <div class="market-item" data-market="jp" onclick="toggleMarket(this)">
+                            <div class="market-check"></div>
+                            <div class="market-flag">🇯🇵</div>
+                            <div class="market-name">日本</div>
+                        </div>
+                        <div class="market-item" data-market="eu" onclick="toggleMarket(this)">
+                            <div class="market-check"></div>
+                            <div class="market-flag">🇪🇺</div>
+                            <div class="market-name">欧洲</div>
+                        </div>
+                        <div class="market-item" data-market="kr" onclick="toggleMarket(this)">
+                            <div class="market-check"></div>
+                            <div class="market-flag">🇰🇷</div>
+                            <div class="market-name">韩国</div>
+                        </div>
+                        <div class="market-item" data-market="sea" onclick="toggleMarket(this)">
+                            <div class="market-check"></div>
+                            <div class="market-flag">🌏</div>
+                            <div class="market-name">东南亚</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 下一步按钮 -->
+                <div style="text-align:right;margin-top:24px;">
+                    <button class="btn btn-primary btn-lg" onclick="nextStep()">
+                        下一步：按地区配置 </button>
+                </div>
+            </div>
+
+            <!-- Step 2: 按地区配置 -->
+            <div class="form-section" id="step2Content">
+                <div id="regionTabsContainer">
+                    <!-- 动态生成 -->
+                </div>
+
+                <div style="display:flex;justify-content:space-between;margin-top:24px;">
+                    <button class="btn btn-default" onclick="prevStep()">
+                        返回上一步
+                    </button>
+                    <button class="btn btn-success btn-lg" onclick="submitForm()">
+                        提交发布
+                    </button>
+                </div>
+                <div style="margin-top:24px;display:flex;gap:8px;justify-content:flex-end;">
+                    <button class="btn btn-default" onclick="saveDraft()" id="saveDraftBtn">保存草稿</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认弹窗 -->
+    <div class="modal-overlay" id="confirmModal" aria-hidden="true">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="confirmTitle">确认操作</h3>
+                <button class="modal-close" onclick="closeModal('confirmModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage" style="color:var(--text-secondary);line-height:1.7;"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('confirmModal')">取消</button>
+                <button class="btn btn-primary" id="confirmBtn">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../layout/base.js"></script>
+    <script src="../common.js"></script>
+    <script src="../data/product-business-loop.js"></script>
+    <script>
+        // ===== 全局变量 =====
+        var currentStep = 1;
+        var selectedMarkets = [];
+        var skuCounter = {};
+
+        const MARKET_CONFIGS = {
+            cn: { name: '中国大陆', flag: '🇨🇳', currency: 'CNY', symbol: '¥' },
+            us: { name: '美国', flag: '🇺🇸', currency: 'USD', symbol: '$' },
+            jp: { name: '日本', flag: '🇯🇵', currency: 'JPY', symbol: '¥' },
+            eu: { name: '欧洲', flag: '🇪🇺', currency: 'EUR', symbol: '€' },
+            kr: { name: '韩国', flag: '🇰🇷', currency: 'KRW', symbol: '₩' },
+            sea: { name: '东南亚', flag: '🌏', currency: 'THB', symbol: '฿' }
+        };
+
+        // ===== 步骤导航 =====
+        function goStep(step) {
+            if (step === 2 && !validateStep(1)) return;
+            
+            currentStep = step;
+            
+            document.querySelectorAll('.wizard-step').forEach(function(el, idx) {
+                el.classList.remove('active');
+                if (idx + 1 < step) el.classList.add('completed');
+                if (idx + 1 === step) el.classList.add('active');
+            });
+            
+            document.querySelectorAll('.form-section').forEach(function(el) {
+                el.classList.remove('active');
+            });
+            document.getElementById('step' + step + 'Content').classList.add('active');
+
+            if (step === 2 && selectedMarkets.length > 0) {
+                buildRegionTabs();
+            }
+        }
+
+        function nextStep() {
+            goStep(2);
+        }
+
+        function prevStep() {
+            goStep(1);
+        }
+
+        function validateStep(step) {
+            if (step === 1) {
+                var name = document.getElementById('productName').value.trim();
+                var category = document.getElementById('category').value;
+                
+                if (!name) {
+                    showConfirm('验证失败', '请输入商品名称', null);
+                    return false;
+                }
+                if (!category) {
+                    showConfirm('验证失败', '请选择商品分类', null);
+                    return false;
+                }
+                if (selectedMarkets.length === 0) {
+                    showConfirm('验证失败', '请至少选择一个目标市场', null);
+                    return false;
+                }
+                return true;
+            }
+            return true;
+        }
+
+        // ===== 图片上传处理 =====
+        // 通用商品主图 - 多图上传
+        var mainImages = [];
+
+        function handleMainImageUpload(input) {
+            var files = Array.from(input.files);
+            if (files.length === 0) return;
+
+            files.forEach(function(file) {
+                if (!file.type.match('image.*')) return;
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    mainImages.push(e.target.result);
+                    renderMainImagePreviews();
+                };
+                reader.readAsDataURL(file);
+            });
+
+            input.value = '';
+        }
+
+        function renderMainImagePreviews() {
+            var list = document.getElementById('mainImagePreviewList');
+            if (!list) return;
+            var html = '';
+            mainImages.forEach(function(src, index) {
+                html += '<div class="image-preview-item" data-index="' + index + '">' +
+                            '<img src="' + src + '">' +
+                            '<button class="image-remove-btn" onclick="removeMainImage(' + index + ')" aria-label="删除图片">&times;</button>' +
+                        '</div>';
+            });
+            list.innerHTML = html;
+        }
+
+        function removeMainImage(index) {
+            mainImages.splice(index, 1);
+            renderMainImagePreviews();
+        }
+
+        // 本地化图片 - 按市场管理
+        var localImages = {};
+
+        function handleLocalImageUpload(input, market) {
+            var files = Array.from(input.files);
+            if (files.length === 0) return;
+
+            if (!localImages[market]) localImages[market] = [];
+
+            files.forEach(function(file) {
+                if (!file.type.match('image.*')) return;
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    localImages[market].push(e.target.result);
+                    renderLocalImagePreviews(market);
+                };
+                reader.readAsDataURL(file);
+            });
+
+            input.value = '';
+        }
+
+        function renderLocalImagePreviews(market) {
+            var list = document.getElementById('localImagePreviewList_' + market);
+            if (!list) return;
+            var images = localImages[market] || [];
+            var html = '';
+            images.forEach(function(src, index) {
+                html += '<div class="image-preview-item" data-index="' + index + '">' +
+                            '<img src="' + src + '">' +
+                            '<button class="image-remove-btn" onclick="removeLocalImage(' + index + ', \'' + market + '\')" aria-label="删除图片">&times;</button>' +
+                        '</div>';
+            });
+            list.innerHTML = html;
+        }
+
+        function removeLocalImage(index, market) {
+            if (localImages[market]) {
+                localImages[market].splice(index, 1);
+                renderLocalImagePreviews(market);
+            }
+        }
+
+        // ===== 目标市场选择 =====
+        function toggleMarket(el) {
+            var market = el.dataset.market;
+            
+            if (el.classList.contains('selected')) {
+                el.classList.remove('selected');
+                selectedMarkets = selectedMarkets.filter(m => m !== market);
+            } else {
+                el.classList.add('selected');
+                selectedMarkets.push(market);
+            }
+            
+            console.log('✅ 已选市场:', selectedMarkets);
+        }
+
+        // ===== 构建地区Tab =====
+        function buildRegionTabs() {
+            var container = document.getElementById('regionTabsContainer');
+            var html = '<div class="region-tabs">';
+            
+            selectedMarkets.forEach(function(market, index) {
+                var config = MARKET_CONFIGS[market];
+                var isActive = index === 0 ? ' active' : '';
+                html += '<button class="region-tab' + isActive + '" onclick="switchRegion(\'' + market + '\', this)">' +
+                    config.flag + ' ' + config.name +
+                    '</button>';
+            });
+            
+            html += '</div>';
+
+            selectedMarkets.forEach(function(market, index) {
+                var config = MARKET_CONFIGS[market];
+                var isActive = index === 0 ? ' active' : '';
+                html += buildRegionContent(market, config, isActive);
+            });
+
+            container.innerHTML = html;
+
+            // 初始化每个市场的SKU计数器
+            selectedMarkets.forEach(function(market) {
+                skuCounter[market] = 1;
+                var cfg = MARKET_CONFIGS[market];
+                addDefaultSKUCard(market, cfg);
+            });
+        }
+
+        function switchRegion(market, tabEl) {
+            document.querySelectorAll('.region-tab').forEach(t => t.classList.remove('active'));
+            tabEl.classList.add('active');
+            
+            document.querySelectorAll('.region-content').forEach(c => c.classList.remove('active'));
+            document.getElementById('regionContent_' + market).classList.add('active');
+        }
+
+        function buildRegionContent(market, config, isActive) {
+            return '<div class="region-content' + isActive + '" id="regionContent_' + market + '">' +
+                '<div class="form-card">' +
+                    '<div class="form-card-header">' +
+                        '' +
+                        '<span class="form-card-title">' + config.flag + ' ' + config.name + ' - 本地化配置</span>' +
+                    '</div>' +
+
+                    '<div class="form-row" style="margin-bottom:20px;">' +
+                        '<div class="form-group">' +
+                            '<label class="form-label">本地化商品名称</label>' +
+                            '<input type="text" class="form-input" id="localName_' + market + '" placeholder="留空则使用默认名称">' +
+                        '</div>' +
+                        '<div class="form-group">' +
+                            '<label class="form-label">建议零售价</label>' +
+                            '<div class="field-with-badge" style="display:flex;gap:8px;align-items:center;">' +
+                                '<span style="font-size:14px;font-weight:600;">' + config.symbol + '</span>' +
+                                '<input type="number" class="form-input" id="localPrice_' + market + '" placeholder="0.00" step="0.01" style="flex:1;padding-right:140px;">' +
+                                '<span class="field-badge field-badge-info">面向消费者参考价</span>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="form-group" style="margin-bottom:20px;">' +
+                        '<label class="form-label">本地化简介</label>' +
+                        '<input type="text" class="form-input" id="localBrief_' + market + '" placeholder="该市场的简短描述">' +
+                    '</div>' +
+
+                    '<div class="form-group">' +
+                        '<label class="form-label">本地图片</label>' +
+                        '<div class="image-upload-area" id="localImageUpload_' + market + '">' +
+                            '<div class="image-upload-trigger" onclick="document.getElementById(\'localImageInput_' + market + '\').click()">' +
+                                '' +
+                                '<span>点击上传本地图片</span>' +
+                                '<span class="upload-hint">支持 JPG/PNG/WebP</span>' +
+                            '</div>' +
+                            '<input type="file" id="localImageInput_' + market + '" accept="image/jpeg,image/png,image/webp" multiple style="display:none;" onchange="handleLocalImageUpload(this, \'' + market + '\')">' +
+                            '<div class="image-preview-list" id="localImagePreviewList_' + market + '">' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+
+                '<div class="form-card">' +
+                    '<div class="form-card-header">' +
+                        '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;">' +
+                            '<div style="display:flex;align-items:center;gap:10px;">' +
+                                '' +
+                                '<span class="form-card-title">SKU列表</span>' +
+                                '<span style="font-size:13px;color:var(--text-tertiary);">(共 <strong id="skuCount_' + market + '">1</strong> 个)</span>' +
+                            '</div>' +
+                            '<button class="btn btn-default btn-sm" onclick="addSKURow(\'' + market + '\')">' +
+                                '添加SKU' +
+                            '</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="sku-list" id="skuList_' + market + '">' +
+                    '</div>' +
+                '</div>' +
+
+                '<div class="form-card">' +
+                    '<div class="form-card-header">' +
+                        '' +
+                        '<span class="form-card-title">上架设置</span>' +
+                    '</div>' +
+                    '<div id="listingSection_' + market + '">' +
+                        '<label style="display:flex;align-items:center;gap:12px;margin-bottom:12px;cursor:pointer;" onclick="this.querySelector(\'input\').click();">' +
+                            '<input type="radio" name="listing_' + market + '" value="listed" checked style="width:18px;height:18px;">' +
+                            '<span style="font-weight:500;">立即上架</span>' +
+                            '<span style="font-size:12px;color:var(--text-tertiary);">审核通过后自动上架</span>' +
+                        '</label>' +
+                        '<label style="display:flex;align-items:center;gap:12px;margin-bottom:12px;cursor:pointer;" onclick="this.querySelector(\'input\').click();">' +
+                            '<input type="radio" name="listing_' + market + '" value="unlisted" style="width:18px;height:18px;">' +
+                            '<span style="font-weight:500;">暂不上架</span>' +
+                            '<span style="font-size:12px;color:var(--text-tertiary);">仅保存到资源库</span>' +
+                        '</label>' +
+                        '<label style="display:flex;align-items:center;gap:12px;cursor:pointer;" onclick="this.querySelector(\'input\').click();">' +
+                            '<input type="radio" name="listing_' + market + '" value="scheduled" style="width:18px;height:18px;">' +
+                            '<span style="font-weight:500;">定时上架</span>' +
+                            '<input type="datetime-local" style="margin-left:12px;padding:6px 12px;border:1px solid var(--border-primary);border-radius:6px;font-size:13px;">' +
+                        '</label>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function addDefaultSKUCard(market, config) {
+            var container = document.getElementById('skuList_' + market);
+            if (!container) return;
+
+            var cardId = market + '_1';
+            var cardHtml = buildSKUCardHTML(cardId, market, config);
+            container.insertAdjacentHTML('beforeend', cardHtml);
+            updateSKUCount(market);
+        }
+
+        function buildSKUCardHTML(cardId, market, config) {
+            var idx = cardId.split('_')[1] || '1';
+            return '<div class="sku-card" id="skuCard_' + cardId + '">' +
+                '<div class="sku-card-header">' +
+                    '<span class="sku-index">SKU #' + idx + '</span>' +
+                    '<button class="btn btn-text btn-text-danger" onclick="removeSKUCard(\'' + cardId + '\')" style="font-size:13px;padding:4px 10px;">' +
+                        '删除' +
+                    '</button>' +
+                '</div>' +
+                '<div class="sku-card-body">' +
+                    '<div class="form-row" style="gap:16px;">' +
+                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
+                            '<label class="form-label" style="font-size:13px;">规格名称 <span class="required">*</span></label>' +
+                            '<input type="text" class="form-input" id="skuSpec_' + cardId + '" placeholder="如：月卡、季卡、年卡" style="min-height:38px;">' +
+                        '</div>' +
+                        '<div class="form-group" style="margin-bottom:0;width:170px;">' +
+                            '<label class="form-label" style="font-size:13px;">SKU编码</label>' +
+                            '<input type="text" class="form-input" id="skuCode_' + cardId + '" value="SKU-' + market + '-' + (1000 + parseInt(idx)) + '" readonly style="min-height:38px;font-size:13px;">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="form-row" style="gap:16px;margin-top:12px;">' +
+                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
+                            '<label class="form-label" style="font-size:13px;">平台成本价 <span class="required">*</span></label>' +
+                            '<div class="field-with-badge">' +
+                                '<input type="number" class="form-input" id="skuCost_' + cardId + '" placeholder="0.00" step="0.01" style="min-height:38px;">' +
+                                '<span class="field-badge field-badge-warning">仅平台可见</span>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
+                            '<label class="form-label" style="font-size:13px;">市场价(底价) <span class="required">*</span></label>' +
+                            '<div class="field-with-badge">' +
+                                '<input type="number" class="form-input" id="skuMarketPrice_' + cardId + '" placeholder="0.00" step="0.01" style="min-height:38px;">' +
+                                '<span class="field-badge field-badge-info">分销商定价下限</span>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
+                            '<label class="form-label" style="font-size:13px;">销售价(批发) <span class="required">*</span></label>' +
+                            '<div class="field-with-badge">' +
+                                '<input type="number" class="form-input" id="skuPrice_' + cardId + '" placeholder="0.00" step="0.01" style="min-height:38px;">' +
+                                '<span class="field-badge field-badge-primary">面向经营方</span>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="form-row" style="gap:16px;margin-top:12px;">' +
+                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
+                            '<label class="form-label" style="font-size:13px;">库存数量 <span class="required">*</span></label>' +
+                            '<input type="number" class="form-input" id="skuStock_' + cardId + '" placeholder="0" min="0" style="min-height:38px;">' +
+                        '</div>' +
+                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
+                            '<label class="form-label" style="font-size:13px;">库存预警阈值</label>' +
+                            '<input type="number" class="form-input" id="skuWarningThreshold_' + cardId + '" placeholder="库存低于此时预警" min="0" style="min-height:38px;">' +
+                        '</div>' +
+                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
+                            '<label class="form-label" style="font-size:13px;">限购数量</label>' +
+                            '<input type="number" class="form-input" id="skuLimit_' + cardId + '" placeholder="不限购" min="0" style="min-height:38px;">' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function addSKURow(market) {
+            var container = document.getElementById('skuList_' + market);
+            if (!container) return;
+            
+            skuCounter[market]++;
+            var newIdx = skuCounter[market];
+            var cardId = market + '_' + newIdx;
+            var config = MARKET_CONFIGS[market];
+            
+            var div = document.createElement('div');
+            div.innerHTML = buildSKUCardHTML(cardId, market, config);
+            container.appendChild(div);
+            
+            updateSKUCount(market);
+
+            if (typeof App !== 'undefined' && App.toast) {
+                App.toast('已添加新SKU卡片 #' + newIdx, 'success');
+            }
+        }
+
+        function removeSKUCard(id) {
+            var el = document.getElementById('skuCard_' + id);
+            if (el) {
+                var parts = id.split('_');
+                var market = parts.slice(0, -1).join('_');
+                showConfirm('确定要删除这个SKU吗？删除后数据将无法恢复。', function() {
+                    el.remove();
+                    updateSKUCount(market);
+                    if (typeof App !== 'undefined' && App.toast) {
+                        App.toast('已删除SKU卡片', 'info');
+                    }
+                });
+            }
+        }
+
+        function updateSKUCount(market) {
+            var container = document.getElementById('skuList_' + market);
+            var countEl = document.getElementById('skuCount_' + market);
+            if (container && countEl) {
+                countEl.textContent = container.querySelectorAll('.sku-card').length;
+            }
+        }
+
+        // ===== 通用确认弹窗 =====
+        function showConfirm(title, msg, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title || '确认';
+            document.getElementById('confirmMessage').textContent = msg || '';
+            document.getElementById('confirmModal').setAttribute('aria-hidden', 'false');
+            document.getElementById('confirmModal').classList.add('show');
+            
+            document.getElementById('confirmBtn').onclick = function() {
+                closeModal('confirmModal');
+                if (typeof onConfirm === 'function') onConfirm();
+            };
+        }
+
+        // ===== 提交 =====
+        function saveDraft() {
+            if (!validateStep(1)) return;
+            showConfirm('保存草稿', '确定要将当前填写的内容保存为草稿吗？', function() {
+                var productId = generateProductId();
+                var productData = collectFormData(productId, 'draft');
+                saveProductToStorage(productData);
+                
+                showToast('草稿已保存成功！正在跳转到详情页...', 'success');
+                
+                setTimeout(function() {
+                    window.location.href = 'product-detail.html?id=' + productId + '&mode=draft';
+                }, 1000);
+            });
+        }
+
+        function submitForm() {
+            if (!validateStep(currentStep)) return;
+            
+            showConfirm('提交发布', '即将提交商品信息进行审核。\n请确认所有信息填写无误。', function() {
+                var productId = generateProductId();
+                var productData = collectFormData(productId, 'pending');
+                saveProductToStorage(productData);
+                
+                showToast('提交成功！等待审核中... 正在跳转到详情页', 'success');
+                
+                setTimeout(function() {
+                    window.location.href = 'product-detail.html?id=' + productId + '&mode=pending';
+                }, 1500);
+            });
+        }
+
+        function generateProductId() {
+            var params = new URLSearchParams(window.location.search);
+            var existingId = params.get('id');
+            if (existingId) return existingId;
+            return 'SPU-' + new Date().toISOString().slice(0,19).replace(/[-:T]/g,'') + '-' + Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+        }
+
+        function collectFormData(productId, status) {
+            var data = {
+                id: productId,
+                spuCode: document.getElementById('spuCode').value || productId,
+                name: document.getElementById('productName').value,
+                category: document.getElementById('category').value,
+                brand: document.getElementById('brand').value,
+                template: document.getElementById('template').value,
+                description: document.getElementById('description').value,
+                tags: document.getElementById('tags').value.split(',').map(t => t.trim()).filter(t => t),
+                mainImages: mainImages,
+                targetMarkets: selectedMarkets,
+                status: status,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                regions: {},
+                skus: []
+            };
+
+            selectedMarkets.forEach(function(market) {
+                var regionData = {};
+                regionData.localName = document.getElementById('localName_' + market)?.value || '';
+                regionData.localBrief = document.getElementById('localBrief_' + market)?.value || '';
+                regionData.localPrice = document.getElementById('localPrice_' + market)?.value || '';
+                regionData.localImages = localImages[market] || [];
+                regionData.listingStatus = document.querySelector('#listingSection_' + market + ' input[type="radio"]:checked')?.value || 'unlisted';
+                
+                var skuCards = document.querySelectorAll('#skuList_' + market + ' .sku-card');
+                var skuList = [];
+                skuCards.forEach(function(card) {
+                    var cardId = card.id.replace('skuCard_', '');
+                    skuList.push({
+                        specName: document.getElementById('skuSpec_' + cardId)?.value || '',
+                        skuCode: document.getElementById('skuCode_' + cardId)?.value || '',
+                        costPrice: parseFloat(document.getElementById('skuCost_' + cardId)?.value) || 0,
+                        marketPrice: parseFloat(document.getElementById('skuMarketPrice_' + cardId)?.value) || 0,
+                        price: parseFloat(document.getElementById('skuPrice_' + cardId)?.value) || 0,
+                        stock: parseInt(document.getElementById('skuStock_' + cardId)?.value) || 0,
+                        warningThreshold: parseInt(document.getElementById('skuWarningThreshold_' + cardId)?.value) || 0,
+                        limit: parseInt(document.getElementById('skuLimit_' + cardId)?.value) || 0
+                    });
+                });
+                regionData.skus = skuList;
+                data.regions[market] = regionData;
+                data.skus = data.skus.concat(skuList);
+            });
+
+            console.log('📦 收集的商品数据:', data);
+            return data;
+        }
+
+        function saveProductToStorage(productData) {
+            try {
+                var products = JSON.parse(localStorage.getItem('fulomax_products') || '[]');
+                var existingIndex = products.findIndex(p => p.id === productData.id);
+                if (existingIndex >= 0) {
+                    products[existingIndex] = productData;
+                } else {
+                    products.unshift(productData);
+                }
+                localStorage.setItem('fulomax_products', JSON.stringify(products));
+                console.log('✅ 商品数据已保存:', productData.id);
+            } catch(e) {
+                console.error('❌ 保存失败:', e);
+            }
+        }
+
+        // ===== 初始化 =====
+        window.addEventListener('DOMContentLoaded', function() {
+            var spuInput = document.getElementById('spuCode');
+            if (spuInput) {
+                spuInput.value = 'SPU-' + Date.now().toString(36).toUpperCase();
+            }
+
+            var params = new URLSearchParams(window.location.search);
+            var id = params.get('id');
+            if (id) {
+                document.getElementById('pageTitleText').innerHTML = '编辑商品 - ' + id;
+                loadExistingProduct(id);
+            }
+
+            console.log('✅ product-form.html 页面初始化完成');
+        });
+
+        function loadExistingProduct(id) {
+            try {
+                var products = JSON.parse(localStorage.getItem('fulomax_products') || '[]');
+                var product = products.find(p => p.id === id);
+                if (product) {
+                    document.getElementById('productName').value = product.name || '';
+                    document.getElementById('category').value = product.category || '';
+                    document.getElementById('template').value = product.template || '';
+                    document.getElementById('description').value = product.description || '';
+                    document.getElementById('tags').value = (product.tags || []).join(', ');
+                    
+                    if (product.targetMarkets) {
+                        selectedMarkets = product.targetMarkets;
+                        product.targetMarkets.forEach(function(market) {
+                            var item = document.querySelector('.market-item[data-market="' + market + '"]');
+                            if (item) item.classList.add('selected');
+                        });
+                    }
+                    
+                    console.log('✅ 已加载现有商品数据:', id);
+                }
+            } catch(e) {
+                console.error('❌ 加载商品数据失败:', e);
+            }
+        }
+
+        // 键盘事件
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay.show').forEach(function(m) {
+                    m.classList.remove('show');
+                    m.setAttribute('aria-hidden', 'true');
+                });
+            }
+        });
+    </script>
+    </main>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 库存管理</title>
+
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .inv-status-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:500; }
+        .inv-status-badge.normal { background:#ECFDF5; color:#059669; }
+        .inv-status-badge.low { background:#FFFBEB; color:#D97706; }
+        .inv-status-badge.critical { background:#FEF2F2; color:#DC2626; }
+        .inv-status-badge.out { background:#F1F5F9; color:#64748B; }
+        .detail-row { display:flex; padding:10px 0; border-bottom:1px solid var(--border-primary); }
+        .detail-label { width:120px; font-weight:600; color:var(--text-tertiary); flex-shrink:0; }
+        .detail-value { flex:1; color:var(--text-primary); }
+        .contact-item { display:flex; align-items:center; gap:6px; padding:4px 0; font-size:13px; }
+        .contact-item i { width:16px; color:var(--primary-500); }        .dropdown-item:hover { background:var(--neutral-50); }        .dropdown-item.danger:hover { background:var(--error-light); }
+        .action-wrap { position:relative; display:inline-block; }
+        .btn-urgent { background:var(--error-main); color:#fff; border:none; }
+        .btn-urgent:hover { background:#b91c1c; }
+        .supplier-contact { font-size:12px; color:var(--text-tertiary); }
+        .form-group { display:flex; flex-direction:column; gap:4px; }
+        .form-group label { font-size:12px; font-weight:600; color:var(--text-tertiary); }
+        .form-inline { display:flex; align-items:center; gap:8px; }
+        .form-inline label { font-size:13px; font-weight:500; color:var(--text-secondary); white-space:nowrap; }
+        @media (max-width:768px) {
+            .filter-bar { flex-direction:column; align-items:stretch; }
+            .filter-bar .filter-bar-left { flex-direction:column; }
+            .stat-cards-grid { grid-template-columns:1fr 1fr; }
+        }
+    </style>
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">库存管理</h1>
+                <p class="page-subtitle">平台库存总览 · 供应商联系 · 调整/补货操作</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+        <div class="content">
+            <!-- Stat Cards -->
+            <div class="stat-cards-grid">
+                <div class="stat-card" data-href="product-list.html">
+                    <div class="stat-icon blue"></div>
+                    <div class="stat-value">128,650</div>
+                    <div class="stat-label">商品总库存</div>
+                    <div class="stat-change up">较昨日 +2.1%</div>
+                </div>
+                <div class="stat-card success" data-href="product-list.html">
+                    <div class="stat-icon green"></div>
+                    <div class="stat-value">86</div>
+                    <div class="stat-label">正常库存</div>
+                    <div class="stat-change neutral">占比 86%</div>
+                </div>
+                <div class="stat-card warning" data-href="product-list.html">
+                    <div class="stat-icon orange"></div>
+                    <div class="stat-value">12</div>
+                    <div class="stat-label">库存偏低</div>
+                    <div class="stat-change neutral">需关注补货</div>
+                </div>
+                <div class="stat-card danger" data-href="product-list.html">
+                    <div class="stat-icon red"></div>
+                    <div class="stat-value">5</div>
+                    <div class="stat-label">紧急缺货</div>
+                    <div class="stat-change down">需立即处理</div>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" placeholder="搜索商品/供应商..." id="searchKeyword" aria-label="搜索" onkeyup="handleSearch(event)">
+                    <select class="form-select" onchange="filterStatus(this.value)" aria-label="库存状态">
+                        <option value="">全部状态</option>
+                        <option value="normal">库存正常</option>
+                        <option value="low">库存偏低</option>
+                        <option value="critical">紧急缺货</option>
+                        <option value="out">已售罄</option>
+                    </select>
+                    <select class="form-select" onchange="filterSupplier(this.value)" aria-label="供应商">
+                        <option value="">全部供应商</option>
+                        <option>中国移动</option>
+                        <option>腾讯视频</option>
+                        <option>网易游戏</option>
+                        <option>爱奇艺</option>
+                        <option>Spotify</option>
+                        <option>哔哩哔哩</option>
+                    </select>
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="doSearch()">查询</button>
+                </div>
+            </div>
+
+            <!-- Export Button -->
+            <div style="display:flex;gap:var(--spacing-2);margin-bottom:var(--spacing-4);align-items:center;">
+                <button class="btn btn-outline btn-small" onclick="exportInventory()" aria-label="导出表格">导出表格</button>
+            </div>
+
+            <!-- Inventory Table -->
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">库存列表</div>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
+                                <th>商品名称</th>
+                                <th class="sku-code sortable">SKU</th>
+                                <th>实际库存</th>
+                                <th>安全库存</th>
+                                <th>供应商</th>
+                                <th>供应商联系方式</th>
+                                <th>库存状态</th>
+                                <th>更新时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>中国移动50元话费</td>
+                                <td><code>CM-50-TEL</code></td>
+                                <td>12,500</td>
+                                <td>5,000</td>
+                                <td>中国移动</td>
+                                <td class="supplier-contact">李经理 138****1001</td>
+                                <td><span class="inv-status-badge normal">库存正常</span></td>
+                                <td>2026-05-06 09:30</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-001')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-001')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-001')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-001')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><div class="product-info-cell"><div class="product-thumb" style="background:#e8f5e9;color:#2e7d32;display:flex;align-items:center;justify-content:center;font-size:20px;">🎬</div><div><strong>腾讯视频VIP月卡</strong><div class="product-sku-meta">虚拟 · 即时到账</div></div></div></td>
+                                <td><code>TX-VIP-MONTH</code></td>
+                                <td>8,200</td>
+                                <td>3,000</td>
+                                <td>腾讯视频</td>
+                                <td class="supplier-contact">王经理 139****2002</td>
+                                <td><span class="inv-status-badge normal">库存正常</span></td>
+                                <td>2026-05-06 09:28</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-002')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-002')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-002')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-002')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>网易云音乐黑胶VIP季卡</td>
+                                <td><code>WYY-VIP-Q</code></td>
+                                <td>320</td>
+                                <td>500</td>
+                                <td>网易游戏</td>
+                                <td class="supplier-contact">陈经理 137****3003</td>
+                                <td><span class="inv-status-badge low">库存偏低</span></td>
+                                <td>2026-05-06 09:25</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-003')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-003')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-003')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-003')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>爱奇艺黄金VIP年卡</td>
+                                <td><code>IQIYI-YEAR</code></td>
+                                <td>85</td>
+                                <td>200</td>
+                                <td>爱奇艺</td>
+                                <td class="supplier-contact">张经理 136****4004</td>
+                                <td><span class="inv-status-badge critical">紧急缺货</span></td>
+                                <td>2026-05-06 09:20</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-004')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-004')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-004')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-004')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>Spotify Premium 1个月</td>
+                                <td><code>SPOT-1M</code></td>
+                                <td>5,600</td>
+                                <td>2,000</td>
+                                <td>Spotify</td>
+                                <td class="supplier-contact">刘经理 135****5005</td>
+                                <td><span class="inv-status-badge normal">库存正常</span></td>
+                                <td>2026-05-06 09:15</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-005')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-005')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-005')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-005')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>星巴克电子礼品卡100元</td>
+                                <td><code>SB-100-GIFT</code></td>
+                                <td>230</td>
+                                <td>300</td>
+                                <td>中国移动</td>
+                                <td class="supplier-contact">李经理 138****1001</td>
+                                <td><span class="inv-status-badge low">库存偏低</span></td>
+                                <td>2026-05-06 09:10</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-006')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-006')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-006')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-006')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>哔哩哔哩大会员季卡</td>
+                                <td><code>BILI-Q</code></td>
+                                <td>0</td>
+                                <td>100</td>
+                                <td>腾讯视频</td>
+                                <td class="supplier-contact">王经理 139****2002</td>
+                                <td><span class="inv-status-badge out">已售罄</span></td>
+                                <td>2026-05-06 08:55</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-007')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-007')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-007')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-007')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>微信读书无限卡月卡</td>
+                                <td><code>WXREAD-MONTH</code></td>
+                                <td>3,800</td>
+                                <td>1,500</td>
+                                <td>网易游戏</td>
+                                <td class="supplier-contact">陈经理 137****3003</td>
+                                <td><span class="inv-status-badge normal">库存正常</span></td>
+                                <td>2026-05-06 08:50</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-008')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-008')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-008')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-008')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>京东E卡200元</td>
+                                <td><code>JD-200-GIFT</code></td>
+                                <td>45</td>
+                                <td>150</td>
+                                <td>爱奇艺</td>
+                                <td class="supplier-contact">张经理 136****4004</td>
+                                <td><span class="inv-status-badge critical">紧急缺货</span></td>
+                                <td>2026-05-06 08:45</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-009')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-009')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-009')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-009')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td>QQ音乐豪华绿钻年卡</td>
+                                <td><code>QQM-YEAR</code></td>
+                                <td>1,200</td>
+                                <td>800</td>
+                                <td>腾讯视频</td>
+                                <td class="supplier-contact">王经理 139****2002</td>
+                                <td><span class="inv-status-badge normal">库存正常</span></td>
+                                <td>2026-05-06 08:30</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('inv-010')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="doAdjust('inv-010')">调整</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doReplenish('inv-010')">补货</button>
+                                        <button type="button" class="btn btn-text btn-text-success" onclick="doUrgent('inv-010')">紧急补货</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <div id="pg-inventory" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div>
+            </div>
+    </main>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">库存详情</h3>
+                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><div class="detail-label">商品名称</div><div class="detail-value">中国移动50元话费</div></div>
+                <div class="detail-row"><div class="detail-label">SKU</div><div class="detail-value"><code>CM-50-TEL</code></div></div>
+                <div class="detail-row"><div class="detail-label">实际库存</div><div class="detail-value"><strong style="color:var(--primary-600);">12,500</strong></div></div>
+                <div class="detail-row"><div class="detail-label">可用库存</div><div class="detail-value">12,380</div></div>
+                <div class="detail-row"><div class="detail-label">锁定库存</div><div class="detail-value">120</div></div>
+                <div class="detail-row"><div class="detail-label">安全库存</div><div class="detail-value">5,000</div></div>
+                <div class="detail-row"><div class="detail-label">库存状态</div><div class="detail-value"><span class="inv-status-badge normal">库存正常</span></div></div>
+                <div class="detail-row" style="border-bottom:none;"><div class="detail-label">最近更新</div><div class="detail-value">2026-05-06 09:30:15</div></div>
+
+                <div style="margin-top:16px;padding-top:16px;border-top:2px solid var(--border-primary);">
+                    <h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-primary);">供应商信息</h4>
+                    <div class="detail-row"><div class="detail-label">供应商名称</div><div class="detail-value">中国移动通信集团</div></div>
+                    <div class="detail-row"><div class="detail-label">供应商ID</div><div class="detail-value"><code>SUP-001</code></div></div>
+                    <div class="detail-row"><div class="detail-label">联系人</div><div class="detail-value"><div class="contact-item">李经理</div></div></div>
+                    <div class="detail-row"><div class="detail-label">联系电话</div><div class="detail-value"><div class="contact-item">138-xxxx-1001</div></div></div>
+                    <div class="detail-row"><div class="detail-label">电子邮箱</div><div class="detail-value"><div class="contact-item">lim@chinamobile.com</div></div></div>
+                    <div class="detail-row" style="border-bottom:none;"><div class="detail-label">地址</div><div class="detail-value"><div class="contact-item">北京市海淀区XX路XX号</div></div></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
+                <button class="btn btn-primary" onclick="contactSupplier();closeModal('detailModal')">联系供应商</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Adjust Modal -->
+    <div id="adjustModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title">库存调整</h3>
+                <button class="modal-close" onclick="closeModal('adjustModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><div class="detail-label">商品</div><div class="detail-value">中国移动50元话费</div></div>
+                <div class="detail-row"><div class="detail-label">当前库存</div><div class="detail-value">12,500</div></div>
+                <div style="margin-top:16px;">
+                    <div class="form-group">
+                        <label>调整类型</label>
+                        <select class="form-select" id="adjustType" onchange="toggleAdjustType()">
+                            <option value="increase">增加库存</option>
+                            <option value="decrease">减少库存</option>
+                            <option value="correct">修正库存（直接设值）</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>调整数量</label>
+                        <input type="number" class="form-input" id="adjustQty" value="100" min="1">
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>调整原因</label>
+                        <select class="form-select">
+                            <option>盘点差异</option>
+                            <option>供应商补货</option>
+                            <option>系统错误修正</option>
+                            <option>退货入库</option>
+                            <option>其他</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>备注</label>
+                        <textarea class="form-input" rows="3" placeholder="请输入调整说明..."></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('adjustModal')">取消</button>
+                <button class="btn btn-primary" onclick="submitAdjust()">确认调整</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Replenish Modal -->
+    <div id="replenishModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title">发起补货</h3>
+                <button class="modal-close" onclick="closeModal('replenishModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><div class="detail-label">商品</div><div class="detail-value">网易云音乐黑胶VIP季卡</div></div>
+                <div class="detail-row"><div class="detail-label">当前库存</div><div class="detail-value">320</div></div>
+                <div class="detail-row"><div class="detail-label">安全库存</div><div class="detail-value">500</div></div>
+                <div style="margin-top:16px;">
+                    <div class="form-group">
+                        <label>补货数量</label>
+                        <input type="number" class="form-input" value="500" min="1">
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>目标库存水位</label>
+                        <select class="form-select">
+                            <option>补至安全库存（500）</option>
+                            <option>补至安全库存的1.5倍（750）</option>
+                            <option>补至安全库存的2倍（1000）</option>
+                            <option>自定义</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>供应商</label>
+                        <select class="form-select">
+                            <option>网易游戏（默认供应商）</option>
+                            <option>其他供应商</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>备注</label>
+                        <textarea class="form-input" rows="2" placeholder="补货说明..."></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('replenishModal')">取消</button>
+                <button class="btn btn-primary" onclick="submitReplenish()">发起补货</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Urgent Replenish Modal -->
+    <div id="urgentModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header" style="border-bottom-color:var(--error-main);">
+                <h3 class="modal-title" style="color:var(--error-main);">紧急补货</h3>
+                <button class="modal-close" onclick="closeModal('urgentModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:var(--radius-md);padding:12px;margin-bottom:16px;">
+                    <p style="font-size:13px;color:#991B1B;margin:0;"><strong>注意：</strong>当前商品库存低于安全库存，建议立即发起紧急补货以避免缺货。</p>
+                </div>
+                <div class="detail-row"><div class="detail-label">商品</div><div class="detail-value">爱奇艺黄金VIP年卡</div></div>
+                <div class="detail-row"><div class="detail-label">当前库存</div><div class="detail-value"><strong style="color:var(--error-main);">85</strong></div></div>
+                <div class="detail-row"><div class="detail-label">安全库存</div><div class="detail-value">200</div></div>
+                <div style="margin-top:16px;">
+                    <div class="form-group">
+                        <label>紧急补货数量</label>
+                        <input type="number" class="form-input" value="500" min="1">
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>补货优先级</label>
+                        <select class="form-select">
+                            <option>P0 - 最高优先级</option>
+                            <option>P1 - 高优先级</option>
+                            <option>P2 - 普通</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>供应商联系人</label>
+                        <input type="text" class="form-input" value="张经理 136-xxxx-4004" readonly>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>紧急备注</label>
+                        <textarea class="form-input" rows="3" placeholder="请说明紧急原因和期望到货时间..."></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('urgentModal')">取消</button>
+                <button class="btn btn-urgent btn-small" onclick="submitUrgent()">确认紧急补货</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function getCheckedIds() {
+            var ids = [];
+            document.querySelectorAll('.row-checkbox:checked').forEach(function(cb) {
+                var tr = cb.closest('tr');
+                if (tr) {
+                    var code = tr.querySelector('code');
+                    if (code) ids.push(code.textContent.trim());
+                }
+            });
+            return ids;
+        }
+
+        function batchExportSelected() {
+            var ids = getCheckedIds();
+            if (ids.length === 0) { FuloMax.toast.show('请先选择要导出的项', 'warning'); return; }
+            FuloMax.toast.show('已导出 ' + ids.length + ' 条数据', 'success');
+        }
+
+        function handleSearch(e) { if(e.key==='Enter') doSearch(); }
+        function filterStatus(v) { if(v) FuloMax.toast.show('已按库存状态筛选: '+v,'info'); }
+        function filterSupplier(v) { if(v) FuloMax.toast.show('已按供应商筛选: '+v,'info'); }
+        function resetFilter() {
+            document.querySelectorAll('.filter-bar select, .filter-bar input').forEach(function(el){el.value='';});
+            FuloMax.toast.show('已重置筛选条件','success');
+        }
+        function doSearch() {
+            var kw = document.getElementById('searchKeyword').value;
+            FuloMax.toast.show('搜索: '+(kw||'全部'),'info');
+        }
+        function refreshInventory() { FuloMax.toast.show('正在刷新库存数据...','info'); }
+        function exportInventory() {
+            FuloMax.toast.show('正在导出库存数据...','info');
+            setTimeout(function(){FuloMax.toast.show('库存数据导出成功！','success');},1000);
+        }
+
+        function viewDetail(id) { openModal('detailModal'); }
+        function doAdjust(id) {
+            // dropdown removed
+            openModal('adjustModal');
+        }
+        function doReplenish(id) {
+            // dropdown removed
+            openModal('replenishModal');
+        }
+        function doUrgent(id) {
+            // dropdown removed
+            openModal('urgentModal');
+        }
+        function toggleAdjustType() {
+            var t = document.getElementById('adjustType').value;
+            var qtyLabel = document.querySelector('#adjustModal label[for]');
+            FuloMax.toast.show('调整类型切换: '+(t==='increase'?'增加':t==='decrease'?'减少':'修正'),'info');
+        }
+        function submitAdjust() {
+            FuloMax.confirm.show('确认库存调整','确定要执行库存调整吗？',function(){
+                FuloMax.toast.show('库存调整已提交，等待审核','success');
+                closeModal('adjustModal');
+            });
+        }
+        function submitReplenish() {
+            FuloMax.confirm.show('发起补货','确定要发起补货申请吗？',function(){
+                FuloMax.toast.show('补货申请已提交，已通知供应商','success');
+                closeModal('replenishModal');
+            });
+        }
+        function submitUrgent() {
+            FuloMax.confirm.show('紧急补货','确定要发起紧急补货？此操作将最高优先级通知供应商！',function(){
+                FuloMax.toast.show('紧急补货请求已发出！供应商将在30分钟内响应','success');
+                closeModal('urgentModal');
+            });
+        }
+        function contactSupplier() {
+            FuloMax.toast.show('已向供应商发送联系请求','info');
+        }
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.action-wrap')) {
+                // dropdown removed
+            }
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

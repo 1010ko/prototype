@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分销商 - 佣金明细</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="../layout/dist-sup-common.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../annotation/annotation-engine.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="common.js"></script>
+    <script src="../annotation/annotation-engine.js"></script>
+    <script src="../annotation/distributor-annotation-engine.js"></script>
+    <style>
+        /* ====== 结算状态Tag ====== */
+        .settle-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 10px;
+            border-radius: var(--radius-full);
+            font-size: var(--font-size-xs);
+            font-weight: var(--font-weight-medium);
+            white-space: nowrap;
+        }
+        .settle-status.frozen {
+            background: var(--warning-light);
+            color: var(--warning-dark);
+        }
+        .settle-status.pending {
+            background: var(--primary-50);
+            color: var(--primary-600);
+        }
+        .settle-status.settled {
+            background: var(--success-light);
+            color: var(--success-dark);
+        }
+        .settle-status.refunded {
+            background: var(--error-light);
+            color: var(--error-dark);
+        }
+
+        /* ====== 状态Tab筛选 ====== */
+        .status-tabs {
+            display: flex;
+            gap: var(--spacing-2);
+            margin-bottom: var(--spacing-4);
+            flex-wrap: wrap;
+        }
+        .status-tab {
+            padding: var(--spacing-2) var(--spacing-4);
+            border-radius: var(--radius-full);
+            font-size: var(--font-size-xs);
+            font-weight: var(--font-weight-medium);
+            cursor: pointer;
+            border: 1px solid var(--border-primary);
+            background: var(--bg-primary);
+            color: var(--text-secondary);
+            transition: all var(--transition-fast);
+            min-height: 36px;
+            display: inline-flex;
+            align-items: center;
+            gap: var(--spacing-1);
+        }
+        .status-tab:hover {
+            border-color: var(--primary-300);
+            color: var(--primary-600);
+        }
+        .status-tab.active {
+            background: var(--primary-600);
+            color: white;
+            border-color: var(--primary-600);
+        }
+        .status-tab .tab-amount {
+            font-size: 11px;
+            opacity: 0.8;
+        }
+
+        /* ====== 筛选栏 ====== */
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--spacing-3);
+            margin-bottom: var(--spacing-4);
+            flex-wrap: wrap;
+        }
+        .filter-bar-left {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+            flex-wrap: wrap;
+        }
+        .filter-bar-right {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+
+        /* ====== 分页 ====== */
+        .pagination-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: var(--spacing-3) var(--spacing-4);
+            border-top: 1px solid var(--border-primary);
+        }
+        .pagination-left {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-3);
+            font-size: var(--font-size-sm);
+            color: var(--text-tertiary);
+        }
+        .pagination-right {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-1);
+        }
+        .page-btn {
+            min-width: 36px;
+            min-height: 36px;
+            padding: var(--spacing-1) var(--spacing-2);
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            background: var(--bg-primary);
+            cursor: pointer;
+            font-size: var(--font-size-sm);
+            color: var(--text-secondary);
+            transition: all var(--transition-fast);
+        }
+        .page-btn:hover:not(:disabled) {
+            border-color: var(--primary-300);
+            color: var(--primary-600);
+        }
+        .page-btn.active {
+            background: var(--primary-600);
+            color: white;
+            border-color: var(--primary-600);
+        }
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .pagination-select {
+            padding: var(--spacing-1) var(--spacing-2);
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            font-size: var(--font-size-sm);
+            background: var(--bg-primary);
+        }
+
+        /* ====== 全选操作栏 ====== */
+        .batch-action-bar {
+            display: none;
+            align-items: center;
+            gap: var(--spacing-4);
+            padding: var(--spacing-3) var(--spacing-4);
+            background: var(--primary-50);
+            border-bottom: 1px solid var(--primary-200);
+            font-size: var(--font-size-sm);
+        }
+        .batch-action-bar.show {
+            display: flex;
+        }
+        .batch-action-bar .selected-info {
+            color: var(--primary-600);
+            font-weight: var(--font-weight-medium);
+        }
+    </style></head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <nav class="header-right">
+            <button class="header-icon-btn" onclick="goTo('notification.html')" aria-label="查看通知"><i class="fas fa-bell"></i><span class="badge">3</span></button>
+            <button class="admin-avatar avatar avatar-green" onclick="goTo('profile.html')" aria-label="用户菜单">分</button>
+        </nav>
+    </header>
+
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main" id="main-content">
+        <div class="page-header">
+            <div class="page-header-left">
+                <div class="page-title"><i class="fas fa-hand-holding-usd" style="margin-right:8px;color:var(--primary-600);"></i>佣金明细</div>
+                <div class="page-subtitle">查看每笔佣金的金额、比例与结算状态</div>
+            </div>
+            <div class="page-actions">
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- 统计卡片 -->
+            <div class="stats-grid" style="margin-bottom: var(--spacing-5);">
+                <div class="stat-card">
+                    <div class="stat-icon blue"><i class="fas fa-coins"></i></div>
+                    <div class="stat-value">¥25,680</div>
+                    <div class="stat-label">本月佣金</div>
+                    <div class="stat-change up">↑ 15.3%</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon green"><i class="fas fa-check-circle"></i></div>
+                    <div class="stat-value">¥128,450</div>
+                    <div class="stat-label">已结算</div>
+                    <div class="stat-change up">81.9%</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon orange"><i class="fas fa-snowflake"></i></div>
+                    <div class="stat-value">¥8,560</div>
+                    <div class="stat-label">冻结中</div>
+                    <div class="stat-change neutral">7天冻结期</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon purple"><i class="fas fa-clock"></i></div>
+                    <div class="stat-value">¥19,880</div>
+                    <div class="stat-label">待发放</div>
+                    <div class="stat-change neutral">冻结期结束</div>
+                </div>
+            </div>
+
+            <!-- 搜索与时间筛选 -->
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" style="width:200px;" placeholder="搜索订单号/商品名..." onkeyup="handleSearch(event)" aria-label="搜索订单号或商品名">
+                    <input type="date" class="form-input" style="width:auto;" id="startDate" value="2026-04-01" aria-label="开始日期">
+                    <span style="color:var(--text-quaternary);">至</span>
+                    <input type="date" class="form-input" style="width:auto;" id="endDate" value="2026-05-16" aria-label="结束日期">
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilters()"><i class="fas fa-redo"></i> 重置</button>
+                    <button class="btn btn-primary btn-small" onclick="doSearch()"><i class="fas fa-search"></i> 查询</button>
+                </div>
+            </div>
+
+            <!-- 结算状态Tab筛选 -->
+            <div class="status-tabs" role="tablist" aria-label="结算状态筛选">
+                <button class="status-tab active" data-status="" onclick="filterBySettleStatus(this, '')">全部 <span class="tab-amount">¥182,570</span></button>
+                <button class="status-tab" data-status="frozen" onclick="filterBySettleStatus(this, 'frozen')">冻结中 <span class="tab-amount">¥8,560</span></button>
+                <button class="status-tab" data-status="pending" onclick="filterBySettleStatus(this, 'pending')">待发放 <span class="tab-amount">¥19,880</span></button>
+                <button class="status-tab" data-status="settled" onclick="filterBySettleStatus(this, 'settled')">已结算 <span class="tab-amount">¥128,450</span></button>
+                <button class="status-tab" data-status="refunded" onclick="filterBySettleStatus(this, 'refunded')">已退款 <span class="tab-amount">¥-2,120</span></button>
+            </div>
+
+            <!-- 数据表格 -->
+            <div class="data-table-container" style="background:var(--bg-primary);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);overflow:hidden;">
+                <!-- 批量操作栏 -->
+                <div class="batch-action-bar" id="batchActionBar">
+                    <span class="selected-info">已选 <span id="selectedCount">0</span> 条</span>
+                    <span>合计佣金：<strong id="selectedTotal" style="color:var(--success-main);">¥0.00</strong></span>
+                    <button class="btn btn-primary btn-small" onclick="batchExport()"><i class="fas fa-download"></i> 导出选中</button>
+                    <button class="btn btn-default btn-small" onclick="clearSelection()">取消选择</button>
+                </div>
+
+                <table class="data-table" role="table" aria-label="佣金明细列表">
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width:42px;"><input type="checkbox" class="table-checkbox" aria-label="全选" onclick="toggleSelectAll(this)"></th>
+                            <th scope="col">订单号</th>
+                            <th scope="col">商品</th>
+                            <th scope="col">佣金比例</th>
+                            <th scope="col" class="sortable">佣金金额 <i class="fas fa-sort sort-icon" aria-hidden="true"></i></th>
+                            <th scope="col">结算状态</th>
+                            <th scope="col" class="sortable">产生时间 <i class="fas fa-sort sort-icon" aria-hidden="true"></i></th>
+                        </tr>
+                    </thead>
+                    <tbody id="commissionTableBody">
+                        <!-- JS动态渲染 -->
+                    </tbody>
+                </table>
+
+                <div class="pagination-container" role="navigation" aria-label="分页导航">
+                    <div class="pagination-left">
+                        <span>共 <strong>14</strong> 条记录</span>
+                        <select class="pagination-select" aria-label="每页条数">
+                            <option value="10">10条/页</option>
+                            <option value="20">20条/页</option>
+                            <option value="50">50条/页</option>
+                        </select>
+                    </div>
+                    <div class="pagination-right">
+                        <button class="page-btn" disabled aria-label="上一页"><i class="fas fa-chevron-left"></i></button>
+                        <button class="page-btn active">1</button>
+                        <button class="page-btn">2</button>
+                        <button class="page-btn" aria-label="下一页"><i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../layout/base.js"></script>
+    <script>
+        // ====== Mock数据 ======
+        var commissionData = [
+            { id: 'C001', orderNo: 'ORD20260516001', product: 'Steam充值卡 ¥100', rate: '5%', amount: 4.50, settleStatus: 'frozen', time: '2026-05-16 10:23' },
+            { id: 'C002', orderNo: 'ORD20260516002', product: '视频VIP年卡 ¥198', rate: '4%', amount: 7.13, settleStatus: 'frozen', time: '2026-05-16 09:15' },
+            { id: 'C003', orderNo: 'ORD20260515003', product: '余额赠礼 ¥50', rate: '3%', amount: 1.35, settleStatus: 'frozen', time: '2026-05-15 16:45' },
+            { id: 'C004', orderNo: 'ORD20260515004', product: 'QQ音乐会员 ¥180', rate: '5%', amount: 8.10, settleStatus: 'frozen', time: '2026-05-15 14:30' },
+            { id: 'C005', orderNo: 'ORD20260514005', product: '邮箱服务 ¥30', rate: '3%', amount: 0.81, settleStatus: 'pending', time: '2026-05-14 11:20' },
+            { id: 'C006', orderNo: 'ORD20260514006', product: '权益包 ¥299', rate: '4%', amount: 10.76, settleStatus: 'pending', time: '2026-05-14 09:45' },
+            { id: 'C007', orderNo: 'ORD20260513007', product: '外卖会员季卡 ¥68', rate: '5%', amount: 3.06, settleStatus: 'pending', time: '2026-05-13 16:30' },
+            { id: 'C008', orderNo: 'ORD20260513008', product: '抽奖 ¥10', rate: '3%', amount: 0.27, settleStatus: 'pending', time: '2026-05-13 15:10' },
+            { id: 'C009', orderNo: 'ORD20260512009', product: '联通话费充值 ¥100', rate: '5%', amount: 4.50, settleStatus: 'settled', time: '2026-05-12 10:20' },
+            { id: 'C010', orderNo: 'ORD20260511010', product: '游戏点卡包 ¥200', rate: '4%', amount: 7.20, settleStatus: 'settled', time: '2026-05-11 14:50' },
+            { id: 'C011', orderNo: 'ORD20260510011', product: '余额赠礼 ¥100', rate: '3%', amount: 2.70, settleStatus: 'settled', time: '2026-05-10 09:30' },
+            { id: 'C012', orderNo: 'ORD20260509012', product: '视频VIP月卡 ¥30', rate: '5%', amount: 1.35, settleStatus: 'settled', time: '2026-05-09 16:40' },
+            { id: 'C013', orderNo: 'ORD20260508013', product: '权益包 ¥599', rate: '4%', amount: 21.56, settleStatus: 'refunded', time: '2026-05-08 11:15' },
+            { id: 'C014', orderNo: 'ORD20260507014', product: 'Steam充值卡 ¥50', rate: '5%', amount: 2.25, settleStatus: 'refunded', time: '2026-05-07 08:50' }
+        ];
+
+        // ====== 结算状态映射 ======
+        var settleStatusLabels = {
+            'frozen': { label: '冻结中', cssClass: 'frozen', icon: 'fa-snowflake' },
+            'pending': { label: '待发放', cssClass: 'pending', icon: 'fa-clock' },
+            'settled': { label: '已结算', cssClass: 'settled', icon: 'fa-check-circle' },
+            'refunded': { label: '已退款', cssClass: 'refunded', icon: 'fa-undo' }
+        };
+
+        // ====== 当前筛选状态 ======
+        var currentSettleFilter = '';
+
+        // ====== 渲染佣金表格 ======
+        function renderCommissionTable() {
+            var html = '';
+            var filtered = commissionData.filter(function(item) {
+                var settleMatch = true;
+
+                if (currentSettleFilter) {
+                    settleMatch = item.settleStatus === currentSettleFilter;
+                }
+                return settleMatch;
+            });
+
+            if (filtered.length === 0) {
+                html = '<tr><td colspan="7" style="text-align:center;padding:var(--spacing-8);color:var(--text-quaternary);"><i class="fas fa-inbox" style="font-size:32px;display:block;margin-bottom:8px;"></i>暂无数据</td></tr>';
+            } else {
+                filtered.forEach(function(item) {
+                    var statusInfo = settleStatusLabels[item.settleStatus] || {};
+
+                    html += '<tr data-id="' + item.id + '" data-settle="' + item.settleStatus + '">' +
+                        '<td><input type="checkbox" class="table-checkbox row-checkbox" data-commission="' + item.amount + '" onchange="updateSelection()" aria-label="选择"></td>' +
+                        '<td><a class="table-primary-link" onclick="viewCommissionDetail(\'' + item.id + '\')">' + item.orderNo + '</a></td>' +
+                        '<td>' + item.product + '</td>' +
+                        '<td class="table-number">' + item.rate + '</td>' +
+                        '<td><span class="table-number" style="color:var(--success-main);font-weight:var(--font-weight-semibold);">¥' + item.amount.toFixed(2) + '</span></td>' +
+                        '<td><span class="settle-status ' + statusInfo.cssClass + '"><i class="fas ' + statusInfo.icon + '"></i> ' + statusInfo.label + '</span></td>' +
+                        '<td><span class="table-time">' + item.time + '</span></td>' +
+                    '</tr>';
+                });
+            }
+
+            document.getElementById('commissionTableBody').innerHTML = html;
+        }
+
+        // ====== 结算状态筛选 ======
+        function filterBySettleStatus(btn, status) {
+            currentSettleFilter = status;
+            document.querySelectorAll('.status-tab').forEach(function(tab) {
+                tab.classList.remove('active');
+            });
+            btn.classList.add('active');
+            renderCommissionTable();
+        }
+
+        // ====== 搜索 ======
+        function handleSearch(event) {
+            if (event.key === 'Enter') {
+                doSearch();
+            }
+        }
+
+        function doSearch() {
+            FY.toast.show('查询完成', 'success');
+            renderCommissionTable();
+        }
+
+        function resetFilters() {
+            currentSettleFilter = '';
+            document.querySelectorAll('.status-tab').forEach(function(tab) {
+                tab.classList.remove('active');
+            });
+            document.querySelector('.status-tab').classList.add('active');
+            document.querySelector('.filter-bar input[type="text"]').value = '';
+            document.getElementById('startDate').value = '2026-04-01';
+            document.getElementById('endDate').value = '2026-05-16';
+            renderCommissionTable();
+            FY.toast.show('筛选条件已重置', 'info');
+        }
+
+        // ====== 全选/取消 ======
+        function toggleSelectAll(checkbox) {
+            var checkboxes = document.querySelectorAll('.row-checkbox');
+            checkboxes.forEach(function(cb) {
+                cb.checked = checkbox.checked;
+            });
+            updateSelection();
+        }
+
+        function updateSelection() {
+            var checked = document.querySelectorAll('.row-checkbox:checked');
+            var total = 0;
+            checked.forEach(function(cb) {
+                total += parseFloat(cb.dataset.commission) || 0;
+            });
+            var bar = document.getElementById('batchActionBar');
+            if (checked.length > 0) {
+                bar.classList.add('show');
+                document.getElementById('selectedCount').textContent = checked.length;
+                document.getElementById('selectedTotal').textContent = '¥' + total.toFixed(2);
+            } else {
+                bar.classList.remove('show');
+            }
+        }
+
+        function clearSelection() {
+            document.querySelectorAll('.row-checkbox').forEach(function(cb) {
+                cb.checked = false;
+            });
+            document.querySelector('.table-checkbox').checked = false;
+            updateSelection();
+        }
+
+        // ====== 查看佣金详情 ======
+        function viewCommissionDetail(id) {
+            var item = commissionData.find(function(d) { return d.id === id; });
+            if (item) {
+                var statusInfo = settleStatusLabels[item.settleStatus] || {};
+                FY.toast.show('佣金详情：' + item.orderNo + ' | ' + item.product + ' | ¥' + item.amount.toFixed(2) + ' | ' + statusInfo.label, 'info');
+            }
+        }
+
+        // ====== 导出佣金报表 ======
+        function exportCommission() {
+            FY.toast.show('正在导出佣金报表...', 'info');
+            setTimeout(function() {
+                FY.toast.show('佣金报表导出成功', 'success');
+            }, 1500);
+        }
+
+        // ====== 批量导出 ======
+        function batchExport() {
+            var checked = document.querySelectorAll('.row-checkbox:checked');
+            if (checked.length === 0) {
+                FY.toast.show('请先选择要导出的记录', 'warning');
+                return;
+            }
+            FY.toast.show('正在导出 ' + checked.length + ' 条佣金记录...', 'info');
+            setTimeout(function() {
+                FY.toast.show('导出成功', 'success');
+            }, 1000);
+        }
+
+        // ====== 初始化 ======
+        window.addEventListener('DOMContentLoaded', function() {
+            renderCommissionTable();
+        });
+    </script></body>
+</html>

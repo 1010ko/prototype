@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 商品审核</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .page-header { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5) var(--spacing-6); margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
+        .page-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: var(--spacing-2); }
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .page-actions { display: flex; gap: var(--spacing-2); }
+        .stats-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--spacing-4); margin-bottom: var(--spacing-5); }
+        .stat-card-simple { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); transition: transform var(--transition-normal), box-shadow var(--transition-normal); cursor: pointer; }
+        .stat-card-simple:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+        .stat-number { font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); color: var(--text-primary); line-height: 1.2; margin-bottom: var(--spacing-1); }
+        .stat-number.info { color: var(--info-dark); }
+        .stat-number.success { color: var(--success-dark); }
+        .stat-number.error { color: var(--error-dark); }
+        .stat-label { font-size: var(--font-size-xs); color: var(--text-tertiary); font-weight: var(--font-weight-medium); }
+        .stat-sub { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: var(--spacing-1); }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-4); }
+        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); flex: 1; align-items: center; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); align-items: center; }
+        .filter-bar .form-input, .filter-bar .form-select { height: 40px; }
+        .filter-bar .form-input { flex: 1; max-width: 220px; }
+        .filter-bar .form-select { min-width: 140px; }
+        .content-card { background: var(--bg-primary); border-radius: var(--radius-md); border: 1px solid var(--border-primary); overflow: hidden; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); background: var(--neutral-50); }
+        .content-card-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 1px solid var(--border-primary); }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); letter-spacing: 0.05em; white-space: nowrap; }
+        .table td { font-size: var(--font-size-sm); color: var(--text-primary); vertical-align: middle; }
+        .table tr:hover td { background: var(--neutral-50); }
+        .col-check { width: 40px; }
+        .col-action { width: 160px; text-align: center !important; }
+        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .status-tag.active { background: var(--success-light); color: var(--success-dark); }
+        .status-tag.error { background: var(--error-light); color: var(--error-dark); }
+        .status-tag.pending { background: var(--warning-light); color: var(--warning-dark); }
+        .btn-group { display: flex; gap: var(--spacing-2); margin-bottom: var(--spacing-4); flex-wrap: wrap; }
+        .category-tag { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 11px; background: #eff6ff; color: var(--primary-600); }
+        .market-tag { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); font-size: 11px; background: #f5f3ff; color: #7c3aed; }
+        @media (max-width: 1200px) { .stats-grid-4 { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 768px) { .stats-grid-4 { grid-template-columns: 1fr; } .filter-bar { flex-direction: column; align-items: stretch; } .filter-bar-left { flex-direction: column; } }
+
+        .audit-timeline { padding: var(--spacing-5); background: var(--neutral-50); border-radius: var(--radius-md); }
+        .timeline-step { display: flex; align-items: flex-start; gap: var(--spacing-4); position: relative; padding-bottom: var(--spacing-5); }
+        .timeline-step:last-child { padding-bottom: 0; }
+        .timeline-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; position: relative; z-index: 1; }
+        .timeline-dot.completed { background: var(--success-main); }
+        .timeline-dot.current { background: var(--primary-500); }
+        .timeline-dot.pending { background: var(--neutral-300); }
+        .timeline-line { position: absolute; left: 5px; top: 18px; width: 2px; height: calc(100% - 18px); background: var(--neutral-200); }
+        .timeline-content { flex: 1; min-width: 0; }
+        .timeline-title { font-weight: var(--font-weight-semibold); margin-bottom: 4px; }
+        .timeline-meta { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .section-title { font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: var(--spacing-3); display: flex; align-items: center; gap: var(--spacing-2); }
+
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-4); }
+        .detail-field label { font-size: 12px; color: var(--text-tertiary); display: block; margin-bottom: 2px; }
+        .detail-field-value { font-size: 14px; font-weight: var(--font-weight-medium); }
+        .sku-mini-table { width: 100%; border-collapse: collapse; margin-top: var(--spacing-3); font-size: 12px; }
+        .sku-mini-table th, .sku-mini-table td { padding: 6px 10px; border: 1px solid var(--border-primary); text-align: left; }
+        .sku-mini-table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); }
+        .audit-action-area { background: #fefce8; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: var(--spacing-4); margin-top: var(--spacing-4); }
+        .reject-reason-textarea { width: 100%; height: 80px; padding: 10px; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); resize: vertical; font-family: inherit; font-size: 13px; box-sizing: border-box; }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">商</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">商品审核</h1>
+                <p class="page-subtitle">审核供应商提交的商品上架申请</p>
+            </div>
+            <div class="page-actions"></div>
+        </div>
+
+        <div class="content">
+            <div class="stats-grid-4">
+                <div class="stat-card-simple" style="border-left:4px solid var(--info-main);">
+                    <div class="stat-number info" id="auditPendingCount">6</div>
+                    <div class="stat-label">待审核</div>
+                    <div class="stat-sub">等待审核的商品</div>
+                </div>
+                <div class="stat-card-simple" style="border-left:4px solid var(--success-main);">
+                    <div class="stat-number success" id="auditApprovedCount">2</div>
+                    <div class="stat-label">审核通过</div>
+                    <div class="stat-sub">审核通过的累计商品</div>
+                </div>
+                <div class="stat-card-simple" style="border-left:4px solid var(--error-main);">
+                    <div class="stat-number error" id="auditRejectedCount">2</div>
+                    <div class="stat-label">审核驳回</div>
+                    <div class="stat-sub">审核驳回的商品</div>
+                </div>
+                <div class="stat-card-simple" style="border-left:4px solid var(--primary-500);">
+                    <div class="stat-number" id="auditTotalCount" style="color:var(--primary-600);">10</div>
+                    <div class="stat-label">累计提交</div>
+                    <div class="stat-sub">全部已提交申请</div>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" id="auditSearchKeyword" placeholder="搜索商品名称/SPU..." aria-label="搜索商品名称/SPU">
+                    <input type="text" class="form-input" id="auditSearchSupplier" placeholder="搜索供应商名称..." aria-label="搜索供应商名称">
+                    <select class="form-select" id="auditSearchStatus" aria-label="状态筛选">
+                        <option value="">全部状态</option>
+                        <option>待审核</option>
+                        <option>审核通过</option>
+                        <option>审核驳回</option>
+                    </select>
+                    <select class="form-select" id="auditSearchCategory" aria-label="分类筛选">
+                        <option value="">全部分类</option>
+                        <option>视频会员</option>
+                        <option>游戏点卡</option>
+                        <option>音乐会员</option>
+                        <option>电商卡券</option>
+                        <option>话费充值</option>
+                        <option>其他</option>
+                    </select>
+                    <input type="text" class="form-input" placeholder="开始日期" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'" style="max-width:150px;" id="auditStartDate" aria-label="开始日期">
+                    <span style="color:var(--text-tertiary);">~</span>
+                    <input type="text" class="form-input" placeholder="结束日期" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'" style="max-width:150px;" id="auditEndDate" aria-label="结束日期">
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-primary btn-small" onclick="searchAuditProducts()" aria-label="查询">查询</button>
+                    <button class="btn btn-default btn-small" onclick="resetAuditFilter()" aria-label="重置">重置</button>
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-success btn-small" onclick="batchApproveAudit()" aria-label="批量通过">批量通过</button>
+                <button class="btn btn-danger btn-small" onclick="batchRejectAudit()" aria-label="批量驳回">批量驳回</button>
+                <button class="btn btn-outline btn-small" onclick="exportAuditData()" aria-label="导出数据">导出</button>
+            </div>
+
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">商品审核列表</div>
+                    <span style="font-size:12px;color:var(--text-tertiary);" id="auditTableSummary">共 10 条记录</span>
+                </div>
+                <div class="table-container">
+                    <table class="table" id="auditTable">
+                        <thead>
+                            <tr>
+                                <th class="col-check"><input type="checkbox" onclick="toggleAllAudit(this)" aria-label="全选"></th>
+                                <th>商品信息</th>
+                                <th>分类</th>
+                                <th>成本价</th>
+                                <th>售价区间</th>
+                                <th>库存</th>
+                                <th>目标市场</th>
+                                <th>供应商</th>
+                                <th>提交时间</th>
+                                <th>状态</th>
+                                <th class="col-action">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="pg-product-audit" class="pagination-container" data-pg-table="#auditTable" data-pg-size="10"></div>
+            </div>
+        </div>
+    </main>
+
+    <div class="modal-overlay" id="auditDetailModal" style="display:none;">
+        <div class="modal modal-xl">
+            <div class="modal-header">
+                <h3 class="modal-title" id="auditDetailTitle">审核详情</h3>
+                <button class="modal-close" onclick="FuloMax.modal.close('auditDetailModal')">&times;</button>
+            </div>
+            <div class="modal-body" id="auditDetailBody"></div>
+            <div class="modal-footer" id="auditDetailFooter">
+                <button class="btn btn-default" onclick="FuloMax.modal.close('auditDetailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="rejectReasonModal" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">填写驳回原因</h3>
+                <button class="modal-close" onclick="FuloMax.modal.close('rejectReasonModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">请填写驳回原因，该原因将同步通知供应商：</p>
+                <textarea class="reject-reason-textarea" id="rejectReasonText" placeholder="请输入驳回原因（必填），如：商品信息不完整、价格异常、资质文件缺失等..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="FuloMax.modal.close('rejectReasonModal')">取消</button>
+                <button class="btn btn-danger" onclick="confirmRejectWithReason()">确认驳回</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        var auditProductData = [
+            { id:'SPU202605010', name:'爱奇艺VIP季卡 - 季度', category:'视频会员', cost:'¥36.00', price:'¥40.00 ~ ¥100.00', stock:'2,500', market:'中国大陆 🇨🇳', supplier:'爱奇艺VIP代理', time:'2026-05-05 14:30', status:'待审核', submitter:'爱奇艺VIP代理',
+              skus:[{spec:'月卡 ¥40',code:'SKU-cn-1001',cost:'¥36.00',price:'¥40.00',stock:'1000'},{spec:'季卡 ¥100',code:'SKU-cn-1002',cost:'¥90.00',price:'¥100.00',stock:'800'},{spec:'年卡 ¥280',code:'SKU-cn-1003',cost:'¥252.00',price:'¥280.00',stock:'700'}] },
+            { id:'SPU202605009', name:'Steam Wallet ¥50 - 数字卡', category:'游戏点卡', cost:'¥45.00', price:'¥48.00', stock:'1,800', market:'全球', supplier:'Steam充值卡代理', time:'2026-05-04 16:45', status:'待审核', submitter:'Steam充值卡代理',
+              skus:[{spec:'$10 美元',code:'SKU-us-1001',cost:'¥68.00',price:'¥72.00',stock:'1200'},{spec:'$25 美元',code:'SKU-us-1002',cost:'¥170.00',price:'¥180.00',stock:'900'},{spec:'$50 美元',code:'SKU-us-1003',cost:'¥340.00',price:'¥360.00',stock:'700'},{spec:'$100 美元',code:'SKU-us-1004',cost:'¥680.00',price:'¥720.00',stock:'400'}] },
+            { id:'SPU202605008', name:'B站大会员月卡', category:'视频会员', cost:'¥22.00', price:'¥25.00', stock:'3,200', market:'中国大陆 🇨🇳', supplier:'B站合作供应商', time:'2026-05-03 11:20', status:'审核驳回', submitter:'B站合作供应商', rejectReason:'商品描述不完整，缺少使用说明和有效期说明，请补充后重新提交。',
+              skus:[{spec:'月卡 ¥25',code:'SKU-cn-2001',cost:'¥22.00',price:'¥25.00',stock:'3200'}] },
+            { id:'SPU202605007', name:'抖音抖币充值包', category:'电商卡券', cost:'¥0.90', price:'¥1.00 ~ ¥100.00', stock:'50,000', market:'中国大陆 🇨🇳', supplier:'抖音合作伙伴', time:'2026-05-03 09:10', status:'待审核', submitter:'抖音合作伙伴',
+              skus:[{spec:'70抖币 ¥1',code:'SKU-cn-3001',cost:'¥0.90',price:'¥1.00',stock:'20000'},{spec:'700抖币 ¥10',code:'SKU-cn-3002',cost:'¥9.00',price:'¥10.00',stock:'15000'},{spec:'1050抖币 ¥15',code:'SKU-cn-3003',cost:'¥13.50',price:'¥15.00',stock:'10000'},{spec:'7000抖币 ¥100',code:'SKU-cn-3004',cost:'¥90.00',price:'¥100.00',stock:'5000'}] },
+            { id:'SPU202605006', name:'WPS会员月卡', category:'其他', cost:'¥12.00', price:'¥15.00 ~ ¥150.00', stock:'5,000', market:'中国大陆 🇨🇳', supplier:'WPS合作供应商', time:'2026-05-02 15:30', status:'待审核', submitter:'WPS合作供应商',
+              skus:[{spec:'月卡 ¥15',code:'SKU-cn-4001',cost:'¥12.00',price:'¥15.00',stock:'2500'},{spec:'年卡 ¥148',code:'SKU-cn-4002',cost:'¥118.00',price:'¥148.00',stock:'1500'},{spec:'超级会员月卡 ¥30',code:'SKU-cn-4003',cost:'¥24.00',price:'¥30.00',stock:'1000'}] },
+            { id:'SPU202605005', name:'苏宁礼品卡 ¥100', category:'电商卡券', cost:'¥95.00', price:'¥98.00', stock:'2,000', market:'中国大陆 🇨🇳', supplier:'苏宁合作伙伴', time:'2026-05-02 10:00', status:'审核通过', submitter:'苏宁合作伙伴',
+              skus:[{spec:'¥100 面值',code:'SKU-cn-5001',cost:'¥95.00',price:'¥98.00',stock:'2000'}] },
+            { id:'SPU202605004', name:'喜马拉雅VIP月卡', category:'音乐会员', cost:'¥15.00', price:'¥18.00 ~ ¥180.00', stock:'6,000', market:'中国大陆 🇨🇳', supplier:'喜马拉雅合作代理', time:'2026-05-01 09:30', status:'待审核', submitter:'喜马拉雅合作代理',
+              skus:[{spec:'月卡 ¥18',code:'SKU-cn-6001',cost:'¥15.00',price:'¥18.00',stock:'3000'},{spec:'季卡 ¥45',code:'SKU-cn-6002',cost:'¥38.00',price:'¥45.00',stock:'2000'},{spec:'年卡 ¥178',code:'SKU-cn-6003',cost:'¥148.00',price:'¥178.00',stock:'1000'}] },
+            { id:'SPU202605003', name:'Google Play Gift Card $10', category:'游戏点卡', cost:'¥68.00', price:'¥72.00', stock:'1,200', market:'美国 🇺🇸 / 全球', supplier:'Google Play授权商', time:'2026-04-30 14:00', status:'待审核', submitter:'Google Play授权商',
+              skus:[{spec:'$10',code:'SKU-us-7001',cost:'¥68.00',price:'¥72.00',stock:'600'},{spec:'$25',code:'SKU-us-7002',cost:'¥170.00',price:'¥180.00',stock:'350'},{spec:'$50',code:'SKU-us-7003',cost:'¥340.00',price:'¥360.00',stock:'200'},{spec:'$100',code:'SKU-us-7004',cost:'¥680.00',price:'¥720.00',stock:'50'}] },
+            { id:'SPU202605002', name:'QQ音乐月卡', category:'音乐会员', cost:'¥10.00', price:'¥12.00 ~ ¥120.00', stock:'8,000', market:'中国大陆 🇨🇳', supplier:'QQ音乐会员直供', time:'2026-04-29 11:00', status:'审核通过', submitter:'QQ音乐会员直供',
+              skus:[{spec:'月卡 ¥12',code:'SKU-cn-8001',cost:'¥10.00',price:'¥12.00',stock:'4000'},{spec:'季卡 ¥32',code:'SKU-cn-8002',cost:'¥27.00',price:'¥32.00',stock:'2500'},{spec:'年卡 ¥118',code:'SKU-cn-8003',cost:'¥99.00',price:'¥118.00',stock:'1500'}] },
+            { id:'SPU202605001', name:'Apple Gift Card ¥50', category:'电商卡券', cost:'¥46.00', price:'¥49.00', stock:'3,500', market:'全球', supplier:'Apple授权代理商', time:'2026-04-28 16:20', status:'审核驳回', submitter:'Apple授权代理商', rejectReason:'授权链路证明材料不完整，需补充Apple官方授权书扫描件及有效期声明。',
+              skus:[{spec:'¥50',code:'SKU-sea-9001',cost:'¥46.00',price:'¥49.00',stock:'1750'},{spec:'¥100',code:'SKU-sea-9002',cost:'¥92.00',price:'¥98.00',stock:'1250'},{spec:'¥500',code:'SKU-sea-9003',cost:'¥460.00',price:'¥490.00',stock:'500'}] }
+        ];
+
+        var currentAuditItem = null;
+
+        function getAuditStatusClass(status) {
+            if (status === '审核通过') return 'active';
+            if (status === '审核驳回') return 'error';
+            return 'pending';
+        }
+
+        function renderAuditProducts(data) {
+            data = data || auditProductData;
+            var html = '';
+            for (var i = 0; i < data.length; i++) {
+                var item = data[i];
+                var sc = getAuditStatusClass(item.status);
+                var canBatch = item.status === '待审核';
+                html += '<tr data-id="' + item.id + '" data-status="' + item.status + '">' +
+                    '<td>' + (canBatch ? '<input type="checkbox" class="audit-row-check" value="' + item.id + '" aria-label="选择">' : '<span style="color:var(--text-quaternary);">-</span>') + '</td>' +
+                    '<td><span style="font-weight:var(--font-weight-medium);">' + item.name + '</span><br><span style="font-size:var(--font-size-xs);color:var(--text-tertiary);"><code>' + item.id + '</code></span></td>' +
+                    '<td><span class="category-tag">' + item.category + '</span></td>' +
+                    '<td>' + item.cost + '</td>' +
+                    '<td style="font-weight:var(--font-weight-medium);">' + item.price + '</td>' +
+                    '<td>' + item.stock + '</td>' +
+                    '<td><span class="market-tag">' + item.market + '</span></td>' +
+                    '<td>' + item.supplier + '</td>' +
+                    '<td>' + item.time + '</td>' +
+                    '<td><span class="status-tag ' + sc + '">' + item.status + '</span></td>' +
+                    '<td class="col-action">';
+                if (item.status === '待审核') {
+                    html += '<button class="btn btn-text btn-text-success" onclick="quickApprove(\'' + item.id + '\')" title="通过审核">通过</button>';
+                    html += '<button class="btn btn-text btn-text-danger" onclick="openRejectModal(\'' + item.id + '\')" title="驳回">驳回</button>';
+                } else if (item.status === '审核驳回') {
+                    html += '<button class="btn btn-text btn-text-primary" onclick="viewAuditDetail(\'' + item.id + '\')" title="查看详情">查看</button>';
+                    html += '<button class="btn btn-text btn-text-primary" onclick="reSubmitAudit(\'' + item.id + '\')" title="重新提交">重提</button>';
+                } else {
+                    html += '<button class="btn btn-text btn-text-primary" onclick="viewAuditDetail(\'' + item.id + '\')" title="查看详情">查看</button>';
+                }
+                html += '</td></tr>';
+            }
+            document.getElementById('auditTableBody').innerHTML = html;
+            document.getElementById('auditTableSummary').textContent = '共 ' + data.length + ' 条记录';
+            updateAuditStats();
+        }
+
+        function updateAuditStats() {
+            var pending = 0, approved = 0, rejected = 0;
+            for (var i = 0; i < auditProductData.length; i++) {
+                if (auditProductData[i].status === '待审核') pending++;
+                else if (auditProductData[i].status === '审核通过') approved++;
+                else if (auditProductData[i].status === '审核驳回') rejected++;
+            }
+            document.getElementById('auditPendingCount').textContent = pending;
+            document.getElementById('auditApprovedCount').textContent = approved;
+            document.getElementById('auditRejectedCount').textContent = rejected;
+            document.getElementById('auditTotalCount').textContent = auditProductData.length;
+        }
+
+        function toggleAllAudit(checkbox) {
+            document.querySelectorAll('.audit-row-check').forEach(function(c) { c.checked = checkbox.checked; });
+        }
+
+        function batchApproveAudit() {
+            var checked = document.querySelectorAll('.audit-row-check:checked');
+            if (checked.length === 0) { FuloMax.toast.show('请先勾选需要审核通过的商品', 'error'); return; }
+            FuloMax.confirm.show('批量通过', '确定要将选中的 ' + checked.length + ' 个商品审核通过吗？通过后商品将进入可上架状态。', function() {
+                for (var i = 0; i < checked.length; i++) {
+                    var id = checked[i].value;
+                    for (var j = 0; j < auditProductData.length; j++) {
+                        if (auditProductData[j].id === id && auditProductData[j].status === '待审核') { auditProductData[j].status = '审核通过'; break; }
+                    }
+                }
+                rerenderAfterBatch();
+                FuloMax.toast.show(checked.length + ' 个商品已审核通过', 'success');
+            });
+        }
+
+        function batchRejectAudit() {
+            var checked = document.querySelectorAll('.audit-row-check:checked');
+            if (checked.length === 0) { FuloMax.toast.show('请先勾选需要驳回的商品', 'error'); return; }
+            FuloMax.confirm.show('批量驳回', '确定要驳回选中的 ' + checked.length + ' 个商品吗？驳回后需要供应商修改后重新提交。', function() {
+                for (var i = 0; i < checked.length; i++) {
+                    var id = checked[i].value;
+                    for (var j = 0; j < auditProductData.length; j++) {
+                        if (auditProductData[j].id === id && auditProductData[j].status === '待审核') { auditProductData[j].status = '审核驳回'; break; }
+                    }
+                }
+                rerenderAfterBatch();
+                FuloMax.toast.show(checked.length + ' 个商品已驳回', 'error');
+            });
+        }
+
+        function quickApprove(id) {
+            var item = findAuditItem(id);
+            if (!item) return;
+            FuloMax.confirm.show('审核通过', '确定要通过「' + item.name + '」的审核吗？', function() {
+                item.status = '审核通过';
+                renderAuditProducts();
+                FuloMax.toast.show('「' + item.name + '」已审核通过', 'success');
+            });
+        }
+
+        function openRejectModal(id) {
+            currentAuditItem = findAuditItem(id);
+            if (!currentAuditItem) return;
+            document.getElementById('rejectReasonText').value = '';
+            FuloMax.modal.open('rejectReasonModal');
+        }
+
+        function confirmRejectWithReason() {
+            var reason = document.getElementById('rejectReasonText').value.trim();
+            if (!reason) { FuloMax.toast.show('请填写驳回原因', 'error'); return; }
+            if (!currentAuditItem) return;
+            currentAuditItem.status = '审核驳回';
+            currentAuditItem.rejectReason = reason;
+            FuloMax.modal.close('rejectReasonModal');
+            renderAuditProducts();
+            FuloMax.toast.show('「' + currentAuditItem.name + '」已驳回', 'error');
+            currentAuditItem = null;
+        }
+
+        function reSubmitAudit(id) {
+            var item = findAuditItem(id);
+            if (!item) return;
+            FuloMax.confirm.show('重新提交', '确定要将「' + item.name + '」重新提交审核吗？将恢复为待审核状态。', function() {
+                item.status = '待审核';
+                delete item.rejectReason;
+                renderAuditProducts();
+                FuloMax.toast.show('「' + item.name + '」已重新提交审核', 'success');
+            });
+        }
+
+        function findAuditItem(id) {
+            for (var i = 0; i < auditProductData.length; i++) {
+                if (auditProductData[i].id === id) return auditProductData[i];
+            }
+            return null;
+        }
+
+        function viewAuditDetail(id) {
+            var item = findAuditItem(id);
+            if (!item) { FuloMax.toast.show('未找到审核记录', 'error'); return; }
+            document.getElementById('auditDetailTitle').textContent = '审核详情 - ' + item.name;
+
+            var skuHtml = '';
+            if (item.skus && item.skus.length > 0) {
+                skuHtml = '<table class="sku-mini-table"><thead><tr><th>规格名称</th><th>SKU编码</th><th>成本价</th><th>售价</th><th>库存</th></tr></thead><tbody>';
+                for (var s = 0; s < item.skus.length; s++) {
+                    var sku = item.skus[s];
+                    skuHtml += '<tr><td>' + sku.spec + '</td><td><code>' + sku.code + '</code></td><td>' + sku.cost + '</td><td>' + sku.price + '</td><td>' + sku.stock + '</td></tr>';
+                }
+                skuHtml += '</tbody></table>';
+            }
+
+            var timelineSteps = [
+                { title: '提交审核申请', operator: item.submitter || '供应商', time: item.time, completed: true },
+                { title: '平台审核中', operator: item.status === '待审核' ? '等待审核' : (item.status === '审核通过' ? '张审核员 (商品部)' : '李审核员 (商品部)'), time: item.status === '待审核' ? '等待处理' : '2026-05-' + ('05' + Math.floor(Math.random()*10)).toString().slice(-2) + ' 16:00', completed: item.status !== '待审核' },
+                { title: item.status === '审核通过' ? '审核通过' : (item.status === '审核驳回' ? '审核驳回' : '待决策'), operator: item.status === '审核通过' ? '王主管 (商品部)' : (item.status === '审核驳回' ? '王主管 (商品部)' : '-'), time: item.status !== '待审核' ? '2026-05-' + ('06' + Math.floor(Math.random()*10)).toString().slice(-2) + ' 17:30' : '-', completed: item.status !== '待审核' }
+            ];
+
+            var timelineHtml = '<div class="audit-timeline">';
+            for (var t = 0; t < timelineSteps.length; t++) {
+                var step = timelineSteps[t];
+                var isLast = t === timelineSteps.length - 1;
+                timelineHtml += '<div class="timeline-step">';
+                timelineHtml += '<div class="timeline-dot ' + (step.completed ? 'completed' : (t === 1 && item.status === '待审核' ? 'current' : 'pending')) + '"></div>';
+                if (!isLast) timelineHtml += '<div class="timeline-line"></div>';
+                timelineHtml += '<div class="timeline-content">';
+                timelineHtml += '<div class="timeline-title">' + step.title + '</div>';
+                timelineHtml += '<div class="timeline-meta">' + step.operator + ' · ' + step.time + '</div>';
+                timelineHtml += '</div></div>';
+            }
+            timelineHtml += '</div>';
+
+            var rejectInfoHtml = '';
+            if (item.rejectReason) {
+                rejectInfoHtml = '<div style="margin-top:var(--spacing-4);padding:var(--spacing-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--radius-md);">' +
+                    '<div style="font-size:13px;font-weight:var(--font-weight-semibold);color:#dc2626;margin-bottom:6px;"><i class="fas fa-exclamation-circle"></i> 驳回原因</div>' +
+                    '<div style="font-size:13px;color:#991b1b;">' + item.rejectReason + '</div></div>';
+            }
+
+            var actionAreaHtml = '';
+            if (item.status === '待审核') {
+                actionAreaHtml = '<div class="audit-action-area">' +
+                    '<div style="font-size:14px;font-weight:var(--font-weight-semibold);margin-bottom:12px;">审核操作</div>' +
+                    '<div style="display:flex;gap:var(--spacing-3);flex-wrap:wrap;">' +
+                    '<button class="btn btn-success" onclick="quickApprove(\'' + item.id + '\');FuloMax.modal.close(\'auditDetailModal\');">审核通过</button>' +
+                    '<button class="btn btn-danger" onclick="FuloMax.modal.close(\'auditDetailModal\');openRejectModal(\'' + item.id + '\');">审核驳回</button>' +
+                    '</div></div>';
+            }
+
+            var html =
+                '<div class="detail-grid">' +
+                    '<div class="detail-field"><label>商品名称</label><div class="detail-field-value">' + item.name + '</div></div>' +
+                    '<div class="detail-field"><label>SPU编码</label><div class="detail-field-value"><code>' + item.id + '</code></div></div>' +
+                    '<div class="detail-field"><label>商品分类</label><div class="detail-field-value"><span class="category-tag">' + item.category + '</span></div></div>' +
+                    '<div class="detail-field"><label>目标市场</label><div class="detail-field-value"><span class="market-tag">' + item.market + '</span></div></div>' +
+                    '<div class="detail-field"><label>成本价</label><div class="detail-field-value">' + item.cost + '</div></div>' +
+                    '<div class="detail-field"><label>售价区间</label><div class="detail-field-value" style="color:var(--primary-600);">' + item.price + '</div></div>' +
+                    '<div class="detail-field"><label>库存总量</label><div class="detail-field-value">' + item.stock + '</div></div>' +
+                    '<div class="detail-field"><label>供应商</label><div class="detail-field-value">' + item.supplier + '</div></div>' +
+                    '<div class="detail-field"><label>提交方</label><div class="detail-field-value">' + item.submitter + '</div></div>' +
+                    '<div class="detail-field"><label>提交时间</label><div class="detail-field-value">' + item.time + '</div></div>' +
+                    '<div class="detail-field"><label>当前状态</label><div class="detail-field-value"><span class="status-tag ' + getAuditStatusClass(item.status) + '">' + item.status + '</span></div></div>' +
+                '</div>' +
+
+                '<div style="margin-top:var(--spacing-5);">' +
+                    '<div class="section-title"><i class="fas fa-cubes"></i> SKU 配置（共 ' + (item.skus ? item.skus.length : 0) + ' 个）</div>' +
+                    (skuHtml || '<p style="color:var(--text-tertiary);font-size:13px;padding:16px;text-align:center;background:var(--neutral-50);border-radius:var(--radius-md);">暂无SKU配置</p>') +
+                '</div>' +
+
+                '<div style="margin-top:var(--spacing-5);">' +
+                    '<div class="section-title"><i class="fas fa-clipboard-list"></i> 审核流程</div>' +
+                    timelineHtml +
+                '</div>' +
+
+                rejectInfoHtml +
+                actionAreaHtml;
+
+            document.getElementById('auditDetailBody').innerHTML = html;
+            FuloMax.modal.open('auditDetailModal');
+        }
+
+        function searchAuditProducts() {
+            var keyword = document.getElementById('auditSearchKeyword').value.trim().toLowerCase();
+            var supplier = document.getElementById('auditSearchSupplier').value.trim().toLowerCase();
+            var status = document.getElementById('auditSearchStatus').value;
+            var category = document.getElementById('auditSearchCategory').value;
+            var filtered = [];
+            for (var i = 0; i < auditProductData.length; i++) {
+                var item = auditProductData[i];
+                if (keyword && item.name.toLowerCase().indexOf(keyword) === -1 && item.id.toLowerCase().indexOf(keyword) === -1) continue;
+                if (supplier && item.supplier.toLowerCase().indexOf(supplier) === -1) continue;
+                if (status && item.status !== status) continue;
+                if (category && item.category !== category) continue;
+                filtered.push(item);
+            }
+            renderAuditProducts(filtered);
+            if (filtered.length === 0) FuloMax.toast.show('未找到匹配的审核记录', 'info');
+        }
+
+        function resetAuditFilter() {
+            document.getElementById('auditSearchKeyword').value = '';
+            document.getElementById('auditSearchSupplier').value = '';
+            document.getElementById('auditSearchStatus').value = '';
+            document.getElementById('auditSearchCategory').value = '';
+            document.getElementById('auditStartDate').value = '';
+            document.getElementById('auditEndDate').value = '';
+            renderAuditProducts();
+            FuloMax.toast.show('已重置筛选条件', 'info');
+        }
+
+        function exportAuditData() {
+            FuloMax.toast.show('已导出 ' + auditProductData.length + ' 条审核记录', 'success');
+        }
+
+        function rerenderAfterBatch() {
+            var keyword = document.getElementById('auditSearchKeyword').value.trim();
+            if (keyword || document.getElementById('auditSearchSupplier').value.trim() || document.getElementById('auditSearchStatus').value || document.getElementById('auditSearchCategory').value) {
+                searchAuditProducts();
+            } else {
+                renderAuditProducts();
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            renderAuditProducts();
+            window._auditPagination = FuloMax.initPagination({
+                tbody: '#auditTableBody',
+                container: '#pg-product-audit',
+                pageSize: 10,
+                total: auditProductData.length
+            });
+            console.log('✅ product-audit.html 初始化完成');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

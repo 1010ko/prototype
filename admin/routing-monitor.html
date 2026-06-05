@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 路由监控</title>
+
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/admin-common.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .monitor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .monitor-card { background: var(--bg-primary); border-radius: var(--radius-md); padding: 20px; border-left: 4px solid var(--primary-500); box-shadow: var(--shadow-sm); transition: all 0.3s; }
+        .monitor-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+        .monitor-card.green { border-left-color: var(--success-main); }
+        .monitor-card.orange { border-left-color: var(--warning-main); }
+        .monitor-card.red { border-left-color: var(--error-main); }
+        .monitor-card.purple { border-left-color: var(--secondary-500); }
+        .monitor-card .stat-value { font-size: var(--font-size-3xl); font-weight: var(--font-weight-bold); color: var(--text-primary); line-height: 1.2; }
+        .monitor-card .stat-label { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: 4px; }
+        .monitor-card .stat-icon { float: right; font-size: 28px; opacity: 0.3; color: var(--text-quaternary); }
+        .health-indicator { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 500; }
+        .health-indicator.excellent { background: var(--success-light); color: var(--success-dark); }
+        .health-indicator.good { background: #EFF6FF; color: var(--primary-700); }
+        .health-indicator.warning { background: var(--warning-light); color: var(--warning-dark); }
+        .health-indicator.critical { background: var(--error-light); color: var(--error-dark); }
+        .route-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .route-status-dot.active { background: var(--success-main); box-shadow: 0 0 0 3px rgba(16,185,129,0.2); }
+        .route-status-dot.inactive { background: var(--error-main); box-shadow: 0 0 0 3px rgba(239,68,68,0.2); }
+        .route-status-dot.paused { background: var(--warning-main); box-shadow: 0 0 0 3px rgba(245,158,11,0.2); }
+        .refresh-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 9999px; font-size: 12px; background: var(--success-light); color: var(--success-dark); }
+        .refresh-badge i { font-size: 10px; }
+        @media (max-width: 768px) {
+            .monitor-grid { grid-template-columns: 1fr 1fr; }
+            .filter-bar { flex-direction: column; align-items: stretch; }
+        }
+    </style>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/i18n.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script src="common.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">路由监控</h1>
+                <p class="page-subtitle">实时路由状态 · 健康度监控 · 异常预警</p>
+            </div>
+            <div class="page-actions">
+                </div>
+        </section>
+        <div class="content">
+            <!-- Stat Cards -->
+            <div class="monitor-grid">
+                <div class="monitor-card">
+                    <div class="stat-icon"></div>
+                    <div class="stat-value">36</div>
+                    <div class="stat-label">总路由数</div>
+                </div>
+                <div class="monitor-card green">
+                    <div class="stat-icon"></div>
+                    <div class="stat-value">28</div>
+                    <div class="stat-label">活跃路由 <span style="color:var(--success-dark);font-size:12px;">77.8%</span></div>
+                </div>
+                <div class="monitor-card red">
+                    <div class="stat-icon"></div>
+                    <div class="stat-value">3</div>
+                    <div class="stat-label">失败路由 <span style="color:var(--error-dark);font-size:12px;">需处理</span></div>
+                </div>
+                <div class="monitor-card purple">
+                    <div class="stat-icon"></div>
+                    <div class="stat-value">128ms</div>
+                    <div class="stat-label">平均响应时间 <span style="color:var(--success-dark);font-size:12px;">↓12ms</span></div>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" placeholder="搜索规则名称/渠道..." id="searchRoute" aria-label="搜索路由" onkeyup="handleRouteSearch(event)">
+                    <select class="form-select" onchange="filterRouteStatus(this.value)" aria-label="状态筛选">
+                        <option value="">全部状态</option>
+                        <option value="active">活跃</option>
+                        <option value="paused">暂停</option>
+                        <option value="failed">失败</option>
+                    </select>
+                    <select class="form-select" onchange="filterRouteChannel(this.value)" aria-label="渠道筛选">
+                        <option value="">全部渠道</option>
+                        <option>支付宝</option>
+                        <option>微信支付</option>
+                        <option>银联</option>
+                        <option>银行网关</option>
+                    </select>
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetRouteFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="doRouteSearch()">查询</button>
+                </div>
+            </div>
+
+            <!-- Routing Rules Table -->
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">路由规则列表</div>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
+                                <th>规则名称</th>
+                                <th>优先级</th>
+                                <th>触发条件</th>
+                                <th>目标渠道</th>
+                                <th>成功率</th>
+                                <th>平均响应</th>
+                                <th>健康状态</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>主支付路由</strong><div style="font-size:12px;color:var(--text-tertiary);">PRIMARY_PAY</div></td>
+                                <td><span class="tag tag-error">P1</span></td>
+                                <td>金额 < ¥5,000</td>
+                                <td>支付宝</td>
+                                <td><span style="color:var(--success-main);font-weight:600;">99.8%</span></td>
+                                <td>85ms</td>
+                                <td><span class="health-indicator excellent">优秀</span></td>
+                                <td><span class="route-status-dot active"></span>活跃</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('PRIMARY_PAY')">查看</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('PRIMARY_PAY')">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>微信支付路由</strong><div style="font-size:12px;color:var(--text-tertiary);">WX_PAY</div></td>
+                                <td><span class="tag tag-warning">P2</span></td>
+                                <td>金额 < ¥3,000</td>
+                                <td>微信支付</td>
+                                <td><span style="color:var(--success-main);font-weight:600;">99.5%</span></td>
+                                <td>92ms</td>
+                                <td><span class="health-indicator excellent">优秀</span></td>
+                                <td><span class="route-status-dot active"></span>活跃</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('WX_PAY')">查看</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('WX_PAY')">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>大额支付路由</strong><div style="font-size:12px;color:var(--text-tertiary);">LARGE_PAY</div></td>
+                                <td><span class="tag tag-warning">P2</span></td>
+                                <td>金额 ≥ ¥5,000</td>
+                                <td>银联网关</td>
+                                <td><span style="color:var(--success-main);font-weight:600;">98.2%</span></td>
+                                <td>156ms</td>
+                                <td><span class="health-indicator good">良好</span></td>
+                                <td><span class="route-status-dot active"></span>活跃</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('LARGE_PAY')">查看</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('LARGE_PAY')">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>备用路由A</strong><div style="font-size:12px;color:var(--text-tertiary);">BACKUP_A</div></td>
+                                <td><span class="tag tag-primary">P3</span></td>
+                                <td>主路由失败时触发</td>
+                                <td>银行网关</td>
+                                <td><span style="color:var(--warning-main);font-weight:600;">94.1%</span></td>
+                                <td>210ms</td>
+                                <td><span class="health-indicator good">良好</span></td>
+                                <td><span class="route-status-dot active"></span>活跃</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('BACKUP_A')">查看</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('BACKUP_A')">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>国际卡路由</strong><div style="font-size:12px;color:var(--text-tertiary);">INTL_CARD</div></td>
+                                <td><span class="tag tag-primary">P3</span></td>
+                                <td>卡片BIN非国内</td>
+                                <td>Visa/Master</td>
+                                <td><span style="color:var(--warning-main);font-weight:600;">92.7%</span></td>
+                                <td>320ms</td>
+                                <td><span class="health-indicator warning">一般</span></td>
+                                <td><span class="route-status-dot active"></span>活跃</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('INTL_CARD')">查看</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('INTL_CARD')">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>小额快捷路由</strong><div style="font-size:12px;color:var(--text-tertiary);">FAST_PAY</div></td>
+                                <td><span class="tag tag-warning">P2</span></td>
+                                <td>金额 < ¥500</td>
+                                <td>支付宝</td>
+                                <td><span style="color:var(--success-main);font-weight:600;">99.9%</span></td>
+                                <td>42ms</td>
+                                <td><span class="health-indicator excellent">优秀</span></td>
+                                <td><span class="route-status-dot active"></span>活跃</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('FAST_PAY')">查看</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('FAST_PAY')">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>旧版支付路由</strong><div style="font-size:12px;color:var(--text-tertiary);">LEGACY_PAY</div></td>
+                                <td><span class="tag tag-info">P4</span></td>
+                                <td>兼容旧版客户端</td>
+                                <td>银联</td>
+                                <td><span style="color:var(--warning-main);font-weight:600;">87.3%</span></td>
+                                <td>450ms</td>
+                                <td><span class="health-indicator warning">一般</span></td>
+                                <td><span class="route-status-dot paused"></span>已暂停</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('LEGACY_PAY')">查看</button>
+                                    <button class="btn btn-text btn-text-success" onclick="enableRoute('LEGACY_PAY')">启用</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>测试路由</strong><div style="font-size:12px;color:var(--text-tertiary);">TEST_ROUTE</div></td>
+                                <td><span class="tag tag-info">P5</span></td>
+                                <td>测试流量</td>
+                                <td>支付宝沙箱</td>
+                                <td><span style="color:var(--error-main);font-weight:600;">65.2%</span></td>
+                                <td>1,200ms</td>
+                                <td><span class="health-indicator critical">异常</span></td>
+                                <td><span class="route-status-dot inactive"></span>失败</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-danger" onclick="fixRoute('TEST_ROUTE')">修复</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('TEST_ROUTE')">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>分期支付路由</strong><div style="font-size:12px;color:var(--text-tertiary);">INSTALLMENT</div></td>
+                                <td><span class="tag tag-primary">P3</span></td>
+                                <td>分期标识存在</td>
+                                <td>银行网关</td>
+                                <td><span style="color:var(--success-main);font-weight:600;">97.8%</span></td>
+                                <td>180ms</td>
+                                <td><span class="health-indicator good">良好</span></td>
+                                <td><span class="route-status-dot active"></span>活跃</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('INSTALLMENT')">查看</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('INSTALLMENT')">编辑</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><strong>对公支付路由</strong><div style="font-size:12px;color:var(--text-tertiary);">B2B_PAY</div></td>
+                                <td><span class="tag tag-warning">P2</span></td>
+                                <td>企业客户标识</td>
+                                <td>银联企业网银</td>
+                                <td><span style="color:var(--success-main);font-weight:600;">99.1%</span></td>
+                                <td>135ms</td>
+                                <td><span class="health-indicator excellent">优秀</span></td>
+                                <td><span class="route-status-dot active"></span>活跃</td>
+                                <td>
+                                    <button class="btn btn-text btn-text-primary" onclick="viewRoute('B2B_PAY')">查看</button>
+                                    <button class="btn btn-text btn-text-primary" onclick="editRoute('B2B_PAY')">编辑</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <div class="pagination-container" id="pg-routing-monitor" data-pg-table=".content-card .table"></div></div>
+    </main>
+
+    <!-- Route Detail Modal -->
+    <div id="routeDetailModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">路由规则详情</h3>
+                <button class="modal-close" onclick="closeModal('routeDetailModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><div class="detail-label">规则名称</div><div class="detail-value"><strong>主支付路由</strong></div></div>
+                <div class="detail-row"><div class="detail-label">规则编码</div><div class="detail-value">PRIMARY_PAY</div></div>
+                <div class="detail-row"><div class="detail-label">优先级</div><div class="detail-value"><span class="tag tag-error">P1</span></div></div>
+                <div class="detail-row"><div class="detail-label">触发条件</div><div class="detail-value">支付金额 < ¥5,000</div></div>
+                <div class="detail-row"><div class="detail-label">目标渠道</div><div class="detail-value">支付宝</div></div>
+                <div class="detail-row"><div class="detail-label">成功率</div><div class="detail-value"><span style="color:var(--success-main);font-weight:600;">99.8%</span></div></div>
+                <div class="detail-row"><div class="detail-label">平均响应</div><div class="detail-value">85ms</div></div>
+                <div class="detail-row"><div class="detail-label">健康状态</div><div class="detail-value"><span class="health-indicator excellent">优秀</span></div></div>
+                <div class="detail-row"><div class="detail-label">当前状态</div><div class="detail-value"><span class="route-status-dot active"></span>活跃</div></div>
+                <div class="detail-row"><div class="detail-label">创建时间</div><div class="detail-value">2025-12-01 10:00:00</div></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('routeDetailModal')">关闭</button>
+                <button class="btn btn-primary" onclick="editRoute('PRIMARY_PAY')">编辑</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Route Modal -->
+    <div id="addRouteModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">新增路由规则</h3>
+                <button class="modal-close" onclick="closeModal('addRouteModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="addRouteForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>规则名称 *</label>
+                            <input type="text" class="form-input" placeholder="请输入规则名称" id="routeName">
+                        </div>
+                        <div class="form-group">
+                            <label>规则编码 *</label>
+                            <input type="text" class="form-input" placeholder="请输入规则编码" id="routeCode">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>优先级</label>
+                            <select class="form-select" id="routePriority">
+                                <option value="P1">P1 - 最高</option>
+                                <option value="P2">P2 - 高</option>
+                                <option value="P3">P3 - 中</option>
+                                <option value="P4">P4 - 低</option>
+                                <option value="P5">P5 - 最低</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>目标渠道 *</label>
+                            <select class="form-select" id="routeChannel">
+                                <option>支付宝</option>
+                                <option>微信支付</option>
+                                <option>银联</option>
+                                <option>银行网关</option>
+                                <option>Visa/Master</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>触发条件 *</label>
+                        <textarea class="form-input" rows="3" placeholder="请输入触发条件表达式，如：金额 < ¥5,000" id="routeCondition"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>备注</label>
+                        <textarea class="form-input" rows="2" placeholder="请输入备注信息" id="routeNote"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('addRouteModal')">取消</button>
+                <button class="btn btn-primary" onclick="submitAddRoute()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .detail-row { display:flex; padding:10px 0; border-bottom:1px solid var(--border-primary); }
+        .detail-label { width:120px; font-weight:600; color:var(--text-tertiary); flex-shrink:0; }
+        .detail-value { flex:1; color:var(--text-primary); }
+    </style>
+
+    <script>
+        function getCheckedIds() {
+            var ids = [];
+            document.querySelectorAll('.row-checkbox:checked').forEach(function(cb) {
+                var tr = cb.closest('tr');
+                if (tr) {
+                    var nameEl = tr.querySelector('td:nth-child(2) strong');
+                    if (nameEl) ids.push(nameEl.textContent.trim());
+                }
+            });
+            return ids;
+        }
+
+        function batchExportSelected() {
+            var ids = getCheckedIds();
+            if (ids.length === 0) { FuloMax.toast.show('请先选择要导出的项', 'warning'); return; }
+            FuloMax.toast.show('已导出 ' + ids.length + ' 条数据', 'success');
+        }
+
+        function handleRouteSearch(e) { if(e.key==='Enter') doRouteSearch(); }
+        function filterRouteStatus(v) { if(v) FuloMax.toast.show('已按状态筛选: '+v,'info'); }
+        function filterRouteChannel(v) { if(v) FuloMax.toast.show('已按渠道筛选: '+v,'info'); }
+        function resetRouteFilter() {
+            document.querySelectorAll('.filter-bar .form-select').forEach(function(s){s.value='';});
+            document.getElementById('searchRoute').value='';
+            FuloMax.toast.show('已重置筛选条件','success');
+        }
+        function doRouteSearch() {
+            var kw = document.getElementById('searchRoute').value;
+            FuloMax.toast.show('搜索: '+(kw||'全部'),'info');
+        }
+        function refreshRoutes() { FuloMax.toast.show('正在刷新路由状态...','info'); }
+        function viewRoute(code) { openModal('routeDetailModal'); }
+        function editRoute(code) { FuloMax.toast.show('正在打开路由编辑: '+code,'info'); }
+        function enableRoute(code) {
+            FuloMax.confirm.show('确认启用','确定要启用路由规则 '+code+' 吗？',function(){
+                FuloMax.toast.show('已启用路由: '+code,'success');
+            });
+        }
+        function fixRoute(code) {
+            FuloMax.confirm.show('修复确认','确定要尝试修复路由 '+code+' 吗？',function(){
+                FuloMax.toast.show('正在修复路由: '+code+'...','info');
+                setTimeout(function(){FuloMax.toast.show('路由 '+code+' 修复完成','success');},1500);
+            });
+        }
+        function openAddRouteModal() { openModal('addRouteModal'); }
+        function submitAddRoute() {
+            var name = document.getElementById('routeName').value.trim();
+            var code = document.getElementById('routeCode').value.trim();
+            if(!name){FuloMax.toast.show('请输入规则名称','error');return;}
+            if(!code){FuloMax.toast.show('请输入规则编码','error');return;}
+            FuloMax.toast.show('正在保存路由规则...','info');
+            setTimeout(function(){
+                closeModal('addRouteModal');
+                FuloMax.toast.show('路由规则添加成功','success');
+            },1000);
+        }
+        function exportRouteData() {
+            FuloMax.toast.show('正在导出路由数据...','info');
+            setTimeout(function(){FuloMax.toast.show('路由数据导出成功','success');},1000);
+        }
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

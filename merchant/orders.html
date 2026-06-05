@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 订单管理</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="merchant-common.css">
+    <style>
+        .action-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; padding: 10px 0; }
+        .action-bar-left { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+        .action-bar-left input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: #0EA5E9; }
+        .action-bar-right { display: flex; gap: 8px; }
+        .row-checkbox { width: 16px; height: 16px; cursor: pointer; accent-color: #0EA5E9; }
+        .date-input { width: 130px; height: 36px; padding: 0 10px; border: 1.5px solid #e5e7eb; border-radius: 8px; font-size: 13px; color: #374151; box-sizing: border-box; outline: none; transition: all 0.2s; }
+        .date-input:focus { border-color: #0EA5E9; box-shadow: 0 0 0 3px rgba(14,165,233,0.1); }
+        .date-separator { font-size: 13px; color: #d1d5db; margin: 0 4px; }
+
+        /* ====== 订单状态标签体系 ====== */
+        .status-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+            white-space: nowrap; line-height: 1.6;
+        }
+        .status-pending {
+            background: rgba(245,158,11,0.1); color: #D97706;
+        }
+        .status-processing {
+            background: rgba(14,165,233,0.1); color: #0284C7;
+            animation: statusPulse 2s ease-in-out infinite;
+        }
+        @keyframes statusPulse {
+            0%,100%{opacity:1}50%{opacity:0.6}
+        }
+        .status-completed {
+            background: rgba(16,185,129,0.1); color: #059669;
+        }
+        .status-failed {
+            background: rgba(239,68,68,0.1); color: #DC2626;
+        }
+        .status-refunded {
+            background: rgba(107,114,128,0.1); color: #4B5563;
+        }
+        .status-cancelled {
+            background: rgba(156,163,175,0.15); color: #6B7280;
+        }
+
+
+    </style>
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar" style="background:linear-gradient(135deg,#0EA5E9,#06B6D4);">李</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <div class="content-area">
+            <div class="page-header">
+                <div class="page-header-left">
+                    <h1 class="page-title">订单管理</h1>
+                    <span class="page-subtitle">API采购记录 · 订单跟踪 · 异常处理</span>
+                </div>
+            </div>
+
+            <!-- 统计卡 -->
+            <div class="m-stats-row">
+                <div class="m-stat-card"><div class="m-stat-label">今日订单</div><div class="m-stat-value">156</div></div>
+                <div class="m-stat-card"><div class="m-stat-label">成功完成</div><div class="m-stat-value" style="color:#10B981;">142</div><div class="m-stat-sub">成功率 91%</div></div>
+                <div class="m-stat-card"><div class="m-stat-label">待处理</div><div class="m-stat-value" style="color:#D97706;">7</div><div class="m-stat-sub">含待支付+处理中</div></div>
+                <div class="m-stat-card"><div class="m-stat-label">异常/终态</div><div class="m-stat-value" style="color:#EF4444;">7</div><div class="m-stat-sub">失败3 + 已退款2 + 已取消2</div></div>
+            </div>
+
+<!-- 筛选栏 -->
+            <div class="m-filter-bar">
+                <div class="m-filter-left">
+                    <input type="text" class="m-filter-input" placeholder="搜索订单编号/商品名称...">
+                    <select class="m-filter-select" id="filterStatus">
+                        <option value="">全部状态</option>
+                        <option value="pending">待支付</option>
+                        <option value="processing">处理中</option>
+                        <option value="completed">成功</option>
+                        <option value="failed">失败</option>
+                        <option value="refunded">已退款</option>
+                        <option value="cancelled">已取消</option>
+                    </select>
+                    <input type="date" class="date-input" id="date-start" title="开始日期">
+                    <span class="date-separator">至</span>
+                    <input type="date" class="date-input" id="date-end" title="结束日期">
+                </div>
+                <div class="m-filter-right">
+                    <button class="m-btn-primary m-btn-sm">查询</button>
+                    <button class="m-btn-default m-btn-sm">重置</button>
+                </div>
+            </div>
+
+            <!-- 操作栏 -->
+            <div class="action-bar">
+                <div class="action-bar-left">
+                    <input type="checkbox" id="select-all" onchange="toggleSelectAll(this)">
+                    <label for="select-all" style="cursor:pointer;">全选</label>
+                    <span style="color:#e5e7eb;">|</span>
+                    <span id="selectedCount" style="color:#0EA5E9;font-weight:600;">0</span> <span style="color:#9ca3af;">项已选</span>
+                </div>
+                <div class="action-bar-right">
+                    <button class="m-btn-default m-btn-sm" onclick="exportOrders()"><i class="fas fa-download"></i> 导出</button>
+                </div>
+            </div>
+
+            <!-- 订单表格 -->
+            <div class="m-table-card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:36px;"></th>
+                            <th>订单编号</th>
+                            <th>商品名称</th>
+                            <th style="width:70px;">数量</th>
+                            <th style="width:90px;">金额</th>
+                            <th style="width:90px;">状态</th>
+                            <th style="width:120px;">创建时间</th>
+                            <th style="width:110px;">完成时间</th>
+                            <th style="width:200px;text-align:right;padding-right:20px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orderTableBody">
+                        <!-- JS 动态渲染 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页 -->
+            <div class="m-pagination">
+                <div class="m-pagination-info">共 156 条记录，第 1/16 页</div>
+                <div class="m-pagination-btns">
+                    <button class="m-page-btn disabled">上一页</button>
+                    <button class="m-page-btn active">1</button>
+                    <button class="m-page-btn">2</button>
+                    <button class="m-page-btn">3</button>
+                    <span class="m-page-ellipsis">...</span>
+                    <button class="m-page-btn">16</button>
+                    <button class="m-page-btn">下一页</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 订单详情模态框 -->
+    <div class="modal-overlay" id="orderDetailModal">
+        <div class="modal modal-large">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-file-invoice" style="color:#0EA5E9;margin-right:6px;"></i>订单详情</h3>
+                <button class="modal-close" onclick="closeModal('orderDetailModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="info-grid" id="detailGrid"></div>
+            </div>
+            <div class="modal-footer" id="detailFooter"></div>
+        </div>
+    </div>
+
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="common.js"></script>
+    <script>
+    (function() {
+
+    /* ================================================================
+       订单状态机定义
+       States: pending → processing → completed / failed
+               failed → processing (retry)
+               failed → cancelled
+               completed → refunded
+       Terminal (终态): completed, refunded, cancelled
+       Non-Terminal (中间态): pending, processing, failed
+    ================================================================ */
+
+    var STATE = {
+        PENDING:     'pending',
+        PROCESSING:  'processing',
+        COMPLETED:   'completed',
+        FAILED:      'failed',
+        REFUNDED:    'refunded',
+        CANCELLED:   'cancelled'
+    };
+
+    var STATE_META = {};
+    STATE_META[STATE.PENDING] = {
+        label: '待支付', cls: 'status-pending', icon: 'fa-clock', dotCls: 'dot-pending',
+        desc: '等待确认支付', isTerminal: false,
+        actions: ['view','pay','cancel']
+    };
+    STATE_META[STATE.PROCESSING] = {
+        label: '处理中', cls: 'status-processing', icon: 'fa-spinner fa-spin', dotCls: 'dot-processing',
+        desc: 'API调用执行中', isTerminal: false,
+        actions: ['view']
+    };
+    STATE_META[STATE.COMPLETED] = {
+        label: '成功', cls: 'status-completed', icon: 'fa-check-circle', dotCls: 'dot-completed',
+        desc: '订单已完成', isTerminal: true,
+        actions: ['view','refund']
+    };
+    STATE_META[STATE.FAILED] = {
+        label: '失败', cls: 'status-failed', icon: 'fa-exclamation-circle', dotCls: 'dot-failed',
+        desc: 'API调用失败', isTerminal: false,
+        actions: ['view','retry','cancel']
+    };
+    STATE_META[STATE.REFUNDED] = {
+        label: '已退款', cls: 'status-refunded', icon: 'fa-undo-alt', dotCls: 'dot-refunded',
+        desc: '已退款完成', isTerminal: true,
+        actions: ['view']
+    };
+    STATE_META[STATE.CANCELLED] = {
+        label: '已取消', cls: 'status-cancelled', icon: 'fa-ban', dotCls: 'dot-cancelled',
+        desc: '订单已取消', isTerminal: true,
+        actions: ['view']
+    };
+
+    /* 可达性矩阵: fromState -> [toStates...] */
+    var TRANSITIONS = {};
+    TRANSITIONS[STATE.PENDING]    = [STATE.PROCESSING, STATE.CANCELLED];
+    TRANSITIONS[STATE.PROCESSING] = [STATE.COMPLETED, STATE.FAILED];
+    TRANSITIONS[STATE.COMPLETED]  = [STATE.REFUNDED];
+    TRANSITIONS[STATE.FAILED]     = [STATE.PROCESSING, STATE.CANCELLED];
+    TRANSITIONS[STATE.REFUNDED]   = [];
+    TRANSITIONS[STATE.CANCELLED]  = [];
+
+    function canTransition(from, to) {
+        return (TRANSITIONS[from]||[]).indexOf(to) !== -1;
+    }
+
+    function getTerminalStates() {
+        return Object.keys(STATE_META).filter(function(s){return STATE_META[s].isTerminal;});
+    }
+
+
+    /* ================================================================
+       订单数据（覆盖全部6种状态）
+    ================================================================ */
+
+    var orderList = [
+        // --- 待支付 (初始态) ---
+        {
+            id: '1', orderId: 'ORD-20260527-001', product: '中国移动话费充值100元',
+            api: '/api/v1/recharge/mobile', qty: 5, unitPrice: 96.50, total: 482.50,
+            state: STATE.PENDING,
+            createTime: '2026-05-27 14:52:33', finishTime: '-',
+            cost: 0, balance: 12560.00,
+            response: '{"code":201,"msg":"order_created","data":{"order_id":"RC001","status":"pending_payment","expire_at":"2026-05-27T15:22:33Z"}}'
+        },
+        {
+            id: '2', orderId: 'ORD-20260527-002', product: '腾讯视频VIP月卡',
+            api: '/api/v1/vip/tencent-video', qty: 10, unitPrice: 18.00, total: 180.00,
+            state: STATE.PENDING,
+            createTime: '2026-05-27 14:45:11', finishTime: '-',
+            cost: 0, balance: 12560.00,
+            response: '{"code":201,"msg":"order_created","data":{"order_id":"RC002","status":"pending_payment","expire_at":"2026-05-27T15:15:11Z"}}'
+        },
+
+        // --- 处理中 (中间态) ---
+        {
+            id: '3', orderId: 'ORD-20260527-003', product: 'Steam钱包充值100港币',
+            api: '/api/v1/recharge/steam-hk', qty: 2, unitPrice: 85.00, total: 170.00,
+            state: STATE.PROCESSING,
+            createTime: '2026-05-27 13:38:07', finishTime: '-',
+            cost: 170.00, balance: 11910.00,
+            response: '{"code":101,"msg":"processing","data":{"order_id":"RC003","provider":"steam_hk","step":"awaiting_confirmation"}}'
+        },
+        {
+            id: '4', orderId: 'ORD-20260527-004', product: '爱奇艺黄金会员月卡',
+            api: '/api/v1/vip/iqiyi', qty: 8, unitPrice: 16.00, total: 128.00,
+            state: STATE.PROCESSING,
+            createTime: '2026-05-27 12:20:44', finishTime: '-',
+            cost: 128.00, balance: 11782.00,
+            response: '{"code":101,"msg":"processing","data":{"order_id":"RC004","provider":"iqiyi_api","step":"token_generation"}}'
+        },
+
+        // --- 成功 (终态) ---
+        {
+            id: '5', orderId: 'ORD-20260527-005', product: 'PSN美服点卡50美元',
+            api: '/api/v1/recharge/psn-us', qty: 1, unitPrice: 345.00, total: 345.00,
+            state: STATE.COMPLETED,
+            createTime: '2026-05-27 11:15:22', finishTime: '2026-05-27 11:15:25',
+            cost: 345.00, balance: 11309.00,
+            response: '{"code":0,"msg":"success","data":{"order_id":"RC005","card_sn":"PSN-US-7K9X-M2PN","status":"delivered"}}'
+        },
+        {
+            id: '6', orderId: 'ORD-20260526-010', product: '京东E卡100元面值',
+            api: '/api/v1/giftcard/jd', qty: 3, unitPrice: 98.00, total: 294.00,
+            state: STATE.COMPLETED,
+            createTime: '2026-05-26 18:20:45', finishTime: '2026-05-26 18:20:49',
+            cost: 294.00, balance: 10965.00,
+            response: '{"code":0,"msg":"success","data":{"order_id":"RC006","cards":["JD-E-****-****","JD-E-****-****","JD-E-****-****"],"status":"delivered"}}'
+        },
+        {
+            id: '7', orderId: 'ORD-20260526-008', product: '中国联通话费充值50元',
+            api: '/api/v1/recharge/mobile', qty: 20, unitPrice: 48.50, total: 970.00,
+            state: STATE.COMPLETED,
+            createTime: '2026-05-26 14:10:33', finishTime: '2026-05-26 14:10:38',
+            cost: 970.00, balance: 9995.00,
+            response: '{"code":0,"msg":"success","data":{"order_id":"RC007","mobiles_recharged":20,"status":"completed"}}'
+        },
+
+        // --- 失败 (中间态，可重试或取消) ---
+        {
+            id: '8', orderId: 'ORD-20260527-006', product: 'Spotify Premium月订阅',
+            api: '/api/v1/vip/spotify', qty: 15, unitPrice: 12.00, total: 180.00,
+            state: STATE.FAILED,
+            createTime: '2026-05-27 10:05:18', finishTime: '2026-05-27 10:05:21',
+            cost: 180.00, balance: 9815.00,
+            failReason: '供应商接口超时 (timeout)',
+            retryCount: 0,
+            response: '{"code":-2,"msg":"provider_timeout","data":{"error":"connection_timeout_30s","retryable":true}}'
+        },
+        {
+            id: '9', orderId: 'ORD-20260527-007', product: '中国电信话费充值100元',
+            api: '/api/v1/recharge/mobile', qty: 3, unitPrice: 97.80, total: 293.40,
+            state: STATE.FAILED,
+            createTime: '2026-05-27 09:42:55', finishTime: '2026-05-27 09:43:02',
+            cost: 293.40, balance: 9521.60,
+            failReason: '号码归属地校验失败',
+            retryCount: 2,
+            response: '{"code":-1,"msg":"validation_error","data":{"field":"mobile","reason":"invalid_region"}}'
+        },
+
+        // --- 已退款 (终态，从成功转入) ---
+        {
+            id: '10', orderId: 'ORD-20260526-009', product: 'Spotify Premium年订阅',
+            api: '/api/v1/vip/spotify', qty: 1, unitPrice: 108.00, total: 108.00,
+            state: STATE.REFUNDED,
+            createTime: '2026-05-26 16:45:10', finishTime: '2026-05-26 17:20:33',
+            cost: 0, balance: 9629.60,
+            refundAmount: 108.00, refundReason: '用户申请：重复下单',
+            response: '{"code":0,"msg":"refunded","data":{"refund_id":"RF001","amount":108.00,"status":"refunded_to_balance"}}'
+        },
+        {
+            id: '11', orderId: 'ORD-20260525-003', product: 'Steam钱包充值500台币',
+            api: '/api/v1/recharge/steam-hk', qty: 1, unitPrice: 115.00, total: 115.00,
+            state: STATE.REFUNDED,
+            createTime: '2026-05-25 11:30:00', finishTime: '2026-05-25 14:00:22',
+            cost: 0, balance: 9521.60,
+            refundAmount: 115.00, refundReason: '商户主动：库存不足无法发货',
+            response: '{"code":0,"msg":"refunded","data":{"refund_id":"RF002","amount":115.00,"status":"refunded_to_balance"}}'
+        },
+
+        // --- 已取消 (终态，从待支付或失败转入) ---
+        {
+            id: '12', orderId: 'ORD-20260527-008', product: 'Netflix标准会员月卡',
+            api: '/api/v1/vip/netflix', qty: 2, unitPrice: 78.00, total: 156.00,
+            state: STATE.CANCELLED,
+            createTime: '2026-05-27 08:20:15', finishTime: '2026-05-27 08:25:40',
+            cost: 0, balance: 9677.60,
+            cancelReason: '用户主动取消（未支付）',
+            response: '{"code":0,"msg":"cancelled","data":{"cancel_reason":"user_cancelled","refund_amount":0}}'
+        },
+        {
+            id: '13', orderId: 'ORD-20260526-007', product: 'Xbox Game Pass月订阅',
+            api: '/api/v1/vip/xbox-gp', qty: 1, unitPrice: 35.00, total: 35.00,
+            state: STATE.CANCELLED,
+            createTime: '2026-05-26 10:15:33', finishTime: '2026-05-26 11:40:00',
+            cost: 0, balance: 9521.60,
+            cancelReason: '商户取消：连续3次调用失败，放弃重试',
+            response: '{"code":0,"msg":"cancelled","data":{"cancel_reason":"merchant_cancel_after_retries","retry_count":3}}'
+        }
+    ];
+
+
+    /* ================================================================
+       渲染引擎：根据状态机动态生成操作按钮
+    ================================================================ */
+
+    function renderActions(order) {
+        var meta = STATE_META[order.state];
+        if (!meta) return '';
+        var btns = [];
+        meta.actions.forEach(function(action) {
+            switch(action) {
+                case 'view':
+                    btns.push('<button class="m-action-text" onclick="showOrderDetail(\''+order.id+'\')">查看</button>');
+                    break;
+                case 'pay':
+                    btns.push('<button class="m-action-outline" onclick="payOrder(\''+order.id+'\')">去支付</button>');
+                    break;
+                case 'retry':
+                    btns.push('<button class="m-action-outline" onclick="retryOrder(\''+order.id+'\')">重试</button>');
+                    break;
+                case 'cancel':
+                    btns.push('<button class="m-action-danger" onclick="cancelOrder(\''+order.id+'\')">取消</button>');
+                    break;
+                case 'refund':
+                    btns.push('<button class="m-action-danger" onclick="requestRefund(\''+order.id+'\')">申请退款</button>');
+                    break;
+            }
+        });
+        return '<div class="m-actions" style="justify-content:flex-end;">' + btns.join('') + '</div>';
+    }
+
+    function renderTable() {
+        var tbody = document.getElementById('orderTableBody');
+        var html = '';
+        orderList.forEach(function(o) {
+            var meta = STATE_META[o.state];
+            var tagHtml = '<span class="status-badge '+meta.cls+'"><i class="fas '+meta.icon+'"></i>'+meta.label+'</span>';
+            html += '<tr>';
+            html += '<td><input type="checkbox" class="row-checkbox" data-id="'+o.id+'" onchange="updateSelectAll()"></td>';
+            html += '<td style="font-family:\'SF Mono\',Menlo,monospace;font-size:13px;color:#374151;">'+o.orderId+'</td>';
+            html += '<td>'+o.product+'</td>';
+            html += '<td style="text-align:center;">'+o.qty+'</td>';
+            html += '<td style="font-weight:600;">¥'+o.total.toFixed(2)+'</td>';
+            html += '<td>'+tagHtml+'</td>';
+            html += '<td style="font-family:\'SF Mono\',Menlo,monospace;font-size:12px;color:#6b7280;">'+o.createTime+'</td>';
+            html += '<td style="font-family:\'SF Mono\',Menlo,monospace;font-size:12px;color:'+((o.finishTime==='-')?'#d1d5db':'#6b7280')+';">'+o.finishTime+'</td>';
+            html += '<td>'+renderActions(o)+'</td>';
+            html += '</tr>';
+        });
+        tbody.innerHTML = html;
+    }
+
+
+    /* ================================================================
+       操作函数（严格遵循可达性矩阵）
+    ================================================================ */
+
+    window.showOrderDetail = function(id) {
+        var o = findOrder(id); if(!o) return;
+        var meta = STATE_META[o.state];
+
+        var grid = document.getElementById('detailGrid');
+        var rows = '';
+        rows += makeRow('订单编号', o.orderId);
+        rows += makeRow('商品名称', o.product);
+        rows += makeRow('API码', '<span style="font-family:\'SF Mono\',Menlo,monospace;font-size:13px;color:#6b7280;">'+o.api+'</span>');
+        rows += makeRow('采购数量', o.qty);
+        rows += makeRow('单价', '¥'+o.unitPrice.toFixed(2));
+        rows += makeRow('总金额', '<strong style="color:#0EA5E9;font-size:16px;">¥'+o.total.toFixed(2)+'</strong>');
+        rows += makeRow('当前状态', '<span class="status-badge '+meta.cls+'"><i class="fas '+meta.icon+'"></i>'+meta.label+'</span>' +
+            (meta.isTerminal ? ' <span style="font-size:11px;background:#f3f4f6;color:#6b7280;padding:2px 6px;border-radius:4px;margin-left:4px;">终态</span>' : '') +
+            (!meta.isTerminal ? ' <span style="font-size:11px;background:#EFF6FF;color:#2563eb;padding:2px 6px;border-radius:4px;margin-left:4px;">可流转</span>' : ''));
+        rows += makeRow('创建时间', o.createTime);
+        rows += makeRow('完成时间', o.finishTime);
+        rows += makeRow('消耗金额', o.cost > 0 ? '<span style="color:#EF4444;">-¥'+o.cost.toFixed(2)+'</span>' : '<span style="color:#9ca3af;">¥0.00</span>');
+        rows += makeRow('账户余额', '¥'+o.balance.toFixed(2));
+
+        if(o.failReason) rows += makeRow('失败原因', '<span style="color:#EF4444;">'+o.failReason+'</span>');
+        if(o.retryCount !== undefined) rows += makeRow('已重试次数', o.retryCount+' 次');
+        if(o.refundAmount !== undefined) rows += makeRow('退款金额', '<span style="color:#10B981;">¥'+o.refundAmount.toFixed(2)+' (退回余额)</span>');
+        if(o.refundReason) rows += makeRow('退款原因', o.refundReason);
+        if(o.cancelReason) rows += makeRow('取消原因', o.cancelReason);
+
+        rows += makeRow('API响应', '<pre style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:12px;font-family:\'SF Mono\',Menlo,monospace;font-size:12px;line-height:1.7;color:#374151;white-space:pre-wrap;max-height:200px;overflow-y:auto;margin:0;">'+escapeHtml(o.response)+'</pre>');
+
+        grid.innerHTML = rows;
+
+        var footer = document.getElementById('detailFooter');
+        var fBtns = [];
+        meta.actions.forEach(function(a){
+            if(a === 'view') return;
+            switch(a) {
+                case 'pay': fBtns.push('<button class="m-btn-primary" onclick="closeModal(\'orderDetailModal\');payOrder(\''+id+'\')"><i class="fas fa-credit-card"></i> 去支付</button>'); break;
+                case 'retry': fBtns.push('<button class="m-btn-warning" onclick="closeModal(\'orderDetailModal\');retryOrder(\''+id+'\')"><i class="fas fa-redo"></i> 重试提交</button>'); break;
+                case 'cancel': fBtns.push('<button class="m-btn-danger" onclick="closeModal(\'orderDetailModal\');cancelOrder(\''+id+'\')"><i class="fas fa-times"></i> 取消订单</button>'); break;
+                case 'refund': fBtns.push('<button class="m-btn-danger" onclick="closeModal(\'orderDetailModal\');requestRefund(\''+id+'\')"><i class="fas fa-undo"></i> 申请退款</button>'); break;
+            }
+        });
+        fBtns.push('<button class="m-btn-default" onclick="closeModal(\'orderDetailModal\')">关闭</button>');
+        footer.innerHTML = fBtns.join('');
+
+        openModal('orderDetailModal');
+    };
+
+    window.payOrder = function(id) {
+        var o = findOrder(id); if(!o) return;
+        if(!canTransition(o.state, STATE.PROCESSING)) { showToast('当前状态不允许此操作','error'); return; }
+        showToast('「'+o.orderId+'」正在跳转支付...','success');
+    };
+
+    window.retryOrder = function(id) {
+        var o = findOrder(id); if(!o) return;
+        if(!canTransition(o.state, STATE.PROCESSING)) { showToast('「'+o.orderId+'」当前状态不可重试','error'); return; }
+        showToast('「'+o.orderId+'」正在重新提交至上游API...','success');
+    };
+
+    window.cancelOrder = function(id) {
+        var o = findOrder(id); if(!o) return;
+        if(!canTransition(o.state, STATE.CANCELLED)) { showToast('「'+o.orderId+'」当前状态不可取消','error'); return; }
+        showToast('「'+o.orderId+'」已取消，资金将原路退回','warning');
+    };
+
+    window.requestRefund = function(id) {
+        var o = findOrder(id); if(!o) return;
+        if(!canTransition(o.state, STATE.REFUNDED)) { showToast('「'+o.orderId+'」当前状态不可申请退款','error'); return; }
+        showToast('已提交「'+o.orderId+'」的退款申请，预计1-3个工作日到账','success');
+    };
+
+
+    /* ================================================================
+       工具函数
+    ================================================================ */
+
+    function findOrder(id) {
+        for(var i=0;i<orderList.length;i++){if(orderList[i].id===id)return orderList[i];}
+        return null;
+    }
+
+    function makeRow(label, value) {
+        return '<div class="info-item"><div class="info-label">'+label+'</div><div class="info-value">'+value+'</div></div>';
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    window.toggleSelectAll = function(cb) {
+        var cbs = document.querySelectorAll('.row-checkbox');
+        for(var i=0;i<cbs.length;i++) cbs[i].checked = cb.checked;
+        updateSelectedCount();
+    };
+
+    window.updateSelectAll = function() {
+        var cbs = document.querySelectorAll('.row-checkbox');
+        var all = true;
+        for(var i=0;i<cbs.length;i++){if(!cbs[i].checked){all=false;break;}}
+        document.getElementById('select-all').checked = all;
+        updateSelectedCount();
+    };
+
+    function updateSelectedCount() {
+        var cbs = document.querySelectorAll('.row-checkbox:checked');
+        document.getElementById('selectedCount').textContent = cbs.length;
+    }
+
+    window.exportOrders = function() {
+        var checked = document.querySelectorAll('.row-checkbox:checked');
+        if(checked.length===0){showToast('请先选择要导出的订单','warning');return;}
+        showToast('正在导出 '+checked.length+' 条订单数据...','success');
+    };
+
+
+    /* 初始化 */
+    renderTable();
+
+    })();
+    </script>
+</body>
+</html>

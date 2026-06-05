@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 结算管理</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; flex: 1; }
+        .filter-bar-left .filter-input { min-width: 160px; }
+        .filter-bar-left .filter-select { min-width: 140px; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); }
+        .content-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); overflow: hidden; }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); flex-wrap: wrap; gap: var(--spacing-3); }
+        .content-card-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 2px solid var(--border-primary); white-space: nowrap; }
+        .table td { padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary); vertical-align: middle; color: var(--text-primary); font-size: var(--font-size-sm); }
+        .table tr:hover { background: var(--neutral-50); }
+        .status-badge { display: inline-flex; align-items: center; gap: var(--spacing-1); padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+.status-badge.pending-submit { background: #f3f4f6; color: #6b7280; }
+.status-badge.received { background: var(--primary-50); color: var(--primary-600); }
+.status-badge.financial-review { background: #fff7ed; color: var(--warning-main); }
+.status-badge.pending-payment { background: #f5f3ff; color: #8b5cf6; }
+.status-badge.paid { background: var(--success-light); color: var(--success-main); }
+.status-badge.voided { background: #fef2f2; color: #dc2626; }
+.status-badge.disputed { background: #fff7ed; color: #ea580c; border: 1px dashed #ea580c; }
+.status-badge.payment-failed { background: #fef2f2; color: #dc2626; }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-4); }
+        .detail-section { margin-top: var(--spacing-4); padding-top: var(--spacing-4); border-top: 1px solid var(--border-primary); }
+        .detail-section-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: var(--spacing-3); display: flex; align-items: center; gap: var(--spacing-2); }
+        .detail-field .field-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-1); }
+        .detail-field .field-value { font-size: var(--font-size-sm); color: var(--text-primary); font-weight: var(--font-weight-medium); }
+        .settle-timeline { position: relative; padding-left: 28px; }
+        .settle-timeline-step { position: relative; padding-bottom: 20px; }
+        .settle-timeline-step:last-child { padding-bottom: 0; }
+        .settle-timeline-step::before { content: ''; position: absolute; left: -22px; top: 12px; width: 2px; height: calc(100% - 4px); background: var(--border-primary); }
+        .settle-timeline-step:last-child::before { display: none; }
+        .settle-timeline-step.completed::before { background: var(--success-main); }
+        .settle-timeline-dot { position: absolute; left: -28px; top: 2px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border-primary); background: #fff; z-index: 1; display: flex; align-items: center; justify-content: center; font-size: 8px; }
+        .settle-timeline-step.completed .settle-timeline-dot { border-color: var(--success-main); background: var(--success-main); color: #fff; }
+        .settle-timeline-step.current .settle-timeline-dot { border-color: var(--primary-600); background: var(--primary-600); color: #fff; }
+        .settle-timeline-step-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+        .settle-timeline-step.completed .settle-timeline-step-title { color: var(--success-main); }
+        .settle-timeline-step.current .settle-timeline-step-title { color: var(--primary-600); }
+        .settle-timeline-step-time { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: 2px; }
+        .form-group label { display: block; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--text-secondary); margin-bottom: var(--spacing-2); }
+        .stat-icon-gray { background: linear-gradient(135deg, rgba(107,114,128,0.15), rgba(107,114,128,0.05)); color: #6b7280; }
+        .stat-icon-blue { background: linear-gradient(135deg, rgba(37,99,235,0.15), rgba(37,99,235,0.05)); color: var(--primary-600); }
+        .stat-icon-orange { background: linear-gradient(135deg, rgba(245,158,11,0.15), rgba(245,158,11,0.05)); color: var(--warning-main); }
+        .stat-icon-purple { background: linear-gradient(135deg, rgba(139,92,246,0.15), rgba(139,92,246,0.05)); color: #8b5cf6; }
+        .stat-icon-green { background: linear-gradient(135deg, rgba(16,185,129,0.15), rgba(16,185,129,0.05)); color: var(--success-main); }
+        @media (max-width: 768px) {
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .filter-bar-left { flex-direction: column; }
+            .filter-bar-left .filter-input,
+            .filter-bar-left .filter-select { width: 100%; min-width: auto; }
+            .filter-bar-right { width: 100%; justify-content: flex-end; }
+            .detail-grid { grid-template-columns: 1fr; }
+        }
+    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">结算管理</h1>
+                <p class="page-subtitle">供应商结算 · 审核流管理 · 付款跟踪</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+        <div class="content">
+            <div class="stat-cards-grid">
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-gray"></div>
+                    <div class="stat-label">待提交申请</div>
+                    <div class="stat-value" id="stat-pending-submit">2</div>
+                    <div class="stat-change">待提交金额: ¥0.00</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-blue"></div>
+                    <div class="stat-label">已接收</div>
+                    <div class="stat-value" id="stat-received">2</div>
+                    <div class="stat-change">待审核金额: ¥0.00</div>
+                </div>
+                <div class="stat-card warning">
+                    <div class="stat-icon stat-icon-orange"></div>
+                    <div class="stat-label">财务审核中</div>
+                    <div class="stat-value" id="stat-financial-review">2</div>
+                    <div class="stat-change">审核中金额: ¥0.00</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon stat-icon-purple"></div>
+                    <div class="stat-label">待支付</div>
+                    <div class="stat-value" id="stat-pending-payment">1</div>
+                    <div class="stat-change">待支付金额: ¥0.00</div>
+                </div>
+                <div class="stat-card success">
+                    <div class="stat-icon stat-icon-green"></div>
+                    <div class="stat-label">已支付</div>
+                    <div class="stat-value" id="stat-paid">3</div>
+                    <div class="stat-change">已支付金额: ¥0.00</div>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input filter-input" placeholder="搜索结算单号/供应商..." id="searchInput" aria-label="搜索" onkeyup="if(event.key==='Enter')filterTable()">
+                    <select class="form-select filter-select" id="statusFilter" aria-label="状态筛选">
+                        <option value="">全部状态</option>
+                        <option value="pending_submit">待提交申请</option>
+                        <option value="received">已接收</option>
+                        <option value="financial_review">财务审核中</option>
+                        <option value="pending_payment">待支付</option>
+                        <option value="paid">已支付</option>
+                        <option value="voided">已作废</option>
+                        <option value="disputed">争议中</option>
+                        <option value="payment_failed">支付失败</option>
+                    </select>
+                    <select class="form-select filter-select" id="supplierFilter" aria-label="供应商筛选">
+                        <option value="">全部供应商</option>
+                        <option>中国移动官方旗舰店</option>
+                        <option>中国联通合作伙伴</option>
+                        <option>腾讯视频VIP代理</option>
+                        <option>网易游戏充值中心</option>
+                        <option>Spotify官方授权</option>
+                        <option>爱奇艺官方</option>
+                    </select>
+                    <input type="date" class="form-input filter-input" style="min-width:130px" id="dateStart" aria-label="开始日期">
+                    <input type="date" class="form-input filter-input" style="min-width:130px" id="dateEnd" aria-label="结束日期">
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="filterTable()">查询</button>
+                </div>
+            </div>
+
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">结算列表</div>
+                    <div style="display:flex;gap:var(--spacing-2);align-items:center;">
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th class="sortable">结算单号</th>
+                                <th class="sortable">供应商</th>
+                                <th class="sortable">结算周期</th>
+                                <th class="sortable">应付金额</th>
+                                <th class="sortable">已付金额</th>
+                                <th class="sortable">状态</th>
+                                <th class="sortable">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr data-status="paid">
+                                <td><code>STL-2026-05001</code></td>
+                                <td><strong>中国移动官方旗舰店</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥1,285,600.00</td>
+                                <td>¥1,285,600.00</td>
+                                <td><span class="status-badge paid">已支付</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05001')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="pending_submit">
+                                <td><code>STL-2026-05002</code></td>
+                                <td><strong>中国联通合作伙伴</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥856,300.00</td>
+                                <td>¥0.00</td>
+                                <td><span class="status-badge pending-submit">待提交申请</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-primary btn-small" onclick="submitSettlement('STL-2026-05002')" aria-label="提交申请">提交申请</button>
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05002')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="pending_payment">
+                                <td><code>STL-2026-05003</code></td>
+                                <td><strong>腾讯视频VIP代理</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥2,156,800.00</td>
+                                <td>¥0.00</td>
+                                <td><span class="status-badge pending-payment">待支付</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-primary btn-small" onclick="confirmPayment('STL-2026-05003')" aria-label="确认支付">确认支付</button>
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05003')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="paid">
+                                <td><code>STL-2026-05004</code></td>
+                                <td><strong>网易游戏充值中心</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥3,456,200.00</td>
+                                <td>¥3,456,200.00</td>
+                                <td><span class="status-badge paid">已支付</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05004')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="received">
+                                <td><code>STL-2026-05005</code></td>
+                                <td><strong>Spotify官方授权</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥523,100.00</td>
+                                <td>¥0.00</td>
+                                <td><span class="status-badge received">已接收</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-primary btn-small" onclick="startAudit('STL-2026-05005')" aria-label="开始审核">开始审核</button>
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05005')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="financial_review">
+                                <td><code>STL-2026-05006</code></td>
+                                <td><strong>爱奇艺官方</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥1,892,400.00</td>
+                                <td>¥0.00</td>
+                                <td><span class="status-badge financial-review">财务审核中</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-primary btn-small" onclick="approveSettlement('STL-2026-05006')" aria-label="审核通过">审核通过</button>
+                                        <button class="btn btn-danger btn-small" onclick="rejectSettlement('STL-2026-05006')" aria-label="驳回">驳回</button>
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05006')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="pending_submit">
+                                <td><code>STL-2026-05007</code></td>
+                                <td><strong>京东E卡代理</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥2,345,000.00</td>
+                                <td>¥0.00</td>
+                                <td><span class="status-badge pending-submit">待提交申请</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-primary btn-small" onclick="submitSettlement('STL-2026-05007')" aria-label="提交申请">提交申请</button>
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05007')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="paid">
+                                <td><code>STL-2026-05008</code></td>
+                                <td><strong>哔哩哔哩大会员</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥734,500.00</td>
+                                <td>¥734,500.00</td>
+                                <td><span class="status-badge paid">已支付</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05008')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="financial_review">
+                                <td><code>STL-2026-05009</code></td>
+                                <td><strong>华为音乐会员</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥412,800.00</td>
+                                <td>¥0.00</td>
+                                <td><span class="status-badge financial-review">财务审核中</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-primary btn-small" onclick="approveSettlement('STL-2026-05009')" aria-label="审核通过">审核通过</button>
+                                        <button class="btn btn-danger btn-small" onclick="rejectSettlement('STL-2026-05009')" aria-label="驳回">驳回</button>
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05009')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-status="received">
+                                <td><code>STL-2026-05010</code></td>
+                                <td><strong>QQ音乐绿钻</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥623,900.00</td>
+                                <td>¥0.00</td>
+                                <td><span class="status-badge received">已接收</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-primary btn-small" onclick="startAudit('STL-2026-05010')" aria-label="开始审核">开始审核</button>
+                                        <button class="btn btn-text btn-text-primary" onclick="viewSettlement('STL-2026-05010')" aria-label="查看详情">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="pg-settlements" class="pagination-container" data-pg-table=".content-card .table" data-pg-size="10"></div></div>
+        </div>
+    </main>
+
+    <div id="detailModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">结算单详情</h3>
+                <button class="modal-close" onclick="FuloMax.modal.close('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:60vh;overflow-y:auto;">
+                <div class="detail-grid">
+                    <div class="detail-field">
+                        <div class="field-label">结算单号</div>
+                        <div class="field-value" id="detail-stl-no">-</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">供应商</div>
+                        <div class="field-value" id="detail-supplier">-</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">结算周期</div>
+                        <div class="field-value" id="detail-period">-</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">结算类型</div>
+                        <div class="field-value">月结 (T+30)</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">应付金额</div>
+                        <div class="field-value" style="font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);color:var(--primary-600);" id="detail-payable">¥0.00</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">已付金额</div>
+                        <div class="field-value" style="font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);" id="detail-paid">¥0.00</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">当前状态</div>
+                        <div class="field-value"><span class="status-badge" id="detail-status-badge">-</span></div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">提交时间</div>
+                        <div class="field-value">2026-05-01 14:30:00</div>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"><i class="fas fa-stream"></i> 结算流程</div>
+                    <div class="settle-timeline" id="settle-timeline">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="FuloMax.modal.close('detailModal')">关闭</button>
+                <button class="btn btn-primary" onclick="FuloMax.toast.show('正在导出结算单...', 'info')">导出</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="rejectModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">驳回结算单</h3>
+                <button class="modal-close" onclick="closeRejectModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background:#fef2f2;border-radius:var(--radius-md);padding:var(--spacing-4);margin-bottom:var(--spacing-4);">
+                    <div style="font-size:var(--font-size-sm);font-weight:var(--font-weight-medium);color:var(--error-main);margin-bottom:var(--spacing-2);">驳回确认</div>
+                    <div style="font-size:var(--font-size-sm);color:var(--text-secondary);">结算单号: <strong id="rejectSettlementId">-</strong></div>
+                    <div style="font-size:var(--font-size-sm);color:var(--text-secondary);margin-top:var(--spacing-1);">驳回后将回到「待提交申请」状态，需重新提交</div>
+                </div>
+                <div class="form-group">
+                    <label>驳回原因 <span style="color:var(--error-main);">*</span></label>
+                    <textarea class="form-input" id="rejectComment" rows="3" placeholder="请输入驳回原因"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeRejectModal()">取消</button>
+                <button class="btn btn-danger" onclick="confirmReject()">确认驳回</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        var currentRejectId = null;
+
+        var STATUS_CONFIG = {
+            pending_submit: { label: '待提交申请', cls: 'pending-submit', order: 0 },
+            received: { label: '已接收', cls: 'received', order: 1 },
+            financial_review: { label: '财务审核中', cls: 'financial-review', order: 2 },
+            pending_payment: { label: '待支付', cls: 'pending-payment', order: 3 },
+            paid: { label: '已支付', cls: 'paid', order: 4 },
+            voided: { label: '已作废', cls: 'voided', order: -1 },
+            disputed: { label: '争议中', cls: 'disputed', order: -1 },
+            payment_failed: { label: '支付失败', cls: 'payment-failed', order: -1 }
+        };
+
+        var TERMINAL_SETTLE_STATES = ['paid', 'voided'];
+
+        var TIMELINE_STEPS = [
+            { key: 'pending_submit', title: '提交申请', desc: '供应商提交结算申请，平台接收后进入审核流程' },
+            { key: 'received', title: '已接收', desc: '平台已收到结算申请，等待财务审核' },
+            { key: 'financial_review', title: '财务审核', desc: '财务部门审核结算数据，核对金额与周期' },
+            { key: 'pending_payment', title: '待支付', desc: '审核通过，等待财务打款' },
+            { key: 'paid', title: '已支付', desc: '打款完成，结算流程结束' }
+        ];
+
+        function isSettleTerminal(status) {
+            return TERMINAL_SETTLE_STATES.indexOf(status) !== -1;
+        }
+
+        function getStatusLabel(status) {
+            return (STATUS_CONFIG[status] || {}).label || status;
+        }
+
+        function getStatusClass(status) {
+            return (STATUS_CONFIG[status] || {}).cls || '';
+        }
+
+        function getStatusOrder(status) {
+            return (STATUS_CONFIG[status] || {}).order || -1;
+        }
+
+        function findRowById(id) {
+            var rows = document.querySelectorAll('tbody tr');
+            for (var i = 0; i < rows.length; i++) {
+                var code = rows[i].querySelector('code');
+                if (code && code.textContent.trim() === id) return rows[i];
+            }
+            return null;
+        }
+
+        function getRowStatus(row) {
+            return row ? row.getAttribute('data-status') : '';
+        }
+
+        function updateRowState(row, newStatus) {
+            var config = STATUS_CONFIG[newStatus];
+            if (!config) return;
+            row.setAttribute('data-status', newStatus);
+            var badge = row.querySelector('.status-badge');
+            if (badge) {
+                badge.className = 'status-badge ' + config.cls;
+                badge.textContent = config.label;
+            }
+            var actionCell = row.querySelectorAll('td')[6];
+            if (actionCell) {
+                actionCell.innerHTML = renderActions(newStatus, row.querySelector('code').textContent.trim());
+            }
+        }
+
+        function renderActions(status, id) {
+            var html = '<div style="display:flex;gap:4px;align-items:center;">';
+            switch (status) {
+                case 'pending_submit':
+                    html += '<button class="btn btn-primary btn-small" onclick="submitSettlement(\'' + id + '\')" aria-label="提交申请">提交申请</button>';
+                    html += '<button class="btn btn-text btn-text-danger" onclick="voidSettlement(\'' + id + '\')" aria-label="作废">作废</button>';
+                    break;
+                case 'received':
+                    html += '<button class="btn btn-primary btn-small" onclick="startAudit(\'' + id + '\')" aria-label="开始审核">开始审核</button>';
+                    html += '<button class="btn btn-text btn-text-danger" onclick="voidSettlement(\'' + id + '\')" aria-label="作废">作废</button>';
+                    break;
+                case 'financial_review':
+                    html += '<button class="btn btn-primary btn-small" onclick="approveSettlement(\'' + id + '\')" aria-label="审核通过">审核通过</button>';
+                    html += '<button class="btn btn-danger btn-small" onclick="rejectSettlement(\'' + id + '\')" aria-label="驳回">驳回</button>';
+                    html += '<button class="btn btn-text btn-text-danger" onclick="voidSettlement(\'' + id + '\')" aria-label="作废">作废</button>';
+                    break;
+                case 'pending_payment':
+                    html += '<button class="btn btn-primary btn-small" onclick="confirmPayment(\'' + id + '\')" aria-label="确认支付">确认支付</button>';
+                    break;
+                case 'paid':
+                    html += '<button class="btn btn-outline btn-small" onclick="disputeSettlement(\'' + id + '\')" aria-label="发起争议">发起争议</button>';
+                    break;
+                case 'payment_failed':
+                    html += '<button class="btn btn-primary btn-small" onclick="retryPayment(\'' + id + '\')" aria-label="重新支付">重新支付</button>';
+                    html += '<button class="btn btn-text btn-text-danger" onclick="voidSettlement(\'' + id + '\')" aria-label="作废">作废</button>';
+                    break;
+                default:
+                    html += '<span style="font-size:var(--font-size-xs);color:var(--text-tertiary);">已终态</span>';
+            }
+            if (status !== 'paid' && status !== 'voided' && status !== 'disputed') {
+                html += '<button class="btn btn-text" onclick="viewSettlement(\'' + id + '\')" aria-label="查看详情">详情</button>';
+            } else {
+                html += '<button class="btn btn-text" onclick="viewSettlement(\'' + id + '\')" aria-label="查看详情">详情</button>';
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function refreshStats() {
+            var counts = { pending_submit: 0, received: 0, financial_review: 0, pending_payment: 0, paid: 0 };
+            var amounts = { pending_submit: 0, received: 0, financial_review: 0, pending_payment: 0, paid: 0 };
+            var rows = document.querySelectorAll('tbody tr');
+            rows.forEach(function(row) {
+                var status = row.getAttribute('data-status');
+                if (counts[status] !== undefined) {
+                    counts[status]++;
+                    var cells = row.querySelectorAll('td');
+                    var amountText = cells[3] ? cells[3].textContent.replace(/[^0-9.-]/g, '') : '0';
+                    amounts[status] += parseFloat(amountText) || 0;
+                }
+            });
+            var el;
+            el = document.getElementById('stat-pending-submit'); if (el) el.textContent = counts.pending_submit;
+            el = document.getElementById('stat-received'); if (el) el.textContent = counts.received;
+            el = document.getElementById('stat-financial-review'); if (el) el.textContent = counts.financial_review;
+            el = document.getElementById('stat-pending-payment'); if (el) el.textContent = counts.pending_payment;
+            el = document.getElementById('stat-paid'); if (el) el.textContent = counts.paid;
+
+            var cards = document.querySelectorAll('.stat-cards-grid .stat-card');
+            if (cards[0]) cards[0].querySelector('.stat-change').textContent = '待提交金额: ¥' + amounts.pending_submit.toLocaleString('zh-CN', { minimumFractionDigits: 2 });
+            if (cards[1]) cards[1].querySelector('.stat-change').textContent = '待审核金额: ¥' + amounts.received.toLocaleString('zh-CN', { minimumFractionDigits: 2 });
+            if (cards[2]) cards[2].querySelector('.stat-change').textContent = '审核中金额: ¥' + amounts.financial_review.toLocaleString('zh-CN', { minimumFractionDigits: 2 });
+            if (cards[3]) cards[3].querySelector('.stat-change').textContent = '待支付金额: ¥' + amounts.pending_payment.toLocaleString('zh-CN', { minimumFractionDigits: 2 });
+            if (cards[4]) cards[4].querySelector('.stat-change').textContent = '已支付金额: ¥' + amounts.paid.toLocaleString('zh-CN', { minimumFractionDigits: 2 });
+        }
+
+        function renderTimeline(status) {
+            var currentOrder = getStatusOrder(status);
+            var container = document.getElementById('settle-timeline');
+            if (!container) return;
+            var html = '';
+            for (var i = 0; i < TIMELINE_STEPS.length; i++) {
+                var step = TIMELINE_STEPS[i];
+                var stepClass = '';
+                var iconHtml = '';
+                if (i < currentOrder) {
+                    stepClass = 'completed';
+                    iconHtml = '✓';
+                } else if (i === currentOrder) {
+                    stepClass = 'current';
+                    iconHtml = '';
+                }
+                html += '<div class="settle-timeline-step ' + stepClass + '">';
+                html += '<div class="settle-timeline-dot">' + iconHtml + '</div>';
+                html += '<div class="settle-timeline-step-title">' + step.title + '</div>';
+                html += '<div class="settle-timeline-step-time">' + getStepTime(status, i, currentOrder) + '</div>';
+                html += '</div>';
+            }
+            container.innerHTML = html;
+        }
+
+        function getStepTime(status, stepIndex, currentOrder) {
+            var baseDate = new Date('2026-05-01T14:30:00');
+            var times = [
+                '2026-05-01 14:30:00 · 系统',
+                '2026-05-01 14:35:00 · 王经理',
+                '2026-05-02 09:00:00 · 李经理',
+                '2026-05-03 10:00:00 · 财务部',
+                '2026-05-03 16:00:00 · 系统'
+            ];
+            if (stepIndex <= currentOrder) {
+                return times[stepIndex];
+            }
+            return '等待中...';
+        }
+
+        function viewSettlement(id) {
+            var row = findRowById(id);
+            if (!row) return;
+            var cells = row.querySelectorAll('td');
+            var status = row.getAttribute('data-status');
+            document.getElementById('detail-stl-no').textContent = id;
+            document.getElementById('detail-supplier').textContent = cells[1].textContent.trim();
+            document.getElementById('detail-period').textContent = cells[2].textContent.trim();
+            document.getElementById('detail-payable').textContent = cells[3].textContent.trim();
+            document.getElementById('detail-paid').textContent = cells[4].textContent.trim();
+            var badge = document.getElementById('detail-status-badge');
+            badge.className = 'status-badge ' + getStatusClass(status);
+            badge.textContent = getStatusLabel(status);
+            renderTimeline(status);
+            FuloMax.modal.open('detailModal');
+        }
+
+        function submitSettlement(id) {
+            FuloMax.confirm.show('提交结算申请', '确定要提交结算单 ' + id + ' 吗？提交后将进入「已接收」状态等待财务审核。', function() {
+                var row = findRowById(id);
+                if (row) updateRowState(row, 'received');
+                refreshStats();
+                FuloMax.toast.show('结算单 ' + id + ' 已提交，当前状态：已接收', 'success');
+            });
+        }
+
+        function startAudit(id) {
+            FuloMax.confirm.show('开始财务审核', '确定要对结算单 ' + id + ' 开始财务审核吗？审核期间将核对结算数据与金额。', function() {
+                var row = findRowById(id);
+                if (row) updateRowState(row, 'financial_review');
+                refreshStats();
+                FuloMax.toast.show('结算单 ' + id + ' 已进入财务审核中', 'success');
+            });
+        }
+
+        function approveSettlement(id) {
+            FuloMax.confirm.show('审核通过', '确定要审核通过结算单 ' + id + ' 吗？通过后将进入「待支付」状态。', function() {
+                var row = findRowById(id);
+                if (row) updateRowState(row, 'pending_payment');
+                refreshStats();
+                FuloMax.toast.show('结算单 ' + id + ' 审核通过，当前状态：待支付', 'success');
+            });
+        }
+
+        function rejectSettlement(id) {
+            currentRejectId = id;
+            document.getElementById('rejectSettlementId').textContent = id;
+            document.getElementById('rejectComment').value = '';
+            document.getElementById('rejectModal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeRejectModal() {
+            document.getElementById('rejectModal').style.display = 'none';
+            document.body.style.overflow = '';
+            currentRejectId = null;
+        }
+
+        function confirmPayment(id) {
+            var row = findRowById(id);
+            if (!row) return;
+            var status = getRowStatus(row);
+            if (isSettleTerminal(status)) { FuloMax.toast.show('结算单已终态，不可支付', 'error'); return; }
+            if (status !== 'pending_payment') { FuloMax.toast.show('当前状态为 [' + getStatusLabel(status) + ']，不可直接支付', 'error'); return; }
+            var cells = row.querySelectorAll('td');
+            var payable = cells[3].textContent.trim();
+            var paid = cells[4].textContent.trim();
+            if (paid && paid !== '-' && paid !== '—' && paid !== payable) {
+                FuloMax.toast.show('已支付金额与应付金额不一致，请核实', 'warning');
+            }
+            FuloMax.confirm.show('确认支付', '确定要对结算单 ' + id + ' 执行支付操作吗？应付金额: ' + payable + '。支付完成后流程结束。', function() {
+                if (row) {
+                    cells[4].textContent = payable;
+                    updateRowState(row, 'paid');
+                }
+                refreshStats();
+                FuloMax.toast.show('结算单 ' + id + ' 已支付，流程结束', 'success');
+            });
+        }
+
+        function voidSettlement(id) {
+            var row = findRowById(id);
+            if (!row) return;
+            var status = getRowStatus(row);
+            if (isSettleTerminal(status)) { FuloMax.toast.show('结算单已终态，不可作废', 'error'); return; }
+            FuloMax.confirm.show('确认作废', '确定要作废结算单 ' + id + ' 吗？此操作不可逆。', function() {
+                if (row) updateRowState(row, 'voided');
+                refreshStats();
+                FuloMax.toast.show('结算单 ' + id + ' 已作废', 'warning');
+            });
+        }
+
+        function disputeSettlement(id) {
+            var row = findRowById(id);
+            if (!row) return;
+            var status = getRowStatus(row);
+            if (status !== 'paid') { FuloMax.toast.show('仅已支付结算单可发起争议', 'error'); return; }
+            FuloMax.confirm.show('发起争议', '确定要对结算单 ' + id + ' 发起争议吗？议将进入争议处理流程。', function() {
+                if (row) updateRowState(row, 'disputed');
+                refreshStats();
+                FuloMax.toast.show('结算单 ' + id + ' 已进入争议处理流程', 'warning');
+            });
+        }
+
+        function retryPayment(id) {
+            var row = findRowById(id);
+            if (!row) return;
+            if (getRowStatus(row) !== 'payment_failed') { FuloMax.toast.show('仅支付失败状态可重试', 'error'); return; }
+            updateRowState(row, 'pending_payment');
+            FuloMax.toast.show('结算单 ' + id + ' 已回到待支付状态，请重新支付', 'info');
+        }
+
+        function confirmReject() {
+            var comment = document.getElementById('rejectComment').value.trim();
+            if (!comment) {
+                FuloMax.toast.show('请填写驳回原因', 'warning');
+                return;
+            }
+            if (comment.length < 4) {
+                FuloMax.toast.show('驳回原因至少需要4个字符', 'warning');
+                return;
+            }
+            var id = currentRejectId;
+            FuloMax.confirm.show('确认驳回', '确定要驳回结算单 ' + id + ' 吗？驳回后将回到「待提交申请」状态。\n\n驳回原因: ' + comment, function() {
+                var row = findRowById(id);
+                if (row) updateRowState(row, 'pending_submit');
+                refreshStats();
+                closeRejectModal();
+                FuloMax.toast.show('结算单 ' + id + ' 已驳回，当前状态：待提交申请', 'error');
+            });
+        }
+
+        function filterTable() {
+            var keyword = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+            var statusFilter = document.getElementById('statusFilter').value;
+            var supplierFilter = document.getElementById('supplierFilter').value;
+            var rows = document.querySelectorAll('tbody tr');
+            var foundCount = 0;
+            rows.forEach(function(row) {
+                var text = row.textContent.toLowerCase();
+                var status = row.getAttribute('data-status');
+                var matchKeyword = !keyword || text.indexOf(keyword) !== -1;
+                var matchStatus = !statusFilter || status === statusFilter;
+                var matchSupplier = !supplierFilter || text.indexOf(supplierFilter.toLowerCase()) !== -1;
+                if (matchKeyword && matchStatus && matchSupplier) {
+                    row.style.display = '';
+                    foundCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+            FuloMax.toast.show(keyword || statusFilter || supplierFilter ? '筛选完成，匹配 ' + foundCount + ' 条记录' : '筛选条件已重置', 'info');
+        }
+
+        function resetFilter() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('supplierFilter').value = '';
+            document.getElementById('dateStart').value = '';
+            document.getElementById('dateEnd').value = '';
+            filterTable();
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            refreshStats();
+            console.log('settlements.html initialized - 5-step settlement flow');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

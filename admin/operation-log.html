@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 操作日志</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .breadcrumb { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-3); display: flex; align-items: center; gap: var(--spacing-2); flex-wrap: wrap; }
+        .breadcrumb a { color: var(--primary-600); text-decoration: none; }
+        .breadcrumb a:hover { text-decoration: underline; }
+        .breadcrumb .sep { color: var(--text-quaternary); }
+        .breadcrumb .current { color: var(--text-secondary); }
+
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; flex: 1; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-4); margin-bottom: var(--spacing-5); }
+        .stat-card-simple { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); transition: transform var(--transition-normal), box-shadow var(--transition-normal); }
+        .stat-card-simple:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+        .stat-number { font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); line-height: 1.2; margin-bottom: var(--spacing-1); }
+        .stat-label { font-size: var(--font-size-sm); color: var(--text-tertiary); font-weight: var(--font-weight-medium); }
+
+        .content-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); overflow: hidden; margin-bottom: var(--spacing-5); }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); flex-wrap: wrap; gap: var(--spacing-3); }
+
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 2px solid var(--border-primary); white-space: nowrap; }
+        .table td { padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary); vertical-align: middle; color: var(--text-primary); font-size: var(--font-size-sm); }
+        .table tr:hover { background: var(--neutral-50); }
+
+        .op-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .op-tag.create { background: #ECFDF5; color: #059669; }
+        .op-tag.edit { background: #EFF6FF; color: #2563EB; }
+        .op-tag.delete { background: #FEF2F2; color: #DC2626; }
+        .op-tag.audit { background: #FFFBEB; color: #D97706; }
+        .op-tag.export { background: #FAF5FF; color: #7C3AED; }
+
+        .change-summary { font-size: var(--font-size-xs); color: var(--text-tertiary); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+        .change-summary:hover { color: var(--primary-600); text-decoration: underline; }
+
+        .json-expand-row { background: var(--neutral-50); }
+        .json-expand-row td { padding: var(--spacing-3) var(--spacing-4); font-size: var(--font-size-xs); }
+        .json-block { background: var(--neutral-800); color: #e5e7eb; padding: var(--spacing-3) var(--spacing-4); border-radius: var(--radius-sm); font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 12px; line-height: 1.6; overflow-x: auto; white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow-y: auto; }
+
+        @media (max-width: 768px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } .filter-bar { flex-direction: column; align-items: stretch; } .filter-bar-left { flex-direction: column; } }
+    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">管</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <div class="breadcrumb">
+                    <a href="dashboard.html">首页</a><span class="sep">&gt;</span>
+                    <span>系统管理</span><span class="sep">&gt;</span>
+                    <span class="current">操作日志</span>
+                </div>
+                <h1 id="page-title" class="page-title">操作日志</h1>
+                <p class="page-subtitle">记录平台所有操作的审计日志，支持按模块、类型、操作人筛选</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+
+        <div class="content">
+            <div class="stats-grid">
+                <div class="stat-card-simple" style="border-left:4px solid var(--primary-500);">
+                    <div class="stat-number" style="color:var(--primary-600);">1,248</div>
+                    <div class="stat-label">今日操作数</div>
+                </div>
+                <div class="stat-card-simple" style="border-left:4px solid var(--success-main);">
+                    <div class="stat-number" style="color:var(--success-dark);">37</div>
+                    <div class="stat-label">操作人数</div>
+                </div>
+                <div class="stat-card-simple" style="border-left:4px solid var(--error-main);">
+                    <div class="stat-number" style="color:var(--error-dark);">3</div>
+                    <div class="stat-label">异常操作数</div>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="date" class="form-input" aria-label="开始日期" style="width:140px;" value="2026-05-01">
+                    <span style="color:var(--text-tertiary);font-size:var(--font-size-sm);">至</span>
+                    <input type="date" class="form-input" aria-label="结束日期" style="width:140px;" value="2026-05-16">
+                    <select class="form-select" aria-label="操作模块" style="width:130px;">
+                        <option value="">全部模块</option>
+                        <option>商品管理</option>
+                        <option>订单管理</option>
+                        <option>供应商管理</option>
+                        <option>用户管理</option>
+                        <option>结算管理</option>
+                        <option>系统设置</option>
+                    </select>
+                    <select class="form-select" aria-label="操作类型" style="width:120px;">
+                        <option value="">全部类型</option>
+                        <option>创建</option>
+                        <option>编辑</option>
+                        <option>删除</option>
+                        <option>审核</option>
+                        <option>导出</option>
+                    </select>
+                    <input type="text" class="form-input" placeholder="搜索操作人..." aria-label="搜索操作人" style="width:160px;">
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="FuloMax.toast.show('搜索完成', 'info')">查询</button>
+                </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:var(--spacing-3);margin-bottom:var(--spacing-4);flex-wrap:wrap;">
+                <button class="btn btn-outline btn-small" onclick="FuloMax.export.csv('.table', '操作日志_' + new Date().toISOString().slice(0,10) + '.csv')"> 导出选中</button>
+                <button class="btn btn-outline btn-small" onclick="FuloMax.export.excel('.table', '操作日志_' + new Date().toISOString().slice(0,10) + '.xls')"> 导出Excel</button>
+            </div>
+
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title" style="font-size:var(--font-size-lg);font-weight:var(--font-weight-semibold);">操作日志列表</div>
+                </div>
+                <div class="table-container">
+                    <table class="table" id="logTable">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" title="全选"></th>
+                                <th>时间戳</th>
+                                <th>操作人</th>
+                                <th>IP地址</th>
+                                <th>操作模块</th>
+                                <th>操作类型</th>
+                                <th>目标ID</th>
+                                <th>变更详情</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 14:32:18</td>
+                                <td><strong>张三</strong></td>
+                                <td>192.168.1.101</td>
+                                <td>商品管理</td>
+                                <td><span class="op-tag edit">编辑</span></td>
+                                <td><code>PROD-2021</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"field":"price","old":"¥48.50","new":"¥47.90","reason":"促销调价"}'>price: ¥48.50→¥47.90</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 14:15:42</td>
+                                <td><strong>李四</strong></td>
+                                <td>192.168.1.102</td>
+                                <td>订单管理</td>
+                                <td><span class="op-tag audit">审核</span></td>
+                                <td><code>ORD-20260516-089</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"action":"approve","order_id":"ORD-20260516-089","amount":"¥97.00","status":"审核通过"}'>审核通过退款申请</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 13:58:03</td>
+                                <td><strong>王五</strong></td>
+                                <td>192.168.1.103</td>
+                                <td>供应商管理</td>
+                                <td><span class="op-tag create">创建</span></td>
+                                <td><code>SUP-056</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"supplier_name":"深圳迅捷科技有限公司","level":"A级","industry":"电子消费品","contact":"赵经理","phone":"139****6789"}'>新建供应商：深圳迅捷科技有限公司</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 13:22:11</td>
+                                <td><strong>赵六</strong></td>
+                                <td>192.168.1.104</td>
+                                <td>用户管理</td>
+                                <td><span class="op-tag delete">删除</span></td>
+                                <td><code>USR-3021</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"user_id":"USR-3021","username":"test_user_01","reason":"长期未活跃账号清理"}'>删除用户 test_user_01</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 12:45:30</td>
+                                <td><strong>陈七</strong></td>
+                                <td>192.168.1.105</td>
+                                <td>结算管理</td>
+                                <td><span class="op-tag export">导出</span></td>
+                                <td><code>SETTLE-202605-003</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"action":"export","settlement_id":"SETTLE-202605-003","format":"Excel","period":"2026-05-01~05-15","order_count":1256,"total_amount":"¥48,500.00"}'>导出月度结算报表</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 11:58:47</td>
+                                <td><strong>张三</strong></td>
+                                <td>192.168.1.101</td>
+                                <td>系统设置</td>
+                                <td><span class="op-tag edit">编辑</span></td>
+                                <td><code>PARAM-045</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"param_key":"max_order_per_day","old_value":"1000","new_value":"1500","updated_by":"张三"}'>参数调整：max_order_per_day 1000→1500</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 11:23:15</td>
+                                <td><strong>系统</strong></td>
+                                <td>172.16.0.1</td>
+                                <td>商品管理</td>
+                                <td><span class="op-tag create">创建</span></td>
+                                <td><code>PROD-2025</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"sku":"SKU-CMCC-FLOW-10G","name":"中国移动流量包 10GB","category":"流量包","price":"¥55.00","stock":9999,"supplier":"SUP001"}'>自动同步新商品 SKU-CMCC-FLOW-10G</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 10:45:02</td>
+                                <td><strong>李四</strong></td>
+                                <td>192.168.1.102</td>
+                                <td>订单管理</td>
+                                <td><span class="op-tag delete">删除</span></td>
+                                <td><code>ORD-20260515-102</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"order_id":"ORD-20260515-102","product":"话费¥50","reason":"重复下单取消"}'>取消重复订单</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 09:30:55</td>
+                                <td><strong>王五</strong></td>
+                                <td>192.168.1.103</td>
+                                <td>供应商管理</td>
+                                <td><span class="op-tag audit">审核</span></td>
+                                <td><code>SUP-055</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"supplier_id":"SUP-055","name":"广州汇通贸易有限公司","action":"资质审核通过","level":"B级","reviewer":"王五"}'>供应商资质审核通过</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 09:15:33</td>
+                                <td><strong>赵六</strong></td>
+                                <td>192.168.1.104</td>
+                                <td>用户管理</td>
+                                <td><span class="op-tag edit">编辑</span></td>
+                                <td><code>USR-3018</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"user_id":"USR-3018","field":"role","old":"普通用户","new":"VIP会员","reason":"会员升级"}'>用户角色变更：普通用户→VIP会员</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-16 08:50:22</td>
+                                <td><strong>系统</strong></td>
+                                <td>172.16.0.1</td>
+                                <td>结算管理</td>
+                                <td><span class="op-tag export">导出</span></td>
+                                <td><code>SETTLE-202605-002</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"action":"auto_export","type":"月结对账单","period":"2026-05-01~05-15","file":"settlement_202605_002.pdf","generated_by":"system"}'>系统自动生成对账单</span></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox"></td>
+                                <td>2026-05-15 17:42:18</td>
+                                <td><strong>陈七</strong></td>
+                                <td>192.168.1.105</td>
+                                <td>系统设置</td>
+                                <td><span class="op-tag create">创建</span></td>
+                                <td><code>ROLE-012</code></td>
+                                <td><span class="change-summary" onclick="toggleChangeDetail(this)" data-detail='{"role_name":"区域运营经理","permissions":["order_view","settlement_audit","report_export"],"created_by":"陈七"}'>新增角色：区域运营经理</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="pg-operation-log" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div>
+        </div>
+    </main>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        function toggleChangeDetail(el) {
+            var row = el.closest('tr');
+            var nextRow = row.nextElementSibling;
+            if (nextRow && nextRow.classList.contains('json-expand-row')) {
+                nextRow.remove();
+                return;
+            }
+
+            var detailJson = el.getAttribute('data-detail');
+            var formatted = '';
+            try {
+                formatted = JSON.stringify(JSON.parse(detailJson), null, 2);
+            } catch (e) {
+                formatted = detailJson;
+            }
+
+            var expandRow = document.createElement('tr');
+            expandRow.className = 'json-expand-row';
+            expandRow.innerHTML = '<td colspan="8"><div class="json-block">' + formatted.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div></td>';
+            row.parentNode.insertBefore(expandRow, nextRow);
+        }
+
+        function toggleSelectAll(el) {
+            var checkboxes = document.querySelectorAll('#logTable tbody .row-checkbox');
+            checkboxes.forEach(function(cb) { cb.checked = el.checked; });
+        }
+
+        function resetFilter() {
+            document.querySelectorAll('.filter-bar .form-input, .filter-bar .form-select').forEach(function(el) {
+                if (el.tagName === 'SELECT') el.selectedIndex = 0;
+                else if (el.type === 'date') el.value = '';
+                else el.value = '';
+            });
+            FuloMax.toast.show('筛选条件已重置', 'success');
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('✅ operation-log.html 页面初始化完成');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

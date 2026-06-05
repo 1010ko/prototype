@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 佣金日志</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; flex: 1; }
+        .filter-bar-left .filter-input { min-width: 160px; }
+        .filter-bar-left .filter-select { min-width: 140px; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); }
+        .content-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); overflow: hidden; }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); flex-wrap: wrap; gap: var(--spacing-3); }
+        .content-card-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 2px solid var(--border-primary); white-space: nowrap; }
+        .table td { padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary); vertical-align: middle; color: var(--text-primary); font-size: var(--font-size-sm); }
+        .table tr:hover { background: var(--neutral-50); }
+        .status-badge { display: inline-flex; align-items: center; gap: var(--spacing-1); padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .status-badge.create { background: var(--primary-50); color: var(--primary-700); }
+        .status-badge.audit-pass { background: var(--success-light); color: var(--success-dark); }
+        .status-badge.audit-reject { background: var(--error-light); color: var(--error-dark); }
+        .status-badge.freeze { background: var(--info-light, #DBEAFE); color: var(--info-dark, #1E40AF); }
+        .status-badge.release { background: var(--warning-light); color: var(--warning-dark); }
+        .status-badge.return { background: var(--neutral-100); color: var(--text-quaternary); }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-4); }
+        .detail-section { margin-top: var(--spacing-4); padding-top: var(--spacing-4); border-top: 1px solid var(--border-primary); }
+        .detail-section-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: var(--spacing-3); display: flex; align-items: center; gap: var(--spacing-2); }
+        .detail-field .field-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-1); }
+        .detail-field .field-value { font-size: var(--font-size-sm); color: var(--text-primary); font-weight: var(--font-weight-medium); }
+        .log-detail-value { font-size: var(--font-size-sm); line-height: 1.8; padding: var(--spacing-3); background: var(--neutral-50); border-radius: var(--radius-md); }
+        .log-detail-value .label { color: var(--text-tertiary); display: inline-block; width: 80px; }
+        @media (max-width: 768px) {
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .filter-bar-left { flex-direction: column; }
+            .filter-bar-left .filter-input,
+            .filter-bar-left .filter-select { width: 100%; min-width: auto; }
+            .filter-bar-right { width: 100%; justify-content: flex-end; }
+            .detail-grid { grid-template-columns: 1fr; }
+        }
+    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">佣金日志</h1>
+                <p class="page-subtitle">佣金操作记录 · 状态变更追溯 · 审计跟踪</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+        <div class="content">
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input filter-input" placeholder="搜索佣金编号/操作人..." id="searchInput" aria-label="搜索" onkeyup="if(event.key==='Enter')filterTable()">
+                    <select class="form-select filter-select" id="actionFilter" aria-label="操作类型筛选">
+                        <option value="">全部操作</option>
+                        <option value="create">创建</option>
+                        <option value="audit_pass">审核通过</option>
+                        <option value="audit_reject">审核驳回</option>
+                        <option value="freeze">冻结</option>
+                        <option value="unfreeze">解冻</option>
+                        <option value="release">发放</option>
+                        <option value="return">退回</option>
+                    </select>
+                    <input type="date" class="form-input filter-input" style="min-width:130px" id="dateStart" aria-label="开始日期">
+                    <input type="date" class="form-input filter-input" style="min-width:130px" id="dateEnd" aria-label="结束日期">
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="filterTable()">查询</button>
+                </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:var(--spacing-3);margin-bottom:var(--spacing-4);flex-wrap:wrap;">
+                <button class="btn btn-default btn-small" onclick="exportTableData()"> 导出全部</button>
+            </div>
+
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">操作日志</div>
+                    <div style="display:flex;gap:var(--spacing-2);align-items:center;">
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
+                                <th class="sortable">日志编号</th>
+                                <th class="sortable">佣金编号</th>
+                                <th class="sortable">操作类型</th>
+                                <th class="sortable">操作人</th>
+                                <th class="sortable">操作时间</th>
+                                <th class="sortable">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>LOG-2026-05001</code></td>
+                                <td><code>COM-2026-05001</code></td>
+                                <td><span class="status-badge create">创建</span></td>
+                                <td>系统自动</td>
+                                <td>2026-04-28 10:30:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-05001')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>LOG-2026-05002</code></td>
+                                <td><code>COM-2026-05001</code></td>
+                                <td><span class="status-badge audit-pass">审核通过</span></td>
+                                <td>李经理</td>
+                                <td>2026-04-28 14:20:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-05002')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>LOG-2026-05003</code></td>
+                                <td><code>COM-2026-05001</code></td>
+                                <td><span class="status-badge release">发放</span></td>
+                                <td>系统自动</td>
+                                <td>2026-04-28 15:00:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-05003')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><code>LOG-2026-05004</code></td>
+                                <td><code>COM-2026-05003</code></td>
+                                <td><span class="status-badge freeze">冻结</span></td>
+                                <td>张经理</td>
+                                <td>2026-04-27 16:45:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-05004')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>LOG-2026-05005</code></td>
+                                <td><code>COM-2026-05006</code></td>
+                                <td><span class="status-badge return">退回</span></td>
+                                <td>系统自动</td>
+                                <td>2026-04-24 09:15:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-05005')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>LOG-2026-05006</code></td>
+                                <td><code>COM-2026-05002</code></td>
+                                <td><span class="status-badge create">创建</span></td>
+                                <td>系统自动</td>
+                                <td>2026-04-28 11:00:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-05006')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>LOG-2026-05007</code></td>
+                                <td><code>COM-2026-05002</code></td>
+                                <td><span class="status-badge audit-reject">审核驳回</span></td>
+                                <td>李经理</td>
+                                <td>2026-04-29 10:30:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-05007')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>LOG-2026-05008</code></td>
+                                <td><code>COM-2026-05005</code></td>
+                                <td><span class="status-badge release">发放</span></td>
+                                <td>系统自动</td>
+                                <td>2026-04-25 14:00:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-05008')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><code>LOG-2026-04001</code></td>
+                                <td><code>COM-2026-04004</code></td>
+                                <td><span class="status-badge audit-pass">审核通过</span></td>
+                                <td>王经理</td>
+                                <td>2026-03-28 14:00:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-04001')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><code>LOG-2026-04002</code></td>
+                                <td><code>COM-2026-04009</code></td>
+                                <td><span class="status-badge audit-reject">审核驳回</span></td>
+                                <td>王经理</td>
+                                <td>2026-03-16 09:00:00</td>
+                                <td><button class="btn btn-text btn-text-primary" onclick="viewLog('LOG-2026-04002')" aria-label="查看日志详情">详情</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="pg-commission-log" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div></div>
+        </div>
+    </main>
+
+    <div id="detailModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">日志详情</h3>
+                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="log-detail-value" style="margin-bottom:var(--spacing-3);">
+                    <span class="label">日志编号:</span> <strong id="logId">LOG-2026-05001</strong><br>
+                    <span class="label">佣金编号:</span> <strong>COM-2026-05001</strong><br>
+                    <span class="label">操作类型:</span> <span class="status-badge create">创建</span><br>
+                    <span class="label">操作人:</span> 系统自动<br>
+                    <span class="label">操作时间:</span> 2026-04-28 10:30:00<br>
+                    <span class="label">IP地址:</span> 192.168.1.100<br>
+                    <span class="label">操作来源:</span> 系统自动生成
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"> 操作描述</div>
+                    <div style="background:var(--neutral-50);border-radius:var(--radius-md);padding:var(--spacing-3);font-size:var(--font-size-sm);line-height:1.8;">
+                        根据订单 ORD-2026-0428001（金额 ¥250,000.00），按佣金规则「标准代理佣金」(5.0%) 自动计算佣金 ¥12,500.00，分配给合作伙伴「张明-代理商A」。
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"> 变更明细</div>
+                    <div style="background:var(--neutral-50);border-radius:var(--radius-md);padding:var(--spacing-3);font-size:var(--font-size-sm);">
+                        <table class="table" style="font-size:var(--font-size-xs);">
+                            <thead>
+                                <tr>
+                                    <th>字段</th>
+                                    <th>变更前</th>
+                                    <th>变更后</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>状态</td>
+                                    <td style="color:var(--text-tertiary);">-</td>
+                                    <td><span class="status-badge create">待结算</span></td>
+                                </tr>
+                                <tr>
+                                    <td>佣金金额</td>
+                                    <td style="color:var(--text-tertiary);">-</td>
+                                    <td>¥12,500.00</td>
+                                </tr>
+                                <tr>
+                                    <td>计算比例</td>
+                                    <td style="color:var(--text-tertiary);">-</td>
+                                    <td>5.0%</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        function toggleSelectAll(cb) {
+            document.querySelectorAll('table .row-checkbox').forEach(function(c) { c.checked = cb.checked; });
+        }
+
+        function exportTableData() {
+            var rows = document.querySelectorAll('table tbody tr');
+            var data = [];
+            rows.forEach(function(r) {
+                if (r.style.display === 'none') return;
+                var cells = r.querySelectorAll('td');
+                var row = {};
+                for (var i = 1; i < cells.length - 1; i++) {
+                    row['col' + i] = cells[i].textContent.trim();
+                }
+                if (Object.keys(row).length > 0) data.push(row);
+            });
+            if (typeof exportData === 'function') {
+                exportData(data, document.title || '数据导出');
+            } else {
+                showToast('已导出 ' + data.length + ' 条数据', 'success');
+            }
+        }
+
+        function viewLog(id) {
+            document.getElementById('logId').textContent = id;
+            openModal('detailModal');
+        }
+
+
+        function resetFilter() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('actionFilter').value = '';
+            document.getElementById('dateStart').value = '';
+            document.getElementById('dateEnd').value = '';
+            showToast('筛选条件已重置', 'success');
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('commission-log.html initialized');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

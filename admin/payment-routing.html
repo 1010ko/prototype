@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 路由总台</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/admin-common.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+
+        /* ===== 收银台布局 ===== */
+        .cashier-layout { display: flex; gap: var(--spacing-5); align-items: flex-start; }
+        .cashier-main { flex: 1; min-width: 0; }
+        .cashier-sidebar { width: 300px; flex-shrink: 0; }
+
+        /* ===== 搜索栏 ===== */
+        .cashier-search-bar {
+            background: var(--bg-primary); border: 1px solid var(--border-primary);
+            border-radius: var(--radius-xl); padding: var(--spacing-4) var(--spacing-5);
+            margin-bottom: var(--spacing-5);
+            box-shadow: var(--shadow-sm);
+            display: flex; align-items: center; gap: var(--spacing-4); flex-wrap: wrap;
+        }
+        .cashier-search-bar .search-input-wrap {
+            flex: 1; min-width: 200px; position: relative;
+            display: flex; align-items: center;
+        }
+        .cashier-search-bar .search-input-wrap i {
+            position: absolute; left: 12px; color: var(--text-quaternary);
+            font-size: var(--font-size-sm);
+        }
+        .cashier-search-bar .search-input-wrap input {
+            width: 100%; padding: 10px 12px 10px 36px; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-lg); font-size: var(--font-size-sm);
+            background: var(--bg-secondary); outline: none; transition: all var(--transition-fast);
+        }
+        .cashier-search-bar .search-input-wrap input:focus {
+            border-color: var(--primary-400); box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+        }
+        .cashier-stats {
+            display: flex; align-items: center; gap: var(--spacing-5);
+            color: var(--text-tertiary); font-size: var(--font-size-sm);
+        }
+        .cashier-stats .stat-item { display: flex; align-items: center; gap: var(--spacing-2); }
+        .cashier-stats .stat-item .num { font-weight: var(--font-weight-bold); color: var(--text-primary); font-size: var(--font-size-base); }
+
+        /* ===== 国家/地区卡片 ===== */
+        .country-card {
+            background: var(--bg-primary); border: 1px solid var(--border-primary);
+            border-radius: var(--radius-xl); margin-bottom: var(--spacing-4);
+            box-shadow: var(--shadow-sm); overflow: hidden;
+            transition: all var(--transition-normal);
+        }
+        .country-card:hover { box-shadow: var(--shadow-md); border-color: var(--primary-200); }
+        .country-card-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: var(--spacing-5); cursor: pointer;
+            user-select: none; transition: background var(--transition-fast);
+        }
+        .country-card-header:hover { background: var(--neutral-50); }
+        .country-card-left { display: flex; align-items: center; gap: var(--spacing-4); }
+        .country-flag {
+            width: 40px; height: 28px; border-radius: var(--radius-sm);
+            object-fit: cover; display: flex; align-items: center; justify-content: center;
+            font-size: 24px; line-height: 1; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .country-info { }
+        .country-name { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+        .country-meta { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: 2px; display: flex; align-items: center; gap: var(--spacing-3); }
+        .country-card-right { display: flex; align-items: center; gap: var(--spacing-4); }
+        .country-quick-stats { display: flex; align-items: center; gap: var(--spacing-4); }
+        .country-quick-stats .qs-item {
+            text-align: center; padding: 0 var(--spacing-3);
+            border-right: 1px solid var(--border-primary);
+        }
+        .country-quick-stats .qs-item:last-child { border-right: none; }
+        .qs-item .qs-value { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); color: var(--text-primary); }
+        .qs-item .qs-label { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: 1px; }
+        .expand-icon { color: var(--text-quaternary); font-size: var(--font-size-sm); transition: transform var(--transition-fast); width: 24px; text-align: center; }
+        .country-card.expanded .expand-icon { transform: rotate(180deg); }
+        .country-card .config-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 10px; border-radius: var(--radius-full);
+            font-size: var(--font-size-xs); font-weight: var(--font-weight-medium);
+        }
+        .config-badge.pending { background: var(--warning-light); color: var(--warning-dark); }
+        .config-badge.ready { background: var(--success-light); color: var(--success-dark); }
+
+        /* ===== 国家展开内容 ===== */
+        .country-body {
+            border-top: 1px solid var(--border-primary);
+            padding: var(--spacing-5); display: none;
+            background: var(--bg-secondary);
+        }
+        .country-card.expanded .country-body { display: block; }
+        .country-body-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: var(--spacing-4);
+        }
+        .country-body-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-secondary); }
+
+        /* ===== 支付方式卡片（第二级） ===== */
+        .method-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--spacing-4); }
+        .method-card {
+            background: var(--bg-primary); border: 1px solid var(--border-primary);
+            border-radius: var(--radius-lg); overflow: hidden;
+            box-shadow: var(--shadow-sm); transition: all var(--transition-normal);
+        }
+        .method-card:hover { box-shadow: var(--shadow-md); border-color: var(--primary-200); }
+        .method-card-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: var(--spacing-4); cursor: pointer;
+            user-select: none; transition: background var(--transition-fast);
+        }
+        .method-card-header:hover { background: var(--neutral-50); }
+        .method-card-left { display: flex; align-items: center; gap: var(--spacing-3); }
+        .method-icon {
+            width: 36px; height: 36px; border-radius: var(--radius-md);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; color: white; flex-shrink: 0;
+        }
+        .method-icon.brand-alipay { background: linear-gradient(135deg, #1677FF, #4096FF); }
+        .method-icon.brand-wechat { background: linear-gradient(135deg, #07C160, #39D479); }
+        .method-icon.brand-paypal { background: linear-gradient(135deg, #003087, #009CDE); }
+        .method-icon.brand-unionpay { background: linear-gradient(135deg, #E21836, #FF6B81); }
+        .method-icon.brand-stripe { background: linear-gradient(135deg, #635BFF, #7F77FF); }
+        .method-icon.brand-visa { background: linear-gradient(135deg, #1A1F71, #2A348F); }
+        .method-icon.brand-mastercard { background: linear-gradient(135deg, #EB001B, #F79E1B); }
+        .method-icon.brand-crypto { background: linear-gradient(135deg, #F7931A, #FFB347); }
+        .method-icon.brand-grabpay { background: linear-gradient(135deg, #00B14F, #33C572); }
+        .method-icon.brand-rakuten { background: linear-gradient(135deg, #BF0000, #E83333); }
+
+        .method-info { }
+        .method-name { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+        .method-type-label { font-size: var(--font-size-xs); color: var(--text-quaternary); }
+
+        .method-card-right { display: flex; align-items: center; gap: var(--spacing-3); }
+        .method-stats { display: flex; align-items: center; gap: var(--spacing-3); }
+        .method-stats .ms-item { text-align: center; min-width: 40px; }
+        .ms-item .ms-value { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+        .ms-item .ms-label { font-size: 10px; color: var(--text-quaternary); }
+        .method-body {
+            border-top: 1px solid var(--border-primary);
+            padding: var(--spacing-4); display: none;
+            background: var(--neutral-50);
+        }
+        .method-card.expanded .method-body { display: block; }
+
+        /* ===== 支付渠道卡片（第三级） ===== */
+        .channel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--spacing-3); }
+        .channel-card {
+            background: var(--bg-primary); border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); padding: var(--spacing-4);
+            transition: all var(--transition-fast); position: relative;
+        }
+        .channel-card:hover { box-shadow: var(--shadow-sm); border-color: var(--primary-300); }
+        .channel-card .channel-status-dot {
+            position: absolute; top: var(--spacing-3); right: var(--spacing-3);
+            width: 8px; height: 8px; border-radius: 50%;
+        }
+        .channel-card .channel-status-dot.normal { background: var(--success-main); }
+        .channel-card .channel-status-dot.warning { background: var(--warning-main); }
+        .channel-card .channel-status-dot.error { background: var(--error-main); }
+        .channel-card .channel-status-dot.disabled { background: var(--text-disabled); }
+
+        .channel-card .channel-name { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); margin-bottom: var(--spacing-2); padding-right: 16px; }
+        .channel-card .channel-provider { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-3); }
+        .channel-card .channel-metrics {
+            display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-2);
+        }
+        .channel-card .ch-metric { }
+        .ch-metric .ch-label { font-size: 10px; color: var(--text-quaternary); }
+        .ch-metric .ch-value { font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); }
+        .ch-metric .ch-value.success { color: var(--success-dark); }
+        .ch-metric .ch-value.warning { color: var(--warning-dark); }
+        .channel-card .channel-actions {
+            display: flex; gap: var(--spacing-2); margin-top: var(--spacing-3);
+            padding-top: var(--spacing-3); border-top: 1px solid var(--border-primary);
+        }
+        .channel-card .channel-actions .btn-text { font-size: var(--font-size-xs); padding: 2px 8px; }
+
+        /* ===== 右侧统计面板 ===== */
+        .stats-panel {
+            background: var(--bg-primary); border: 1px solid var(--border-primary);
+            border-radius: var(--radius-xl); padding: var(--spacing-5);
+            box-shadow: var(--shadow-sm); position: sticky; top: 80px;
+        }
+        .stats-panel-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: var(--spacing-4); padding-bottom: var(--spacing-3); border-bottom: 1px solid var(--border-primary); }
+        .stats-panel .sp-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: var(--spacing-2) 0;
+        }
+        .stats-panel .sp-item .sp-label { font-size: var(--font-size-sm); color: var(--text-tertiary); }
+        .stats-panel .sp-item .sp-value { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+        .stats-panel .sp-divider { border: none; border-top: 1px solid var(--border-primary); margin: var(--spacing-3) 0; }
+
+        /* ===== 空状态 ===== */
+        .empty-channel-state {
+            text-align: center; padding: var(--spacing-6); color: var(--text-quaternary);
+            font-size: var(--font-size-sm);
+        }
+        .empty-channel-state i { font-size: 24px; margin-bottom: var(--spacing-2); display: block; color: var(--text-disabled); }
+
+        /* ===== 筛选标签 ===== */
+        .filter-tabs {
+            display: flex; gap: var(--spacing-2); flex-wrap: wrap;
+        }
+        .filter-tab {
+            padding: 6px 14px; border-radius: var(--radius-full);
+            font-size: var(--font-size-sm); cursor: pointer;
+            border: 1px solid var(--border-primary); background: var(--bg-primary);
+            color: var(--text-secondary); transition: all var(--transition-fast);
+        }
+        .filter-tab:hover { border-color: var(--primary-300); color: var(--primary-600); }
+        .filter-tab.active {
+            background: var(--primary-600); border-color: var(--primary-600);
+            color: white;
+        }
+
+        /* ===== 模态框 ===== */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+            z-index: 1000; display: none; align-items: center; justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-box {
+            background: var(--bg-primary); border-radius: var(--radius-xl);
+            padding: var(--spacing-6); width: 90%; max-width: 560px;
+            box-shadow: var(--shadow-2xl); animation: modalIn 0.2s ease;
+        }
+        .modal-box.modal-lg { max-width: 720px; }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-5); }
+        .modal-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
+        .modal-close { cursor: pointer; color: var(--text-quaternary); padding: 4px; font-size: 20px; }
+        .modal-close:hover { color: var(--text-primary); }
+
+        .form-row { display: flex; gap: var(--spacing-4); margin-bottom: var(--spacing-4); }
+        .form-row .form-group { flex: 1; }
+        .form-group { margin-bottom: var(--spacing-4); }
+        .form-group:last-child { margin-bottom: 0; }
+        .form-label { display: block; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--text-primary); margin-bottom: var(--spacing-2); }
+        .required { color: var(--error-main); margin-left: 2px; }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 1200px) {
+            .cashier-sidebar { display: none; }
+        }
+        @media (max-width: 768px) {
+            .cashier-search-bar { flex-direction: column; align-items: stretch; }
+            .cashier-stats { justify-content: space-between; }
+            .method-grid { grid-template-columns: 1fr; }
+            .channel-grid { grid-template-columns: 1fr; }
+            .country-quick-stats { display: none; }
+        }
+    </style>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/i18n.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script src="common.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航" style="color: #666;">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">路由总台 <span style="font-size:var(--font-size-sm);font-weight:var(--font-weight-normal);color:var(--text-tertiary);margin-left:var(--spacing-2);">收银台风格 · 三级路由矩阵</span></h1>
+                <p class="page-subtitle">国家/地区 → 支付方式 → 支付渠道，全局支付路由可视化配置</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+
+        <div class="cashier-layout">
+            <div class="cashier-main">
+
+                <div class="cashier-search-bar">
+                    <div class="search-input-wrap">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="searchInput" placeholder="搜索国家/地区、支付方式、渠道..." oninput="filterCards()">
+                    </div>
+                    <div class="filter-tabs">
+                        <span class="filter-tab active" data-filter="all" onclick="switchFilter(this)">全部</span>
+                        <span class="filter-tab" data-filter="normal" onclick="switchFilter(this)">正常</span>
+                        <span class="filter-tab" data-filter="warning" onclick="switchFilter(this)">异常</span>
+                        <span class="filter-tab" data-filter="pending" onclick="switchFilter(this)">待配置</span>
+                    </div>
+                    <div class="cashier-stats">
+                        <span class="stat-item"> <span class="num">6</span> 地区</span>
+                        <span class="stat-item"> <span class="num">14</span> 支付方式</span>
+                        <span class="stat-item"> <span class="num">28</span> 渠道</span>
+                    </div>
+                </div>
+
+                <div id="countryList">
+
+                    <!-- 中国大陆 -->
+                    <div class="country-card expanded" data-country="china" data-status="ready">
+                        <div class="country-card-header" onclick="toggleCountry(this)">
+                            <div class="country-card-left">
+                                <span class="country-flag">🇨🇳</span>
+                                <div class="country-info">
+                                    <div class="country-name">中国大陆</div>
+                                    <div class="country-meta">
+                                        <span>代码: CN</span>
+                                        <span>货币: CNY</span>
+                                        <span>时区: UTC+8</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="country-card-right">
+                                <div class="country-quick-stats">
+                                    <div class="qs-item"><div class="qs-value">4</div><div class="qs-label">支付方式</div></div>
+                                    <div class="qs-item"><div class="qs-value">8</div><div class="qs-label">渠道</div></div>
+                                    <div class="qs-item"><div class="qs-value" style="color:var(--success-dark);">99.2%</div><div class="qs-label">成功率</div></div>
+                                </div>
+                                <span class="config-badge ready">已配置</span>
+                                <span class="expand-icon"><i class="fas fa-chevron-down"></i></span>
+                            </div>
+                        </div>
+                        <div class="country-body">
+                            <div class="country-body-header">
+                                <div class="country-body-title">已配置支付方式</div>
+                                <button class="btn btn-primary btn-small" onclick="openMethodModal('中国大陆')">添加支付方式</button>
+                            </div>
+                            <div class="method-grid">
+
+                                <div class="method-card expanded" data-method="alipay">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-alipay"><i class="fab fa-alipay"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">支付宝</div>
+                                                <div class="method-type-label">电子钱包</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">99.8%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">3</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="country-body-header" style="margin-bottom:var(--spacing-3);">
+                                            <div style="font-size:var(--font-size-xs);color:var(--text-tertiary);">支付渠道列表</div>
+                                            <button class="btn btn-ghost btn-small" onclick="openChannelModal('支付宝','中国大陆')">添加渠道</button>
+                                        </div>
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">支付宝-国际</div>
+                                                <div class="channel-provider">支付宝（中国）网络技术有限公司</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">0.6%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">CNY, USD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">126ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.9%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">支付宝-国内</div>
+                                                <div class="channel-provider">支付宝（中国）网络技术有限公司</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">0.38%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.3%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">CNY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">98ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.9%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot warning"></span>
+                                                <div class="channel-name">支付宝-HK</div>
+                                                <div class="channel-provider">Alipay Financial Services</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">1.2%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">1.0%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">HKD, CNY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value warning">389ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value warning">96.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">异常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="method-card" data-method="wechat">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-wechat"><i class="fab fa-weixin"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">微信支付</div>
+                                                <div class="method-type-label">电子钱包</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">99.5%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">2</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="country-body-header" style="margin-bottom:var(--spacing-3);">
+                                            <div style="font-size:var(--font-size-xs);color:var(--text-tertiary);">支付渠道列表</div>
+                                            <button class="btn btn-ghost btn-small" onclick="openChannelModal('微信支付','中国大陆')">添加渠道</button>
+                                        </div>
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">微信支付-官方</div>
+                                                <div class="channel-provider">财付通支付科技有限公司</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">0.6%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">CNY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">112ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.7%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">微信支付-聚合</div>
+                                                <div class="channel-provider">深圳聚合支付科技有限公司</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">0.38%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.3%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">CNY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">134ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.2%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="method-card" data-method="unionpay">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-unionpay"><i class="fas fa-credit-card"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">银联</div>
+                                                <div class="method-type-label">信用卡</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">98.6%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">2</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="country-body-header" style="margin-bottom:var(--spacing-3);">
+                                            <div style="font-size:var(--font-size-xs);color:var(--text-tertiary);">支付渠道列表</div>
+                                            <button class="btn btn-ghost btn-small" onclick="openChannelModal('银联','中国大陆')">添加渠道</button>
+                                        </div>
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">银联-直连</div>
+                                                <div class="channel-provider">中国银联股份有限公司</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">0.35%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.28%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">CNY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">156ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">98.8%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot error"></span>
+                                                <div class="channel-name">银联-国际</div>
+                                                <div class="channel-provider">UnionPay International</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">1.0%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.8%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">USD, HKD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value warning">523ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value warning">93.2%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">停用</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="method-card" data-method="bank">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon" style="background:linear-gradient(135deg,#6366f1,#818cf8);"><i class="fas fa-university"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">网银转账</div>
+                                                <div class="method-type-label">银行转账</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">97.8%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">1</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="country-body-header" style="margin-bottom:var(--spacing-3);">
+                                            <div style="font-size:var(--font-size-xs);color:var(--text-tertiary);">支付渠道列表</div>
+                                            <button class="btn btn-ghost btn-small" onclick="openChannelModal('网银转账','中国大陆')">添加渠道</button>
+                                        </div>
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">银企直连</div>
+                                                <div class="channel-provider">上海华腾支付科技有限公司</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">0.1%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.08%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">CNY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">1.2s</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">97.8%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 中国香港 -->
+                    <div class="country-card expanded" data-country="hongkong" data-status="ready">
+                        <div class="country-card-header" onclick="toggleCountry(this)">
+                            <div class="country-card-left">
+                                <span class="country-flag">🇭🇰</span>
+                                <div class="country-info">
+                                    <div class="country-name">中国香港</div>
+                                    <div class="country-meta">
+                                        <span>代码: HK</span>
+                                        <span>货币: HKD</span>
+                                        <span>时区: UTC+8</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="country-card-right">
+                                <div class="country-quick-stats">
+                                    <div class="qs-item"><div class="qs-value">3</div><div class="qs-label">支付方式</div></div>
+                                    <div class="qs-item"><div class="qs-value">5</div><div class="qs-label">渠道</div></div>
+                                    <div class="qs-item"><div class="qs-value" style="color:var(--success-dark);">97.8%</div><div class="qs-label">成功率</div></div>
+                                </div>
+                                <span class="config-badge ready">已配置</span>
+                                <span class="expand-icon"><i class="fas fa-chevron-down"></i></span>
+                            </div>
+                        </div>
+                        <div class="country-body">
+                            <div class="country-body-header">
+                                <div class="country-body-title">已配置支付方式</div>
+                                <button class="btn btn-primary btn-small" onclick="openMethodModal('中国香港')">添加支付方式</button>
+                            </div>
+                            <div class="method-grid">
+                                <div class="method-card expanded" data-method="paypal">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-paypal"><i class="fab fa-paypal"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">PayPal</div>
+                                                <div class="method-type-label">电子钱包</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">98.2%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">2</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">PayPal-HK</div>
+                                                <div class="channel-provider">PayPal Pte. Ltd.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">2.9%+2.35HKD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.5%+2.0HKD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">HKD, USD, CNY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">234ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">98.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot warning"></span>
+                                                <div class="channel-name">PayPal-跨境</div>
+                                                <div class="channel-provider">PayPal Pte. Ltd.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">3.4%+2.35HKD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">3.0%+2.0HKD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">USD, EUR, GBP</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value warning">412ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value warning">96.1%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">异常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="method-card" data-method="creditcard">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-stripe"><i class="fas fa-credit-card"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">信用卡</div>
+                                                <div class="method-type-label">信用卡</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">97.5%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">2</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">Stripe-HK</div>
+                                                <div class="channel-provider">Stripe Payments</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">3.4%+2.35HKD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.9%+2.0HKD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">HKD, USD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">189ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">98.2%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">AsiaPay</div>
+                                                <div class="channel-provider">联款通有限公司</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">3.0%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">HKD, CNY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">278ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">96.8%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="method-card" data-method="fps">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon" style="background:linear-gradient(135deg,#0EA5E9,#38BDF8);"><i class="fas fa-bolt"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">转数快 FPS</div>
+                                                <div class="method-type-label">本地支付</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">99.1%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">1</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">FPS-直连</div>
+                                                <div class="channel-provider">香港银行同业结算有限公司</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">0.05%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.03%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">HKD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">2.1s</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.1%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 美国 -->
+                    <div class="country-card" data-country="usa" data-status="ready">
+                        <div class="country-card-header" onclick="toggleCountry(this)">
+                            <div class="country-card-left">
+                                <span class="country-flag">🇺🇸</span>
+                                <div class="country-info">
+                                    <div class="country-name">美国</div>
+                                    <div class="country-meta">
+                                        <span>代码: US</span>
+                                        <span>货币: USD</span>
+                                        <span>时区: UTC-5~-8</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="country-card-right">
+                                <div class="country-quick-stats">
+                                    <div class="qs-item"><div class="qs-value">3</div><div class="qs-label">支付方式</div></div>
+                                    <div class="qs-item"><div class="qs-value">7</div><div class="qs-label">渠道</div></div>
+                                    <div class="qs-item"><div class="qs-value" style="color:var(--success-dark);">98.5%</div><div class="qs-label">成功率</div></div>
+                                </div>
+                                <span class="config-badge ready">已配置</span>
+                                <span class="expand-icon"><i class="fas fa-chevron-down"></i></span>
+                            </div>
+                        </div>
+                        <div class="country-body">
+                            <div class="country-body-header">
+                                <div class="country-body-title">已配置支付方式</div>
+                                <button class="btn btn-primary btn-small" onclick="openMethodModal('美国')">添加支付方式</button>
+                            </div>
+                            <div class="method-grid">
+                                <div class="method-card expanded" data-method="stripe">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-stripe"><i class="fab fa-stripe-s"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">Stripe</div>
+                                                <div class="method-type-label">信用卡/PG</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">99.3%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">3</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">Stripe-US</div>
+                                                <div class="channel-provider">Stripe, Inc.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">2.9%+$0.30</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.5%+$0.25</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">USD, EUR, GBP</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">156ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">Stripe-Connect</div>
+                                                <div class="channel-provider">Stripe, Inc.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">平台抽成</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.5%+$0.25</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">USD, CAD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">178ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.2%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot disabled"></span>
+                                                <div class="channel-name">Stripe-Elements(旧)</div>
+                                                <div class="channel-provider">Stripe, Inc.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value" style="color:var(--text-disabled);">2.9%+$0.30</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value" style="color:var(--text-disabled);">2.5%+$0.25</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value" style="color:var(--text-disabled);">USD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value" style="color:var(--text-disabled);">-</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value" style="color:var(--text-disabled);">已停用</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">停用</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" style="color:var(--success-main);">启用</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="method-card" data-method="paypal-us">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-paypal"><i class="fab fa-paypal"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">PayPal</div>
+                                                <div class="method-type-label">电子钱包</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">98.8%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">2</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">PayPal-US</div>
+                                                <div class="channel-provider">PayPal Holdings, Inc.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">2.9%+$0.30</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.5%+$0.25</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">USD, EUR</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">189ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.1%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">Venmo</div>
+                                                <div class="channel-provider">PayPal Holdings, Inc.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">1.9%+$0.10</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">1.5%+$0.08</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">USD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">145ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">98.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="method-card" data-method="applepay">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon" style="background:linear-gradient(135deg,#000000,#333333);"><i class="fab fa-apple"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">Apple Pay</div>
+                                                <div class="method-type-label">电子钱包</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">99.6%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">2</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">Apple Pay-Stripe</div>
+                                                <div class="channel-provider">Stripe, Inc.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">2.9%+$0.30</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.5%+$0.25</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">USD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">98ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.6%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">Apple Pay-Adyen</div>
+                                                <div class="channel-provider">Adyen N.V.</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">2.5%+$0.15</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.2%+$0.12</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">USD, EUR</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">112ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.4%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 新加坡 -->
+                    <div class="country-card" data-country="singapore" data-status="ready">
+                        <div class="country-card-header" onclick="toggleCountry(this)">
+                            <div class="country-card-left">
+                                <span class="country-flag">🇸🇬</span>
+                                <div class="country-info">
+                                    <div class="country-name">新加坡</div>
+                                    <div class="country-meta">
+                                        <span>代码: SG</span>
+                                        <span>货币: SGD</span>
+                                        <span>时区: UTC+8</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="country-card-right">
+                                <div class="country-quick-stats">
+                                    <div class="qs-item"><div class="qs-value">2</div><div class="qs-label">支付方式</div></div>
+                                    <div class="qs-item"><div class="qs-value">4</div><div class="qs-label">渠道</div></div>
+                                    <div class="qs-item"><div class="qs-value" style="color:var(--success-dark);">98.0%</div><div class="qs-label">成功率</div></div>
+                                </div>
+                                <span class="config-badge ready">已配置</span>
+                                <span class="expand-icon"><i class="fas fa-chevron-down"></i></span>
+                            </div>
+                        </div>
+                        <div class="country-body">
+                            <div class="country-body-header">
+                                <div class="country-body-title">已配置支付方式</div>
+                                <button class="btn btn-primary btn-small" onclick="openMethodModal('新加坡')">添加支付方式</button>
+                            </div>
+                            <div class="method-grid">
+                                <div class="method-card expanded" data-method="grabpay">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-grabpay"><i class="fas fa-taxi"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">GrabPay</div>
+                                                <div class="method-type-label">电子钱包</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">98.6%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">2</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">GrabPay-直连</div>
+                                                <div class="channel-provider">Grab Taxi Holdings</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">1.8%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">1.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">SGD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">167ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">99.0%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">GrabPay-聚合</div>
+                                                <div class="channel-provider">Grab Taxi Holdings</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">2.0%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">1.7%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">SGD, MYR</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">189ms</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">98.2%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="method-card" data-method="paynow">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon" style="background:linear-gradient(135deg,#E71C2A,#FF4D5E);"><i class="fas fa-university"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">PayNow</div>
+                                                <div class="method-type-label">本地支付</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--success-dark);">97.4%</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">2</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot normal"></span>
+                                                <div class="channel-name">PayNow-DBS</div>
+                                                <div class="channel-provider">星展银行</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">0.02%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">0.01%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">SGD</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value success">1.8s</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value success">97.4%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">正常</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 日本 -->
+                    <div class="country-card" data-country="japan" data-status="pending">
+                        <div class="country-card-header" onclick="toggleCountry(this)">
+                            <div class="country-card-left">
+                                <span class="country-flag">🇯🇵</span>
+                                <div class="country-info">
+                                    <div class="country-name">日本</div>
+                                    <div class="country-meta">
+                                        <span>代码: JP</span>
+                                        <span>货币: JPY</span>
+                                        <span>时区: UTC+9</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="country-card-right">
+                                <div class="country-quick-stats">
+                                    <div class="qs-item"><div class="qs-value">1</div><div class="qs-label">支付方式</div></div>
+                                    <div class="qs-item"><div class="qs-value">1</div><div class="qs-label">渠道</div></div>
+                                    <div class="qs-item"><div class="qs-value" style="color:var(--warning-dark);">—</div><div class="qs-label">成功率</div></div>
+                                </div>
+                                <span class="config-badge pending">待完善</span>
+                                <span class="expand-icon"><i class="fas fa-chevron-down"></i></span>
+                            </div>
+                        </div>
+                        <div class="country-body">
+                            <div class="country-body-header">
+                                <div class="country-body-title">已配置支付方式</div>
+                                <button class="btn btn-primary btn-small" onclick="openMethodModal('日本')">添加支付方式</button>
+                            </div>
+                            <div class="method-grid">
+                                <div class="method-card expanded" data-method="rakuten">
+                                    <div class="method-card-header" onclick="toggleMethod(this)">
+                                        <div class="method-card-left">
+                                            <div class="method-icon brand-rakuten"><i class="fas fa-shopping-cart"></i></div>
+                                            <div class="method-info">
+                                                <div class="method-name">乐天支付</div>
+                                                <div class="method-type-label">电子钱包</div>
+                                            </div>
+                                        </div>
+                                        <div class="method-card-right">
+                                            <div class="method-stats">
+                                                <div class="ms-item"><div class="ms-value" style="color:var(--text-quaternary);">—</div><div class="ms-label">成功率</div></div>
+                                                <div class="ms-item"><div class="ms-value">1</div><div class="ms-label">渠道</div></div>
+                                            </div>
+                                            <span class="expand-icon" style="color:var(--text-quaternary);font-size:var(--font-size-sm);"><i class="fas fa-chevron-down"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="method-body">
+                                        <div class="channel-grid">
+                                            <div class="channel-card">
+                                                <span class="channel-status-dot warning"></span>
+                                                <div class="channel-name">乐天支付-直连</div>
+                                                <div class="channel-provider">楽天ペイ株式会社</div>
+                                                <div class="channel-metrics">
+                                                    <div class="ch-metric"><div class="ch-label">平台费率</div><div class="ch-value">2.5%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">供应商费率</div><div class="ch-value">2.0%</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">支持币种</div><div class="ch-value">JPY</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">响应</div><div class="ch-value warning">—</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">成功率</div><div class="ch-value warning">联调中</div></div>
+                                                    <div class="ch-metric"><div class="ch-label">状态</div><div><span class="status-tag" style="font-size:11px;padding:1px 8px;">联调中</span></div></div>
+                                                </div>
+                                                <div class="channel-actions">
+                                                    <button class="btn btn-text btn-text-primary" onclick="viewChannel()">查看</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="editChannel()">编辑</button>
+                                                    <button class="btn btn-text btn-text-primary" onclick="refreshChannel()">刷新</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 英国 -->
+                    <div class="country-card" data-country="uk" data-status="pending">
+                        <div class="country-card-header" onclick="toggleCountry(this)">
+                            <div class="country-card-left">
+                                <span class="country-flag">🇬🇧</span>
+                                <div class="country-info">
+                                    <div class="country-name">英国</div>
+                                    <div class="country-meta">
+                                        <span>代码: GB</span>
+                                        <span>货币: GBP</span>
+                                        <span>时区: UTC+0</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="country-card-right">
+                                <div class="country-quick-stats">
+                                    <div class="qs-item"><div class="qs-value">0</div><div class="qs-label">支付方式</div></div>
+                                    <div class="qs-item"><div class="qs-value">0</div><div class="qs-label">渠道</div></div>
+                                    <div class="qs-item"><div class="qs-value" style="color:var(--text-quaternary);">—</div><div class="qs-label">成功率</div></div>
+                                </div>
+                                <span class="config-badge pending">待配置</span>
+                                <span class="expand-icon"><i class="fas fa-chevron-down"></i></span>
+                            </div>
+                        </div>
+                        <div class="country-body">
+                            <div class="country-body-header">
+                                <div class="country-body-title">已配置支付方式</div>
+                                <button class="btn btn-primary btn-small" onclick="openMethodModal('英国')">添加支付方式</button>
+                            </div>
+                            <div class="empty-channel-state">
+                                <i class="fas fa-inbox"></i>
+                                暂无已配置的支付方式，点击上方按钮开始配置
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 右侧统计面板 -->
+            <aside class="cashier-sidebar">
+                <div class="stats-panel">
+                    <div class="stats-panel-title">路由总览</div>
+                    <div class="sp-item"><span class="sp-label">已配置地区</span><span class="sp-value">4 / 6</span></div>
+                    <div class="sp-item"><span class="sp-label">支付方式总数</span><span class="sp-value">14</span></div>
+                    <div class="sp-item"><span class="sp-label">支付渠道总数</span><span class="sp-value">28</span></div>
+                    <div class="sp-item"><span class="sp-label">可用渠道</span><span class="sp-value" style="color:var(--success-dark);">25</span></div>
+                    <div class="sp-item"><span class="sp-label">异常渠道</span><span class="sp-value" style="color:var(--error-color);">2</span></div>
+                    <hr class="sp-divider">
+                    <div class="sp-item"><span class="sp-label">综合成功率</span><span class="sp-value" style="color:var(--success-dark);">98.7%</span></div>
+                    <div class="sp-item"><span class="sp-label">今日交易笔数</span><span class="sp-value">24,568</span></div>
+                    <div class="sp-item"><span class="sp-label">今日交易金额</span><span class="sp-value">¥1,284,630</span></div>
+                    <hr class="sp-divider">
+                    <div class="sp-item" style="flex-direction:column;align-items:stretch;gap:var(--spacing-2);">
+                        <span class="sp-label" style="margin-bottom:4px;">需关注</span>
+                        <div style="font-size:var(--font-size-xs);color:var(--warning-dark);background:var(--warning-light);padding:var(--spacing-2) var(--spacing-3);border-radius:var(--radius-md);">
+                            <i class="fas fa-exclamation-triangle" style="margin-right:4px;"></i>
+                            银联-国际 成功率低于95%（93.2%）
+                        </div>
+                        <div style="font-size:var(--font-size-xs);color:var(--info-color);background:var(--info-light);padding:var(--spacing-2) var(--spacing-3);border-radius:var(--radius-md);">
+                            <i class="fas fa-info-circle" style="margin-right:4px;"></i>
+                            英国暂无配置，需尽快补充支付方式
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- 路由规则CRUD弹窗 -->
+        <div class="modal-overlay" id="routingModal">
+            <div class="modal-box modal-lg">
+                <div class="modal-header">
+                    <div class="modal-title">新增路由规则</div>
+                    <span class="modal-close" onclick="document.getElementById('routingModal').style.display='none';document.body.style.overflow='';">&times;</span>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label"><span class="required">*</span> 规则名称</label>
+                        <input type="text" id="ruleName" class="form-input" placeholder="请输入规则名称">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">优先级</label>
+                        <input type="number" id="rulePriority" class="form-input" placeholder="越小越优先" min="0" max="999">
+                    </div>
+                </div>
+                <div style="margin-bottom:var(--spacing-4);padding:var(--spacing-4);background:var(--bg-secondary);border-radius:var(--radius-lg);border:1px solid var(--border-primary);">
+                    <div style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);color:var(--text-secondary);margin-bottom:var(--spacing-3);">匹配条件</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">支付方式</label>
+                            <select id="rulePaymentMethod" class="form-input" style="appearance:auto;">
+                                <option value="">全部</option>
+                                <option>支付宝</option>
+                                <option>微信支付</option>
+                                <option>银联</option>
+                                <option>PayPal</option>
+                                <option>Stripe</option>
+                                <option>信用卡</option>
+                                <option>Apple Pay</option>
+                                <option>GrabPay</option>
+                                <option>网银转账</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">用户等级</label>
+                            <select id="ruleUserLevel" class="form-input" style="appearance:auto;">
+                                <option value="">全部</option>
+                                <option>VIP1</option><option>VIP2</option><option>VIP3</option><option>VIP4</option><option>VIP5</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">最小金额</label>
+                            <input type="number" id="ruleAmountMin" class="form-input" placeholder="不限制留空" min="0" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">最大金额</label>
+                            <input type="number" id="ruleAmountMax" class="form-input" placeholder="不限制留空" min="0" step="0.01">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">商品分类</label>
+                            <select id="ruleCategory" class="form-input" style="appearance:auto;">
+                                <option value="">全部</option>
+                                <option>话费</option><option>视频</option><option>音乐</option><option>游戏</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label"><span class="required">*</span> 目标通道</label>
+                        <select id="ruleTargetChannel" class="form-input" style="appearance:auto;">
+                            <option value="">请选择目标通道</option>
+                            <option>支付宝-国际</option><option>支付宝-国内</option><option>微信支付-官方</option><option>银联-直连</option><option>Stripe-US</option><option>PayPal-US</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">备用通道</label>
+                        <select id="ruleBackupChannel" class="form-input" style="appearance:auto;">
+                            <option value="">无</option>
+                            <option>支付宝-国际</option><option>支付宝-国内</option><option>微信支付-官方</option><option>银联-直连</option><option>Stripe-US</option><option>PayPal-US</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">权重比例</label>
+                        <input type="number" id="ruleWeight" class="form-input" value="100" min="0" max="1000">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">状态</label>
+                        <select id="ruleStatus" class="form-input" style="appearance:auto;">
+                            <option value="enabled">启用</option>
+                            <option value="disabled">停用</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:var(--spacing-3);margin-top:var(--spacing-5);padding-top:var(--spacing-4);border-top:1px solid var(--border-primary);">
+                    <button class="btn btn-default" onclick="document.getElementById('routingModal').style.display='none';document.body.style.overflow='';">取消</button>
+                    <button class="btn btn-primary" onclick="saveRoutingRule()">保存</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 新增支付方式模态框 -->
+    <div class="modal-overlay" id="methodModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">添加支付方式 - <span id="methodModalCountry">中国大陆</span></div>
+                <span class="modal-close" onclick="closeModal('methodModal')">&times;</span>
+            </div>
+            <div class="form-group">
+                <label class="form-label"><span class="required">*</span> 支付方式名称</label>
+                <select id="methodName" class="form-input" style="appearance:auto;">
+                    <option>支付宝</option><option>微信支付</option><option>银联</option><option>网银转账</option><option>PayPal</option><option>信用卡</option><option>Apple Pay</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label"><span class="required">*</span> 支付类型</label>
+                <select id="methodType" class="form-input" style="appearance:auto;">
+                    <option>电子钱包</option><option>信用卡</option><option>银行转账</option><option>本地支付</option>
+                </select>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:var(--spacing-3);margin-top:var(--spacing-5);padding-top:var(--spacing-4);border-top:1px solid var(--border-primary);">
+                <button class="btn btn-default" onclick="closeModal('methodModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveMethod()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增渠道模态框 -->
+    <div class="modal-overlay" id="channelModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">添加渠道 - <span id="channelModalMethod">支付宝</span> / <span id="channelModalCountry">中国大陆</span></div>
+                <span class="modal-close" onclick="closeModal('channelModal')">&times;</span>
+            </div>
+            <div class="form-group">
+                <label class="form-label"><span class="required">*</span> 渠道名称</label>
+                <input type="text" id="channelName" class="form-input" placeholder="请输入渠道名称">
+            </div>
+            <div class="form-group">
+                <label class="form-label"><span class="required">*</span> 平台费率 (%)</label>
+                <input type="text" id="channelPlatformFee" class="form-input" placeholder="如: 0.6">
+            </div>
+            <div class="form-group">
+                <label class="form-label"><span class="required">*</span> 支付优先权重</label>
+                <input type="number" id="channelPriority" class="form-input" placeholder="1-10，数字越小越优先" min="1" max="10">
+            </div>
+            <div class="form-group">
+                <label class="form-label">选择支付活动</label>
+                <select id="channelActivity" class="form-input" style="appearance:auto;">
+                    <option value="">无</option>
+                    <option>双11大促</option>
+                    <option>618年中促</option>
+                    <option>新用户立减</option>
+                    <option>会员日特惠</option>
+                </select>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:var(--spacing-3);margin-top:var(--spacing-5);padding-top:var(--spacing-4);border-top:1px solid var(--border-primary);">
+                <button class="btn btn-default" onclick="closeModal('channelModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveChannel()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== 国家卡片展开/收起 =====
+        function toggleCountry(headerEl) {
+            var card = headerEl.closest('.country-card');
+            if (card) {
+                card.classList.toggle('expanded');
+            }
+        }
+
+        // ===== 支付方式卡片展开/收起 =====
+        function toggleMethod(headerEl) {
+            var card = headerEl.closest('.method-card');
+            if (card) {
+                card.classList.toggle('expanded');
+            }
+        }
+
+        // ===== 过滤 & 搜索 =====
+        function filterCards() {
+            var keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+            var activeFilter = document.querySelector('.filter-tab.active');
+            var filter = activeFilter ? activeFilter.getAttribute('data-filter') : 'all';
+            var cards = document.querySelectorAll('.country-card');
+            for (var i = 0; i < cards.length; i++) {
+                var card = cards[i];
+                var text = card.textContent.toLowerCase();
+                var status = card.getAttribute('data-status');
+                var matchKeyword = !keyword || text.indexOf(keyword) >= 0;
+
+                var matchFilter = false;
+                if (filter === 'all') matchFilter = true;
+                else if (filter === 'normal') matchFilter = (status === 'ready');
+                else if (filter === 'warning') matchFilter = (status === 'ready' && card.querySelector('.channel-status-dot.warning, .channel-status-dot.error'));
+                else if (filter === 'pending') matchFilter = (status === 'pending');
+
+                if (matchKeyword && matchFilter) {
+                    card.style.display = '';
+                } else {
+                    card.style.display = 'none';
+                }
+            }
+        }
+
+        function switchFilter(el) {
+            var tabs = document.querySelectorAll('.filter-tab');
+            for (var i = 0; i < tabs.length; i++) {
+                tabs[i].classList.remove('active');
+            }
+            el.classList.add('active');
+            filterCards();
+        }
+
+        function openMethodModal(country) {
+            document.getElementById('methodModalCountry').textContent = country;
+            openModal('methodModal');
+        }
+
+        function openChannelModal(method, country) {
+            document.getElementById('channelModalMethod').textContent = method;
+            document.getElementById('channelModalCountry').textContent = country;
+            openModal('channelModal');
+        }
+
+        function saveMethod() {
+            var name = document.getElementById('methodName').value;
+            var type = document.getElementById('methodType').value;
+            showToast('支付方式「' + name + '」已添加', 'success');
+            closeModal('methodModal');
+        }
+
+        function saveChannel() {
+            var name = document.getElementById('channelName').value.trim();
+            if (!name) {
+                showToast('请输入渠道名称', 'error');
+                return;
+            }
+            showToast('渠道「' + name + '」已添加', 'success');
+            document.getElementById('channelName').value = '';
+            document.getElementById('channelPlatformFee').value = '';
+            document.getElementById('channelPriority').value = '';
+            document.getElementById('channelActivity').value = '';
+            closeModal('channelModal');
+        }
+
+        function viewChannel() {
+            if (typeof FuloMax !== 'undefined' && FuloMax.toast) {
+                FuloMax.toast.show('查看渠道详情', 'info');
+            }
+        }
+
+        function editChannel() {
+            if (typeof FuloMax !== 'undefined' && FuloMax.toast) {
+                FuloMax.toast.show('编辑渠道配置', 'info');
+            }
+        }
+
+        function refreshChannel() {
+            if (typeof FuloMax !== 'undefined' && FuloMax.toast) {
+                FuloMax.toast.show('渠道状态刷新中...', 'info');
+            }
+            setTimeout(function() {
+                if (typeof FuloMax !== 'undefined' && FuloMax.toast) {
+                    FuloMax.toast.show('渠道状态已刷新', 'success');
+                }
+            }, 800);
+        }
+
+        function saveRoutingRule() {
+            var name = document.getElementById('ruleName').value.trim();
+            if (!name) {
+                showToast('请输入规则名称', 'error');
+                return;
+            }
+            showToast('路由规则「' + name + '」已保存', 'success');
+            document.getElementById('routingModal').style.display = 'none';
+            document.getElementById('routingModal').classList.remove('show');
+        }
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

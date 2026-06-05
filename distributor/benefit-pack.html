@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分销商 - 权益包</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="../layout/dist-sup-common.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../annotation/annotation-engine.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="common.js"></script>
+    <script src="../annotation/annotation-engine.js"></script>
+    <script src="../annotation/distributor-annotation-engine.js"></script>
+    <style>
+        /* ===== 步骤条 ===== */
+        .stepper {
+            display: flex; align-items: center; justify-content: center; gap: 0;
+            margin-bottom: var(--spacing-8); padding: var(--spacing-5) var(--spacing-6);
+            background: var(--bg-primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+        }
+        .step-item {
+            display: flex; align-items: center; gap: var(--spacing-2); cursor: pointer;
+            padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-md);
+            transition: all var(--transition-fast);
+        }
+        .step-item:hover { background: var(--neutral-50); }
+        .step-num {
+            width: 32px; height: 32px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: var(--font-size-sm); font-weight: 600;
+            border: 2px solid var(--border-primary); color: var(--text-quaternary);
+            background: var(--bg-primary); flex-shrink: 0; transition: all var(--transition-fast);
+        }
+        .step-item.active .step-num { border-color: var(--primary-500); background: var(--primary-500); color: white; }
+        .step-item.completed .step-num { border-color: var(--success-main); background: var(--success-main); color: white; }
+        .step-label { font-size: var(--font-size-sm); color: var(--text-tertiary); font-weight: 500; white-space: nowrap; }
+        .step-item.active .step-label { color: var(--primary-600); font-weight: 600; }
+        .step-item.completed .step-label { color: var(--success-dark); }
+        .step-connector { width: 50px; height: 2px; background: var(--border-primary); margin: 0 var(--spacing-1); flex-shrink: 0; }
+        .step-connector.done { background: var(--success-main); }
+
+        /* ===== 步骤面板 ===== */
+        .step-panel { display: none; background: var(--bg-primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: var(--spacing-6); }
+        .step-panel.active { display: block; }
+        .step-panel-title { font-size: var(--font-size-lg); font-weight: 600; color: var(--text-primary); margin-bottom: var(--spacing-5); display: flex; align-items: center; gap: var(--spacing-2); }
+        .step-panel-title i { color: var(--primary-500); }
+
+        /* ===== 表单 ===== */
+        .form-group { margin-bottom: var(--spacing-5); }
+        .form-label { display: block; font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); margin-bottom: var(--spacing-2); }
+        .form-label .required { color: var(--error-main); margin-left: 2px; }
+        .form-input {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); font-size: var(--font-size-sm); color: var(--text-primary);
+            transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+            min-height: var(--touch-target-min);
+        }
+        .form-input:focus { outline: none; border-color: var(--primary-500); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.1); }
+        .input-hint { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: var(--spacing-1); }
+
+        /* ===== 商品多选 ===== */
+        .product-multi-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--spacing-3); }
+        .product-check {
+            display: flex; align-items: center; gap: var(--spacing-3);
+            padding: var(--spacing-4); border: 2px solid var(--border-primary);
+            border-radius: var(--radius-md); cursor: pointer; transition: all var(--transition-fast);
+        }
+        .product-check:hover { border-color: var(--primary-300); }
+        .product-check.selected { border-color: var(--primary-500); background: var(--primary-50); }
+        .product-check input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary-500); flex-shrink: 0; }
+        .product-check-info { flex: 1; }
+        .product-check-name { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); }
+        .product-check-price { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 2px; }
+
+        /* ===== 商品设置（售价/数量） ===== */
+        .product-check { flex-direction: column; align-items: stretch; }
+        .product-check > *:first-child { align-self: flex-start; }
+        .product-settings {
+            display: none;
+            margin-top: var(--spacing-3);
+            padding-top: var(--spacing-3);
+            border-top: 1px dashed var(--border-primary);
+            animation: psSlideIn 0.2s ease-out;
+        }
+        .product-check.selected .product-settings { display: block; }
+        @keyframes psSlideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+        .ps-row { display: flex; align-items: center; gap: var(--spacing-2); margin-bottom: var(--spacing-2); }
+        .ps-row:last-child { margin-bottom: 0; }
+        .ps-row > label { font-size: 11px; font-weight: 600; color: #6B7280; width: 28px; flex-shrink: 0; text-align: right; }
+        .ps-input-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+        .ps-prefix { position: absolute; left: 10px; font-size: 12px; color: #9CA3AF; font-weight: 600; pointer-events: none; z-index: 1; }
+        .ps-input {
+            width: 100%; height: 32px; border: 1px solid #E5E7EB; border-radius: 6px;
+            font-size: 13px; color: #1F2937; font-weight: 600; padding: 0 8px 0 22px;
+            background: #FAFBFC; transition: all 0.15s; outline: none;
+        }
+        .ps-input.ps-price { padding-left: 22px; }
+        .ps-input:focus { border-color: #3B82F6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); background: white; }
+        .ps-input:hover:not(:focus) { border-color: #D1D5DB; }
+        .ps-input::-webkit-inner-spin-button,
+        .ps-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .selected-tags { display: flex; flex-wrap: wrap; gap: var(--spacing-2); margin-top: var(--spacing-3); }
+        .selected-tag {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 4px 12px; background: var(--primary-50); color: var(--primary-600);
+            border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: 500;
+        }
+        .selected-tag .remove-tag { cursor: pointer; font-size: 10px; opacity: 0.7; }
+        .selected-tag .remove-tag:hover { opacity: 1; }
+
+        /* ===== 封面上传 ===== */
+        .cover-upload {
+            display: flex; gap: var(--spacing-5); align-items: flex-start;
+        }
+        .cover-drop {
+            width: 200px; height: 140px; border: 2px dashed var(--border-primary);
+            border-radius: var(--radius-md); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: var(--spacing-2);
+            cursor: pointer; transition: all var(--transition-fast); flex-shrink: 0;
+        }
+        .cover-drop:hover { border-color: var(--primary-400); background: var(--primary-50); }
+        .cover-drop i { font-size: 28px; color: var(--text-quaternary); }
+        .cover-drop span { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .cover-preview {
+            width: 200px; height: 140px; border-radius: var(--radius-md);
+            background: var(--neutral-100); display: flex; align-items: center; justify-content: center;
+            color: var(--text-quaternary); font-size: 14px; flex-shrink: 0; overflow: hidden;
+        }
+        .cover-info { flex: 1; }
+        .cover-info p { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-bottom: var(--spacing-2); }
+
+        /* ===== 模式Tab ===== */
+        .mode-tabs {
+            display: flex; gap: var(--spacing-1); margin-bottom: var(--spacing-5);
+            border-bottom: 2px solid var(--border-primary);
+        }
+        .mode-tab {
+            padding: var(--spacing-3) var(--spacing-6); font-size: var(--font-size-sm);
+            font-weight: 500; color: var(--text-tertiary); cursor: pointer;
+            border-bottom: 2px solid transparent; margin-bottom: -2px;
+            transition: all var(--transition-fast); min-height: var(--touch-target-min);
+            display: flex; align-items: center; gap: var(--spacing-2);
+        }
+        .mode-tab:hover { color: var(--primary-600); }
+        .mode-tab.active { color: var(--primary-600); border-bottom-color: var(--primary-500); font-weight: 600; }
+        .mode-panel { display: none; }
+        .mode-panel.active { display: block; }
+
+        /* ===== 兑换码模式 ===== */
+        .expiry-options { display: flex; gap: var(--spacing-3); margin-bottom: var(--spacing-4); }
+        .expiry-option {
+            flex: 1; padding: var(--spacing-4); border: 2px solid var(--border-primary);
+            border-radius: var(--radius-md); cursor: pointer; text-align: center;
+            transition: all var(--transition-fast);
+        }
+        .expiry-option:hover { border-color: var(--primary-300); }
+        .expiry-option.selected { border-color: var(--primary-500); background: var(--primary-50); }
+        .expiry-option input { display: none; }
+        .expiry-option-title { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); }
+        .expiry-option-desc { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 4px; }
+        .code-generate-box {
+            padding: var(--spacing-5); background: var(--neutral-50); border-radius: var(--radius-md);
+            text-align: center; margin-top: var(--spacing-4);
+        }
+        .code-generate-box .code-preview {
+            font-family: var(--font-family-mono); font-size: var(--font-size-lg);
+            font-weight: 600; color: var(--primary-600); letter-spacing: 2px;
+            padding: var(--spacing-3); background: var(--bg-primary); border-radius: var(--radius-md);
+            display: inline-block; margin: var(--spacing-3) 0;
+            border: 1px solid var(--border-primary);
+        }
+        .code-generate-box .code-hint { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+
+        /* ===== 免费赠送模式 ===== */
+        .gift-customer-list {
+            max-height: 300px; overflow-y: auto; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md);
+        }
+        .gift-customer-row {
+            display: flex; align-items: center; gap: var(--spacing-3);
+            padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary);
+            cursor: pointer; transition: background var(--transition-fast);
+            min-height: var(--touch-target-min);
+        }
+        .gift-customer-row:last-child { border-bottom: none; }
+        .gift-customer-row:hover { background: var(--neutral-50); }
+        .gift-customer-row.selected { background: var(--primary-50); }
+        .gift-customer-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary-500); flex-shrink: 0; }
+        .gift-avatar {
+            width: 36px; height: 36px; border-radius: 50%; background: var(--secondary-50);
+            color: var(--secondary-600); display: flex; align-items: center; justify-content: center;
+            font-size: var(--font-size-sm); font-weight: 600; flex-shrink: 0;
+        }
+        .gift-customer-info { flex: 1; }
+        .gift-customer-name { font-size: var(--font-size-sm); font-weight: 500; color: var(--text-primary); }
+        .gift-customer-contact { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+
+        /* ===== 确认发布 ===== */
+        .confirm-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--spacing-4);
+        }
+        .confirm-item { padding: var(--spacing-4); background: var(--neutral-50); border-radius: var(--radius-md); }
+        #cfmProducts { display: block !important; max-height: 320px; overflow-y: auto; padding: 4px; }
+        .confirm-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-1); }
+        .confirm-value { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); }
+        .confirm-warn {
+            grid-column: 1 / -1; padding: var(--spacing-4); background: var(--warning-light);
+            border: 1px solid var(--warning-main); border-radius: var(--radius-md);
+            display: flex; align-items: center; gap: var(--spacing-2);
+            font-size: var(--font-size-sm); color: var(--warning-dark); font-weight: 500;
+        }
+
+        /* ===== 兑换码管理 ===== */
+        .code-management {
+            margin-top: var(--spacing-6); border-top: 1px solid var(--border-primary);
+            padding-top: var(--spacing-6);
+        }
+        .code-mgmt-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: var(--spacing-4);
+        }
+        .code-mgmt-title { font-size: var(--font-size-base); font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
+        .code-mgmt-title i { color: var(--primary-500); }
+        .code-table { width: 100%; border-collapse: collapse; }
+        .code-table th {
+            background: var(--neutral-50); padding: var(--spacing-3) var(--spacing-4);
+            text-align: left; font-weight: 600; font-size: var(--font-size-sm);
+            color: var(--text-secondary); border-bottom: 2px solid var(--border-primary); white-space: nowrap;
+        }
+        .code-table td {
+            padding: var(--spacing-3) var(--spacing-4); font-size: var(--font-size-sm);
+            color: var(--text-primary); border-bottom: 1px solid var(--border-primary); vertical-align: middle;
+        }
+        .code-table tbody tr:hover { background: var(--neutral-50); }
+        .code-value { font-family: var(--font-family-mono); font-weight: 600; color: var(--primary-600); letter-spacing: 1px; }
+        .code-status {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 10px; border-radius: var(--radius-full); font-size: 12px; font-weight: 500;
+        }
+        .code-status.unused { background: var(--success-light); color: var(--success-dark); }
+        .code-status.used { background: var(--primary-50); color: var(--primary-600); }
+        .code-status.expired { background: var(--neutral-100); color: var(--text-quaternary); }
+
+        /* ===== 步骤底部按钮 ===== */
+        .step-actions {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-top: var(--spacing-6); padding-top: var(--spacing-5);
+            border-top: 1px solid var(--border-primary);
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 768px) {
+            .product-multi-list { grid-template-columns: 1fr; }
+            .stepper { flex-wrap: wrap; gap: var(--spacing-2); }
+            .step-connector { display: none; }
+            .confirm-grid { grid-template-columns: 1fr; }
+            .cover-upload { flex-direction: column; }
+            .expiry-options { flex-direction: column; }
+        }
+    </style></head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <nav class="header-right">
+            <button class="header-icon-btn" onclick="goTo('notification.html')"><i class="fas fa-bell"></i><span class="badge">3</span></button>
+            <button class="admin-avatar avatar avatar-green" onclick="goTo('profile.html')">分</button>
+        </nav>
+    </header>
+
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main" id="main-content">
+        <div class="page-header">
+            <div class="page-header-left">
+                <div class="page-title"><i class="fas fa-box-open" style="color:var(--secondary-500);margin-right:var(--spacing-3);"></i>权益包</div>
+                <div class="page-subtitle">组合多个权益为礼包，支持兑换码和免费赠送两种模式</div>
+            </div>
+            <div class="page-actions">
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- 步骤条 -->
+            <div class="stepper" role="navigation" aria-label="步骤导航">
+                <div class="step-item active" data-step="1" onclick="goToStep(1)">
+                    <div class="step-num">1</div>
+                    <div class="step-label">选择商品</div>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step-item" data-step="2" onclick="goToStep(2)">
+                    <div class="step-num">2</div>
+                    <div class="step-label">模式配置</div>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step-item" data-step="3" onclick="goToStep(3)">
+                    <div class="step-num">3</div>
+                    <div class="step-label">确认发布</div>
+                </div>
+            </div>
+
+            <!-- Step 1: 选择商品组合 -->
+            <div class="step-panel active" id="step1">
+                <div class="step-panel-title"><i class="fas fa-boxes"></i> 选择商品组合</div>
+                <p style="font-size:var(--font-size-sm);color:var(--text-tertiary);margin-bottom:var(--spacing-5);">从我的商品中挑选，多选最多10个</p>
+                <div class="form-group">
+                    <label class="form-label">权益包名称 <span class="required">*</span></label>
+                    <input type="text" id="packName" class="form-input" placeholder="请输入权益包名称" minlength="2" maxlength="50">
+                    <div class="input-hint">2-50个字符</div>
+                </div>
+                <div class="product-multi-list" id="productMultiList">
+                    <label class="product-check" onclick="toggleProductCheck(this)" data-sku="steam50" data-purchase="96" data-stock="42">
+                        <input type="checkbox" value="steam50">
+                        <div class="product-check-info">
+                            <div class="product-check-name">Steam 50元礼品卡</div>
+                            <div class="product-check-price">采购价: ¥96.00 <span style="color:#9ca3af;font-weight:400;">| 库存: 42</span></div>
+                        </div>
+                        <div class="product-settings">
+                            <div class="ps-row"><label>售价</label><div class="ps-input-wrap"><span class="ps-prefix">¥</span><input type="number" class="ps-input ps-price" value="99" min="0" step="0.01" data-default="99"></div></div>
+                            <div class="ps-row"><label>数量</label><div class="ps-input-wrap"><input type="number" class="ps-input ps-qty" value="1" min="1" max="42" data-max="42" data-default="1"></div></div>
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)" data-sku="psn50" data-purchase="178" data-stock="18">
+                        <input type="checkbox" value="psn50">
+                        <div class="product-check-info">
+                            <div class="product-check-name">PlayStation 50元充值卡</div>
+                            <div class="product-check-price">采购价: ¥178.00 <span style="color:#9ca3af;font-weight:400;">| 库存: 18</span></div>
+                        </div>
+                        <div class="product-settings">
+                            <div class="ps-row"><label>售价</label><div class="ps-input-wrap"><span class="ps-prefix">¥</span><input type="number" class="ps-input ps-price" value="188" min="0" step="0.01" data-default="188"></div></div>
+                            <div class="ps-row"><label>数量</label><div class="ps-input-wrap"><input type="number" class="ps-input ps-qty" value="1" min="1" max="18" data-max="18" data-default="1"></div></div>
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)" data-sku="itunes20" data-purchase="88" data-stock="65">
+                        <input type="checkbox" value="itunes20">
+                        <div class="product-check-info">
+                            <div class="product-check-name">iTunes 20元充值卡</div>
+                            <div class="product-check-price">采购价: ¥88.00 <span style="color:#9ca3af;font-weight:400;">| 库存: 65</span></div>
+                        </div>
+                        <div class="product-settings">
+                            <div class="ps-row"><label>售价</label><div class="ps-input-wrap"><span class="ps-prefix">¥</span><input type="number" class="ps-input ps-price" value="92" min="0" step="0.01" data-default="92"></div></div>
+                            <div class="ps-row"><label>数量</label><div class="ps-input-wrap"><input type="number" class="ps-input ps-qty" value="1" min="1" max="65" data-max="65" data-default="1"></div></div>
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)" data-sku="qqmusic" data-purchase="228" data-stock="30">
+                        <input type="checkbox" value="qqmusic">
+                        <div class="product-check-info">
+                            <div class="product-check-name">QQ音乐年卡会员</div>
+                            <div class="product-check-price">采购价: ¥228.00 <span style="color:#9ca3af;font-weight:400;">| 库存: 30</span></div>
+                        </div>
+                        <div class="product-settings">
+                            <div class="ps-row"><label>售价</label><div class="ps-input-wrap"><span class="ps-prefix">¥</span><input type="number" class="ps-input ps-price" value="258" min="0" step="0.01" data-default="258"></div></div>
+                            <div class="ps-row"><label>数量</label><div class="ps-input-wrap"><input type="number" class="ps-input ps-qty" value="1" min="1" max="30" data-max="30" data-default="1"></div></div>
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)" data-sku="office365" data-purchase="88" data-stock="100">
+                        <input type="checkbox" value="office365">
+                        <div class="product-check-info">
+                            <div class="product-check-name">Microsoft 365 月度订阅</div>
+                            <div class="product-check-price">采购价: ¥88.00 <span style="color:#9ca3af;font-weight:400;">| 库存: 100</span></div>
+                        </div>
+                        <div class="product-settings">
+                            <div class="ps-row"><label>售价</label><div class="ps-input-wrap"><span class="ps-prefix">¥</span><input type="number" class="ps-input ps-price" value="98" min="0" step="0.01" data-default="98"></div></div>
+                            <div class="ps-row"><label>数量</label><div class="ps-input-wrap"><input type="number" class="ps-input ps-qty" value="1" min="1" max="100" data-max="100" data-default="1"></div></div>
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)" data-sku="iqiyi" data-purchase="198" data-stock="55">
+                        <input type="checkbox" value="iqiyi">
+                        <div class="product-check-info">
+                            <div class="product-check-name">爱奇艺黄金VIP年卡</div>
+                            <div class="product-check-price">采购价: ¥198.00 <span style="color:#9ca3af;font-weight:400;">| 库存: 55</span></div>
+                        </div>
+                        <div class="product-settings">
+                            <div class="ps-row"><label>售价</label><div class="ps-input-wrap"><span class="ps-prefix">¥</span><input type="number" class="ps-input ps-price" value="218" min="0" step="0.01" data-default="218"></div></div>
+                            <div class="ps-row"><label>数量</label><div class="ps-input-wrap"><input type="number" class="ps-input ps-qty" value="1" min="1" max="55" data-max="55" data-default="1"></div></div>
+                        </div>
+                    </label>
+                </div>
+                <div class="selected-tags" id="selectedTags"></div>
+                <div id="selectionSummary"></div>
+                <div class="form-group" style="margin-top:var(--spacing-5);">
+                    <label class="form-label">封面上传</label>
+                    <div class="cover-upload">
+                        <div class="cover-drop" id="coverDrop" onclick="document.getElementById('coverInput').click()">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <span>拖拽上传或点击</span>
+                            <input type="file" id="coverInput" accept=".jpg,.jpeg,.png" style="display:none;" onchange="handleCoverUpload(this)">
+                        </div>
+                        <div class="cover-info">
+                            <p>支持 JPG/PNG 格式，建议尺寸 750x420px</p>
+                            <p>文件大小不超过 2MB</p>
+                            <div id="coverPreview" class="cover-preview" style="display:none;margin-top:var(--spacing-3);"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <div></div>
+                    <button class="btn btn-primary" onclick="nextStep()"><i class="fas fa-arrow-right"></i> 下一步</button>
+                </div>
+            </div>
+
+            <!-- Step 2: 模式配置 -->
+            <div class="step-panel" id="step2">
+                <div class="step-panel-title"><i class="fas fa-cogs"></i> 模式配置</div>
+                <p style="font-size:var(--font-size-sm);color:var(--text-tertiary);margin-bottom:var(--spacing-5);">选择权益包的发放模式</p>
+                <div class="mode-tabs">
+                    <div class="mode-tab active" onclick="switchMode('redeem', this)"><i class="fas fa-key"></i> 兑换码模式</div>
+                    <div class="mode-tab" onclick="switchMode('gift', this)"><i class="fas fa-hand-holding-heart"></i> 免费赠送模式</div>
+                </div>
+
+                <!-- 兑换码模式 -->
+                <div class="mode-panel active" id="modeRedeem">
+                    <div class="form-group">
+                        <label class="form-label">有效期设置 <span class="required">*</span></label>
+                        <div class="expiry-options">
+                            <div class="expiry-option selected" onclick="selectExpiry(this, 'fixed')">
+                                <input type="radio" name="expiryType" value="fixed" checked>
+                                <div class="expiry-option-title">固定日期</div>
+                                <div class="expiry-option-desc">设定统一到期日</div>
+                            </div>
+                            <div class="expiry-option" onclick="selectExpiry(this, 'relative')">
+                                <input type="radio" name="expiryType" value="relative">
+                                <div class="expiry-option-title">领取后N天</div>
+                                <div class="expiry-option-desc">从领取日起算</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="expiryFixed">
+                        <div class="form-group">
+                            <label class="form-label">到期日期</label>
+                            <input type="date" class="form-input" id="expiryDate" value="2026-08-31">
+                        </div>
+                    </div>
+                    <div id="expiryRelative" style="display:none;">
+                        <div class="form-group">
+                            <label class="form-label">有效天数</label>
+                            <input type="number" class="form-input" id="expiryDays" value="30" min="1" max="365" placeholder="领取后有效天数">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">每个码使用次数</label>
+                        <input type="number" class="form-input" id="usagePerCode" value="1" min="1" max="100" placeholder="每个兑换码可使用次数">
+                        <div class="input-hint">默认1次，设置多次可让同一码被多人使用</div>
+                    </div>
+                    <div class="code-generate-box">
+                        <div style="font-size:var(--font-size-sm);font-weight:600;color:var(--text-primary);margin-bottom:var(--spacing-2);">兑换码预览</div>
+                        <div class="code-preview" id="codePreview">ABCD-1234-EFGH-5678</div>
+                        <div class="code-hint">16位字母数字组合，发布后自动生成唯一兑换码</div>
+                        <button class="btn btn-outline" onclick="generateCodePreview()" style="margin-top:var(--spacing-3);min-height:var(--touch-target-min);"><i class="fas fa-sync-alt"></i> 刷新预览</button>
+                    </div>
+                </div>
+
+                <!-- 免费赠送模式 -->
+                <div class="mode-panel" id="modeGift">
+                    <p style="font-size:var(--font-size-sm);color:var(--text-tertiary);margin-bottom:var(--spacing-4);">导入目标客户列表，每人获得一份权益包</p>
+                    <div style="display:flex;align-items:center;gap:var(--spacing-3);margin-bottom:var(--spacing-3);">
+                        <span class="selected-count" id="giftSelectedCount" style="padding:6px 14px;background:var(--primary-50);color:var(--primary-600);border-radius:var(--radius-md);font-size:var(--font-size-sm);font-weight:600;">已选 0 人</span>
+                        <button class="btn btn-outline" onclick="toggleSelectAllGiftCustomers()" style="min-height:var(--touch-target-min);"><i class="fas fa-check-double"></i> 全选</button>
+                    </div>
+                    <div class="gift-customer-list" id="giftCustomerList">
+                        <div class="gift-customer-row" onclick="toggleGiftCustomer(this)">
+                            <input type="checkbox" aria-label="选择张三">
+                            <div class="gift-avatar">张</div>
+                            <div class="gift-customer-info">
+                                <div class="gift-customer-name">张三</div>
+                                <div class="gift-customer-contact">138****1234</div>
+                            </div>
+                        </div>
+                        <div class="gift-customer-row" onclick="toggleGiftCustomer(this)">
+                            <input type="checkbox" aria-label="选择李四">
+                            <div class="gift-avatar">李</div>
+                            <div class="gift-customer-info">
+                                <div class="gift-customer-name">李四</div>
+                                <div class="gift-customer-contact">139****5678</div>
+                            </div>
+                        </div>
+                        <div class="gift-customer-row" onclick="toggleGiftCustomer(this)">
+                            <input type="checkbox" aria-label="选择王五">
+                            <div class="gift-avatar">王</div>
+                            <div class="gift-customer-info">
+                                <div class="gift-customer-name">王五</div>
+                                <div class="gift-customer-contact">137****9012</div>
+                            </div>
+                        </div>
+                        <div class="gift-customer-row" onclick="toggleGiftCustomer(this)">
+                            <input type="checkbox" aria-label="选择赵六">
+                            <div class="gift-avatar">赵</div>
+                            <div class="gift-customer-info">
+                                <div class="gift-customer-name">赵六</div>
+                                <div class="gift-customer-contact">186****3321</div>
+                            </div>
+                        </div>
+                        <div class="gift-customer-row" onclick="toggleGiftCustomer(this)">
+                            <input type="checkbox" aria-label="选择周七">
+                            <div class="gift-avatar">周</div>
+                            <div class="gift-customer-info">
+                                <div class="gift-customer-name">周七</div>
+                                <div class="gift-customer-contact">158****6678</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-actions">
+                    <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                    <button class="btn btn-primary" onclick="nextStep()"><i class="fas fa-arrow-right"></i> 下一步</button>
+                </div>
+            </div>
+
+            <!-- Step 3: 确认并发布 -->
+            <div class="step-panel" id="step3">
+                <div class="step-panel-title"><i class="fas fa-clipboard-check"></i> 确认并发布</div>
+                <p style="font-size:var(--font-size-sm);color:var(--text-tertiary);margin-bottom:var(--spacing-5);">请核对以下信息，发布后不可修改商品组合</p>
+                <div class="confirm-grid" id="confirmGrid">
+                    <div class="confirm-item">
+                        <div class="confirm-label">权益包名称</div>
+                        <div class="confirm-value" id="cfmPackName">-</div>
+                    </div>
+                    <div class="confirm-item">
+                        <div class="confirm-label">发放模式</div>
+                        <div class="confirm-value" id="cfmMode">-</div>
+                    </div>
+                    <div class="confirm-item">
+                        <div class="confirm-label">包含商品</div>
+                        <div class="confirm-value" id="cfmProducts">-</div>
+                    </div>
+                    <div class="confirm-item">
+                        <div class="confirm-label">有效期</div>
+                        <div class="confirm-value" id="cfmExpiry">-</div>
+                    </div>
+                    <div class="confirm-item" id="cfmUsageRow">
+                        <div class="confirm-label">每码使用次数</div>
+                        <div class="confirm-value" id="cfmUsage">-</div>
+                    </div>
+                    <div class="confirm-item" id="cfmCustomerRow" style="display:none;">
+                        <div class="confirm-label">赠送客户</div>
+                        <div class="confirm-value" id="cfmCustomers">-</div>
+                    </div>
+                    <div class="confirm-warn">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <span>发布后不可修改商品组合，请确认无误后再发布</span>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 返回修改</button>
+                    <button class="btn btn-primary" onclick="publishPack()" id="publishBtn"><i class="fas fa-rocket"></i> 确认发布</button>
+                </div>
+
+                <!-- 发布后：兑换码管理列表 -->
+                <div class="code-management" id="codeManagement" style="display:none;">
+                    <div class="code-mgmt-header">
+                        <div class="code-mgmt-title"><i class="fas fa-key"></i> 兑换码管理</div>
+                        <button class="btn btn-outline" onclick="exportCodes()" style="min-height:var(--touch-target-min);"><i class="fas fa-file-excel"></i> 导出Excel</button>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table class="code-table">
+                            <thead>
+                                <tr>
+                                    <th>码值</th>
+                                    <th>状态</th>
+                                    <th>领取人</th>
+                                    <th>领取时间</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><span class="code-value">ABCD-1234-EFGH-5678</span></td>
+                                    <td><span class="code-status unused"><i class="fas fa-circle" style="font-size:8px;"></i> 未领取</span></td>
+                                    <td>-</td>
+                                    <td>-</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="code-value">IJKL-5678-MNOP-9012</span></td>
+                                    <td><span class="code-status used"><i class="fas fa-circle" style="font-size:8px;"></i> 已领取</span></td>
+                                    <td>张三</td>
+                                    <td>2026-05-16 10:30</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="code-value">QRST-3456-UVWX-7890</span></td>
+                                    <td><span class="code-status used"><i class="fas fa-circle" style="font-size:8px;"></i> 已领取</span></td>
+                                    <td>李四</td>
+                                    <td>2026-05-16 11:15</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="code-value">YZAB-1234-CDEF-5678</span></td>
+                                    <td><span class="code-status unused"><i class="fas fa-circle" style="font-size:8px;"></i> 未领取</span></td>
+                                    <td>-</td>
+                                    <td>-</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="code-value">GHIJ-9012-KLMN-3456</span></td>
+                                    <td><span class="code-status expired"><i class="fas fa-circle" style="font-size:8px;"></i> 已过期</span></td>
+                                    <td>-</td>
+                                    <td>-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../layout/base.js"></script>
+    <script>
+        /* ===== 步骤导航 ===== */
+        var currentStep = 1;
+        var totalSteps = 3;
+        var selectedProducts = [];
+        var currentMode = 'redeem'; // redeem | gift
+
+        function goToStep(step) {
+            if (step > currentStep) return;
+            showStep(step);
+        }
+
+        function showStep(step) {
+            currentStep = step;
+            document.querySelectorAll('.step-item').forEach(function(item) {
+                var s = parseInt(item.dataset.step);
+                item.classList.remove('active', 'completed');
+                if (s === step) item.classList.add('active');
+                else if (s < step) item.classList.add('completed');
+            });
+            document.querySelectorAll('.step-connector').forEach(function(conn, idx) {
+                conn.classList.toggle('done', idx < step - 1);
+            });
+            document.querySelectorAll('.step-panel').forEach(function(p) { p.classList.remove('active'); });
+            document.getElementById('step' + step).classList.add('active');
+        }
+
+        function nextStep() {
+            if (currentStep === 1) {
+                var packName = document.getElementById('packName').value.trim();
+                if (!packName || packName.length < 2) {
+                    FY.toast.show('请输入权益包名称（2-50字符）', 'error');
+                    return;
+                }
+                selectedProducts = [];
+                document.querySelectorAll('.product-check.selected input:checked').forEach(function(cb) {
+                    var checkEl = cb.closest('.product-check');
+                    var priceEl = checkEl.querySelector('.ps-price');
+                    var qtyEl = checkEl.querySelector('.ps-qty');
+                    selectedProducts.push({
+                        value: cb.value,
+                        name: checkEl.querySelector('.product-check-name').textContent,
+                        purchasePrice: parseFloat(checkEl.dataset.purchase) || 0,
+                        price: priceEl ? parseFloat(priceEl.value) || 0 : 0,
+                        qty: qtyEl ? parseInt(qtyEl.value) || 1 : 1
+                    });
+                });
+                if (selectedProducts.length === 0) {
+                    FY.toast.show('请至少选择一个商品', 'error');
+                    return;
+                }
+                if (selectedProducts.length > 10) {
+                    FY.toast.show('最多选择10个商品', 'error');
+                    return;
+                }
+            }
+            if (currentStep === 2 && currentMode === 'gift') {
+                var giftCount = document.querySelectorAll('.gift-customer-row.selected').length;
+                if (giftCount === 0) {
+                    FY.toast.show('请至少选择一个客户', 'error');
+                    return;
+                }
+            }
+            if (currentStep === 2) {
+                populateConfirm();
+            }
+            if (currentStep < totalSteps) {
+                showStep(currentStep + 1);
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) showStep(currentStep - 1);
+        }
+
+        /* ===== 商品多选 ===== */
+        function toggleProductCheck(el) {
+            setTimeout(function() {
+                var cb = el.querySelector('input[type="checkbox"]');
+                var checkedCount = document.querySelectorAll('.product-check.selected').length;
+                if (cb.checked && checkedCount >= 10) {
+                    cb.checked = false;
+                    el.classList.remove('selected');
+                    FY.toast.show('最多选择10个商品', 'warning');
+                    return;
+                }
+                el.classList.toggle('selected', cb.checked);
+                if (!cb.checked) {
+                    var priceInput = el.querySelector('.ps-price');
+                    var qtyInput = el.querySelector('.ps-qty');
+                    if (priceInput) priceInput.value = priceInput.dataset.default || '';
+                    if (qtyInput) qtyInput.value = qtyInput.dataset.default || '1';
+                }
+                updateProductTags();
+            }, 0);
+        }
+
+        function updateProductTags() {
+            var tagsEl = document.getElementById('selectedTags');
+            tagsEl.innerHTML = '';
+            document.querySelectorAll('.product-check.selected').forEach(function(el) {
+                var name = el.querySelector('.product-check-name').textContent;
+                var value = el.querySelector('input').value;
+                var priceEl = el.querySelector('.ps-price');
+                var qtyEl = el.querySelector('.ps-qty');
+                var price = priceEl ? parseFloat(priceEl.value) || 0 : 0;
+                var qty = qtyEl ? parseInt(qtyEl.value) || 1 : 1;
+                var subtotal = (price * qty).toFixed(2);
+                tagsEl.innerHTML += '<span class="selected-tag">' + name + ' <span style="color:#F59E0B;margin:0 2px;">¥' + price + '</span>×' + qty + ' <span style="color:#EF4444;font-weight:700;">=¥' + subtotal + '</span> <span class="remove-tag" onclick="removeProduct(\'' + value + '\')"><i class="fas fa-times"></i></span></span>';
+            });
+            updateSelectionSummary();
+        }
+
+        function updateSelectionSummary() {
+            var summaryEl = document.getElementById('selectionSummary');
+            if (!summaryEl) return;
+            var totalAmount = 0, totalQty = 0;
+            document.querySelectorAll('.product-check.selected').forEach(function(el) {
+                var priceEl = el.querySelector('.ps-price');
+                var qtyEl = el.querySelector('.ps-qty');
+                var price = priceEl ? parseFloat(priceEl.value) || 0 : 0;
+                var qty = qtyEl ? parseInt(qtyEl.value) || 1 : 1;
+                totalAmount += price * qty;
+                totalQty += qty;
+            });
+            summaryEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;margin-top:var(--spacing-3);">'
+                + '<div><span style="font-size:13px;color:#374151;">已选 <strong>' + document.querySelectorAll('.product-check.selected').length + '</strong> 种商品，共 <strong style="color:#2563EB;">' + totalQty + '</strong> 件</span></div>'
+                + '<div><span style="font-size:14px;color:#6B7280;">合计售价：</span><span style="font-size:18px;font-weight:800;color:#EF4444;">¥' + totalAmount.toFixed(2) + '</span></div>'
+                + '</div>';
+        }
+
+        function removeProduct(value) {
+            var cb = document.querySelector('.product-check input[value="' + value + '"]');
+            if (cb) {
+                cb.checked = false;
+                cb.closest('.product-check').classList.remove('selected');
+                updateProductTags();
+            }
+        }
+
+        /* ===== 封面上传 ===== */
+        function handleCoverUpload(input) {
+            if (!input.files || !input.files.length) return;
+            var file = input.files[0];
+            if (!/\.(jpg|jpeg|png)$/i.test(file.name)) {
+                FY.toast.show('仅支持 JPG/PNG 格式', 'error');
+                return;
+            }
+            if (file.size > 2 * 1024 * 1024) {
+                FY.toast.show('文件大小不能超过2MB', 'error');
+                return;
+            }
+            var preview = document.getElementById('coverPreview');
+            var drop = document.getElementById('coverDrop');
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                drop.style.display = 'none';
+                preview.style.display = 'flex';
+                preview.innerHTML = '<img src="' + e.target.result + '" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius-md);">';
+            };
+            reader.readAsDataURL(file);
+            FY.toast.show('封面上传成功', 'success');
+        }
+
+        /* ===== 模式切换 ===== */
+        function switchMode(mode, el) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-tab').forEach(function(t) { t.classList.remove('active'); });
+            document.querySelectorAll('.mode-panel').forEach(function(p) { p.classList.remove('active'); });
+            el.classList.add('active');
+            document.getElementById(mode === 'redeem' ? 'modeRedeem' : 'modeGift').classList.add('active');
+        }
+
+        /* ===== 有效期选择 ===== */
+        function selectExpiry(el, type) {
+            document.querySelectorAll('.expiry-option').forEach(function(o) { o.classList.remove('selected'); });
+            el.classList.add('selected');
+            el.querySelector('input').checked = true;
+            document.getElementById('expiryFixed').style.display = type === 'fixed' ? '' : 'none';
+            document.getElementById('expiryRelative').style.display = type === 'relative' ? '' : 'none';
+        }
+
+        /* ===== 兑换码预览 ===== */
+        function generateCodePreview() {
+            var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            var code = '';
+            for (var i = 0; i < 16; i++) {
+                if (i > 0 && i % 4 === 0) code += '-';
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            document.getElementById('codePreview').textContent = code;
+        }
+
+        /* ===== 免费赠送客户选择 ===== */
+        function toggleGiftCustomer(row) {
+            row.classList.toggle('selected');
+            var cb = row.querySelector('input[type="checkbox"]');
+            cb.checked = row.classList.contains('selected');
+            updateGiftCount();
+        }
+
+        function toggleSelectAllGiftCustomers() {
+            var rows = document.querySelectorAll('.gift-customer-row');
+            var allSelected = document.querySelectorAll('.gift-customer-row.selected').length === rows.length;
+            rows.forEach(function(row) {
+                if (allSelected) {
+                    row.classList.remove('selected');
+                    row.querySelector('input[type="checkbox"]').checked = false;
+                } else {
+                    row.classList.add('selected');
+                    row.querySelector('input[type="checkbox"]').checked = true;
+                }
+            });
+            updateGiftCount();
+        }
+
+        function updateGiftCount() {
+            var count = document.querySelectorAll('.gift-customer-row.selected').length;
+            document.getElementById('giftSelectedCount').textContent = '已选 ' + count + ' 人';
+        }
+
+        /* ===== 确认信息 ===== */
+        function populateConfirm() {
+            document.getElementById('cfmPackName').textContent = document.getElementById('packName').value || '-';
+            document.getElementById('cfmMode').textContent = currentMode === 'redeem' ? '兑换码模式' : '免费赠送模式';
+
+            var productHtml = '';
+            var grandTotal = 0, grandQty = 0;
+            selectedProducts.forEach(function(p) {
+                var subtotal = p.price * p.qty;
+                var profitRate = p.purchasePrice > 0 ? (((p.price - p.purchasePrice) / p.purchasePrice) * 100).toFixed(1) : 0;
+                grandTotal += subtotal;
+                grandQty += p.qty;
+                productHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#F9FAFB;border-radius:6px;margin-bottom:6px;font-size:13px;">'
+                    + '<div><strong>' + p.name + '</strong>'
+                    + '<div style="font-size:11px;color:#9CA3AF;margin-top:2px;">采购价 ¥' + p.purchasePrice.toFixed(2) + ' | 售价 ¥' + p.price.toFixed(2) + ' <span style="color:' + (parseFloat(profitRate) >= 0 ? '#059669' : '#EF4444') + ';">(' + (parseFloat(profitRate) >= 0 ? '+' : '') + profitRate + '%)</span></div></div>'
+                    + '<div style="text-align:right;flex-shrink:0;margin-left:12px;"><div style="font-weight:600;color:#374151;">×' + p.qty + '</div><div style="font-size:14px;font-weight:700;color:#EF4444;">¥' + subtotal.toFixed(2) + '</div></div>'
+                    + '</div>';
+            });
+            productHtml += '<div style="display:flex;justify-content:space-between;padding:10px 12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;margin-top:8px;font-size:14px;"><span style="color:#374151;font-weight:600;">合计（' + selectedProducts.length + ' 种 / ' + grandQty + ' 件）</span><span style="font-size:18px;font-weight:800;color:#EF4444;">¥' + grandTotal.toFixed(2) + '</span></div>';
+            var cfmProductsEl = document.getElementById('cfmProducts');
+            cfmProductsEl.innerHTML = productHtml;
+
+            if (currentMode === 'redeem') {
+                var expiryType = document.querySelector('input[name="expiryType"]:checked').value;
+                if (expiryType === 'fixed') {
+                    document.getElementById('cfmExpiry').textContent = '固定日期: ' + (document.getElementById('expiryDate').value || '-');
+                } else {
+                    document.getElementById('cfmExpiry').textContent = '领取后 ' + (document.getElementById('expiryDays').value || '30') + ' 天';
+                }
+                document.getElementById('cfmUsage').textContent = (document.getElementById('usagePerCode').value || '1') + ' 次';
+                document.getElementById('cfmUsageRow').style.display = '';
+                document.getElementById('cfmCustomerRow').style.display = 'none';
+            } else {
+                var giftNames = [];
+                document.querySelectorAll('.gift-customer-row.selected .gift-customer-name').forEach(function(el) {
+                    giftNames.push(el.textContent);
+                });
+                document.getElementById('cfmExpiry').textContent = '-';
+                document.getElementById('cfmUsageRow').style.display = 'none';
+                document.getElementById('cfmCustomerRow').style.display = '';
+                document.getElementById('cfmCustomers').textContent = giftNames.join('、') + '（共 ' + giftNames.length + ' 人）';
+            }
+        }
+
+        /* ===== 发布 ===== */
+        function publishPack() {
+            var btn = document.getElementById('publishBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 发布中...';
+            FY.toast.show('正在发布权益包...', 'info');
+            setTimeout(function() {
+                FY.toast.show('权益包发布成功！', 'success');
+                btn.innerHTML = '<i class="fas fa-check"></i> 已发布';
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-success');
+                if (currentMode === 'redeem') {
+                    document.getElementById('codeManagement').style.display = 'block';
+                }
+            }, 1500);
+        }
+
+        /* ===== 导出兑换码 ===== */
+        function exportCodes() {
+            FY.toast.show('正在导出兑换码...', 'info');
+            setTimeout(function() {
+                FY.toast.show('兑换码导出成功！', 'success');
+            }, 1000);
+        }
+    </script></body>
+</html>

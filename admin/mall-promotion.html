@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 优惠券管理</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/admin-common.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/i18n.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script src="common.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--spacing-5); margin-bottom: var(--spacing-6); }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: var(--spacing-4); align-items: center; margin-bottom: var(--spacing-5); border: 1px solid var(--border-primary); transition: box-shadow var(--transition-fast); }
+        .filter-bar:focus-within { box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.15); }
+        .filter-bar-left { display: flex; gap: var(--spacing-3); align-items: center; flex: 1; flex-wrap: wrap; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); }
+        .filter-bar .form-input, .filter-bar .form-select { height: 40px; }
+        .filter-bar .form-input { min-width: 180px; }
+        .filter-bar .form-select { min-width: 130px; }
+        .content-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-lg); padding: var(--spacing-5); margin-bottom: 0; overflow: hidden; }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); }
+        .content-card-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border-primary); }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; }
+        .table td { font-size: var(--font-size-sm); color: var(--text-primary); transition: background var(--transition-fast); }
+        .table tr { transition: all var(--transition-fast); }
+        .table tbody tr { cursor: pointer; }
+        .table tbody tr:hover td { background: var(--primary-50); }
+        .table tbody tr.selected td { background: var(--primary-50); }
+        .coupon-name { font-weight: var(--font-weight-medium); transition: color var(--transition-fast); }
+        .table tbody tr:hover .coupon-name { color: var(--primary-600); }
+        .coupon-desc { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 2px; }
+        .tag { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--radius-full); font-size: 11px; font-weight: var(--font-weight-medium); transition: all var(--transition-fast); }
+        .tag-success { background: var(--success-light); color: var(--success-dark); }
+        .tag-warning { background: var(--warning-light); color: var(--warning-dark); }
+        .tag-error { background: var(--error-light); color: var(--error-dark); }
+        .tag-default { background: var(--neutral-100); color: var(--text-tertiary); }
+        .tag-info { background: var(--primary-50); color: var(--primary-700); }
+        .tag-purple { background: #f3e8ff; color: #7c3aed; }
+        .progress-bar { width: 80px; height: 6px; background: var(--neutral-100); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+        .progress-fill { height: 100%; border-radius: 3px; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+        .progress-fill.low { background: var(--success-main); }
+        .progress-fill.medium { background: var(--warning-main); }
+        .progress-fill.high { background: var(--error-main); }
+        .metric-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-lg); padding: var(--spacing-5); text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: default; }
+        .metric-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-4px); border-color: var(--primary-200); }
+        .metric-value { font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); margin: var(--spacing-2) 0; transition: all var(--transition-normal); }
+        .metric-value.primary { color: var(--primary-600); }
+        .metric-value.success { color: var(--success-main); }
+        .metric-value.warning { color: var(--warning-main); }
+        .metric-value.error { color: var(--error-main); }
+        .metric-label { font-size: var(--font-size-sm); color: var(--text-tertiary); }
+        .col-seq { width: 50px; text-align: center; }
+        .col-name { min-width: 180px; }
+        .col-type { width: 90px; }
+        .col-value { width: 100px; }
+        .col-threshold { width: 100px; }
+        .col-time { width: 150px; }
+        .col-stock { width: 130px; }
+        .col-status { width: 80px; }
+        .col-action { width: 200px; }
+        .coupon-amount { font-weight: var(--font-weight-semibold); color: var(--error-main); transition: transform var(--transition-fast); display: inline-block; }
+        .table tbody tr:hover .coupon-amount { transform: scale(1.05); }
+        .btn-text { transition: all var(--transition-fast); }
+        .btn-text:hover { transform: translateY(-1px); }
+        .btn-text:active { transform: translateY(0); }
+        .form-input:focus, .form-select:focus, textarea:focus { transition: all var(--transition-fast); }
+        .row-checkbox { cursor: pointer; transition: transform var(--transition-fast); }
+        .row-checkbox:hover { transform: scale(1.15); }
+        @media (max-width: 1024px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 768px) { .stat-grid { grid-template-columns: 1fr; } .filter-bar { flex-direction: column; align-items: stretch; } .filter-bar-left { flex-direction: column; } .filter-bar .form-input { min-width: 100%; } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .table tbody tr { animation: fadeInUp 0.3s ease both; }
+        .table tbody tr:nth-child(1) { animation-delay: 0.02s; }
+        .table tbody tr:nth-child(2) { animation-delay: 0.04s; }
+        .table tbody tr:nth-child(3) { animation-delay: 0.06s; }
+        .table tbody tr:nth-child(4) { animation-delay: 0.08s; }
+        .table tbody tr:nth-child(5) { animation-delay: 0.10s; }
+        .table tbody tr:nth-child(6) { animation-delay: 0.12s; }
+        .table tbody tr:nth-child(7) { animation-delay: 0.14s; }
+        .table tbody tr:nth-child(8) { animation-delay: 0.16s; }
+        .table tbody tr:nth-child(9) { animation-delay: 0.18s; }
+        .table tbody tr:nth-child(10) { animation-delay: 0.20s; }
+    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航" style="color: #666;">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">优惠券管理</h1>
+                <p class="page-subtitle">创建和管理平台优惠券，支持满减、折扣、无门槛等多种类型</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+        <div class="content">
+            <!-- 概览统计 -->
+            <div class="stat-grid">
+                <div class="metric-card">
+                    <div class="metric-label">发放中</div>
+                    <div class="metric-value primary" id="statActive">5</div>
+                    <div class="metric-label">正在领取使用中</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">未开始</div>
+                    <div class="metric-value warning" id="statPending">3</div>
+                    <div class="metric-label">即将上线</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">已结束</div>
+                    <div class="metric-value success" id="statExpired">12</div>
+                    <div class="metric-label">已过期或停发</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">累计核销金额</div>
+                    <div class="metric-value primary" id="statUsedAmount">¥86,500</div>
+                    <div class="metric-label">共核销 2,847 张</div>
+                </div>
+            </div>
+
+            <!-- 筛选栏 -->
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" placeholder="搜索优惠券名称..." id="searchInput" oninput="debouncedFilter()">
+                    <select class="form-select" id="filterType" onchange="filterCoupons()">
+                        <option value="">全部类型</option>
+                        <option value="满减券">满减券</option>
+                        <option value="折扣券">折扣券</option>
+                        <option value="无门槛券">无门槛券</option>
+                        <option value="新人券">新人券</option>
+                    </select>
+                    <select class="form-select" id="filterStatus" onchange="filterCoupons()">
+                        <option value="">全部状态</option>
+                        <option value="未开始">未开始</option>
+                        <option value="发放中">发放中</option>
+                        <option value="已暂停">已暂停</option>
+                        <option value="已结束">已结束</option>
+                    </select>
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-primary btn-small" onclick="filterCoupons()">查询</button>
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                </div>
+            </div>
+
+            <!-- 操作栏 -->
+            <div style="display:flex;align-items:center;gap:var(--spacing-3);margin-bottom:var(--spacing-4);">
+                <button class="btn btn-primary btn-small" onclick="openCouponModal()">新建优惠券</button>
+            </div>
+
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">优惠券列表</div>
+                </div>
+                <div class="table-container" style="overflow-x:auto;">
+                    <table class="table" id="couponTable">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)"></th>
+                                <th class="col-name">优惠券名称</th>
+                                <th class="col-type">类型</th>
+                                <th class="col-value">面额/折扣</th>
+                                <th class="col-threshold">使用门槛</th>
+                                <th class="col-time">有效期</th>
+                                <th class="col-stock">发放 / 已用 / 剩余</th>
+                                <th class="col-status">状态</th>
+                                <th class="col-action">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="couponTableBody">
+                        </tbody>
+                    </table>
+                </div>
+                <div id="pg-mall-promo" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div>
+                </div>
+        </div>
+    </main>
+
+    <!-- 新建/编辑优惠券弹窗 -->
+    <div id="couponModal" class="modal-overlay" style="display: none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="couponModalTitle">新建优惠券</h3>
+                <button class="modal-close" onclick="closeModal('couponModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="couponForm" onsubmit="return false;">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">优惠券名称 <span style="color:var(--error-main);">*</span></label>
+                            <input type="text" class="form-input" id="cName" placeholder="如：618满减券" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">优惠券类型 <span style="color:var(--error-main);">*</span></label>
+                            <select class="form-select" id="cType" required onchange="onCouponTypeChange()">
+                                <option value="">请选择</option>
+                                <option value="满减券">满减券</option>
+                                <option value="折扣券">折扣券</option>
+                                <option value="无门槛券">无门槛券</option>
+                                <option value="新人券">新人券</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row" id="valueRow">
+                        <div class="form-group">
+                            <label class="form-label" id="cValueLabel">优惠面额 (¥)</label>
+                            <input type="number" class="form-input" id="cValue" placeholder="输入面额金额" min="0" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">使用门槛 (¥)</label>
+                            <input type="number" class="form-input" id="cThreshold" placeholder="0表示无门槛" min="0" step="0.01" value="0">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">发行总量 <span style="color:var(--error-main);">*</span></label>
+                            <input type="number" class="form-input" id="cTotalStock" placeholder="最大发行数量" min="1" value="1000">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">每人限领</label>
+                            <input type="number" class="form-input" id="cPerLimit" placeholder="每人最多领取数量" min="1" value="1">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">生效时间 <span style="color:var(--error-main);">*</span></label>
+                            <input type="datetime-local" class="form-input" id="cStartTime" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">失效时间 <span style="color:var(--error-main);">*</span></label>
+                            <input type="datetime-local" class="form-input" id="cEndTime" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">适用范围</label>
+                            <select class="form-select" id="cScope">
+                                <option value="全部商品">全部商品</option>
+                                <option value="指定分类">指定分类</option>
+                                <option value="指定商品">指定商品</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">领取方式</label>
+                            <select class="form-select" id="cGetMethod">
+                                <option value="手动领取">手动领取</option>
+                                <option value="自动发放">自动发放</option>
+                                <option value="新人注册">新人注册</option>
+                                <option value="签到奖励">签到奖励</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">使用说明</label>
+                        <textarea class="form-input" id="cDesc" rows="3" placeholder="优惠券使用规则说明，将展示给用户"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('couponModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveCoupon()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑优惠券弹窗 -->
+    <div id="editCouponModal" class="modal-overlay" style="display: none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="editCouponModalTitle">编辑优惠券</h3>
+                <button class="modal-close" onclick="closeEditCouponModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="editCouponForm" onsubmit="return false;">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">优惠券名称 <span style="color:var(--error-main);">*</span></label>
+                            <input type="text" class="form-input" id="editCName" placeholder="如：618满减券" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">优惠券类型 <span style="color:var(--error-main);">*</span></label>
+                            <select class="form-select" id="editCType" required onchange="onEditCouponTypeChange()">
+                                <option value="">请选择</option>
+                                <option value="满减券">满减券</option>
+                                <option value="折扣券">折扣券</option>
+                                <option value="无门槛券">无门槛券</option>
+                                <option value="新人券">新人券</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row" id="editValueRow">
+                        <div class="form-group">
+                            <label class="form-label" id="editCValueLabel">优惠面额 (¥)</label>
+                            <input type="number" class="form-input" id="editCValue" placeholder="输入面额金额" min="0" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">使用门槛 (¥)</label>
+                            <input type="number" class="form-input" id="editCThreshold" placeholder="0表示无门槛" min="0" step="0.01" value="0">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">发行总量 <span style="color:var(--error-main);">*</span></label>
+                            <input type="number" class="form-input" id="editCTotalStock" placeholder="最大发行数量" min="1" value="1000">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">每人限领</label>
+                            <input type="number" class="form-input" id="editCPerLimit" placeholder="每人最多领取数量" min="1" value="1">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">生效时间 <span style="color:var(--error-main);">*</span></label>
+                            <input type="datetime-local" class="form-input" id="editCStartTime" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">失效时间 <span style="color:var(--error-main);">*</span></label>
+                            <input type="datetime-local" class="form-input" id="editCEndTime" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">适用范围</label>
+                            <select class="form-select" id="editCScope">
+                                <option value="全部商品">全部商品</option>
+                                <option value="指定分类">指定分类</option>
+                                <option value="指定商品">指定商品</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">领取方式</label>
+                            <select class="form-select" id="editCGetMethod">
+                                <option value="手动领取">手动领取</option>
+                                <option value="自动发放">自动发放</option>
+                                <option value="新人注册">新人注册</option>
+                                <option value="签到奖励">签到奖励</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">使用说明</label>
+                        <textarea class="form-input" id="editCDesc" rows="3" placeholder="优惠券使用规则说明，将展示给用户"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeEditCouponModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveEditCoupon()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 发放确认弹窗 -->
+    <div id="issueModal" class="modal-overlay" style="display: none;">
+        <div class="modal" style="max-width:420px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="issueTitle">确认操作</h3>
+                <button class="modal-close" onclick="closeModal('issueModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="issueMessage" style="margin:0;color:var(--text-secondary);line-height:1.6;"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('issueModal')">取消</button>
+                <button class="btn btn-danger" id="issueConfirmBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 详情弹窗 -->
+    <div id="detailModal" class="modal-overlay" style="display: none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="detailTitle">优惠券详情</h3>
+                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body" id="detailBody">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../layout/base.js"></script>
+    <script>
+        var coupons = [
+            { id:'CPN-001', name:'618满减狂欢券', type:'满减券', value:30, valueUnit:'¥', threshold:200, totalStock:5000, usedCount:1820, remaining:3180, status:'发放中', startTime:'2026-06-01 00:00', endTime:'2026-06-20 23:59', scope:'全部商品', getMethod:'手动领取', desc:'全场通用，满200元可用' },
+            { id:'CPN-002', name:'新人首单立减', type:'新人券', value:10, valueUnit:'¥', threshold:0, totalStock:10000, usedCount:6540, remaining:3460, status:'发放中', startTime:'2026-01-01 00:00', endTime:'2026-12-31 23:59', scope:'全部商品', getMethod:'新人注册', desc:'新用户注册后自动发放' },
+            { id:'CPN-003', name:'会员日8折券', type:'折扣券', value:80, valueUnit:'%', threshold:0, totalStock:3000, usedCount:2100, remaining:900, status:'发放中', startTime:'2026-04-28 10:00', endTime:'2026-05-08 23:59', scope:'指定分类', getMethod:'手动领取', desc:'每月18号会员日可用' },
+            { id:'CPN-004', name:'限时秒杀神券', type:'无门槛券', value:50, valueUnit:'¥', threshold:0, totalStock:500, usedCount:450, remaining:50, status:'已暂停', startTime:'2026-04-20 00:00', endTime:'2026-05-20 23:59', scope:'指定商品', getMethod:'手动领取', desc:'限量500张，每日10点开抢' },
+            { id:'CPN-005', name:'五一劳动节特惠', type:'满减券', value:20, valueUnit:'¥', threshold:99, totalStock:2000, usedCount:1100, remaining:900, status:'发放中', startTime:'2026-05-01 00:00', endTime:'2026-05-07 23:59', scope:'全部商品', getMethod:'手动领取', desc:'劳动节限定优惠' },
+            { id:'CPN-006', name:'话费充值专享券', type:'满减券', value:5, valueUnit:'¥', threshold:30, totalStock:8000, usedCount:1600, remaining:6400, status:'发放中', startTime:'2026-04-01 00:00', endTime:'2026-06-30 23:59', scope:'指定分类', getMethod:'手动领取', desc:'仅限话费充值类商品' },
+            { id:'CPN-007', name:'端午节礼遇券', type:'满减券', value:15, valueUnit:'¥', threshold:68, totalStock:3000, usedCount:0, remaining:3000, status:'未开始', startTime:'2026-06-08 00:00', endTime:'2026-06-15 23:59', scope:'全部商品', getMethod:'手动领取', desc:'端午节限定，粽子礼盒类商品优先' },
+            { id:'CPN-008', name:'积分兑换折扣券', type:'折扣券', value:85, valueUnit:'%', threshold:0, totalStock:1500, usedCount:1200, remaining:300, status:'已结束', startTime:'2026-03-15 00:00', endTime:'2026-04-15 23:59', scope:'全部商品', getMethod:'手动领取', desc:'100积分兑换一张85折券' },
+            { id:'CPN-009', name:'周末惊喜券', type:'无门槛券', value:8, valueUnit:'¥', threshold:0, totalStock:99999, usedCount:32000, remaining:67999, status:'发放中', startTime:'2026-03-01 00:00', endTime:'2026-12-31 23:59', scope:'全部商品', getMethod:'签到奖励', desc:'连续签到3天即可领取' },
+            { id:'CPN-010', name:'高客单品立减', type:'满减券', value:100, valueUnit:'¥', threshold:599, totalStock:800, usedCount:760, remaining:40, status:'已结束', startTime:'2026-02-01 00:00', endTime:'2026-04-30 23:59', scope:'指定商品', getMethod:'手动领取', desc:'数码家电类满599减100' },
+            { id:'CPN-011', name:'复工开学季券', type:'折扣券', value:88, valueUnit:'%', threshold:0, totalStock:4000, usedCount:0, remaining:4000, status:'未开始', startTime:'2026-08-25 00:00', endTime:'2026-09-10 23:59', scope:'指定分类', getMethod:'手动领取', desc:'文具图书类88折特惠' },
+            { id:'CPN-012', name:'品牌联合券', type:'满减券', value:25, valueUnit:'¥', threshold:150, totalStock:6000, usedCount:0, remaining:6000, status:'未开始', startTime:'2026-09-01 00:00', endTime:'2026-09-30 23:59', scope:'指定商品', getMethod:'自动发放', desc:'合作品牌专属优惠券' }
+        ];
+
+        function renderTable(data) {
+            if (!data) data = coupons;
+            var tbody = document.getElementById('couponTableBody');
+            tbody.innerHTML = '';
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-tertiary);">暂无匹配的优惠券数据</td></tr>';
+                updateStats();
+                return;
+            }
+            data.forEach(function(cp, idx) {
+                var usedPct = cp.totalStock > 0 ? Math.round(cp.usedCount / cp.totalStock * 100) : 0;
+                var pctClass = usedPct >= 80 ? 'high' : usedPct >= 50 ? 'medium' : 'low';
+                var typeTag = cp.type === '满减券' ? 'tag-info' : cp.type === '折扣券' ? 'tag-success' : cp.type === '无门槛券' ? 'tag-error' : 'tag-purple';
+                var statusTag = cp.status === '发放中' ? 'tag-success' : cp.status === '未开始' ? 'tag-warning' : cp.status === '已暂停' ? 'tag-warning' : 'tag-default';
+                var valText = cp.valueUnit === '¥' ? '<span class="coupon-amount">' + cp.valueUnit + cp.value + '</span>' : cp.value + cp.valueUnit + ' 折';
+                var actions = '';
+                if (cp.status === '未开始') {
+                    actions = '<button class="btn btn-text btn-text-primary" onclick="event.stopPropagation();startIssue(\'' + cp.id + '\')">启动发放</button>' +
+                              '<button class="btn btn-text btn-text-default" onclick="event.stopPropagation();editCoupon(\'' + cp.id + '\')">编辑</button>' +
+                              '<button class="btn btn-text btn-text-danger" onclick="event.stopPropagation();deleteCoupon(\'' + cp.id + '\')">删除</button>';
+                } else if (cp.status === '发放中') {
+                    actions = '<button class="btn btn-text btn-text-warning" onclick="event.stopPropagation();pauseCoupon(\'' + cp.id + '\')">暂停</button>' +
+                              '<button class="btn btn-text btn-text-default" onclick="event.stopPropagation();editCoupon(\'' + cp.id + '\')">编辑</button>' +
+                              '<button class="btn btn-text btn-text-default" onclick="event.stopPropagation();viewDetail(\'' + cp.id + '\')">详情</button>';
+                } else if (cp.status === '已暂停') {
+                    actions = '<button class="btn btn-text btn-text-success" onclick="event.stopPropagation();resumeCoupon(\'' + cp.id + '\')">恢复</button>' +
+                              '<button class="btn btn-text btn-text-default" onclick="event.stopPropagation();editCoupon(\'' + cp.id + '\')">编辑</button>' +
+                              '<button class="btn btn-text btn-text-danger" onclick="event.stopPropagation();stopCoupon(\'' + cp.id + '\')">终止</button>';
+                } else {
+                    actions = '<button class="btn btn-text btn-text-default" onclick="event.stopPropagation();viewDetail(\'' + cp.id + '\')">详情</button>';
+                }
+                tbody.innerHTML += '<tr data-id="' + cp.id + '" style="animation-delay:' + (idx * 0.02) + 's;">' +
+                    '<td onclick="event.stopPropagation();"><input type="checkbox" class="row-checkbox"></td>' +
+                    '<td><div class="coupon-name">' + cp.name + '</div><div class="coupon-desc">' + cp.desc + '</div></td>' +
+                    '<td><span class="tag ' + typeTag + '">' + cp.type + '</span></td>' +
+                    '<td>' + valText + '</td>' +
+                    '<td>' + (cp.threshold > 0 ? '满¥' + cp.threshold : '无门槛') + '</td>' +
+                    '<td>' + cp.startTime.split(' ')[0] + '<br>至<br>' + cp.endTime.split(' ')[0] + '</td>' +
+                    '<td><div class="progress-bar"><div class="progress-fill ' + pctClass + '" style="width:' + usedPct + '%;"></div></div><span style="font-size:11px;">' + cp.totalStock.toLocaleString() + ' / ' + cp.usedCount.toLocaleString() + ' / ' + cp.remaining.toLocaleString() + '</span></td>' +
+                    '<td><span class="tag ' + statusTag + '">' + cp.status + '</span></td>' +
+                    '<td><div style="display:flex;gap:4px;align-items:center;">' + actions + '</div></td></tr>';
+            });
+            updateStats();
+        }
+
+        function updateStats() {
+            var active = coupons.filter(function(c){ return c.status==='发放中'; }).length;
+            var pending = coupons.filter(function(c){ return c.status==='未开始'; }).length;
+            var expired = coupons.reduce(function(s,c){ return s + (c.status==='已暂停'||c.status==='已结束'?1:0); }, 0);
+            document.getElementById('statActive').textContent = active;
+            document.getElementById('statPending').textContent = pending;
+            document.getElementById('statExpired').textContent = expired;
+        }
+
+        function toggleSelectAll(cb) {
+            document.querySelectorAll('.row-checkbox').forEach(function(c) {
+                c.checked = cb.checked;
+                var tr = c.closest('tr');
+                if (tr) { tr.classList.toggle('selected', cb.checked); }
+            });
+        }
+
+        function getCheckedIds() {
+            var ids = [];
+            document.querySelectorAll('.row-checkbox:checked').forEach(function(cb) {
+                var tr = cb.closest('tr');
+                if (tr) { var id = tr.getAttribute('data-id'); if (id) ids.push(id); }
+            });
+            return ids;
+        }
+
+        function toggleRowSelection(tr) {
+            var cb = tr.querySelector('.row-checkbox');
+            if (!cb) return;
+            cb.checked = !cb.checked;
+            tr.classList.toggle('selected', cb.checked);
+        }
+
+        var searchTimer = null;
+        function debouncedFilter() {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(filterCoupons, 300);
+        }
+
+        function filterCoupons() {
+            var keyword = (document.getElementById('searchInput').value || '').toLowerCase();
+            var typeVal = document.getElementById('filterType').value;
+            var statusVal = document.getElementById('filterStatus').value;
+            var filtered = coupons.filter(function(c) {
+                var matchKw = !keyword || c.name.toLowerCase().indexOf(keyword) > -1 || c.desc.toLowerCase().indexOf(keyword) > -1;
+                var matchTy = !typeVal || c.type === typeVal;
+                var matchSt = !statusVal || c.status === statusVal;
+                return matchKw && matchTy && matchSt;
+            });
+            renderTable(filtered);
+        }
+
+        function resetFilter() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('filterType').value = '';
+            document.getElementById('filterStatus').value = '';
+            renderTable();
+        }
+
+        function openCouponModal() {
+            document.getElementById('couponForm').reset();
+            document.getElementById('cTotalStock').value = '1000';
+            document.getElementById('cPerLimit').value = '1';
+            document.getElementById('cThreshold').value = '0';
+            document.getElementById('couponModalTitle').textContent = '新建优惠券';
+            document.getElementById('cValueLabel').textContent = '优惠面额 (¥)';
+            setTimeout(function() { openModal('couponModal'); document.getElementById('cName').focus(); }, 50);
+        }
+
+        function onCouponTypeChange() {
+            var t = document.getElementById('cType').value;
+            var label = document.getElementById('cValueLabel');
+            var input = document.getElementById('cValue');
+            input.value = '';
+            if (t === '折扣券') { label.textContent = '折扣力度 (如8折填80)'; input.placeholder = '如：80表示8折'; }
+            else if (t === '无门槛券') { label.textContent = '减免金额 (¥)'; input.placeholder = '无门槛直接减'; document.getElementById('cThreshold').value = '0'; }
+            else { label.textContent = '优惠面额 (¥)'; input.placeholder = '输入面额金额'; }
+        }
+
+        function editCoupon(id) {
+            openEditCouponModal(id);
+        }
+
+        var editingId = null;
+
+        function openEditCouponModal(id) {
+            var cp = coupons.find(function(c){ return c.id===id; });
+            if (!cp) return;
+            editingId = id;
+            document.getElementById('editCouponModalTitle').textContent = '编辑优惠券 - ' + id;
+            document.getElementById('editCName').value = cp.name;
+            document.getElementById('editCType').value = cp.type;
+            document.getElementById('editCValue').value = cp.value;
+            document.getElementById('editCThreshold').value = cp.threshold;
+            document.getElementById('editCTotalStock').value = cp.totalStock;
+            document.getElementById('editCPerLimit').value = 1;
+            document.getElementById('editCStartTime').value = cp.startTime.replace(' ', 'T');
+            document.getElementById('editCEndTime').value = cp.endTime.replace(' ', 'T');
+            document.getElementById('editCScope').value = cp.scope;
+            document.getElementById('editCGetMethod').value = cp.getMethod;
+            document.getElementById('editCDesc').value = cp.desc;
+            onEditCouponTypeChange();
+            setTimeout(function() { openModal('editCouponModal'); }, 50);
+        }
+
+        function closeEditCouponModal() {
+            closeModal('editCouponModal');
+            editingId = null;
+        }
+
+        function saveEditCoupon() {
+            var name = document.getElementById('editCName').value.trim();
+            var type = document.getElementById('editCType').value;
+            var value = parseFloat(document.getElementById('editCValue').value);
+            var threshold = parseFloat(document.getElementById('editCThreshold').value) || 0;
+            var stock = parseInt(document.getElementById('editCTotalStock').value) || 0;
+            var start = document.getElementById('editCStartTime').value;
+            var end = document.getElementById('editCEndTime').value;
+
+            if (!name) { showToast('请输入优惠券名称', 'error'); return; }
+            if (!type) { showToast('请选择优惠券类型', 'error'); return; }
+            if (isNaN(value) || value <= 0) { showToast('请输入有效的优惠金额', 'error'); return; }
+            if (!start || !end) { showToast('请选择有效期', 'error'); return; }
+
+            var unit = type === '折扣券' ? '%' : '¥';
+            var idx = coupons.findIndex(function(c){ return c.id===editingId; });
+            if (idx > -1) {
+                coupons[idx].name = name;
+                coupons[idx].type = type;
+                coupons[idx].value = value;
+                coupons[idx].valueUnit = unit;
+                coupons[idx].threshold = threshold;
+                coupons[idx].totalStock = stock;
+                coupons[idx].startTime = start.replace('T', ' ');
+                coupons[idx].endTime = end.replace('T', ' ');
+                coupons[idx].scope = document.getElementById('editCScope').value;
+                coupons[idx].getMethod = document.getElementById('editCGetMethod').value;
+                coupons[idx].desc = document.getElementById('editCDesc').value;
+                coupons[idx].remaining = Math.max(0, stock - coupons[idx].usedCount);
+            }
+            showToast('优惠券 ' + editingId + ' 已更新', 'success');
+            closeEditCouponModal();
+            renderTable();
+        }
+
+        function onEditCouponTypeChange() {
+            var t = document.getElementById('editCType').value;
+            var label = document.getElementById('editCValueLabel');
+            var input = document.getElementById('editCValue');
+            input.value = '';
+            if (t === '折扣券') { label.textContent = '折扣力度 (如8折填80)'; input.placeholder = '如：80表示8折'; }
+            else if (t === '无门槛券') { label.textContent = '减免金额 (¥)'; input.placeholder = '无门槛直接减'; document.getElementById('editCThreshold').value = '0'; }
+            else { label.textContent = '优惠面额 (¥)'; input.placeholder = '输入面额金额'; }
+        }
+
+        function saveCoupon() {
+            var name = document.getElementById('cName').value.trim();
+            var type = document.getElementById('cType').value;
+            var value = parseFloat(document.getElementById('cValue').value);
+            var threshold = parseFloat(document.getElementById('cThreshold').value) || 0;
+            var stock = parseInt(document.getElementById('cTotalStock').value) || 0;
+            var start = document.getElementById('cStartTime').value;
+            var end = document.getElementById('cEndTime').value;
+
+            if (!name) { showToast('请输入优惠券名称', 'error'); return; }
+            if (!type) { showToast('请选择优惠券类型', 'error'); return; }
+            if (isNaN(value) || value <= 0) { showToast('请输入有效的优惠金额', 'error'); return; }
+            if (!start || !end) { showToast('请选择有效期', 'error'); return; }
+
+            var unit = type === '折扣券' ? '%' : '¥';
+            var newId = 'CPN-' + String(coupons.length + 1).padStart(3, '0');
+            coupons.push({
+                id: newId,
+                name: name,
+                type: type,
+                value: value,
+                valueUnit: unit,
+                threshold: threshold,
+                totalStock: stock,
+                usedCount: 0,
+                remaining: stock,
+                status: '未开始',
+                startTime: start.replace('T', ' '),
+                endTime: end.replace('T', ' '),
+                scope: document.getElementById('cScope').value,
+                getMethod: document.getElementById('cGetMethod').value,
+                desc: document.getElementById('cDesc').value
+            });
+            showToast('优惠券 ' + newId + ' 创建成功', 'success');
+            closeModal('couponModal');
+            renderTable();
+        }
+
+        function showConfirm(title, msg, callback) {
+            document.getElementById('issueTitle').textContent = title;
+            document.getElementById('issueMessage').textContent = msg;
+            document.getElementById('issueConfirmBtn').onclick = function() {
+                closeModal('issueModal');
+                callback();
+            };
+            openModal('issueModal');
+        }
+
+        function startIssue(id) {
+            showConfirm('启动发放', '确定要启动优惠券「' + id + '」的发放吗？用户将可以开始领取。', function() {
+                var cp = coupons.find(function(c){ return c.id===id; });
+                if (cp) { cp.status = '发放中'; renderTable(); }
+                showToast('优惠券 ' + id + ' 已开始发放', 'success');
+            });
+        }
+
+        function pauseCoupon(id) {
+            showConfirm('暂停发放', '确定要暂停优惠券「' + id + '」吗？暂停后用户无法继续领取新券，但已领券仍可正常使用。', function() {
+                var cp = coupons.find(function(c){ return c.id===id; });
+                if (cp) { cp.status = '已暂停'; renderTable(); }
+                showToast('优惠券 ' + id + ' 已暂停发放', 'warning');
+            });
+        }
+
+        function resumeCoupon(id) {
+            showConfirm('恢复发放', '确定要恢复优惠券「' + id + '」的发放吗？', function() {
+                var cp = coupons.find(function(c){ return c.id===id; });
+                if (cp) { cp.status = '发放中'; renderTable(); }
+                showToast('优惠券 ' + id + ' 已恢复发放', 'success');
+            });
+        }
+
+        function stopCoupon(id) {
+            showConfirm('终止发放', '确定要终止优惠券「' + id + '」吗？此操作不可恢复！已发出的优惠券仍可在有效期内使用。', function() {
+                var cp = coupons.find(function(c){ return c.id===id; });
+                if (cp) { cp.status = '已结束'; renderTable(); }
+                showToast('优惠券 ' + id + ' 已终止', 'error');
+            });
+        }
+
+        function deleteCoupon(id) {
+            showConfirm('删除优惠券', '确定要删除优惠券「' + id + '」吗？此操作不可恢复！', function() {
+                coupons = coupons.filter(function(c){ return c.id !== id; });
+                renderTable();
+                showToast('优惠券 ' + id + ' 已删除', 'success');
+            });
+        }
+
+        function viewDetail(id) {
+            var cp = coupons.find(function(c){ return c.id===id; });
+            if (!cp) return;
+            var usedPct = cp.totalStock > 0 ? Math.round(cp.usedCount/cp.totalStock*100) : 0;
+            var useRate = ((cp.usedCount/(cp.totalStock-cp.remaining))*100).toFixed(1);
+            document.getElementById('detailTitle').textContent = '优惠券详情 - ' + cp.id;
+            document.getElementById('detailBody').innerHTML =
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">' +
+                '<div><strong>优惠券名称：</strong>' + cp.name + '</div>' +
+                '<div><strong>优惠券类型：</strong><span class="tag tag-info">' + cp.type + '</span></div>' +
+                '<div><strong>优惠力度：</strong>' + (cp.valueUnit==='¥'?'¥'+cp.value:cp.value+'折') + '</div>' +
+                '<div><strong>使用门槛：</strong>' + (cp.threshold>0?'满¥'+cp.threshold:'无门槛') + '</div>' +
+                '<div><strong>发行总量：</strong>' + cp.totalStock.toLocaleString() + ' 张</div>' +
+                '<div><strong>已使用：</strong>' + cp.usedCount.toLocaleString() + ' 张（' + useRate + '%）</div>' +
+                '<div><strong>剩余库存：</strong>' + cp.remaining.toLocaleString() + ' 张</div>' +
+                '<div><strong>状态：</strong><span class="tag tag-success">' + cp.status + '</span></div>' +
+                '<div><strong>有效期：</strong>' + cp.startTime + ' 至 ' + cp.endTime + '</div>' +
+                '<div><strong>适用范围：</strong>' + cp.scope + '</div>' +
+                '<div><strong>领取方式：</strong>' + cp.getMethod + '</div>' +
+                '<div><strong>使用率进度：</strong>' + usedPct + '%</div>' +
+                '</div><hr style="margin:16px 0;border:none;border-top:1px solid var(--border-primary);">' +
+                '<div><strong>使用说明：</strong><p style="color:var(--text-secondary);margin-top:4px;">' + cp.desc + '</p></div>';
+            openModal('detailModal');
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            renderTable();
+            console.log('mall-promotion.html (优惠券管理) 初始化完成');
+        });
+
+        function openModal(id) {
+            var m = document.getElementById(id);
+            if (m) {
+                m.style.display = 'flex';
+                requestAnimationFrame(function() {
+                    m.classList.add('show');
+                });
+                document.body.style.overflow = 'hidden';
+            }
+        }
+        function closeModal(id) {
+            var m = document.getElementById(id);
+            if (m) {
+                m.classList.remove('show');
+                setTimeout(function() {
+                    m.style.display = 'none';
+                    document.body.style.overflow = '';
+                }, 200);
+            }
+        }
+        function showToast(msg, type) {
+            if (typeof _fyToast === 'function') { _fyToast(msg, type); return; }
+            if (window.FuloMax && FuloMax.toast) { FuloMax.toast.show(msg, type || 'info'); return; }
+            var existing = document.getElementById('_toast_container');
+            var container = existing;
+            if (!container) {
+                container = document.createElement('div');
+                container.id = '_toast_container';
+                container.style.cssText = 'position:fixed;top:80px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:flex-end;';
+                document.body.appendChild(container);
+            }
+            var colors = { success: '#16a34a', error: '#dc2626', warning: '#d97706', info: '#1677ff' };
+            var icons = { success: '✓', error: '✕', warning: '!', info: 'ℹ' };
+            var toast = document.createElement('div');
+            var color = colors[type] || colors.info;
+            var icon = icons[type] || icons.info;
+            toast.style.cssText = 'background:#fff;border:1px solid var(--border-primary, #e5e7eb);border-left:4px solid ' + color + ';border-radius:8px;padding:12px 20px;box-shadow:0 4px 16px rgba(0,0,0,0.1);display:flex;align-items:center;gap:10px;font-size:14px;color:#374151;animation:fadeInRight 0.3s ease;min-width:200px;max-width:360px;';
+            toast.innerHTML = '<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:' + color + ';color:#fff;font-size:12px;font-weight:bold;flex-shrink:0;">' + icon + '</span><span>' + msg + '</span>';
+            container.appendChild(toast);
+            setTimeout(function() {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(40px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
+            }, 2500);
+        }
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                var overlays = document.querySelectorAll('.modal-overlay.show');
+                if (overlays.length > 0) {
+                    var lastOverlay = overlays[overlays.length - 1];
+                    closeModal(lastOverlay.id);
+                    if (lastOverlay.id === 'editCouponModal') { editingId = null; }
+                }
+            }
+            if (e.key === 'Enter' && e.ctrlKey) {
+                var cm = document.getElementById('couponModal');
+                if (cm && cm.classList.contains('show')) { saveCoupon(); }
+                var em = document.getElementById('editCouponModal');
+                if (em && em.classList.contains('show')) { saveEditCoupon(); }
+            }
+        });
+        document.getElementById('couponTableBody').addEventListener('click', function(e) {
+            var tr = e.target.closest('tr');
+            if (tr && !e.target.closest('button') && !e.target.closest('input[type="checkbox"]')) {
+                toggleRowSelection(tr);
+            }
+        });
+        document.getElementById('couponForm').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+                saveCoupon();
+            }
+        });
+        document.getElementById('editCouponForm').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+                saveEditCoupon();
+            }
+        });
+        document.addEventListener('DOMContentLoaded', function() {
+            var style = document.createElement('style');
+            style.textContent = '@keyframes fadeInRight{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}';
+            document.head.appendChild(style);
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

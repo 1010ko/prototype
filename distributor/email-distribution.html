@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分销商 - 邮箱发放</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="../layout/dist-sup-common.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../annotation/annotation-engine.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="common.js"></script>
+    <script src="../annotation/annotation-engine.js"></script>
+    <script src="../annotation/distributor-annotation-engine.js"></script>
+    <style>
+        /* ===== 步骤条 ===== */
+        .stepper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+            margin-bottom: var(--spacing-8);
+            padding: var(--spacing-5) var(--spacing-6);
+            background: var(--bg-primary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+        }
+        .step-item {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+            cursor: pointer;
+            padding: var(--spacing-2) var(--spacing-3);
+            border-radius: var(--radius-md);
+            transition: all var(--transition-fast);
+        }
+        .step-item:hover { background: var(--neutral-50); }
+        .step-num {
+            width: 32px; height: 32px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: var(--font-size-sm); font-weight: 600;
+            border: 2px solid var(--border-primary); color: var(--text-quaternary);
+            background: var(--bg-primary); flex-shrink: 0; transition: all var(--transition-fast);
+        }
+        .step-item.active .step-num { border-color: var(--primary-500); background: var(--primary-500); color: white; }
+        .step-item.completed .step-num { border-color: var(--success-main); background: var(--success-main); color: white; }
+        .step-label { font-size: var(--font-size-sm); color: var(--text-tertiary); font-weight: 500; white-space: nowrap; }
+        .step-item.active .step-label { color: var(--primary-600); font-weight: 600; }
+        .step-item.completed .step-label { color: var(--success-dark); }
+        .step-connector { width: 40px; height: 2px; background: var(--border-primary); margin: 0 var(--spacing-1); flex-shrink: 0; }
+        .step-connector.done { background: var(--success-main); }
+
+        /* ===== 步骤面板 ===== */
+        .step-panel { display: none; background: var(--bg-primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: var(--spacing-6); }
+        .step-panel.active { display: block; }
+        .step-panel-title { font-size: var(--font-size-lg); font-weight: 600; color: var(--text-primary); margin-bottom: var(--spacing-5); display: flex; align-items: center; gap: var(--spacing-2); }
+        .step-panel-title i { color: var(--primary-500); }
+
+        /* ===== 表单 ===== */
+        .form-group { margin-bottom: var(--spacing-5); }
+        .form-label { display: block; font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); margin-bottom: var(--spacing-2); }
+        .form-label .required { color: var(--error-main); margin-left: 2px; }
+        .form-input {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); font-size: var(--font-size-sm); color: var(--text-primary);
+            transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+            min-height: var(--touch-target-min);
+        }
+        .form-input:focus { outline: none; border-color: var(--primary-500); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.1); }
+        .form-textarea { min-height: 120px; resize: vertical; }
+        .input-hint { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: var(--spacing-1); }
+
+        /* ===== 商品多选 ===== */
+        .product-multi-list { display: flex; flex-direction: column; gap: var(--spacing-2); }
+        .product-check {
+            display: flex; align-items: center; gap: var(--spacing-4);
+            padding: var(--spacing-3) var(--spacing-4); border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); cursor: pointer; transition: all var(--transition-fast);
+        }
+        .product-check:hover { border-color: var(--primary-300); background: var(--neutral-50); }
+        .product-check.selected { border-color: var(--primary-500); background: var(--primary-50); }
+        .product-check input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary-500); flex-shrink: 0; }
+        .product-check-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--spacing-3); }
+        .product-check-name { font-size: var(--font-size-sm); font-weight: 500; color: var(--text-primary); white-space: nowrap; }
+        .product-check-price { font-size: var(--font-size-xs); color: var(--text-quaternary); white-space: nowrap; }
+        .product-check-actions {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-3);
+            flex-shrink: 0;
+        }
+        .product-check-actions .form-input {
+            width: 72px;
+            padding: 5px 8px;
+            font-size: var(--font-size-xs);
+            text-align: right;
+            min-height: 32px;
+        }
+        .selected-tags { display: flex; flex-wrap: wrap; gap: var(--spacing-2); margin-top: var(--spacing-3); }
+        .selected-tag {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 4px 12px; background: var(--primary-50); color: var(--primary-600);
+            border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: 500;
+        }
+        .selected-tag .remove-tag { cursor: pointer; font-size: 10px; opacity: 0.7; }
+        .selected-tag .remove-tag:hover { opacity: 1; }
+
+        /* ===== 富文本编辑器 ===== */
+        .editor-toolbar {
+            display: flex; align-items: center; gap: 2px; padding: var(--spacing-2);
+            background: var(--neutral-50); border: 1px solid var(--border-primary);
+            border-bottom: none; border-radius: var(--radius-md) var(--radius-md) 0 0;
+            flex-wrap: wrap;
+        }
+        .editor-btn {
+            width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+            border: none; background: transparent; cursor: pointer; border-radius: var(--radius-sm);
+            color: var(--text-secondary); font-size: 14px; transition: all var(--transition-fast);
+        }
+        .editor-btn:hover { background: var(--neutral-200); color: var(--text-primary); }
+        .editor-btn.active { background: var(--primary-100); color: var(--primary-600); }
+        .editor-sep { width: 1px; height: 20px; background: var(--border-primary); margin: 0 var(--spacing-1); }
+        .editor-body {
+            min-height: 200px; padding: var(--spacing-4); border: 1px solid var(--border-primary);
+            border-radius: 0 0 var(--radius-md) var(--radius-md); font-size: var(--font-size-sm);
+            line-height: 1.6; color: var(--text-primary); outline: none;
+        }
+        .editor-body:focus { border-color: var(--primary-500); }
+        .editor-body:empty::before {
+            content: '请输入邮件正文...'; color: var(--text-quaternary);
+        }
+
+        /* ===== 变量插入 ===== */
+        .var-insert-bar {
+            display: flex; align-items: center; gap: var(--spacing-2); margin-top: var(--spacing-3);
+            flex-wrap: wrap;
+        }
+        .var-insert-label { font-size: var(--font-size-xs); color: var(--text-tertiary); font-weight: 500; }
+        .var-btn {
+            padding: 4px 10px; border: 1px dashed var(--primary-300); border-radius: var(--radius-sm);
+            background: var(--primary-50); color: var(--primary-600); font-size: var(--font-size-xs);
+            cursor: pointer; transition: all var(--transition-fast); min-height: 28px;
+        }
+        .var-btn:hover { border-style: solid; background: var(--primary-100); }
+
+        /* ===== 邮箱导入 ===== */
+        .import-tabs {
+            display: flex; gap: var(--spacing-1); margin-bottom: var(--spacing-4);
+            border-bottom: 2px solid var(--border-primary);
+        }
+        .import-tab {
+            padding: var(--spacing-3) var(--spacing-5); font-size: var(--font-size-sm);
+            font-weight: 500; color: var(--text-tertiary); cursor: pointer;
+            border-bottom: 2px solid transparent; margin-bottom: -2px;
+            transition: all var(--transition-fast); min-height: var(--touch-target-min);
+            display: flex; align-items: center;
+        }
+        .import-tab:hover { color: var(--primary-600); }
+        .import-tab.active { color: var(--primary-600); border-bottom-color: var(--primary-500); font-weight: 600; }
+        .import-panel { display: none; }
+        .import-panel.active { display: block; }
+        .upload-area {
+            border: 2px dashed var(--border-primary); border-radius: var(--radius-md);
+            padding: var(--spacing-8); text-align: center; cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+        .upload-area:hover { border-color: var(--primary-400); background: var(--primary-50); }
+        .upload-area i { font-size: 40px; color: var(--text-quaternary); }
+        .upload-area p { margin: var(--spacing-2) 0 var(--spacing-1); color: var(--text-secondary); font-size: var(--font-size-sm); }
+        .upload-area span { font-size: var(--font-size-xs); color: var(--text-quaternary); }
+        .email-list { margin-top: var(--spacing-4); }
+        .email-row {
+            display: flex; align-items: center; gap: var(--spacing-3);
+            padding: var(--spacing-2) var(--spacing-3); border-bottom: 1px solid var(--border-primary);
+            font-size: var(--font-size-sm);
+        }
+        .email-row.invalid { color: var(--error-main); background: var(--error-light); }
+        .email-row .email-status { font-size: 12px; }
+        .email-row.valid .email-status { color: var(--success-main); }
+        .email-row.invalid .email-status { color: var(--error-main); }
+        .email-stats {
+            margin-top: var(--spacing-3); padding: var(--spacing-3);
+            background: var(--neutral-50); border-radius: var(--radius-md);
+            display: flex; gap: var(--spacing-5); font-size: var(--font-size-sm);
+        }
+        .email-stats .stat-item { display: flex; align-items: center; gap: var(--spacing-2); }
+        .email-stats .stat-item i { font-size: 14px; }
+        .email-stats .valid-stat i { color: var(--success-main); }
+        .email-stats .invalid-stat i { color: var(--error-main); }
+
+        /* ===== 邮件预览 ===== */
+        .email-preview-frame {
+            border: 1px solid var(--border-primary); border-radius: var(--radius-md);
+            background: white; max-width: 600px; margin: 0 auto;
+        }
+        .email-preview-header {
+            padding: var(--spacing-4) var(--spacing-5);
+            border-bottom: 1px solid var(--border-primary);
+            background: var(--neutral-50); border-radius: var(--radius-md) var(--radius-md) 0 0;
+        }
+        .email-meta { font-size: var(--font-size-sm); color: var(--text-secondary); margin-bottom: var(--spacing-1); }
+        .email-meta strong { color: var(--text-primary); }
+        .email-preview-body {
+            padding: var(--spacing-6); font-size: var(--font-size-sm); line-height: 1.8;
+            color: var(--text-primary);
+        }
+
+        /* ===== 发送确认 ===== */
+        .send-summary {
+            text-align: center; padding: var(--spacing-6);
+        }
+        .send-icon {
+            width: 64px; height: 64px; border-radius: 50%;
+            background: var(--primary-50); color: var(--primary-600);
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 28px; margin-bottom: var(--spacing-4);
+        }
+        .send-title { font-size: var(--font-size-xl); font-weight: 700; color: var(--text-primary); margin-bottom: var(--spacing-2); }
+        .send-desc { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-bottom: var(--spacing-6); }
+        .send-stats-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-4);
+            max-width: 480px; margin: 0 auto var(--spacing-6);
+        }
+        .send-stat-item { text-align: center; padding: var(--spacing-4); background: var(--neutral-50); border-radius: var(--radius-md); }
+        .send-stat-value { font-size: var(--font-size-2xl); font-weight: 700; color: var(--primary-600); }
+        .send-stat-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 2px; }
+        .progress-bar-wrap {
+            max-width: 480px; margin: 0 auto var(--spacing-5);
+        }
+        .progress-bar {
+            height: 8px; background: var(--neutral-200); border-radius: var(--radius-full);
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%; background: var(--primary-500); border-radius: var(--radius-full);
+            transition: width 0.5s ease; width: 0%;
+        }
+        .progress-text { font-size: var(--font-size-xs); color: var(--text-tertiary); text-align: center; margin-top: var(--spacing-2); }
+
+        /* ===== 步骤底部按钮 ===== */
+        .step-actions {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-top: var(--spacing-6); padding-top: var(--spacing-5);
+            border-top: 1px solid var(--border-primary);
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 768px) {
+            .product-multi-list { grid-template-columns: 1fr; }
+            .stepper { flex-wrap: wrap; gap: var(--spacing-2); }
+            .step-connector { display: none; }
+            .send-stats-grid { grid-template-columns: 1fr; }
+        }
+    </style></head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <nav class="header-right">
+            <button class="header-icon-btn" onclick="goTo('notification.html')"><i class="fas fa-bell"></i><span class="badge">3</span></button>
+            <button class="admin-avatar avatar avatar-green" onclick="goTo('profile.html')">分</button>
+        </nav>
+    </header>
+
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main" id="main-content">
+        <div class="page-header">
+            <div class="page-header-left">
+                <div class="page-title"><i class="fas fa-envelope-open-text" style="color:var(--primary-600);margin-right:var(--spacing-3);"></i>邮箱发放</div>
+                <div class="page-subtitle">通过邮件批量发送权益兑换码给客户</div>
+            </div>
+            <div class="page-actions">
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- 步骤条 -->
+            <div class="stepper" role="navigation" aria-label="步骤导航">
+                <div class="step-item active" data-step="1" onclick="goToStep(1)">
+                    <div class="step-num">1</div>
+                    <div class="step-label">选择商品</div>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step-item" data-step="2" onclick="goToStep(2)">
+                    <div class="step-num">2</div>
+                    <div class="step-label">编辑邮箱模版</div>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step-item" data-step="3" onclick="goToStep(3)">
+                    <div class="step-num">3</div>
+                    <div class="step-label">导入邮箱</div>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step-item" data-step="4" onclick="goToStep(4)">
+                    <div class="step-num">4</div>
+                    <div class="step-label">预览邮件</div>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step-item" data-step="5" onclick="goToStep(5)">
+                    <div class="step-num">5</div>
+                    <div class="step-label">确认发送</div>
+                </div>
+            </div>
+
+            <!-- Step 1: 选择商品（多选） -->
+            <div class="step-panel active" id="step1">
+                <div class="step-panel-title"><i class="fas fa-box"></i> 选择商品</div>
+                <p style="font-size:var(--font-size-sm);color:var(--text-tertiary);margin-bottom:var(--spacing-5);">选择要发放的商品（可多选），已选商品将以Tag形式展示</p>
+                <div class="product-multi-list" id="productMultiList">
+                    <label class="product-check" onclick="toggleProductCheck(this)">
+                        <input type="checkbox" value="steam50">
+                        <div class="product-check-info">
+                            <div class="product-check-name">Steam 50元礼品卡</div>
+                            <div class="product-check-price">采购价: ¥96.00</div>
+                        </div>
+                        <div class="product-check-actions">
+                            <input type="number" class="form-input product-qty" placeholder="数量" min="1" value="1" oninput="event.stopPropagation()">
+                            <input type="number" class="form-input product-price" placeholder="售价" min="0" step="0.01" value="96.00" oninput="event.stopPropagation()">
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)">
+                        <input type="checkbox" value="psn50">
+                        <div class="product-check-info">
+                            <div class="product-check-name">PlayStation 50元充值卡</div>
+                            <div class="product-check-price">采购价: ¥178.00</div>
+                        </div>
+                        <div class="product-check-actions">
+                            <input type="number" class="form-input product-qty" placeholder="数量" min="1" value="1" oninput="event.stopPropagation()">
+                            <input type="number" class="form-input product-price" placeholder="售价" min="0" step="0.01" value="178.00" oninput="event.stopPropagation()">
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)">
+                        <input type="checkbox" value="itunes20">
+                        <div class="product-check-info">
+                            <div class="product-check-name">iTunes 20元充值卡</div>
+                            <div class="product-check-price">采购价: ¥88.00</div>
+                        </div>
+                        <div class="product-check-actions">
+                            <input type="number" class="form-input product-qty" placeholder="数量" min="1" value="1" oninput="event.stopPropagation()">
+                            <input type="number" class="form-input product-price" placeholder="售价" min="0" step="0.01" value="88.00" oninput="event.stopPropagation()">
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)">
+                        <input type="checkbox" value="qqmusic">
+                        <div class="product-check-info">
+                            <div class="product-check-name">QQ音乐年卡会员</div>
+                            <div class="product-check-price">采购价: ¥228.00</div>
+                        </div>
+                        <div class="product-check-actions">
+                            <input type="number" class="form-input product-qty" placeholder="数量" min="1" value="1" oninput="event.stopPropagation()">
+                            <input type="number" class="form-input product-price" placeholder="售价" min="0" step="0.01" value="228.00" oninput="event.stopPropagation()">
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)">
+                        <input type="checkbox" value="office365">
+                        <div class="product-check-info">
+                            <div class="product-check-name">Microsoft 365 月度订阅</div>
+                            <div class="product-check-price">采购价: ¥88.00</div>
+                        </div>
+                        <div class="product-check-actions">
+                            <input type="number" class="form-input product-qty" placeholder="数量" min="1" value="1" oninput="event.stopPropagation()">
+                            <input type="number" class="form-input product-price" placeholder="售价" min="0" step="0.01" value="88.00" oninput="event.stopPropagation()">
+                        </div>
+                    </label>
+                    <label class="product-check" onclick="toggleProductCheck(this)">
+                        <input type="checkbox" value="iqiyi">
+                        <div class="product-check-info">
+                            <div class="product-check-name">爱奇艺黄金VIP年卡</div>
+                            <div class="product-check-price">采购价: ¥198.00</div>
+                        </div>
+                        <div class="product-check-actions">
+                            <input type="number" class="form-input product-qty" placeholder="数量" min="1" value="1" oninput="event.stopPropagation()">
+                            <input type="number" class="form-input product-price" placeholder="售价" min="0" step="0.01" value="198.00" oninput="event.stopPropagation()">
+                        </div>
+                    </label>
+                </div>
+                <div class="selected-tags" id="selectedTags"></div>
+                <div class="step-actions">
+                    <div></div>
+                    <button class="btn btn-primary" onclick="nextStep()"><i class="fas fa-arrow-right"></i> 下一步</button>
+                </div>
+            </div>
+
+            <!-- Step 2: 编辑邮件 -->
+            <div class="step-panel" id="step2">
+                <div class="step-panel-title"><i class="fas fa-edit"></i> 编辑邮件</div>
+                <div style="max-width:680px;">
+                    <div class="form-group">
+                        <label class="form-label">邮件主题 <span class="required">*</span></label>
+                        <input type="text" id="emailSubject" class="form-input" placeholder="请输入邮件主题" maxlength="100">
+                        <div class="input-hint">最大100字符，当前 <span id="subjectCount">0</span>/100</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">发件人名称</label>
+                        <input type="text" id="senderName" class="form-input" value="福禄科技官方" placeholder="默认为分销商企业名">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">邮件正文 <span class="required">*</span></label>
+                        <div class="editor-toolbar">
+                            <button class="editor-btn" title="加粗" onclick="execCmd('bold')"><i class="fas fa-bold"></i></button>
+                            <button class="editor-btn" title="斜体" onclick="execCmd('italic')"><i class="fas fa-italic"></i></button>
+                            <button class="editor-btn" title="下划线" onclick="execCmd('underline')"><i class="fas fa-underline"></i></button>
+                            <div class="editor-sep"></div>
+                            <button class="editor-btn" title="字体大小" onclick="execCmd('fontSize', 5)"><i class="fas fa-text-height"></i></button>
+                            <button class="editor-btn" title="字体颜色" onclick="execCmd('foreColor', '#2563EB')"><i class="fas fa-palette"></i></button>
+                            <div class="editor-sep"></div>
+                            <button class="editor-btn" title="插入链接" onclick="insertLink()"><i class="fas fa-link"></i></button>
+                            <button class="editor-btn" title="无序列表" onclick="execCmd('insertUnorderedList')"><i class="fas fa-list-ul"></i></button>
+                        </div>
+                        <div class="editor-body" id="emailBody" contenteditable="true"></div>
+                        <div class="var-insert-bar">
+                            <span class="var-insert-label">插入变量：</span>
+                            <button class="var-btn" onclick="insertVar('{客户昵称}')">{客户昵称}</button>
+                            <button class="var-btn" onclick="insertVar('{兑换码}')">{兑换码}</button>
+                            <button class="var-btn" onclick="insertVar('{权益名称}')">{权益名称}</button>
+                            <button class="var-btn" onclick="insertVar('{有效期}')">{有效期}</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                    <button class="btn btn-primary" onclick="nextStep()"><i class="fas fa-arrow-right"></i> 下一步</button>
+                </div>
+            </div>
+
+            <!-- Step 3: 导入邮箱 -->
+            <div class="step-panel" id="step3">
+                <div class="step-panel-title"><i class="fas fa-address-book"></i> 导入邮箱</div>
+                <div class="import-tabs">
+                    <div class="import-tab active" onclick="switchImportTab('upload', this)"><i class="fas fa-upload"></i>&nbsp; 上传文件</div>
+                    <div class="import-tab" onclick="switchImportTab('select', this)"><i class="fas fa-users"></i>&nbsp; 从客户管理选择</div>
+                </div>
+                <!-- 上传文件 -->
+                <div class="import-panel active" id="importUpload">
+                    <div class="upload-area" onclick="document.getElementById('emailFileInput').click()">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <p>点击或拖拽文件到此处上传</p>
+                        <span>支持 CSV / Excel 格式，文件大小不超过 5MB</span>
+                        <input type="file" id="emailFileInput" accept=".csv,.xlsx,.xls" style="display:none;" onchange="handleFileUpload(this)">
+                    </div>
+                    <div class="email-list" id="emailList" style="display:none;">
+                        <div style="font-size:var(--font-size-sm);font-weight:600;color:var(--text-primary);margin-bottom:var(--spacing-3);">邮箱列表</div>
+                        <div id="emailRows"></div>
+                        <div class="email-stats">
+                            <div class="stat-item valid-stat"><i class="fas fa-check-circle"></i> 有效: <strong id="validCount">0</strong></div>
+                            <div class="stat-item invalid-stat"><i class="fas fa-times-circle"></i> 无效: <strong id="invalidCount">0</strong></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 从客户管理选择 -->
+                <div class="import-panel" id="importSelect">
+                    <p style="font-size:var(--font-size-sm);color:var(--text-tertiary);margin-bottom:var(--spacing-4);">从客户管理中选择客户，系统将自动取邮箱字段</p>
+                    <div id="customerEmailList">
+                        <div class="email-row valid" style="cursor:pointer;" onclick="toggleEmailRow(this)">
+                            <input type="checkbox" style="accent-color:var(--primary-500);">
+                            <span>zhangsan@email.com</span>
+                            <span style="color:var(--text-tertiary);margin-left:auto;">张三</span>
+                            <span class="email-status"><i class="fas fa-check-circle"></i></span>
+                        </div>
+                        <div class="email-row valid" style="cursor:pointer;" onclick="toggleEmailRow(this)">
+                            <input type="checkbox" style="accent-color:var(--primary-500);">
+                            <span>lisi@email.com</span>
+                            <span style="color:var(--text-tertiary);margin-left:auto;">李四</span>
+                            <span class="email-status"><i class="fas fa-check-circle"></i></span>
+                        </div>
+                        <div class="email-row valid" style="cursor:pointer;" onclick="toggleEmailRow(this)">
+                            <input type="checkbox" style="accent-color:var(--primary-500);">
+                            <span>wangwu@email.com</span>
+                            <span style="color:var(--text-tertiary);margin-left:auto;">王五</span>
+                            <span class="email-status"><i class="fas fa-check-circle"></i></span>
+                        </div>
+                        <div class="email-row valid" style="cursor:pointer;" onclick="toggleEmailRow(this)">
+                            <input type="checkbox" style="accent-color:var(--primary-500);">
+                            <span>zhaoliu@email.com</span>
+                            <span style="color:var(--text-tertiary);margin-left:auto;">赵六</span>
+                            <span class="email-status"><i class="fas fa-check-circle"></i></span>
+                        </div>
+                        <div class="email-row invalid" style="cursor:pointer;" onclick="toggleEmailRow(this)">
+                            <input type="checkbox" style="accent-color:var(--primary-500);">
+                            <span>invalid-email</span>
+                            <span style="color:var(--text-tertiary);margin-left:auto;">周七</span>
+                            <span class="email-status"><i class="fas fa-times-circle"></i> 格式错误</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                    <button class="btn btn-primary" onclick="nextStep()"><i class="fas fa-arrow-right"></i> 下一步</button>
+                </div>
+            </div>
+
+            <!-- Step 4: 预览邮件 -->
+            <div class="step-panel" id="step4">
+                <div class="step-panel-title"><i class="fas fa-eye"></i> 预览邮件</div>
+                <p style="font-size:var(--font-size-sm);color:var(--text-tertiary);margin-bottom:var(--spacing-5);">渲染实际发送效果，变量已被示例值替换</p>
+                <div class="email-preview-frame">
+                    <div class="email-preview-header">
+                        <div class="email-meta"><strong>主题：</strong><span id="previewSubject">您的专属权益已到账</span></div>
+                        <div class="email-meta"><strong>发件人：</strong>福禄科技官方</div>
+                        <div class="email-meta"><strong>收件人：</strong>zhangsan@email.com</div>
+                    </div>
+                    <div class="email-preview-body" id="previewBody">
+                        <p>尊敬的 <strong style="color:var(--primary-600);">张三</strong>，您好！</p>
+                        <br>
+                        <p>感谢您一直以来的支持，我们为您准备了专属权益：</p>
+                        <br>
+                        <div style="padding:16px;background:#f8fafc;border-radius:8px;border-left:4px solid #3B82F6;margin:12px 0;">
+                            <p style="margin:0;"><strong>权益名称：</strong>Steam 50元礼品卡</p>
+                            <p style="margin:0;"><strong>兑换码：</strong><code style="background:#EFF6FF;padding:2px 8px;border-radius:4px;font-family:monospace;color:#2563EB;font-weight:600;">ABCD-1234-EFGH-5678</code></p>
+                            <p style="margin:0;"><strong>有效期：</strong>2026-05-16 至 2026-08-16</p>
+                        </div>
+                        <br>
+                        <p>请点击下方按钮立即兑换：</p>
+                        <br>
+                        <div style="text-align:center;">
+                            <a style="display:inline-block;padding:12px 32px;background:#3B82F6;color:white;text-decoration:none;border-radius:8px;font-weight:600;">立即兑换</a>
+                        </div>
+                        <br>
+                        <p style="color:#9ca3af;font-size:12px;">此邮件由系统自动发送，请勿直接回复。如有疑问请联系客服。</p>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                    <button class="btn btn-primary" onclick="nextStep()"><i class="fas fa-arrow-right"></i> 确认发送</button>
+                </div>
+            </div>
+
+            <!-- Step 5: 确认发送 -->
+            <div class="step-panel" id="step5">
+                <div class="send-summary">
+                    <div class="send-icon"><i class="fas fa-paper-plane"></i></div>
+                    <div class="send-title">确认发送邮件</div>
+                    <div class="send-desc">请确认发送信息无误后点击发送</div>
+                    <div class="send-stats-grid">
+                        <div class="send-stat-item">
+                            <div class="send-stat-value" id="sendTotal">4</div>
+                            <div class="send-stat-label">发送总数</div>
+                        </div>
+                        <div class="send-stat-item">
+                            <div class="send-stat-value">2</div>
+                            <div class="send-stat-label">关联商品</div>
+                        </div>
+                        <div class="send-stat-item">
+                            <div class="send-stat-value">~30s</div>
+                            <div class="send-stat-label">预估耗时</div>
+                        </div>
+                    </div>
+                    <div class="progress-bar-wrap" id="progressWrap" style="display:none;">
+                        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+                        <div class="progress-text" id="progressText">发送中... 0%</div>
+                    </div>
+                    <div style="display:flex;gap:var(--spacing-3);justify-content:center;">
+                        <button class="btn btn-default" onclick="prevStep()" style="min-height:var(--touch-target-min);" id="cancelSendBtn"><i class="fas fa-arrow-left"></i> 返回修改</button>
+                        <button class="btn btn-primary" onclick="startSend()" style="min-height:var(--touch-target-min);" id="startSendBtn"><i class="fas fa-paper-plane"></i> 确认发送</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../layout/base.js"></script>
+    <script>
+        /* ===== 步骤导航 ===== */
+        var currentStep = 1;
+        var totalSteps = 5;
+        var selectedProducts = [];
+
+        function goToStep(step) {
+            if (step > currentStep) return;
+            showStep(step);
+        }
+
+        function showStep(step) {
+            currentStep = step;
+            document.querySelectorAll('.step-item').forEach(function(item) {
+                var s = parseInt(item.dataset.step);
+                item.classList.remove('active', 'completed');
+                if (s === step) item.classList.add('active');
+                else if (s < step) item.classList.add('completed');
+            });
+            document.querySelectorAll('.step-connector').forEach(function(conn, idx) {
+                conn.classList.toggle('done', idx < step - 1);
+            });
+            document.querySelectorAll('.step-panel').forEach(function(p) { p.classList.remove('active'); });
+            document.getElementById('step' + step).classList.add('active');
+        }
+
+        function nextStep() {
+            if (currentStep === 1) {
+                selectedProducts = [];
+                document.querySelectorAll('.product-check.selected input:checked').forEach(function(cb) {
+                    var row = cb.closest('.product-check');
+                    var qtyEl = row.querySelector('.product-qty');
+                    var priceEl = row.querySelector('.product-price');
+                    selectedProducts.push({
+                        value: cb.value,
+                        name: row.querySelector('.product-check-name').textContent,
+                        qty: parseInt(qtyEl ? (qtyEl.value || 1) : 1),
+                        price: parseFloat(priceEl ? (priceEl.value || 0) : 0)
+                    });
+                });
+                if (selectedProducts.length === 0) {
+                    FY.toast.show('请至少选择一个商品', 'error');
+                    return;
+                }
+            }
+            if (currentStep === 2) {
+                var subject = document.getElementById('emailSubject').value.trim();
+                if (!subject) {
+                    FY.toast.show('请输入邮件主题', 'error');
+                    return;
+                }
+            }
+            if (currentStep < totalSteps) {
+                showStep(currentStep + 1);
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) showStep(currentStep - 1);
+        }
+
+        /* ===== 商品多选 ===== */
+        function toggleProductCheck(el) {
+            setTimeout(function() {
+                var cb = el.querySelector('input[type="checkbox"]');
+                el.classList.toggle('selected', cb.checked);
+                updateProductTags();
+            }, 0);
+        }
+
+        function updateProductTags() {
+            var tagsEl = document.getElementById('selectedTags');
+            tagsEl.innerHTML = '';
+            document.querySelectorAll('.product-check.selected').forEach(function(el) {
+                var name = el.querySelector('.product-check-name').textContent;
+                var value = el.querySelector('input[type="checkbox"]').value;
+                var qtyEl = el.querySelector('.product-qty');
+                var priceEl = el.querySelector('.product-price');
+                var qty = qtyEl ? (qtyEl.value || 1) : 1;
+                var price = priceEl ? (priceEl.value || 0) : 0;
+                tagsEl.innerHTML += '<span class="selected-tag">' + name + ' ×' + qty + ' (¥' + parseFloat(price).toFixed(2) + ') <span class="remove-tag" onclick="removeProduct(\'' + value + '\')"><i class="fas fa-times"></i></span></span>';
+            });
+        }
+
+        function removeProduct(value) {
+            var cb = document.querySelector('.product-check input[value="' + value + '"]');
+            if (cb) {
+                cb.checked = false;
+                cb.closest('.product-check').classList.remove('selected');
+                updateProductTags();
+            }
+        }
+
+        /* ===== 富文本编辑器 ===== */
+        function execCmd(cmd, val) {
+            document.execCommand(cmd, false, val || null);
+            document.getElementById('emailBody').focus();
+        }
+
+        function insertLink() {
+            showInputModal('插入链接', '请输入链接地址:', function(url) {
+                if (url) document.execCommand('createLink', false, url);
+            });
+        }
+
+        function insertVar(variable) {
+            document.getElementById('emailBody').focus();
+            document.execCommand('insertText', false, variable);
+        }
+
+        // 邮件主题字数统计
+        document.addEventListener('DOMContentLoaded', function() {
+            var subjectInput = document.getElementById('emailSubject');
+            if (subjectInput) {
+                subjectInput.addEventListener('input', function() {
+                    document.getElementById('subjectCount').textContent = this.value.length;
+                });
+            }
+        });
+
+        /* ===== 导入Tab切换 ===== */
+        function switchImportTab(tab, el) {
+            document.querySelectorAll('.import-tab').forEach(function(t) { t.classList.remove('active'); });
+            document.querySelectorAll('.import-panel').forEach(function(p) { p.classList.remove('active'); });
+            el.classList.add('active');
+            document.getElementById(tab === 'upload' ? 'importUpload' : 'importSelect').classList.add('active');
+        }
+
+        /* ===== 文件上传模拟 ===== */
+        function handleFileUpload(input) {
+            if (!input.files || !input.files.length) return;
+            FY.toast.show('文件上传成功，正在解析...', 'info');
+            setTimeout(function() {
+                var emails = [
+                    { email: 'zhangsan@email.com', valid: true },
+                    { email: 'lisi@email.com', valid: true },
+                    { email: 'wangwu@email.com', valid: true },
+                    { email: 'invalid-email', valid: false },
+                    { email: 'zhaoliu@email.com', valid: true }
+                ];
+                var html = '';
+                var validCount = 0, invalidCount = 0;
+                emails.forEach(function(item) {
+                    var cls = item.valid ? 'valid' : 'invalid';
+                    var icon = item.valid ? '<i class="fas fa-check-circle"></i>' : '<i class="fas fa-times-circle"></i> 格式错误';
+                    if (item.valid) validCount++; else invalidCount++;
+                    html += '<div class="email-row ' + cls + '"><span>' + item.email + '</span><span class="email-status" style="margin-left:auto;">' + icon + '</span></div>';
+                });
+                document.getElementById('emailRows').innerHTML = html;
+                document.getElementById('validCount').textContent = validCount;
+                document.getElementById('invalidCount').textContent = invalidCount;
+                document.getElementById('emailList').style.display = 'block';
+                FY.toast.show('解析完成，共 ' + emails.length + ' 条记录', 'success');
+            }, 1000);
+        }
+
+        /* ===== 邮箱行选择 ===== */
+        function toggleEmailRow(row) {
+            var cb = row.querySelector('input[type="checkbox"]');
+            cb.checked = !cb.checked;
+            row.style.background = cb.checked ? 'var(--primary-50)' : '';
+        }
+
+        /* ===== 发送 ===== */
+        function startSend() {
+            var btn = document.getElementById('startSendBtn');
+            var cancelBtn = document.getElementById('cancelSendBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 发送中...';
+            cancelBtn.disabled = true;
+            document.getElementById('progressWrap').style.display = 'block';
+
+            var progress = 0;
+            var fill = document.getElementById('progressFill');
+            var text = document.getElementById('progressText');
+            var timer = setInterval(function() {
+                progress += Math.random() * 15 + 5;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(timer);
+                    fill.style.width = '100%';
+                    text.textContent = '发送完成！';
+                    btn.innerHTML = '<i class="fas fa-check"></i> 发送完成';
+                    btn.classList.remove('btn-primary');
+                    btn.classList.add('btn-success');
+                    FY.toast.show('邮件发送完成！', 'success');
+                    setTimeout(function() {
+                        cancelBtn.disabled = false;
+                        cancelBtn.innerHTML = '<i class="fas fa-arrow-left"></i> 返回发放平台';
+                        cancelBtn.onclick = function() { goTo('benefit-distribution.html'); };
+                    }, 500);
+                } else {
+                    fill.style.width = Math.round(progress) + '%';
+                    text.textContent = '发送中... ' + Math.round(progress) + '%';
+                }
+            }, 400);
+        }
+    </script></body>
+</html>

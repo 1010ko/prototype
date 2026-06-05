@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分销商 - 九宫格抽奖配置</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="../layout/dist-sup-common.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../annotation/annotation-engine.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <style>
+        /* ========== 九宫格抽奖特有样式 ========== */
+        .lottery-config-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--spacing-6);
+        }
+
+        /* 九宫格可视化编排区 */
+        .grid-preview-area {
+            background: var(--bg-primary);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-6);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .grid-preview-title {
+            font-size: var(--font-size-base);
+            font-weight: var(--font-weight-semibold);
+            margin-bottom: var(--spacing-4);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+
+        .grid-preview-title i { color: var(--primary-600); }
+
+        .grid-3x3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: var(--spacing-3);
+            max-width: 420px;
+            margin: 0 auto;
+        }
+
+        .grid-slot {
+            aspect-ratio: 1;
+            border: 2px dashed var(--border-primary);
+            border-radius: var(--radius-md);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            position: relative;
+            background: var(--bg-secondary);
+            min-height: 110px;
+        }
+
+        .grid-slot:hover {
+            border-color: var(--primary-500);
+            background: var(--primary-50);
+            transform: scale(1.03);
+        }
+
+        .grid-slot.dragging {
+            opacity: 0.5;
+            border-color: var(--primary-600);
+            background: var(--primary-100);
+        }
+
+        .grid-slot.drag-over {
+            border-color: var(--success-main);
+            background: var(--success-light);
+            border-style: solid;
+        }
+
+        .grid-slot.filled {
+            border-style: solid;
+            border-color: var(--border-secondary);
+            background: var(--bg-primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .grid-slot.filled:hover {
+            box-shadow: var(--shadow-md);
+        }
+
+        .grid-slot.center-btn {
+            background: var(--primary-600);
+            border: none;
+            border-radius: var(--radius-lg);
+            color: white;
+            cursor: default;
+            box-shadow: var(--shadow-md);
+        }
+
+        .grid-slot.center-btn:hover {
+            transform: none;
+            background: var(--primary-700);
+        }
+
+        .grid-slot-icon {
+            font-size: 28px;
+            margin-bottom: var(--spacing-1);
+            color: var(--primary-500);
+        }
+
+        .grid-slot.center-btn .grid-slot-icon {
+            color: white;
+            font-size: 32px;
+        }
+
+        .grid-slot-name {
+            font-size: var(--font-size-xs);
+            color: var(--text-secondary);
+            text-align: center;
+            max-width: 90%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .grid-slot.center-btn .grid-slot-name {
+            color: white;
+            font-weight: var(--font-weight-semibold);
+            font-size: var(--font-size-sm);
+        }
+
+        .grid-slot-prob {
+            font-size: 10px;
+            color: var(--text-quaternary);
+            margin-top: 2px;
+        }
+
+        .grid-slot.center-btn .grid-slot-prob {
+            color: rgba(255,255,255,0.8);
+        }
+
+        .grid-slot-empty-text {
+            font-size: var(--font-size-xs);
+            color: var(--text-quaternary);
+        }
+
+        .grid-slot-index {
+            position: absolute;
+            top: 4px;
+            left: 6px;
+            font-size: 10px;
+            color: var(--text-quaternary);
+            font-weight: var(--font-weight-medium);
+        }
+
+        .grid-slot-drag-handle {
+            position: absolute;
+            top: 4px;
+            right: 6px;
+            font-size: 10px;
+            color: var(--text-quaternary);
+            cursor: grab;
+        }
+
+        .grid-slot-drag-handle:active { cursor: grabbing; }
+
+        /* 配置面板区 */
+        .config-panel {
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-5);
+        }
+
+        .config-section {
+            background: var(--bg-primary);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-5);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .config-section-title {
+            font-size: var(--font-size-sm);
+            font-weight: var(--font-weight-semibold);
+            margin-bottom: var(--spacing-4);
+            padding-bottom: var(--spacing-2);
+            border-bottom: 1px solid var(--gray-100);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+
+        .config-section-title i { color: var(--primary-600); font-size: 14px; }
+
+        /* 概率可视化 */
+        .prob-chart-area {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-5);
+            padding: var(--spacing-4) 0;
+        }
+
+        .prob-pie {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .prob-pie-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70px;
+            height: 70px;
+            background: var(--bg-primary);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .prob-pie-total {
+            font-size: var(--font-size-lg);
+            font-weight: var(--font-weight-bold);
+            color: var(--text-primary);
+        }
+
+        .prob-pie-label {
+            font-size: 10px;
+            color: var(--text-quaternary);
+        }
+
+        .prob-legend {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-2);
+        }
+
+        .prob-legend-item {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+            font-size: var(--font-size-xs);
+        }
+
+        .prob-legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+
+        .prob-legend-name { flex: 1; color: var(--text-secondary); }
+        .prob-legend-value { font-weight: var(--font-weight-medium); color: var(--text-primary); }
+
+        /* 概率校验提示 */
+        .prob-validation {
+            padding: var(--spacing-3) var(--spacing-4);
+            border-radius: var(--radius-md);
+            font-size: var(--font-size-xs);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+            margin-top: var(--spacing-3);
+        }
+
+        .prob-validation.valid {
+            background: var(--success-light);
+            color: var(--success-dark);
+        }
+
+        .prob-validation.invalid {
+            background: var(--error-light);
+            color: var(--error-dark);
+        }
+
+        /* 活动时间 */
+        .time-range-group {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-3);
+        }
+
+        .time-range-group .form-input {
+            width: 180px;
+        }
+
+        .time-range-separator {
+            color: var(--text-quaternary);
+            font-size: var(--font-size-sm);
+        }
+
+        /* 品牌自定义 */
+        .brand-upload-area {
+            display: flex;
+            gap: var(--spacing-5);
+            align-items: flex-start;
+        }
+
+        .logo-upload {
+            width: 100px;
+            height: 100px;
+            border: 2px dashed var(--border-primary);
+            border-radius: var(--radius-md);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            color: var(--text-quaternary);
+        }
+
+        .logo-upload:hover {
+            border-color: var(--primary-500);
+            color: var(--primary-600);
+        }
+
+        .logo-upload i { font-size: 24px; margin-bottom: 4px; }
+        .logo-upload span { font-size: 10px; }
+
+        .color-picker-group {
+            display: flex;
+            gap: var(--spacing-3);
+            align-items: center;
+        }
+
+        .color-picker-item {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+
+        .color-picker-item input[type="color"] {
+            width: 36px;
+            height: 36px;
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            padding: 2px;
+        }
+
+        /* H5生成区 */
+        .h5-generate-area {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-5);
+            padding: var(--spacing-4);
+            background: var(--bg-secondary);
+            border-radius: var(--radius-md);
+        }
+
+        .h5-qr-placeholder {
+            width: 120px;
+            height: 120px;
+            border: 2px dashed var(--border-primary);
+            border-radius: var(--radius-md);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-quaternary);
+            flex-shrink: 0;
+        }
+
+        .h5-qr-placeholder i { font-size: 32px; margin-bottom: 4px; }
+        .h5-qr-placeholder span { font-size: 10px; }
+
+        .h5-url-area { flex: 1; }
+
+        .h5-url-input {
+            display: flex;
+            gap: var(--spacing-2);
+            margin-bottom: var(--spacing-2);
+        }
+
+        .h5-url-input .form-input {
+            flex: 1;
+            font-family: var(--font-family-mono);
+            font-size: var(--font-size-xs);
+        }
+
+        /* 数据看板 */
+        .data-dashboard {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: var(--spacing-4);
+        }
+
+        .data-metric {
+            text-align: center;
+            padding: var(--spacing-4);
+            background: var(--bg-secondary);
+            border-radius: var(--radius-md);
+        }
+
+        .data-metric-value {
+            font-size: var(--font-size-2xl);
+            font-weight: var(--font-weight-bold);
+            color: var(--primary-600);
+        }
+
+        .data-metric-label {
+            font-size: var(--font-size-xs);
+            color: var(--text-tertiary);
+            margin-top: var(--spacing-1);
+        }
+
+        /* 中奖记录 */
+        .winner-record-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .winner-record-table th,
+        .winner-record-table td {
+            padding: var(--spacing-3) var(--spacing-4);
+            text-align: left;
+            border-bottom: 1px solid var(--gray-100);
+            font-size: var(--font-size-sm);
+        }
+
+        .winner-record-table th {
+            background: var(--gray-50);
+            font-weight: var(--font-weight-medium);
+            color: var(--text-tertiary);
+        }
+
+        /* 启停控制 */
+        .activity-control {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-4);
+            padding: var(--spacing-4);
+            background: var(--bg-secondary);
+            border-radius: var(--radius-md);
+        }
+
+        .activity-status-indicator {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+            font-weight: var(--font-weight-medium);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .status-dot.running { background: var(--success-main); }
+        .status-dot.paused { background: var(--warning-main); }
+        .status-dot.stopped { background: var(--text-quaternary); }
+
+        /* 全宽区域 */
+        .full-width-section {
+            grid-column: 1 / -1;
+        }
+
+        /* 商品选择弹窗 */
+        .product-select-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: var(--spacing-3);
+            max-height: 400px;
+            overflow-y: auto;
+            padding: var(--spacing-2);
+        }
+
+        .product-select-item {
+            padding: var(--spacing-3);
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-3);
+        }
+
+        .product-select-item:hover {
+            border-color: var(--primary-500);
+            background: var(--primary-50);
+        }
+
+        .product-select-item.selected {
+            border-color: var(--primary-600);
+            background: var(--primary-50);
+        }
+
+        .product-select-img {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-sm);
+            background: var(--primary-100);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary-600);
+            flex-shrink: 0;
+        }
+
+        .product-select-info { flex: 1; min-width: 0; }
+
+        .product-select-name {
+            font-size: var(--font-size-sm);
+            font-weight: var(--font-weight-medium);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .product-select-price {
+            font-size: var(--font-size-xs);
+            color: var(--error-main);
+        }
+
+        @media (max-width: 1200px) {
+            .lottery-config-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .grid-3x3 {
+                max-width: 300px;
+                gap: var(--spacing-2);
+            }
+            .grid-slot { min-height: 90px; }
+            .data-dashboard { grid-template-columns: repeat(2, 1fr); }
+            .brand-upload-area { flex-direction: column; }
+            .h5-generate-area { flex-direction: column; align-items: stretch; }
+            .product-select-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style></head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <nav class="header-right">
+            <button class="header-icon-btn" onclick="goTo('notification.html')"><i class="fas fa-bell"></i><span class="badge">3</span></button>
+            <button class="admin-avatar avatar-green" onclick="goTo('profile.html')">分</button>
+        </nav>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main" id="main-content">
+        <div class="page-header">
+            <div class="page-header-left">
+                <a href="benefit-distribution.html" class="back-btn"><i class="fas fa-arrow-left"></i> 返回发放平台</a>
+                <div class="page-title">九宫格抽奖配置</div>
+                <div class="page-subtitle">配置3x3九宫格抽奖活动，支持拖拽调整奖品位置</div>
+            </div>
+            <div class="page-actions">
+            </div>
+        </div>
+        <div class="content">
+            <div class="lottery-config-layout">
+                <!-- 左侧：九宫格可视化编排 -->
+                <div class="grid-preview-area">
+                    <div class="grid-preview-title">
+                        <i class="fas fa-th"></i> 奖品槽位编排
+                        <span style="margin-left:auto;font-size:var(--font-size-xs);color:var(--text-quaternary);font-weight:normal;">拖拽调整位置</span>
+                    </div>
+                    <div class="grid-3x3" id="gridContainer">
+                        <!-- 9个槽位由JS动态生成 -->
+                    </div>
+                    <div style="margin-top:var(--spacing-4);text-align:center;">
+                        <button class="btn btn-default btn-sm" onclick="resetGrid()" style="min-height:36px;">
+                            <i class="fas fa-undo"></i> 重置布局
+                        </button>
+                        <button class="btn btn-default btn-sm" onclick="autoFillEmpty()" style="min-height:36px;margin-left:8px;">
+                            <i class="fas fa-magic"></i> 空位填充"谢谢参与"
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 右侧：配置面板 -->
+                <div class="config-panel">
+                    <!-- 奖品池配置 -->
+                    <div class="config-section">
+                        <div class="config-section-title"><i class="fas fa-gift"></i> 奖品池配置</div>
+                        <div class="form-group">
+                            <label class="form-label">从我的商品中选择奖品</label>
+                            <button class="btn btn-outline" onclick="openProductSelectModal()" style="width:100%;">
+                                <i class="fas fa-plus"></i> 选择商品添加到奖品池
+                            </button>
+                        </div>
+                        <div id="prizePoolList" style="max-height:200px;overflow-y:auto;">
+                            <div style="text-align:center;padding:20px;color:var(--text-quaternary);font-size:var(--font-size-sm);">
+                                暂未添加奖品，请点击上方按钮选择
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 中奖概率设置 -->
+                    <div class="config-section">
+                        <div class="config-section-title"><i class="fas fa-percentage"></i> 中奖概率设置</div>
+                        <div id="probInputList">
+                            <!-- 由JS动态生成 -->
+                        </div>
+                        <div class="prob-validation valid" id="probValidation">
+                            <i class="fas fa-check-circle"></i>
+                            <span>概率总和：100%，校验通过</span>
+                        </div>
+                    </div>
+
+                    <!-- 概率可视化 -->
+                    <div class="config-section">
+                        <div class="config-section-title"><i class="fas fa-chart-pie"></i> 概率分布</div>
+                        <div class="prob-chart-area">
+                            <div class="prob-pie" id="probPie" style="background: conic-gradient(var(--primary-100) 0% 100%);">
+                                <div class="prob-pie-center">
+                                    <div class="prob-pie-total" id="probTotal">100%</div>
+                                    <div class="prob-pie-label">概率总和</div>
+                                </div>
+                            </div>
+                            <div class="prob-legend" id="probLegend">
+                                <div class="prob-legend-item">
+                                    <div class="prob-legend-dot" style="background:var(--text-quaternary);"></div>
+                                    <span class="prob-legend-name">谢谢参与</span>
+                                    <span class="prob-legend-value">100%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 活动时间设置 (全宽) -->
+                <div class="config-section full-width-section">
+                    <div class="config-section-title"><i class="fas fa-clock"></i> 活动时间设置</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">开始时间</label>
+                            <input type="datetime-local" class="form-input" id="startTime" aria-label="活动开始时间">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">结束时间</label>
+                            <input type="datetime-local" class="form-input" id="endTime" aria-label="活动结束时间">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">每人每天参与次数上限</label>
+                            <input type="number" class="form-input" id="dailyLimit" value="3" min="1" max="99" aria-label="每人每天参与次数上限">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">总参与人次限制 <span style="font-weight:normal;color:var(--text-quaternary);">(可选，0为不限)</span></label>
+                            <input type="number" class="form-input" id="totalLimit" value="0" min="0" aria-label="总参与人次限制">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 品牌自定义 -->
+                <div class="config-section full-width-section">
+                    <div class="config-section-title"><i class="fas fa-palette"></i> 品牌自定义</div>
+                    <div class="brand-upload-area">
+                        <div>
+                            <label class="form-label" style="margin-bottom:var(--spacing-2);">上传Logo</label>
+                            <div class="logo-upload" onclick="FY.toast.show('Logo上传功能（原型演示）', 'info')">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                                <span>点击上传</span>
+                            </div>
+                        </div>
+                        <div style="flex:1;">
+                            <div class="form-group">
+                                <label class="form-label">活动名称</label>
+                                <input type="text" class="form-input" id="activityName" placeholder="请输入活动名称" aria-label="活动名称" value="幸运九宫格抽奖">
+                            </div>
+                            <div class="color-picker-group">
+                                <div class="color-picker-item">
+                                    <label class="form-label" style="margin-bottom:0;">品牌主色</label>
+                                    <input type="color" id="brandColor" value="#2563EB" aria-label="品牌主色">
+                                </div>
+                                <div class="color-picker-item">
+                                    <label class="form-label" style="margin-bottom:0;">背景色</label>
+                                    <input type="color" id="bgColor" value="#f9fafb" aria-label="背景色">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top:var(--spacing-4);">
+                        <label class="form-label">活动规则说明</label>
+                        <textarea class="form-input form-textarea" id="activityRules" rows="4" placeholder="请输入活动规则说明" aria-label="活动规则说明">1. 每人每天可参与3次抽奖
+2. 中奖后请在7天内领取奖品
+3. 每个奖品每人限中1次
+4. 本活动最终解释权归商家所有</textarea>
+                    </div>
+                </div>
+
+                <!-- 生成H5活动页 -->
+                <div class="config-section full-width-section">
+                    <div class="config-section-title"><i class="fas fa-mobile-alt"></i> 生成H5活动页</div>
+                    <div class="h5-generate-area">
+                        <div class="h5-qr-placeholder" id="qrPlaceholder">
+                            <i class="fas fa-qrcode"></i>
+                            <span>点击生成二维码</span>
+                        </div>
+                        <div class="h5-url-area">
+                            <div class="h5-url-input">
+                                <input type="text" class="form-input" id="h5Url" value="https://h5.fulomax.com/lottery/grid/act_20260516" readonly aria-label="H5活动页URL">
+                                <button class="btn btn-primary" onclick="copyH5Url()" style="white-space:nowrap;"><i class="fas fa-copy"></i> 复制</button>
+                            </div>
+                            <div style="display:flex;gap:var(--spacing-3);">
+                                <button class="btn btn-outline" onclick="generateQRCode()"><i class="fas fa-qrcode"></i> 生成二维码</button>
+                                <button class="btn btn-outline" onclick="previewH5()"><i class="fas fa-external-link-alt"></i> 打开H5页面</button>
+                                <button class="btn btn-outline" onclick="downloadQRCode()"><i class="fas fa-download"></i> 下载二维码</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 活动数据看板 -->
+                <div class="config-section full-width-section">
+                    <div class="config-section-title"><i class="fas fa-chart-bar"></i> 活动数据看板</div>
+                    <div class="data-dashboard">
+                        <div class="data-metric">
+                            <div class="data-metric-value">12,580</div>
+                            <div class="data-metric-label">PV 浏览量</div>
+                        </div>
+                        <div class="data-metric">
+                            <div class="data-metric-value">3,420</div>
+                            <div class="data-metric-label">UV 独立访客</div>
+                        </div>
+                        <div class="data-metric">
+                            <div class="data-metric-value">2,156</div>
+                            <div class="data-metric-label">参与人次</div>
+                        </div>
+                        <div class="data-metric">
+                            <div class="data-metric-value">486</div>
+                            <div class="data-metric-label">中奖人次</div>
+                        </div>
+                        <div class="data-metric">
+                            <div class="data-metric-value">328</div>
+                            <div class="data-metric-label">分享次数</div>
+                        </div>
+                        <div class="data-metric">
+                            <div class="data-metric-value">22.5%</div>
+                            <div class="data-metric-label">转化率</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 中奖记录 -->
+                <div class="config-section full-width-section">
+                    <div class="config-section-title"><i class="fas fa-trophy"></i> 中奖记录</div>
+                    <div class="table-container">
+                        <table class="winner-record-table">
+                            <thead>
+                                <tr>
+                                    <th>用户</th>
+                                    <th>奖品</th>
+                                    <th>中奖时间</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>138****6721</td>
+                                    <td>高级护肤套装</td>
+                                    <td>2026-05-15 14:23</td>
+                                    <td><span class="status-badge status-completed">已领取</span></td>
+                                    <td><button class="btn btn-sm btn-default" onclick="FY.toast.show('查看详情','info')">详情</button></td>
+                                </tr>
+                                <tr>
+                                    <td>159****3344</td>
+                                    <td>10元优惠券</td>
+                                    <td>2026-05-15 13:18</td>
+                                    <td><span class="status-badge status-pending">待领取</span></td>
+                                    <td><button class="btn btn-sm btn-default" onclick="FY.toast.show('查看详情','info')">详情</button></td>
+                                </tr>
+                                <tr>
+                                    <td>186****9901</td>
+                                    <td>精美小礼品</td>
+                                    <td>2026-05-15 11:45</td>
+                                    <td><span class="status-badge status-completed">已领取</span></td>
+                                    <td><button class="btn btn-sm btn-default" onclick="FY.toast.show('查看详情','info')">详情</button></td>
+                                </tr>
+                                <tr>
+                                    <td>177****5523</td>
+                                    <td>5元优惠券</td>
+                                    <td>2026-05-15 10:32</td>
+                                    <td><span class="status-badge status-cancelled">已过期</span></td>
+                                    <td><button class="btn btn-sm btn-default" onclick="FY.toast.show('查看详情','info')">详情</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 活动启停控制 -->
+                <div class="config-section full-width-section">
+                    <div class="config-section-title"><i class="fas fa-power-off"></i> 活动启停控制</div>
+                    <div class="activity-control">
+                        <div class="activity-status-indicator">
+                            <div class="status-dot running" id="statusDot"></div>
+                            <span id="statusText">运行中</span>
+                        </div>
+                        <div style="flex:1;"></div>
+                        <button class="btn btn-warning" id="pauseBtn" onclick="toggleActivity()">
+                            <i class="fas fa-pause"></i> 暂停活动
+                        </button>
+                        <button class="btn btn-danger" onclick="stopActivity()">
+                            <i class="fas fa-stop"></i> 终止活动
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 商品选择弹窗 -->
+    <div class="modal-overlay" id="productSelectModal" style="display:none;">
+        <div class="modal modal-large">
+            <div class="modal-header">
+                <h3 class="modal-title">选择商品</h3>
+                <button class="modal-close" onclick="FY.modal.close('productSelectModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="margin-bottom:var(--spacing-4);">
+                    <input type="text" class="form-input" placeholder="搜索商品名称..." aria-label="搜索商品">
+                </div>
+                <div class="product-select-grid" id="productGrid">
+                    <!-- 由JS动态生成 -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="FY.modal.close('productSelectModal')">取消</button>
+                <button class="btn btn-primary" onclick="confirmProductSelect()"><i class="fas fa-check"></i> 确认选择</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 槽位配置弹窗 -->
+    <div class="modal-overlay" id="slotConfigModal" style="display:none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="slotConfigTitle">配置槽位</h3>
+                <button class="modal-close" onclick="FY.modal.close('slotConfigModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">选择奖品</label>
+                    <select class="form-select" id="slotPrizeSelect" aria-label="选择奖品">
+                        <option value="">-- 请选择奖品 --</option>
+                        <option value="thanks">谢谢参与</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">奖品数量</label>
+                    <input type="number" class="form-input" id="slotPrizeQty" value="1" min="1" max="9999" aria-label="奖品数量">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">中奖概率 (%)</label>
+                    <input type="number" class="form-input" id="slotPrizeProb" value="10" min="0" max="100" step="0.1" aria-label="中奖概率">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="FY.modal.close('slotConfigModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveSlotConfig()"><i class="fas fa-check"></i> 保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="../annotation/annotation-engine.js"></script>
+    <script src="../annotation/distributor-annotation-engine.js"></script>
+    <script src="../layout/base.js"></script>
+    <script>
+        // ========== 数据模型 ==========
+        var CHART_COLORS = [
+            '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
+            '#EC4899', '#14B8A6', '#F97316', '#6366F1'
+        ];
+
+        var gridSlots = [
+            { id: 0, prize: null, qty: 0, prob: 0 },
+            { id: 1, prize: null, qty: 0, prob: 0 },
+            { id: 2, prize: null, qty: 0, prob: 0 },
+            { id: 3, prize: null, qty: 0, prob: 0 },
+            { id: 4, prize: 'start', qty: 0, prob: 0 },  // 中心按钮
+            { id: 5, prize: null, qty: 0, prob: 0 },
+            { id: 6, prize: null, qty: 0, prob: 0 },
+            { id: 7, prize: null, qty: 0, prob: 0 },
+            { id: 8, prize: null, qty: 0, prob: 0 }
+        ];
+
+        var mockProducts = [
+            { id: 'p1', name: '高级护肤套装', price: 299 },
+            { id: 'p2', name: '10元优惠券', price: 10 },
+            { id: 'p3', name: '精美小礼品', price: 29 },
+            { id: 'p4', name: '5元优惠券', price: 5 },
+            { id: 'p5', name: '限量版口红', price: 199 },
+            { id: 'p6', name: '20元优惠券', price: 20 },
+            { id: 'p7', name: '补水面膜', price: 59 },
+            { id: 'p8', name: '50元优惠券', price: 50 },
+            { id: 'p9', name: '旅行套装', price: 89 }
+        ];
+
+        var currentSlotIndex = null;
+        var selectedProducts = [];
+
+        // ========== 渲染九宫格 ==========
+        function renderGrid() {
+            var container = document.getElementById('gridContainer');
+            container.innerHTML = '';
+            gridSlots.forEach(function(slot, index) {
+                var div = document.createElement('div');
+                div.className = 'grid-slot';
+                div.setAttribute('data-index', index);
+                div.setAttribute('draggable', slot.id !== 4 ? 'true' : 'false');
+
+                if (slot.id === 4) {
+                    div.className += ' center-btn';
+                    div.innerHTML = '<div class="grid-slot-icon"><i class="fas fa-play"></i></div>' +
+                        '<div class="grid-slot-name">开始抽奖</div>';
+                } else if (slot.prize && slot.prize !== 'thanks') {
+                    div.className += ' filled';
+                    div.innerHTML = '<span class="grid-slot-index">' + (index + 1) + '</span>' +
+                        '<span class="grid-slot-drag-handle"><i class="fas fa-grip-vertical"></i></span>' +
+                        '<div class="grid-slot-icon"><i class="fas fa-gift"></i></div>' +
+                        '<div class="grid-slot-name">' + slot.prize + '</div>' +
+                        '<div class="grid-slot-prob">' + slot.prob + '%</div>';
+                    div.onclick = function() { openSlotConfig(index); };
+                } else if (slot.prize === 'thanks') {
+                    div.className += ' filled';
+                    div.innerHTML = '<span class="grid-slot-index">' + (index + 1) + '</span>' +
+                        '<span class="grid-slot-drag-handle"><i class="fas fa-grip-vertical"></i></span>' +
+                        '<div class="grid-slot-icon" style="color:var(--text-quaternary);"><i class="fas fa-smile-wink"></i></div>' +
+                        '<div class="grid-slot-name">谢谢参与</div>' +
+                        '<div class="grid-slot-prob">' + slot.prob + '%</div>';
+                    div.onclick = function() { openSlotConfig(index); };
+                } else {
+                    div.innerHTML = '<span class="grid-slot-index">' + (index + 1) + '</span>' +
+                        '<div class="grid-slot-icon" style="color:var(--text-quaternary);"><i class="fas fa-plus"></i></div>' +
+                        '<div class="grid-slot-empty-text">点击配置</div>';
+                    div.onclick = function() { openSlotConfig(index); };
+                }
+
+                // 拖拽事件
+                if (slot.id !== 4) {
+                    div.addEventListener('dragstart', handleDragStart);
+                    div.addEventListener('dragover', handleDragOver);
+                    div.addEventListener('dragenter', handleDragEnter);
+                    div.addEventListener('dragleave', handleDragLeave);
+                    div.addEventListener('drop', handleDrop);
+                    div.addEventListener('dragend', handleDragEnd);
+                }
+
+                container.appendChild(div);
+            });
+        }
+
+        // ========== 拖拽逻辑 ==========
+        var dragSrcIndex = null;
+
+        function handleDragStart(e) {
+            dragSrcIndex = parseInt(this.getAttribute('data-index'));
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        }
+
+        function handleDragEnter(e) {
+            e.preventDefault();
+            var idx = parseInt(this.getAttribute('data-index'));
+            if (idx !== 4) this.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            var targetIndex = parseInt(this.getAttribute('data-index'));
+            if (targetIndex === 4 || dragSrcIndex === null) return;
+
+            // 交换槽位数据
+            var temp = JSON.parse(JSON.stringify(gridSlots[dragSrcIndex]));
+            gridSlots[dragSrcIndex] = JSON.parse(JSON.stringify(gridSlots[targetIndex]));
+            gridSlots[targetIndex] = temp;
+
+            renderGrid();
+            updateProbUI();
+            FY.toast.show('槽位已交换', 'success');
+        }
+
+        function handleDragEnd(e) {
+            document.querySelectorAll('.grid-slot').forEach(function(el) {
+                el.classList.remove('dragging', 'drag-over');
+            });
+            dragSrcIndex = null;
+        }
+
+        // ========== 槽位配置 ==========
+        function openSlotConfig(index) {
+            currentSlotIndex = index;
+            var slot = gridSlots[index];
+            document.getElementById('slotConfigTitle').textContent = '配置槽位 #' + (index + 1);
+
+            var select = document.getElementById('slotPrizeSelect');
+            select.innerHTML = '<option value="">-- 请选择奖品 --</option><option value="thanks">谢谢参与</option>';
+            selectedProducts.forEach(function(p) {
+                var opt = document.createElement('option');
+                opt.value = p.name;
+                opt.textContent = p.name + ' (¥' + p.price + ')';
+                select.appendChild(opt);
+            });
+
+            if (slot.prize === 'thanks') {
+                select.value = 'thanks';
+            } else if (slot.prize) {
+                select.value = slot.prize;
+            }
+
+            document.getElementById('slotPrizeQty').value = slot.qty || 1;
+            document.getElementById('slotPrizeProb').value = slot.prob || 0;
+
+            FY.modal.open('slotConfigModal');
+        }
+
+        function saveSlotConfig() {
+            if (currentSlotIndex === null) return;
+            var select = document.getElementById('slotPrizeSelect');
+            var prize = select.value;
+            var qty = parseInt(document.getElementById('slotPrizeQty').value) || 1;
+            var prob = parseFloat(document.getElementById('slotPrizeProb').value) || 0;
+
+            if (!prize) {
+                FY.toast.show('请选择奖品', 'warning');
+                return;
+            }
+
+            gridSlots[currentSlotIndex].prize = prize;
+            gridSlots[currentSlotIndex].qty = qty;
+            gridSlots[currentSlotIndex].prob = prob;
+
+            FY.modal.close('slotConfigModal');
+            renderGrid();
+            updateProbUI();
+            FY.toast.show('槽位配置已更新', 'success');
+        }
+
+        // ========== 商品选择弹窗 ==========
+        function openProductSelectModal() {
+            renderProductGrid();
+            FY.modal.open('productSelectModal');
+        }
+
+        function renderProductGrid() {
+            var grid = document.getElementById('productGrid');
+            grid.innerHTML = '';
+            mockProducts.forEach(function(p) {
+                var isSelected = selectedProducts.some(function(sp) { return sp.id === p.id; });
+                var div = document.createElement('div');
+                div.className = 'product-select-item' + (isSelected ? ' selected' : '');
+                div.setAttribute('data-product-id', p.id);
+                div.innerHTML = '<div class="product-select-img"><i class="fas fa-box"></i></div>' +
+                    '<div class="product-select-info"><div class="product-select-name">' + p.name + '</div>' +
+                    '<div class="product-select-price">¥' + p.price + '</div></div>';
+                div.onclick = function() { toggleProductSelect(p.id); };
+                grid.appendChild(div);
+            });
+        }
+
+        function toggleProductSelect(productId) {
+            var idx = selectedProducts.findIndex(function(p) { return p.id === productId; });
+            if (idx > -1) {
+                selectedProducts.splice(idx, 1);
+            } else {
+                var product = mockProducts.find(function(p) { return p.id === productId; });
+                if (product) selectedProducts.push(product);
+            }
+            renderProductGrid();
+        }
+
+        function confirmProductSelect() {
+            renderPrizePoolList();
+            FY.modal.close('productSelectModal');
+            FY.toast.show('已添加 ' + selectedProducts.length + ' 个奖品', 'success');
+        }
+
+        function renderPrizePoolList() {
+            var list = document.getElementById('prizePoolList');
+            if (selectedProducts.length === 0) {
+                list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-quaternary);font-size:var(--font-size-sm);">暂未添加奖品，请点击上方按钮选择</div>';
+                return;
+            }
+            list.innerHTML = '';
+            selectedProducts.forEach(function(p, i) {
+                var item = document.createElement('div');
+                item.style.cssText = 'display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--gray-100);';
+                item.innerHTML = '<div class="product-select-img"><i class="fas fa-box"></i></div>' +
+                    '<div style="flex:1;"><div style="font-size:13px;font-weight:500;">' + p.name + '</div>' +
+                    '<div style="font-size:12px;color:var(--error-main);">¥' + p.price + '</div></div>' +
+                    '<button class="btn btn-sm btn-default" onclick="removePrize(' + i + ')" style="min-height:32px;"><i class="fas fa-trash"></i></button>';
+                list.appendChild(item);
+            });
+        }
+
+        function removePrize(index) {
+            selectedProducts.splice(index, 1);
+            renderPrizePoolList();
+        }
+
+        // ========== 概率校验与可视化 ==========
+        function updateProbUI() {
+            var total = 0;
+            var probItems = [];
+
+            gridSlots.forEach(function(slot, i) {
+                if (i === 4) return; // 跳过中心按钮
+                total += slot.prob || 0;
+                if (slot.prize) {
+                    probItems.push({ name: slot.prize === 'thanks' ? '谢谢参与' : slot.prize, prob: slot.prob || 0 });
+                }
+            });
+
+            // 更新概率输入区
+            var probInputList = document.getElementById('probInputList');
+            probInputList.innerHTML = '';
+            gridSlots.forEach(function(slot, i) {
+                if (i === 4 || !slot.prize) return;
+                var row = document.createElement('div');
+                row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;';
+                row.innerHTML = '<span style="width:24px;font-size:12px;color:var(--text-quaternary);">#' + (i + 1) + '</span>' +
+                    '<span style="flex:1;font-size:13px;">' + (slot.prize === 'thanks' ? '谢谢参与' : slot.prize) + '</span>' +
+                    '<input type="number" value="' + (slot.prob || 0) + '" min="0" max="100" step="0.1" ' +
+                    'style="width:80px;padding:6px 8px;border:1px solid var(--gray-300);border-radius:6px;font-size:13px;text-align:right;" ' +
+                    'data-slot-index="' + i + '" onchange="updateSlotProb(this)" aria-label="槽位' + (i+1) + '概率">%';
+                probInputList.appendChild(row);
+            });
+
+            // 更新校验
+            var validation = document.getElementById('probValidation');
+            var probTotal = document.getElementById('probTotal');
+            probTotal.textContent = total.toFixed(1) + '%';
+
+            if (Math.abs(total - 100) < 0.01) {
+                validation.className = 'prob-validation valid';
+                validation.innerHTML = '<i class="fas fa-check-circle"></i><span>概率总和：' + total.toFixed(1) + '%，校验通过</span>';
+            } else {
+                validation.className = 'prob-validation invalid';
+                validation.innerHTML = '<i class="fas fa-exclamation-circle"></i><span>概率总和：' + total.toFixed(1) + '%，需等于100%</span>';
+            }
+
+            // 更新饼图
+            updatePieChart(probItems, total);
+        }
+
+        function updateSlotProb(input) {
+            var index = parseInt(input.getAttribute('data-slot-index'));
+            var value = parseFloat(input.value) || 0;
+            gridSlots[index].prob = value;
+            renderGrid();
+            updateProbUI();
+        }
+
+        function updatePieChart(items, total) {
+            var pie = document.getElementById('probPie');
+            var legend = document.getElementById('probLegend');
+
+            if (items.length === 0) {
+                pie.style.background = 'conic-gradient(var(--primary-100) 0% 100%)';
+                legend.innerHTML = '<div class="prob-legend-item"><div class="prob-legend-dot" style="background:var(--text-quaternary);"></div><span class="prob-legend-name">谢谢参与</span><span class="prob-legend-value">100%</span></div>';
+                return;
+            }
+
+            var gradientParts = [];
+            var currentAngle = 0;
+            legend.innerHTML = '';
+
+            items.forEach(function(item, i) {
+                var percent = total > 0 ? (item.prob / total * 100) : 0;
+                var endAngle = currentAngle + percent;
+                var color = CHART_COLORS[i % CHART_COLORS.length];
+                gradientParts.push(color + ' ' + currentAngle.toFixed(2) + '% ' + endAngle.toFixed(2) + '%');
+                currentAngle = endAngle;
+
+                legend.innerHTML += '<div class="prob-legend-item">' +
+                    '<div class="prob-legend-dot" style="background:' + color + ';"></div>' +
+                    '<span class="prob-legend-name">' + item.name + '</span>' +
+                    '<span class="prob-legend-value">' + item.prob + '%</span></div>';
+            });
+
+            if (currentAngle < 100) {
+                gradientParts.push('var(--gray-100) ' + currentAngle.toFixed(2) + '% 100%');
+            }
+
+            pie.style.background = 'conic-gradient(' + gradientParts.join(', ') + ')';
+        }
+
+        // ========== 辅助功能 ==========
+        function resetGrid() {
+            FY.confirm.show('重置布局', '确定要重置所有槽位配置吗？此操作不可撤销。', function() {
+                gridSlots.forEach(function(slot, i) {
+                    if (i !== 4) {
+                        slot.prize = null;
+                        slot.qty = 0;
+                        slot.prob = 0;
+                    }
+                });
+                selectedProducts = [];
+                renderGrid();
+                updateProbUI();
+                renderPrizePoolList();
+                FY.toast.show('布局已重置', 'success');
+            });
+        }
+
+        function autoFillEmpty() {
+            gridSlots.forEach(function(slot, i) {
+                if (i !== 4 && !slot.prize) {
+                    slot.prize = 'thanks';
+                    slot.qty = 9999;
+                    slot.prob = 0;
+                }
+            });
+            renderGrid();
+            updateProbUI();
+            FY.toast.show('空位已填充为"谢谢参与"', 'success');
+        }
+
+        function saveConfig() {
+            var total = 0;
+            gridSlots.forEach(function(s, i) { if (i !== 4) total += s.prob || 0; });
+            if (Math.abs(total - 100) > 0.01) {
+                FY.toast.show('概率总和必须等于100%，当前为' + total.toFixed(1) + '%', 'error');
+                return;
+            }
+            FY.toast.show('九宫格抽奖配置已保存', 'success');
+        }
+
+        function previewH5() {
+            window.open('lottery-h5-template.html?type=grid', '_blank');
+        }
+
+        function copyH5Url() {
+            var url = document.getElementById('h5Url').value;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(url).then(function() {
+                    FY.toast.show('链接已复制到剪贴板', 'success');
+                });
+            } else {
+                FY.toast.show('链接已复制', 'success');
+            }
+        }
+
+        function generateQRCode() {
+            var qr = document.getElementById('qrPlaceholder');
+            qr.innerHTML = '<i class="fas fa-qrcode" style="font-size:64px;color:var(--primary-600);"></i><span style="font-size:10px;color:var(--text-tertiary);margin-top:4px;">二维码已生成</span>';
+            FY.toast.show('二维码已生成（原型演示）', 'success');
+        }
+
+        function downloadQRCode() {
+            FY.toast.show('二维码下载功能（原型演示）', 'info');
+        }
+
+        // ========== 活动启停 ==========
+        var activityRunning = true;
+
+        function toggleActivity() {
+            if (activityRunning) {
+                FY.confirm.show('暂停活动', '确定要暂停当前抽奖活动吗？暂停后用户将无法参与抽奖。', function() {
+                    activityRunning = false;
+                    document.getElementById('statusDot').className = 'status-dot paused';
+                    document.getElementById('statusText').textContent = '已暂停';
+                    document.getElementById('pauseBtn').innerHTML = '<i class="fas fa-play"></i> 恢复活动';
+                    document.getElementById('pauseBtn').className = 'btn btn-success';
+                    FY.toast.show('活动已暂停', 'warning');
+                });
+            } else {
+                activityRunning = true;
+                document.getElementById('statusDot').className = 'status-dot running';
+                document.getElementById('statusText').textContent = '运行中';
+                document.getElementById('pauseBtn').innerHTML = '<i class="fas fa-pause"></i> 暂停活动';
+                document.getElementById('pauseBtn').className = 'btn btn-warning';
+                FY.toast.show('活动已恢复', 'success');
+            }
+        }
+
+        function stopActivity() {
+            FY.confirm.show('终止活动', '确定要终止当前抽奖活动吗？终止后不可恢复，所有未领取的奖品将作废。', function() {
+                activityRunning = false;
+                document.getElementById('statusDot').className = 'status-dot stopped';
+                document.getElementById('statusText').textContent = '已终止';
+                document.getElementById('pauseBtn').disabled = true;
+                document.getElementById('pauseBtn').style.opacity = '0.5';
+                FY.toast.show('活动已终止', 'error');
+            });
+        }
+
+        // ========== 初始化 ==========
+        document.addEventListener('DOMContentLoaded', function() {
+            renderGrid();
+            updateProbUI();
+
+            // 设置默认时间
+            var now = new Date();
+            var startDefault = new Date(now.getTime() + 24 * 3600 * 1000);
+            var endDefault = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
+            document.getElementById('startTime').value = formatDatetimeLocal(startDefault);
+            document.getElementById('endTime').value = formatDatetimeLocal(endDefault);
+        });
+
+        function formatDatetimeLocal(date) {
+            var y = date.getFullYear();
+            var m = String(date.getMonth() + 1).padStart(2, '0');
+            var d = String(date.getDate()).padStart(2, '0');
+            var h = String(date.getHours()).padStart(2, '0');
+            var min = String(date.getMinutes()).padStart(2, '0');
+            return y + '-' + m + '-' + d + 'T' + h + ':' + min;
+        }
+    </script></body>
+</html>

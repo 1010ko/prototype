@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 结算审核</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; flex: 1; }
+        .filter-bar-left .filter-input { min-width: 160px; }
+        .filter-bar-left .filter-select { min-width: 140px; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); }
+        .content-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); overflow: hidden; }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); flex-wrap: wrap; gap: var(--spacing-3); }
+        .content-card-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 2px solid var(--border-primary); white-space: nowrap; }
+        .table td { padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary); vertical-align: middle; color: var(--text-primary); font-size: var(--font-size-sm); }
+        .table tr:hover { background: var(--neutral-50); }
+        .status-badge { display: inline-flex; align-items: center; gap: var(--spacing-1); padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .status-badge.pending { background: var(--warning-light); color: var(--warning-dark); }
+        .status-badge.approved { background: var(--success-light); color: var(--success-dark); }
+        .status-badge.rejected { background: var(--error-light); color: var(--error-dark); }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-4); }
+        .detail-section { margin-top: var(--spacing-4); padding-top: var(--spacing-4); border-top: 1px solid var(--border-primary); }
+        .detail-section-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: var(--spacing-3); display: flex; align-items: center; gap: var(--spacing-2); }
+        .detail-field .field-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-1); }
+        .detail-field .field-value { font-size: var(--font-size-sm); color: var(--text-primary); font-weight: var(--font-weight-medium); }
+        .form-group { margin-bottom: var(--spacing-4); }
+        .form-group label { display: block; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--text-secondary); margin-bottom: var(--spacing-2); }
+        .timeline-item { display: flex; gap: var(--spacing-3); padding: var(--spacing-2) 0; position: relative; padding-left: var(--spacing-5); border-left: 2px solid var(--border-primary); margin-left: var(--spacing-2); }
+        .timeline-item:last-child { border-left-color: transparent; }
+        .timeline-item .dot { position: absolute; left: -6px; top: 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--success-main); }
+        .timeline-item .time { font-size: var(--font-size-xs); color: var(--text-quaternary); }
+        .timeline-item .desc { font-size: var(--font-size-sm); color: var(--text-primary); }
+        @media (max-width: 768px) {
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .filter-bar-left { flex-direction: column; }
+            .filter-bar-left .filter-input,
+            .filter-bar-left .filter-select { width: 100%; min-width: auto; }
+            .filter-bar-right { width: 100%; justify-content: flex-end; }
+            .detail-grid { grid-template-columns: 1fr; }
+        }
+    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">结算审核</h1>
+                <p class="page-subtitle">结算单审核处理 · 通过 / 驳回操作</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+        <div class="content">
+            <div class="stat-cards-grid">
+                <div class="stat-card warning" data-href="settlements.html">
+                    <div class="stat-icon stat-icon-orange"></div>
+                    <div class="stat-label">待审核</div>
+                    <div class="stat-value">15</div>
+                    <div class="stat-change">待审金额: ¥4,526,800.00</div>
+                </div>
+                <div class="stat-card success" data-href="settlements.html">
+                    <div class="stat-icon stat-icon-green"></div>
+                    <div class="stat-label">已通过</div>
+                    <div class="stat-value">128</div>
+                    <div class="stat-change">本月通过率 89.5%</div>
+                </div>
+                <div class="stat-card" data-href="settlement-rules.html">
+                    <div class="stat-icon stat-icon-red"></div>
+                    <div class="stat-label">已驳回</div>
+                    <div class="stat-value">15</div>
+                    <div class="stat-change">驳回率 10.5%</div>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input filter-input" placeholder="搜索结算单号/供应商..." id="searchInput" aria-label="搜索" onkeyup="if(event.key==='Enter')filterTable()">
+                    <select class="form-select filter-select" id="statusFilter" aria-label="状态筛选">
+                        <option value="">全部状态</option>
+                        <option value="pending">待审核</option>
+                        <option value="approved">已通过</option>
+                        <option value="rejected">已驳回</option>
+                    </select>
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="filterTable()">查询</button>
+                </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:var(--spacing-3);margin-bottom:var(--spacing-4);flex-wrap:wrap;">
+                <button class="btn btn-default btn-small" onclick="exportTableData()"> 导出全部</button>
+                <button class="btn btn-success btn-small" onclick="batchAuditApprove()"> 批量通过</button>
+                <button class="btn btn-danger btn-small" onclick="batchAuditReject()"> 批量驳回</button>
+            </div>
+
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">审核列表</div>
+                    <div style="display:flex;gap:var(--spacing-2);align-items:center;">
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
+                                <th>结算单号</th>
+                                <th>供应商</th>
+                                <th>结算周期</th>
+                                <th>应付金额</th>
+                                <th>提交人</th>
+                                <th>提交时间</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+<td><code>STL-2026-05003</code></td>
+                                <td><strong>腾讯视频VIP代理</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥2,156,800.00</td>
+                                <td>王经理</td>
+                                <td>2026-05-01 14:35</td>
+                                <td><span class="status-badge pending">待审核</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-05003')">详情</button>
+                                        <button class="btn btn-success btn-small" onclick="openAuditModal('STL-2026-05003')">审核</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-05007</code></td>
+                                <td><strong>京东E卡代理</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥2,345,000.00</td>
+                                <td>王经理</td>
+                                <td>2026-05-02 10:20</td>
+                                <td><span class="status-badge pending">待审核</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-05007')">详情</button>
+                                        <button class="btn btn-success btn-small" onclick="openAuditModal('STL-2026-05007')">审核</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-05010</code></td>
+                                <td><strong>QQ音乐绿钻</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥623,900.00</td>
+                                <td>王经理</td>
+                                <td>2026-05-02 14:10</td>
+                                <td><span class="status-badge pending">待审核</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-05010')">详情</button>
+                                        <button class="btn btn-success btn-small" onclick="openAuditModal('STL-2026-05010')">审核</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-05011</code></td>
+                                <td><strong>抖音短视频代理</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥3,856,200.00</td>
+                                <td>张经理</td>
+                                <td>2026-05-03 09:30</td>
+                                <td><span class="status-badge pending">待审核</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-05011')">详情</button>
+                                        <button class="btn btn-success btn-small" onclick="openAuditModal('STL-2026-05011')">审核</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-05012</code></td>
+                                <td><strong>快手带货代理</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥1,234,500.00</td>
+                                <td>张经理</td>
+                                <td>2026-05-03 11:15</td>
+                                <td><span class="status-badge pending">待审核</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-05012')">详情</button>
+                                        <button class="btn btn-success btn-small" onclick="openAuditModal('STL-2026-05012')">审核</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-04001</code></td>
+                                <td><strong>中国移动官方旗舰店</strong></td>
+                                <td>2026-03-01 ~ 2026-03-31</td>
+                                <td>¥1,185,600.00</td>
+                                <td>王经理</td>
+                                <td>2026-04-01 09:00</td>
+                                <td><span class="status-badge approved">已通过</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-04001')">详情</button>
+                                        <span style="font-size:var(--font-size-xs);color:var(--success-dark);">已通过 - 李经理</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-04002</code></td>
+                                <td><strong>中国联通合作伙伴</strong></td>
+                                <td>2026-03-01 ~ 2026-03-31</td>
+                                <td>¥756,300.00</td>
+                                <td>王经理</td>
+                                <td>2026-04-01 09:30</td>
+                                <td><span class="status-badge approved">已通过</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-04002')">详情</button>
+                                        <span style="font-size:var(--font-size-xs);color:var(--success-dark);">已通过 - 李经理</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-04005</code></td>
+                                <td><strong>Spotify官方授权</strong></td>
+                                <td>2026-03-01 ~ 2026-03-31</td>
+                                <td>¥523,100.00</td>
+                                <td>王经理</td>
+                                <td>2026-04-02 11:00</td>
+                                <td><span class="status-badge rejected">已驳回</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-04005')">详情</button>
+                                        <span style="font-size:var(--font-size-xs);color:var(--error-dark);">已驳回 - 金额异常</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-04008</code></td>
+                                <td><strong>哔哩哔哩大会员</strong></td>
+                                <td>2026-03-01 ~ 2026-03-31</td>
+                                <td>¥634,500.00</td>
+                                <td>张经理</td>
+                                <td>2026-04-03 14:00</td>
+                                <td><span class="status-badge approved">已通过</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-04008')">详情</button>
+                                        <span style="font-size:var(--font-size-xs);color:var(--success-dark);">已通过 - 李经理</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>STL-2026-04010</code></td>
+                                <td><strong>QQ音乐绿钻</strong></td>
+                                <td>2026-03-01 ~ 2026-03-31</td>
+                                <td>¥523,900.00</td>
+                                <td>张经理</td>
+                                <td>2026-04-03 14:30</td>
+                                <td><span class="status-badge rejected">已驳回</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewAuditDetail('STL-2026-04010')">详情</button>
+                                        <span style="font-size:var(--font-size-xs);color:var(--error-dark);">已驳回 - 数据不一致</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="pg-settlement-audit" class="pagination-container" data-pg-table=".content-card .table" data-pg-size="10"></div></div>
+        </div>
+    </main>
+
+    <div id="detailModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">结算审核详情</h3>
+                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:60vh;overflow-y:auto;">
+                <div class="detail-grid">
+                    <div class="detail-field">
+                        <div class="field-label">结算单号</div>
+                        <div class="field-value" id="detail-stl-no">STL-2026-05003</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">供应商</div>
+                        <div class="field-value" id="detail-supplier">腾讯视频VIP代理</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">结算周期</div>
+                        <div class="field-value" id="detail-period">2026-04-01 ~ 2026-04-30</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">应付金额</div>
+                        <div class="field-value" style="font-weight:var(--font-weight-bold);color:var(--primary-600);" id="detail-amount">¥2,156,800.00</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">结算方式</div>
+                        <div class="field-value" id="detail-method">线上支付</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">申请人</div>
+                        <div class="field-value" id="detail-applicant">王经理</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">申请时间</div>
+                        <div class="field-value" id="detail-apply-time">2026-05-01 14:35</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">状态</div>
+                        <div class="field-value" id="detail-status"><span class="status-badge pending">待审核</span></div>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"><i class="fas fa-building"></i> 收款方信息</div>
+                    <div class="detail-grid">
+                        <div class="detail-field">
+                            <div class="field-label">公司名称</div>
+                            <div class="field-value" id="detail-company">深圳市腾讯计算机系统有限公司</div>
+                        </div>
+                        <div class="detail-field">
+                            <div class="field-label">开户银行</div>
+                            <div class="field-value" id="detail-bank">中国工商银行深圳分行</div>
+                        </div>
+                        <div class="detail-field">
+                            <div class="field-label">银行账号</div>
+                            <div class="field-value" id="detail-account">4000 0212 1900 0001 234</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"><i class="fas fa-history"></i> 审核历史</div>
+                    <div id="detailTimeline">
+                        <div class="timeline-item">
+                            <div class="dot"></div>
+                            <div>
+                                <div class="desc">系统自动生成结算单</div>
+                                <div class="time">2026-05-01 14:30:00 · 系统自动</div>
+                            </div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="dot"></div>
+                            <div>
+                                <div class="desc">提交财务审核</div>
+                                <div class="time">2026-05-01 14:35:00 · 王经理</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
+                <button class="btn btn-success" onclick="openAuditModal('STL-2026-05003')">审核</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="auditModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">结算审核处理</h3>
+                <button class="modal-close" onclick="closeAuditModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background:var(--primary-50);border-radius:var(--radius-md);padding:var(--spacing-4);margin-bottom:var(--spacing-4);">
+                    <div style="font-size:var(--font-size-sm);font-weight:var(--font-weight-medium);color:var(--primary-700);margin-bottom:var(--spacing-2);">审核确认</div>
+                    <div style="font-size:var(--font-size-sm);color:var(--text-secondary);">结算单号: <strong id="auditSettlementId">-</strong></div>
+                    <div style="font-size:var(--font-size-sm);color:var(--text-secondary);margin-top:var(--spacing-1);">应付金额: <strong id="auditAmount" style="color:var(--primary-600);">¥0.00</strong></div>
+                    <div style="font-size:var(--font-size-sm);color:var(--text-secondary);margin-top:var(--spacing-1);">结算方式: <strong id="auditMethod" style="color:var(--text-primary);">-</strong></div>
+                </div>
+                <div class="form-group">
+                    <label>审核意见 <span style="color:var(--error-main);">*</span></label>
+                    <textarea class="form-input" id="auditComment" rows="3" placeholder="请填写审核意见（驳回时必填）"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeAuditModal()">取消</button>
+                <button class="btn btn-danger" onclick="rejectAudit()">驳回</button>
+                <button class="btn btn-success" onclick="approveAudit()">通过</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="batchRejectModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">批量驳回审核</h3>
+                <button class="modal-close" onclick="FuloMax.modal.close('batchRejectModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background:var(--error-light);border-radius:var(--radius-md);padding:var(--spacing-4);margin-bottom:var(--spacing-4);">
+                    <div style="font-size:var(--font-size-sm);font-weight:var(--font-weight-medium);color:var(--error-dark);margin-bottom:var(--spacing-2);">批量驳回确认</div>
+                    <div style="font-size:var(--font-size-sm);color:var(--text-secondary);" id="batchRejectCount">已选择 <strong>0</strong> 条记录</div>
+                </div>
+                <div class="form-group">
+                    <label>驳回原因 <span style="color:var(--error-main);">*</span></label>
+                    <textarea class="form-input" id="batchRejectComment" rows="3" placeholder="请填写驳回原因（必填）"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="FuloMax.modal.close('batchRejectModal')">取消</button>
+                <button class="btn btn-danger" onclick="confirmBatchReject()">确认驳回</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        function toggleSelectAll(cb) {
+            document.querySelectorAll('table .row-checkbox').forEach(function(c) { c.checked = cb.checked; });
+        }
+
+        function exportTableData() {
+            var rows = document.querySelectorAll('table tbody tr');
+            var data = [];
+            rows.forEach(function(r) {
+                if (r.style.display === 'none') return;
+                var cells = r.querySelectorAll('td');
+                var row = {};
+                for (var i = 1; i < cells.length - 1; i++) {
+                    row['col' + i] = cells[i].textContent.trim();
+                }
+                if (Object.keys(row).length > 0) data.push(row);
+            });
+            if (typeof exportData === 'function') {
+                exportData(data, document.title || '数据导出');
+            } else {
+                showToast('已导出 ' + data.length + ' 条数据', 'success');
+            }
+        }
+
+        var currentAuditId = null;
+
+        var settlementMockData = {
+            'STL-2026-05003': { supplier:'腾讯视频VIP代理', period:'2026-04-01 ~ 2026-04-30', amount:'¥2,156,800.00', method:'线上支付', applicant:'王经理', applyTime:'2026-05-01 14:35', status:'pending', company:'深圳市腾讯计算机系统有限公司', bank:'中国工商银行深圳分行', account:'4000 0212 1900 0001 234', history:[{desc:'系统自动生成结算单',time:'2026-05-01 14:30:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-05-01 14:35:00',actor:'王经理'}] },
+            'STL-2026-05007': { supplier:'京东E卡代理', period:'2026-04-01 ~ 2026-04-30', amount:'¥2,345,000.00', method:'线下公对公打款', applicant:'王经理', applyTime:'2026-05-02 10:20', status:'pending', company:'北京京东世纪贸易有限公司', bank:'中国建设银行北京分行', account:'1100 1008 6000 0001 456', history:[{desc:'系统自动生成结算单',time:'2026-05-02 10:10:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-05-02 10:20:00',actor:'王经理'}] },
+            'STL-2026-05010': { supplier:'QQ音乐绿钻', period:'2026-04-01 ~ 2026-04-30', amount:'¥623,900.00', method:'线上支付', applicant:'王经理', applyTime:'2026-05-02 14:10', status:'pending', company:'腾讯音乐娱乐（深圳）有限公司', bank:'中国银行深圳分行', account:'7501 0188 0000 0001 789', history:[{desc:'系统自动生成结算单',time:'2026-05-02 14:00:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-05-02 14:10:00',actor:'王经理'}] },
+            'STL-2026-05011': { supplier:'抖音短视频代理', period:'2026-04-01 ~ 2026-04-30', amount:'¥3,856,200.00', method:'线下公对公打款', applicant:'张经理', applyTime:'2026-05-03 09:30', status:'pending', company:'北京字节跳动科技有限公司', bank:'招商银行北京分行', account:'1109 1110 1000 0001 012', history:[{desc:'系统自动生成结算单',time:'2026-05-03 09:20:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-05-03 09:30:00',actor:'张经理'}] },
+            'STL-2026-05012': { supplier:'快手带货代理', period:'2026-04-01 ~ 2026-04-30', amount:'¥1,234,500.00', method:'线上支付', applicant:'张经理', applyTime:'2026-05-03 11:15', status:'pending', company:'北京快手科技有限公司', bank:'中国农业银行北京分行', account:'0200 0041 1900 0001 345', history:[{desc:'系统自动生成结算单',time:'2026-05-03 11:00:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-05-03 11:15:00',actor:'张经理'}] },
+            'STL-2026-04001': { supplier:'中国移动官方旗舰店', period:'2026-03-01 ~ 2026-03-31', amount:'¥1,185,600.00', method:'线下公对公打款', applicant:'王经理', applyTime:'2026-04-01 09:00', status:'approved', company:'中国移动通信集团有限公司', bank:'中国工商银行北京分行', account:'0200 0043 1900 0001 678', history:[{desc:'系统自动生成结算单',time:'2026-04-01 09:00:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-04-01 09:00:00',actor:'王经理'},{desc:'审核通过',time:'2026-04-02 10:30:00',actor:'李经理',comment:'金额与订单数据一致，审核通过'}] },
+            'STL-2026-04002': { supplier:'中国联通合作伙伴', period:'2026-03-01 ~ 2026-03-31', amount:'¥756,300.00', method:'线上支付', applicant:'王经理', applyTime:'2026-04-01 09:30', status:'approved', company:'中国联合网络通信集团有限公司', bank:'中国银行北京分行', account:'3207 5602 8900 0001 901', history:[{desc:'系统自动生成结算单',time:'2026-04-01 09:30:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-04-01 09:30:00',actor:'王经理'},{desc:'审核通过',time:'2026-04-03 14:20:00',actor:'李经理',comment:'数据核对无误，通过审核'}] },
+            'STL-2026-04005': { supplier:'Spotify官方授权', period:'2026-03-01 ~ 2026-03-31', amount:'¥523,100.00', method:'线下公对公打款', applicant:'王经理', applyTime:'2026-04-02 11:00', status:'rejected', company:'Spotify AB', bank:'HSBC Hong Kong', account:'004-123456-001', history:[{desc:'系统自动生成结算单',time:'2026-04-02 11:00:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-04-02 11:00:00',actor:'王经理'},{desc:'审核驳回',time:'2026-04-03 09:15:00',actor:'李经理',comment:'结算金额与对账单不符，差异¥12,300.00，请核实后重新提交'}] },
+            'STL-2026-04008': { supplier:'哔哩哔哩大会员', period:'2026-03-01 ~ 2026-03-31', amount:'¥634,500.00', method:'线上支付', applicant:'张经理', applyTime:'2026-04-03 14:00', status:'approved', company:'上海宽娱数码科技有限公司', bank:'交通银行上海分行', account:'3100 6620 0000 0001 234', history:[{desc:'系统自动生成结算单',time:'2026-04-03 14:00:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-04-03 14:00:00',actor:'张经理'},{desc:'审核通过',time:'2026-04-04 16:45:00',actor:'李经理',comment:'核对完成，金额正确'}] },
+            'STL-2026-04010': { supplier:'QQ音乐绿钻', period:'2026-03-01 ~ 2026-03-31', amount:'¥523,900.00', method:'线上支付', applicant:'张经理', applyTime:'2026-04-03 14:30', status:'rejected', company:'腾讯音乐娱乐（深圳）有限公司', bank:'中国银行深圳分行', account:'7501 0188 0000 0001 789', history:[{desc:'系统自动生成结算单',time:'2026-04-03 14:30:00',actor:'系统自动'},{desc:'提交财务审核',time:'2026-04-03 14:30:00',actor:'张经理'},{desc:'审核驳回',time:'2026-04-04 11:20:00',actor:'李经理',comment:'供应商数据与平台记录不一致，请核实后重新提交'}] }
+        };
+
+        function viewAuditDetail(id) {
+            var d = settlementMockData[id];
+            document.getElementById('detail-stl-no').textContent = id;
+            if (d) {
+                document.getElementById('detail-supplier').textContent = d.supplier;
+                document.getElementById('detail-period').textContent = d.period;
+                document.getElementById('detail-amount').textContent = d.amount;
+                document.getElementById('detail-method').textContent = d.method;
+                document.getElementById('detail-applicant').textContent = d.applicant;
+                document.getElementById('detail-apply-time').textContent = d.applyTime;
+                var statusHtml = '';
+                if (d.status === 'pending') statusHtml = '<span class="status-badge pending">待审核</span>';
+                else if (d.status === 'approved') statusHtml = '<span class="status-badge approved">已通过</span>';
+                else if (d.status === 'rejected') statusHtml = '<span class="status-badge rejected">已驳回</span>';
+                document.getElementById('detail-status').innerHTML = statusHtml;
+                document.getElementById('detail-company').textContent = d.company;
+                document.getElementById('detail-bank').textContent = d.bank;
+                document.getElementById('detail-account').textContent = d.account;
+                renderTimeline(d.history);
+            }
+            currentAuditId = id;
+            openModal('detailModal');
+        }
+
+        function renderTimeline(history) {
+            var container = document.getElementById('detailTimeline');
+            var html = '';
+            for (var i = 0; i < history.length; i++) {
+                var item = history[i];
+                var dotColor = '#2563EB';
+                if (item.desc.indexOf('驳回') !== -1) dotColor = '#EF4444';
+                else if (item.desc.indexOf('通过') !== -1) dotColor = '#10B981';
+                var commentHtml = item.comment ? '<div style="font-size:var(--font-size-xs);color:var(--text-tertiary);margin-top:2px;">意见: ' + item.comment + '</div>' : '';
+                html += '<div class="timeline-item">';
+                html += '<div class="dot" style="background:' + dotColor + ';"></div>';
+                html += '<div>';
+                html += '<div class="desc">' + item.desc + '</div>';
+                html += '<div class="time">' + item.time + ' · ' + item.actor + '</div>';
+                html += commentHtml;
+                html += '</div></div>';
+            }
+            container.innerHTML = html;
+        }
+
+        function openAuditModal(id) {
+            currentAuditId = id;
+            var d = settlementMockData[id];
+            document.getElementById('auditSettlementId').textContent = id;
+            document.getElementById('auditAmount').textContent = d ? d.amount : '¥0.00';
+            document.getElementById('auditMethod').textContent = d ? d.method : '-';
+            document.getElementById('auditComment').value = '';
+            document.getElementById('auditModal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeAuditModal() {
+            document.getElementById('auditModal').style.display = 'none';
+            document.body.style.overflow = '';
+        }
+
+        function approveAudit() {
+            var comment = document.getElementById('auditComment').value.trim();
+            var id = currentAuditId;
+            updateSettlementStatus(id, 'approved', comment);
+            closeAuditModal();
+        }
+
+        function rejectAudit() {
+            var comment = document.getElementById('auditComment').value.trim();
+            if (!comment) { FuloMax.toast.show('驳回时请填写审核意见', 'warning'); return; }
+            var id = currentAuditId;
+            updateSettlementStatus(id, 'rejected', comment);
+            closeAuditModal();
+        }
+
+        function updateSettlementStatus(id, status, comment) {
+            var d = settlementMockData[id];
+            if (!d) {
+                FuloMax.toast.show('结算单 ' + id + ' 状态已更新', status === 'approved' ? 'success' : 'error');
+                return;
+            }
+            d.status = status;
+            if (comment) {
+                var now = new Date();
+                var timeStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0');
+                if (status === 'approved') {
+                    d.history.push({desc:'审核通过',time:timeStr,actor:'李经理',comment:comment});
+                } else {
+                    d.history.push({desc:'审核驳回',time:timeStr,actor:'李经理',comment:comment});
+                }
+            }
+            var msg = status === 'approved' ? '审核通过' + (comment ? '，意见: ' + comment : '') : '已驳回，原因: ' + comment;
+            FuloMax.toast.show('结算单 ' + id + ' ' + msg, status === 'approved' ? 'success' : 'error');
+            updateTableRowUI(id, status);
+        }
+
+        function updateTableRowUI(id, status) {
+            var rows = document.querySelectorAll('table tbody tr');
+            for (var i = 0; i < rows.length; i++) {
+                var codeEl = rows[i].querySelector('code');
+                if (codeEl && codeEl.textContent.trim() === id) {
+                    var statusCell = rows[i].querySelector('.status-badge');
+                    if (statusCell) {
+                        if (status === 'approved') {
+                            statusCell.className = 'status-badge approved';
+                            statusCell.textContent = '已通过';
+                        } else if (status === 'rejected') {
+                            statusCell.className = 'status-badge rejected';
+                            statusCell.textContent = '已驳回';
+                        }
+                    }
+                    var actionCell = rows[i].querySelectorAll('td')[rows[i].querySelectorAll('td').length - 1];
+                    if (actionCell) {
+                        if (status === 'approved') {
+                            actionCell.innerHTML = '<div style="display:flex;gap:4px;align-items:center;"><button class="btn btn-text btn-text-primary" onclick="viewAuditDetail(\'' + id + '\')">详情</button><span style="font-size:var(--font-size-xs);color:var(--success-dark);">已通过 - 李经理</span></div>';
+                        } else if (status === 'rejected') {
+                            actionCell.innerHTML = '<div style="display:flex;gap:4px;align-items:center;"><button class="btn btn-text btn-text-primary" onclick="viewAuditDetail(\'' + id + '\')">详情</button><span style="font-size:var(--font-size-xs);color:var(--error-dark);">已驳回</span></div>';
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        function getSelectedAuditIds() {
+            var ids = [];
+            document.querySelectorAll('table .row-checkbox:checked').forEach(function(cb) {
+                var row = cb.closest('tr');
+                if (row) {
+                    var codeEl = row.querySelector('code');
+                    if (codeEl) ids.push(codeEl.textContent.trim());
+                }
+            });
+            return ids;
+        }
+
+        function batchAuditApprove() {
+            var ids = getSelectedAuditIds();
+            if (ids.length === 0) { FuloMax.toast.show('请至少选择一条待审核记录', 'warning'); return; }
+            var pendingIds = ids.filter(function(id) { return settlementMockData[id] && settlementMockData[id].status === 'pending'; });
+            if (pendingIds.length === 0) { FuloMax.toast.show('所选记录中没有待审核项', 'warning'); return; }
+            FuloMax.confirm.show(
+                '批量通过审核',
+                '确定要对选中的 ' + pendingIds.length + ' 条结算单执行批量通过操作吗？',
+                function() {
+                    for (var i = 0; i < pendingIds.length; i++) {
+                        updateSettlementStatus(pendingIds[i], 'approved', '批量审核通过');
+                    }
+                    document.querySelectorAll('table .row-checkbox').forEach(function(c) { c.checked = false; });
+                    document.querySelector('thead input[type="checkbox"]').checked = false;
+                    FuloMax.toast.show('已批量通过 ' + pendingIds.length + ' 条结算单', 'success');
+                }
+            );
+        }
+
+        function batchAuditReject() {
+            var ids = getSelectedAuditIds();
+            if (ids.length === 0) { FuloMax.toast.show('请至少选择一条待审核记录', 'warning'); return; }
+            var pendingIds = ids.filter(function(id) { return settlementMockData[id] && settlementMockData[id].status === 'pending'; });
+            if (pendingIds.length === 0) { FuloMax.toast.show('所选记录中没有待审核项', 'warning'); return; }
+            document.getElementById('batchRejectCount').innerHTML = '已选择 <strong>' + pendingIds.length + '</strong> 条记录';
+            document.getElementById('batchRejectComment').value = '';
+            FuloMax.modal.open('batchRejectModal');
+            window._batchPendingIds = pendingIds;
+        }
+
+        function confirmBatchReject() {
+            var comment = document.getElementById('batchRejectComment').value.trim();
+            if (!comment) { FuloMax.toast.show('请填写驳回原因', 'warning'); return; }
+            var ids = window._batchPendingIds || [];
+            for (var i = 0; i < ids.length; i++) {
+                updateSettlementStatus(ids[i], 'rejected', comment);
+            }
+            document.querySelectorAll('table .row-checkbox').forEach(function(c) { c.checked = false; });
+            document.querySelector('thead input[type="checkbox"]').checked = false;
+            FuloMax.modal.close('batchRejectModal');
+            FuloMax.toast.show('已批量驳回 ' + ids.length + ' 条结算单，原因: ' + comment, 'error');
+        }
+
+        function resetFilter() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('statusFilter').value = '';
+            FuloMax.toast.show('筛选条件已重置', 'success');
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('settlement-audit.html initialized');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

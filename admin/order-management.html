@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 订单管理</title>
+
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .page-header { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5) var(--spacing-6); margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
+        .page-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: var(--spacing-2); }
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .page-actions { display: flex; gap: var(--spacing-2); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--spacing-4); margin-bottom: var(--spacing-5); }
+        .stat-card-simple { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); transition: transform var(--transition-normal), box-shadow var(--transition-normal); }
+        .stat-card-simple:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+        .stat-number { font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); color: var(--text-primary); line-height: 1.2; margin-bottom: var(--spacing-1); }
+        .stat-number.success { color: var(--success-dark); }
+        .stat-number.warning { color: var(--warning-dark); }
+        .stat-number.error { color: var(--error-dark); }
+        .stat-number.info { color: var(--info-dark); }
+        .stat-label { font-size: var(--font-size-xs); color: var(--text-tertiary); font-weight: var(--font-weight-medium); }
+
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; }
+        .filter-bar .form-input, .filter-bar .form-select { height: 40px; }
+        .filter-bar .form-input { flex: 1; max-width: 220px; }
+        .filter-bar .form-select { min-width: 140px; }
+
+        .action-bar { background: var(--bg-primary); padding: var(--spacing-3) var(--spacing-5); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); margin-top: var(--spacing-3); }
+        .action-bar-left { display: flex; gap: var(--spacing-3); align-items: center; }
+        .selected-count { font-size: var(--font-size-sm); color: var(--text-tertiary); }
+        .selected-count strong { color: var(--primary-600); font-weight: var(--font-weight-semibold); }
+
+        .content-card { background: var(--bg-primary); border-radius: var(--radius-md); border: 1px solid var(--border-primary); overflow: hidden; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); background: var(--neutral-50); }
+        .content-card-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
+
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 1px solid var(--border-primary); }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); letter-spacing: 0.05em; white-space: nowrap; }
+        .table td { font-size: var(--font-size-sm); color: var(--text-primary); vertical-align: middle; }
+        .table tr:hover td { background: var(--neutral-50); }
+        .col-check { width: 40px; text-align: center; }
+        .col-order { min-width: 130px; }
+        .col-product { min-width: 150px; }
+        .col-amount { width: 110px; text-align: right; }
+        .col-source { min-width: 130px; }
+        .col-assign-status { min-width: 100px; }
+        .col-assign { min-width: 140px; }
+        .col-status { min-width: 100px; }
+        .col-date { min-width: 145px; }
+        .col-complete { min-width: 145px; }
+
+        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+.status-tag.unassigned { background: var(--neutral-100); color: var(--text-quaternary); }
+.status-tag.assigned { background: var(--primary-50); color: var(--primary-700); }
+.status-tag.pending_complete { background: var(--warning-light); color: var(--warning-dark); }
+.status-tag.shipped { background: var(--info-light); color: var(--info-dark); }
+.status-tag.completed { background: var(--success-light); color: var(--success-dark); }
+.status-tag.cancelled { background: var(--error-light); color: var(--error-dark); }
+.status-tag.fulfill_failed { background: var(--error-light); color: var(--error-dark); }
+.status-tag.refunding { background: var(--warning-light); color: var(--warning-dark); border: 1px dashed var(--warning-dark); }
+.status-tag.refunded { background: var(--neutral-100); color: var(--text-quaternary); }
+.status-tag.unfulfilled { background: var(--neutral-100); color: var(--text-quaternary); font-size: 10px; padding: 1px 6px; }
+        .page-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-tertiary); font-size: var(--font-size-sm); cursor: pointer; transition: all var(--transition-fast); }
+        .page-btn:hover:not(:disabled) { border-color: var(--primary-500); color: var(--primary-500); background: var(--primary-50); }
+        .page-btn.active { background: var(--primary-500); color: var(--bg-primary); border-color: var(--primary-500); }
+        .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .product-info-cell { display: flex; align-items: center; gap: var(--spacing-3); }
+        .product-thumb { width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--neutral-100); display: flex; align-items: center; justify-content: center; color: var(--text-quaternary); font-size: var(--font-size-lg); border: 1px solid var(--border-primary); flex-shrink: 0; }
+        .product-meta { line-height: 1.4; }
+        .product-name { font-weight: var(--font-weight-medium); color: var(--text-primary); font-size: var(--font-size-sm); }
+        .product-sku { font-size: var(--font-size-xs); color: var(--text-quaternary); }
+
+        .assign-cell { display: flex; flex-direction: column; gap: 2px; }
+        .assign-supplier { font-weight: var(--font-weight-medium); color: var(--text-primary); font-size: var(--font-size-sm); }
+        .assign-sub { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .assign-unassigned { color: var(--text-quaternary); font-size: var(--font-size-sm); font-style: italic; }
+
+        .detail-section { margin-bottom: var(--spacing-5); }
+        .detail-section-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: var(--spacing-3); display: flex; align-items: center; gap: var(--spacing-2); padding-bottom: var(--spacing-2); border-bottom: 1px solid var(--border-primary); }
+
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-3) var(--spacing-5); }
+        .info-item { display: flex; flex-direction: column; gap: 2px; }
+        .info-item .info-label { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .info-item .info-value { font-size: var(--font-size-sm); color: var(--text-primary); font-weight: var(--font-weight-medium); }
+
+        .supplier-list { max-height: 300px; overflow-y: auto; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); }
+        .supplier-list-item { display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary); cursor: pointer; transition: background var(--transition-fast); }
+        .supplier-list-item:last-child { border-bottom: none; }
+        .supplier-list-item:hover { background: var(--neutral-50); }
+        .supplier-list-item.selected { background: var(--primary-50); border-left: 3px solid var(--primary-500); }
+        .supplier-info { flex: 1; }
+        .supplier-name { font-weight: var(--font-weight-medium); color: var(--text-primary); font-size: var(--font-size-sm); }
+        .supplier-meta { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .supplier-radio { width: 18px; height: 18px; accent-color: var(--primary-500); cursor: pointer; }
+
+        .selected-orders-preview { max-height: 200px; overflow-y: auto; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); margin-bottom: var(--spacing-4); }
+        .selected-order-item { display: flex; align-items: center; justify-content: space-between; padding: var(--spacing-2) var(--spacing-3); border-bottom: 1px solid var(--border-primary); font-size: var(--font-size-sm); }
+        .selected-order-item:last-child { border-bottom: none; }
+        .selected-order-item .order-no { font-weight: var(--font-weight-medium); color: var(--text-primary); }
+        .selected-order-item .order-source { color: var(--text-tertiary); font-size: var(--font-size-xs); }
+
+        @media (max-width: 1024px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 768px) { .stats-grid { grid-template-columns: 1fr; } .filter-bar { flex-direction: column; align-items: stretch; } .info-grid { grid-template-columns: 1fr; } }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">管</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title"> 订单管理</h1>
+                <p class="page-subtitle">供应链订单 · 分配调度 · 履约跟踪</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- 统计卡片 -->
+            <div class="stats-grid">
+                <div class="stat-card-simple" style="border-left:4px solid var(--primary-500);" data-href="order-monitor.html">
+                    <div class="stat-number info">1,284</div>
+                    <div class="stat-label">总订单数</div>
+                </div>
+                <div class="stat-card-simple" style="border-left:4px solid var(--success-main);" data-href="order-monitor.html">
+                    <div class="stat-number success">968</div>
+                    <div class="stat-label">已完成</div>
+                </div>
+                <div class="stat-card-simple" style="border-left:4px solid var(--warning-main);" data-href="order-monitor.html">
+                    <div class="stat-number warning">216</div>
+                    <div class="stat-label">待处理</div>
+                </div>
+                <div class="stat-card-simple" style="border-left:4px solid var(--info-main);" data-href="settlements.html">
+                    <div class="stat-number">¥2,586,300</div>
+                    <div class="stat-label">订单总额</div>
+                </div>
+            </div>
+
+            <!-- 筛选栏 -->
+            <div class="filter-bar">
+                <input type="text" class="form-input" id="searchOrder" placeholder="搜索订单号..." aria-label="搜索订单号">
+                <input type="text" class="form-input" id="searchProductName" placeholder="搜索商品名称..." aria-label="搜索商品名称">
+                <input type="text" class="form-input" id="searchSupplier" placeholder="搜索供应商..." aria-label="搜索供应商">
+                <select class="form-select" id="filterStatus" aria-label="履约状态">
+                    <option value="">全部履约状态</option>
+                    <option value="unassigned">未分配</option>
+                    <option value="assigned">已分配</option>
+                    <option value="shipped">已发货</option>
+                    <option value="pending_complete">待完成</option>
+                    <option value="completed">已完成</option>
+                    <option value="cancelled">已取消</option>
+                    <option value="fulfill_failed">履约失败</option>
+                    <option value="refunding">退款中</option>
+                    <option value="refunded">已退款</option>
+                </select>
+                <select class="form-select" id="filterAssign" aria-label="分配状态">
+                    <option value="">全部分配</option>
+                    <option value="assigned">已分配</option>
+                    <option value="unassigned">未分配</option>
+                </select>
+                <select class="form-select" id="filterSource" aria-label="订单来源">
+                    <option value="">全部来源</option>
+                    <option value="商城用户">商城用户</option>
+                    <option value="经营方（分销商）">经营方（分销商）</option>
+                    <option value="经营方（区域代理）">经营方（区域代理）</option>
+                </select>
+                <input type="date" class="form-input" id="filterDateStart" style="max-width:150px;" aria-label="选择日期">
+                <div style="display:flex;gap:var(--spacing-2);">
+                    <button class="btn btn-primary btn-small" onclick="filterTable()">查询</button>
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                </div>
+            </div>
+
+            <!-- 操作栏 -->
+            <div class="action-bar">
+                <div class="action-bar-left">
+                    <button class="btn btn-primary btn-small" onclick="openAssignModal()">分配订单</button>
+                    <button class="btn btn-default btn-small" onclick="openUnassignModal()">取消分配</button>
+                    <button class="btn btn-outline btn-small" onclick="exportOrderData()" aria-label="导出表格">导出表格</button>
+                </div>
+                <div class="action-bar-right">
+                    <span class="selected-count">已选择 <strong id="selectedCount">0</strong> 条</span>
+                </div>
+            </div>
+
+            <!-- 数据表格 -->
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title"> 订单列表</div>
+                </div>
+                <div class="table-container">
+                    <table class="table" id="orderTable">
+                        <thead>
+                            <tr>
+                                <th class="col-check sortable"><input type="checkbox" id="checkAll" onchange="toggleAllCheckbox()"></th>
+                                <th class="col-order sortable">订单号</th>
+                                <th class="col-product sortable">商品名称</th>
+                                <th class="col-amount sortable">销售金额</th>
+                                <th class="col-source sortable">订单来源</th>
+                                <th class="col-assign-status sortable">分配状态</th>
+                                <th class="col-assign sortable">履约供应商</th>
+                                <th class="col-status sortable">履约状态</th>
+                                <th class="col-date sortable">下单时间</th>
+                                <th class="col-complete sortable">完成时间</th>
+                                <th class="sortable" style="width:80px;text-align:center;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderTableBody">
+                            <tr data-supplier="中国移动官方旗舰店" data-assign="中国移动官方旗舰店" data-status="completed" data-source="经营方（分销商）">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260501-001" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260501-001</code></td>
+                                <td>中国移动50元话费充值</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥24,500.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">王强（分销商）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">中国移动官方旗舰店</span></td>
+                                <td><span class="status-tag completed">已完成</span></td>
+                                <td>2026-05-01 09:15:30</td>
+                                <td>2026-05-03 14:22:10</td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260501-001')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="腾讯视频VIP代理" data-assign="腾讯视频VIP代理" data-status="pending_complete" data-source="商城用户">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260501-002" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260501-002</code></td>
+                                <td>腾讯视频VIP月卡</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥35,760.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">UID_10086（商城用户）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">腾讯视频VIP代理</span></td>
+                                <td><span class="status-tag pending_complete">待完成</span></td>
+                                <td>2026-05-01 10:22:15</td>
+                                <td><span style="color:var(--text-quaternary);font-size:var(--font-size-xs);">-</span></td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260501-002')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="网易游戏充值中心" data-assign="中国联通合作伙伴" data-status="assigned" data-source="经营方（区域代理）">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260501-003" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260501-003</code></td>
+                                <td>网易一卡通100元</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥78,400.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">华东代理-王强（区域代理）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">中国联通合作伙伴</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td>2026-05-01 11:05:42</td>
+                                <td><span style="color:var(--text-quaternary);font-size:var(--font-size-xs);">-</span></td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260501-003')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="Spotify官方授权" data-assign="Spotify官方授权" data-status="shipped" data-source="经营方（分销商）">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260501-004" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260501-004</code></td>
+                                <td>Spotify Premium 3个月</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥32,550.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">李华（分销商）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">Spotify官方授权</span></td>
+                                <td><span class="status-tag shipped">已发货</span></td>
+                                <td>2026-04-30 14:30:00</td>
+                                <td>2026-05-02 09:45:00</td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260501-004')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="京东E卡代理商" data-assign="京东E卡代理商" data-status="completed" data-source="商城用户">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260430-005" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260430-005</code></td>
+                                <td>京东E卡100元面值</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥196,000.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">UID_202405（商城用户）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">京东E卡代理商</span></td>
+                                <td><span class="status-tag completed">已完成</span></td>
+                                <td>2026-04-30 08:45:18</td>
+                                <td>2026-05-02 11:30:25</td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260430-005')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="中国移动官方旗舰店" data-assign="中国移动官方旗舰店" data-status="completed" data-source="经营方（区域代理）">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260430-006" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260430-006</code></td>
+                                <td>中国移动100元话费充值</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥9,800.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">华南代理-张明（区域代理）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">中国移动官方旗舰店</span></td>
+                                <td><span class="status-tag completed">已完成</span></td>
+                                <td>2026-04-30 16:20:33</td>
+                                <td>2026-05-02 08:15:40</td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260430-006')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="腾讯视频VIP代理" data-assign="" data-status="unassigned" data-source="商城用户">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260429-007" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260429-007</code></td>
+                                <td>腾讯视频VIP季卡</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥52,800.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">UID_88888（商城用户）</span></td>
+                                <td><span class="status-tag unassigned">未分配</span></td>
+                                <td><span class="assign-unassigned">未分配</span></td>
+                                <td><span class="status-tag unassigned">未分配</span></td>
+                                <td>2026-04-29 09:10:05</td>
+                                <td><span style="color:var(--text-quaternary);font-size:var(--font-size-xs);">-</span></td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260429-007')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="网易游戏充值中心" data-assign="" data-status="unassigned" data-source="经营方（分销商）">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260429-008" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260429-008</code></td>
+                                <td>梦幻西游点卡300点</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥19,600.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">赵四（分销商）</span></td>
+                                <td><span class="status-tag unassigned">未分配</span></td>
+                                <td><span class="assign-unassigned">未分配</span></td>
+                                <td><span class="status-tag unassigned">未分配</span></td>
+                                <td>2026-04-29 14:55:22</td>
+                                <td><span style="color:var(--text-quaternary);font-size:var(--font-size-xs);">-</span></td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260429-008')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="京东E卡代理商" data-assign="京东E卡代理商" data-status="shipped" data-source="经营方（区域代理）">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260428-009" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260428-009</code></td>
+                                <td>京东E卡200元面值</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥29,400.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">华北代理-刘芳（区域代理）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">京东E卡代理商</span></td>
+                                <td><span class="status-tag shipped">已发货</span></td>
+                                <td>2026-04-28 11:30:48</td>
+                                <td>2026-04-30 16:20:00</td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260428-009')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="Spotify官方授权" data-assign="QQ音乐会员直供" data-status="completed" data-source="商城用户">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260428-010" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260428-010</code></td>
+                                <td>Spotify Premium 1个月</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥62,500.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">UID_5566（商城用户）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">QQ音乐会员直供</span></td>
+                                <td><span class="status-tag completed">已完成</span></td>
+                                <td>2026-04-28 07:20:10</td>
+                                <td>2026-04-30 10:45:33</td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260428-010')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="中国移动官方旗舰店" data-assign="中国联通合作伙伴" data-status="completed" data-source="经营方（分销商）">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260427-011" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260427-011</code></td>
+                                <td>中国联通30元话费</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥8,700.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">王强（分销商）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">中国联通合作伙伴</span></td>
+                                <td><span class="status-tag completed">已完成</span></td>
+                                <td>2026-04-27 15:45:36</td>
+                                <td>2026-04-29 09:30:18</td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260427-011')">查看</button></td>
+                            </tr>
+                            <tr data-supplier="网易游戏充值中心" data-assign="网易游戏充值中心" data-status="completed" data-source="商城用户">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260427-012" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260427-012</code></td>
+                                <td>原神创世结晶6480</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥32,400.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">UID_10086（商城用户）</span></td>
+                                <td><span class="status-tag assigned">已分配</span></td>
+                                <td><span class="assign-supplier">网易游戏充值中心</span></td>
+                                <td><span class="status-tag completed">已完成</span></td>
+                                <td>2026-04-27 10:12:08</td>
+                                <td>2026-04-29 14:20:45</td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260427-012')">查看</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="pg-orders" class="pagination-container" data-pg-table="#orderTable" data-pg-size="10"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 订单详情弹窗 -->
+    <div class="modal-overlay" id="orderDetailModal" style="display:none;">
+        <div class="modal-box" style="max-width:720px;">
+            <div class="modal-header">
+                <div class="modal-title">订单详情 - <span id="detailOrderNoHeader"></span></div>
+                <span class="modal-close" onclick="closeModal('orderDetailModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="detail-section">
+                    <div class="detail-section-title"><i class="fas fa-receipt" style="color:var(--primary-500);"></i> 订单信息</div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-label">订单号</span>
+                            <span class="info-value" id="detailOrderNo">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">订单状态</span>
+                            <span class="info-value"><span class="status-tag" id="detailStatus">-</span></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">商品名称</span>
+                            <span class="info-value" id="detailProduct">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">订单来源</span>
+                            <span class="info-value" id="detailSource">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">用户/分销商</span>
+                            <span class="info-value" id="detailCustomerInfo">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">商品数量</span>
+                            <span class="info-value" id="detailQty">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">销售金额</span>
+                            <span class="info-value" id="detailAmount">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">下单时间</span>
+                            <span class="info-value" id="detailTime">-</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">完成时间</span>
+                            <span class="info-value" id="detailCompleteTime">-</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"><i class="fas fa-handshake" style="color:var(--success-dark);"></i> 供应商分配情况</div>
+                    <table class="table" style="margin-top:var(--spacing-2);">
+                        <thead>
+                            <tr>
+                                <th style="width:35%;">供应商名称</th>
+                                <th style="width:20%;">供应角色</th>
+                                <th style="width:20%;">库存</th>
+                                <th style="width:20%;">分配状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailSupplierListBody">
+                            <tr>
+                                <td colspan="4" style="text-align:center;color:var(--text-tertiary);">暂无供应商信息</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('orderDetailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑订单弹窗 -->
+    <div class="modal-overlay" id="editOrderModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">编辑订单 - 供应商分配</h3>
+                <button class="modal-close" onclick="closeModal('editOrderModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-section">
+                    <div class="detail-section-title"> 订单信息</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--spacing-4);">
+                        <div class="form-group">
+                            <label class="form-label">订单号</label>
+                            <div style="font-size:var(--font-size-sm);color:var(--text-primary);font-weight:var(--font-weight-medium);" id="editOrderNo">-</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">商品名称</label>
+                            <div style="font-size:var(--font-size-sm);color:var(--text-primary);" id="editProduct">-</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">订单来源</label>
+                            <div style="font-size:var(--font-size-sm);color:var(--text-primary);" id="editSource">-</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">销售金额</label>
+                            <div style="font-size:var(--font-size-sm);color:var(--text-primary);font-weight:var(--font-weight-medium);" id="editAmount">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title"> 供应商信息列表</div>
+                    <p style="font-size:var(--font-size-xs);color:var(--text-tertiary);margin-bottom:var(--spacing-3);">选择供应商进行分配，或取消勾选已分配供应商取消分配。</p>
+                    <div class="supplier-list" id="editSupplierList"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('editOrderModal')">取消</button>
+                <button class="btn btn-primary" onclick="confirmEditOrder()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分配订单弹窗（批量） -->
+    <div class="modal-overlay" id="assignOrderModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">批量分配供应商</h3>
+                <button class="modal-close" onclick="closeModal('assignOrderModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-section">
+                    <div class="detail-section-title"> 选中订单</div>
+                    <div class="selected-orders-preview" id="assignOrderList"></div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"> 选择供应商</div>
+                    <p style="font-size:var(--font-size-xs);color:var(--text-tertiary);margin-bottom:var(--spacing-3);">请选择一个供应商分配给以上所有选中订单。</p>
+                    <div class="supplier-list" id="assignSupplierList"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('assignOrderModal')">取消</button>
+                <button class="btn btn-primary" onclick="confirmAssign()">确认分配</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 取消分配弹窗（批量） -->
+    <div class="modal-overlay" id="unassignOrderModal" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">取消分配供应商</h3>
+                <button class="modal-close" onclick="closeModal('unassignOrderModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:var(--font-size-sm);color:var(--text-secondary);margin-bottom:var(--spacing-4);">确定取消以下订单的供应商分配吗？</p>
+                <div class="selected-orders-preview" id="unassignOrderList"></div>
+                <p style="font-size:var(--font-size-xs);color:var(--text-tertiary);margin-top:var(--spacing-2);">取消分配后，订单将变为"未分配"状态，可重新分配供应商。</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('unassignOrderModal')">返回</button>
+                <button class="btn btn-danger" onclick="confirmUnassign()">确认取消分配</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建订单弹窗（保留） -->
+    <div class="modal-overlay" id="createOrderModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">创建订单</h3>
+                <button class="modal-close" onclick="closeModal('createOrderModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-section">
+                    <div class="detail-section-title"> 商品信息</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--spacing-4);">
+                        <div class="form-group">
+                            <label class="form-label required">商品名称 <span class="required">*</span></label>
+                            <input type="text" class="form-input" id="coProductName" placeholder="请输入商品名称">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label required">商品分类 <span class="required">*</span></label>
+                            <select class="form-select" id="coCategory">
+                                <option value="">请选择分类</option>
+                                <option value="话费充值">话费充值</option>
+                                <option value="视频会员">视频会员</option>
+                                <option value="游戏礼包">游戏礼包</option>
+                                <option value="礼品卡">礼品卡</option>
+                                <option value="会员卡">会员卡</option>
+                                <option value="电子卡">电子卡</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">SPU编码</label>
+                            <input type="text" class="form-input" id="coSku" disabled style="background:var(--neutral-100);">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label required">数量 <span class="required">*</span></label>
+                            <input type="number" class="form-input" id="coQty" value="1" min="1">
+                        </div>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"> 客户信息</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--spacing-4);">
+                        <div class="form-group">
+                            <label class="form-label required">客户名称 <span class="required">*</span></label>
+                            <input type="text" class="form-input" id="coCustomerName" placeholder="请输入客户名称">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label required">手机号 <span class="required">*</span></label>
+                            <input type="text" class="form-input" id="coPhone" placeholder="请输入手机号">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">邮箱</label>
+                            <input type="email" class="form-input" id="coEmail" placeholder="请输入邮箱">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">订单金额</label>
+                            <input type="text" class="form-input" id="coAmount" disabled style="background:var(--neutral-100);" placeholder="自动计算">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top:var(--spacing-3);">
+                        <label class="form-label">备注</label>
+                        <textarea class="form-input" id="coRemark" rows="3" placeholder="请输入备注信息..." style="resize:vertical;min-height:60px;"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('createOrderModal')">取消</button>
+                <button class="btn btn-primary" onclick="confirmCreateOrder()">确认创建</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        var currentEditOrderNo = '';
+        var selectedSupplier = '';
+
+        var supplierList = [
+    { name: '中国移动官方旗舰店', role: '主要供应商', stock: '充足 (12,500)', level: 'S级', health: '95%' },
+    { name: '中国联通合作伙伴', role: '备选供应商', stock: '紧张 (1,200)', level: 'A级', health: '88%' },
+    { name: '腾讯视频VIP代理', role: '主要供应商', stock: '充足 (8,600)', level: 'B级', health: '62%' },
+    { name: '网易游戏充值中心', role: '备选供应商', stock: '充足 (5,300)', level: 'A级', health: '92%' },
+    { name: 'Spotify官方授权', role: '主要供应商', stock: '中等 (3,800)', level: 'A级', health: '85%' },
+    { name: 'QQ音乐会员直供', role: '备选供应商', stock: '充足 (6,200)', level: 'B级', health: '82%' },
+    { name: '京东E卡代理商', role: '主要供应商', stock: '紧张 (980)', level: 'B级', health: '55%' },
+    { name: '美团外卖代金券供应商', role: '备选供应商', stock: '充足 (4,500)', level: 'A级', health: '90%' },
+    { name: '完美世界游戏平台', role: '主要供应商', stock: '充足 (15,000)', level: 'S级', health: '96%' }
+];
+
+        var orderDataMap = {
+            'ORD-20260501-001': { productName:'中国移动50元话费充值', source:'经营方（分销商）', customerInfo:'王强（分销商）', qty:'500', amount:'¥24,500.00', status:'completed', statusText:'已完成', time:'2026-05-01 09:15:30', completionTime:'2026-05-03 14:22:10', assign:'中国移动官方旗舰店' },
+            'ORD-20260501-002': { productName:'腾讯视频VIP月卡', source:'商城用户', customerInfo:'UID_10086（商城用户）', qty:'1,200', amount:'¥35,760.00', status:'pending_complete', statusText:'待完成', time:'2026-05-01 10:22:15', completionTime:'', assign:'腾讯视频VIP代理' },
+            'ORD-20260501-003': { productName:'网易一卡通100元', source:'经营方（区域代理）', customerInfo:'华东代理-王强（区域代理）', qty:'800', amount:'¥78,400.00', status:'assigned', statusText:'已分配', time:'2026-05-01 11:05:42', completionTime:'', assign:'中国联通合作伙伴' },
+            'ORD-20260501-004': { productName:'Spotify Premium 3个月', source:'经营方（分销商）', customerInfo:'李华（分销商）', qty:'350', amount:'¥32,550.00', status:'shipped', statusText:'已发货', time:'2026-04-30 14:30:00', completionTime:'2026-05-02 09:45:00', assign:'Spotify官方授权' },
+            'ORD-20260430-005': { productName:'京东E卡100元面值', source:'商城用户', customerInfo:'UID_202405（商城用户）', qty:'2,000', amount:'¥196,000.00', status:'completed', statusText:'已完成', time:'2026-04-30 08:45:18', completionTime:'2026-05-02 11:30:25', assign:'京东E卡代理商' },
+            'ORD-20260430-006': { productName:'中国移动100元话费充值', source:'经营方（区域代理）', customerInfo:'华南代理-张明（区域代理）', qty:'100', amount:'¥9,800.00', status:'completed', statusText:'已完成', time:'2026-04-30 16:20:33', completionTime:'2026-05-02 08:15:40', assign:'中国移动官方旗舰店' },
+            'ORD-20260429-007': { productName:'腾讯视频VIP季卡', source:'商城用户', customerInfo:'UID_88888（商城用户）', qty:'600', amount:'¥52,800.00', status:'unassigned', statusText:'未分配', time:'2026-04-29 09:10:05', completionTime:'', assign:'' },
+            'ORD-20260429-008': { productName:'梦幻西游点卡300点', source:'经营方（分销商）', customerInfo:'赵四（分销商）', qty:'400', amount:'¥19,600.00', status:'unassigned', statusText:'未分配', time:'2026-04-29 14:55:22', completionTime:'', assign:'' },
+            'ORD-20260428-009': { productName:'京东E卡200元面值', source:'经营方（区域代理）', customerInfo:'华北代理-刘芳（区域代理）', qty:'150', amount:'¥29,400.00', status:'shipped', statusText:'已发货', time:'2026-04-28 11:30:48', completionTime:'2026-04-30 16:20:00', assign:'京东E卡代理商' },
+            'ORD-20260428-010': { productName:'Spotify Premium 1个月', source:'商城用户', customerInfo:'UID_5566（商城用户）', qty:'2,500', amount:'¥62,500.00', status:'completed', statusText:'已完成', time:'2026-04-28 07:20:10', completionTime:'2026-04-30 10:45:33', assign:'QQ音乐会员直供' },
+            'ORD-20260427-011': { productName:'中国联通30元话费', source:'经营方（分销商）', customerInfo:'王强（分销商）', qty:'300', amount:'¥8,700.00', status:'completed', statusText:'已完成', time:'2026-04-27 15:45:36', completionTime:'2026-04-29 09:30:18', assign:'中国联通合作伙伴' },
+            'ORD-20260427-012': { productName:'原神创世结晶6480', source:'商城用户', customerInfo:'UID_10086（商城用户）', qty:'50', amount:'¥32,400.00', status:'completed', statusText:'已完成', time:'2026-04-27 10:12:08', completionTime:'2026-04-29 14:20:45', assign:'网易游戏充值中心' }
+        };
+
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('modal-overlay')) {
+                e.target.style.display = 'none';
+                e.target.classList.remove('show');
+                document.body.style.overflow = '';
+            }
+        });
+
+        // ===== 多选逻辑 =====
+        function toggleAllCheckbox() {
+            var checkAll = document.getElementById('checkAll');
+            var checkboxes = document.querySelectorAll('.row-checkbox');
+            checkboxes.forEach(function(cb) { cb.checked = checkAll.checked; });
+            updateSelectedCount();
+        }
+
+        function updateSelectedCount() {
+            var count = document.querySelectorAll('.row-checkbox:checked').length;
+            document.getElementById('selectedCount').textContent = count;
+        }
+
+        function getSelectedOrders() {
+            var selected = [];
+            document.querySelectorAll('.row-checkbox:checked').forEach(function(cb) {
+                selected.push(cb.value);
+            });
+            return selected;
+        }
+
+        // ===== 查看订单 =====
+        function viewOrder(no) {
+            var data = orderDataMap[no];
+            if (!data) { showToast('订单数据不存在', 'error'); return; }
+            document.getElementById('detailOrderNo').textContent = no;
+            if (document.getElementById('detailOrderNoHeader')) {
+                document.getElementById('detailOrderNoHeader').textContent = no;
+            }
+            document.getElementById('detailStatus').textContent = data.statusText;
+            document.getElementById('detailStatus').className = 'status-tag ' + data.status;
+            document.getElementById('detailSource').textContent = data.source;
+            document.getElementById('detailCustomerInfo').textContent = data.customerInfo || '-';
+            document.getElementById('detailProduct').textContent = data.productName;
+            document.getElementById('detailQty').textContent = data.qty;
+            document.getElementById('detailAmount').textContent = data.amount;
+            document.getElementById('detailTime').textContent = data.time;
+            document.getElementById('detailCompleteTime').textContent = data.completionTime || '-';
+
+            var listHtml = '';
+            supplierList.forEach(function(s) {
+                var assignStatus = (data.assign === s.name) ? '已分配' : '未分配';
+                var assignStyle = (data.assign === s.name) ? 'color:var(--success-dark);font-weight:var(--font-weight-medium);' : 'color:var(--text-tertiary);';
+                var roleStyle = s.role === '主要供应商' ? 'color:var(--primary-700);font-weight:var(--font-weight-medium);' : 'color:var(--text-secondary);';
+                var stockStyle = '';
+                if (s.stock.indexOf('紧张') !== -1) stockStyle = 'color:var(--error-dark);font-weight:var(--font-weight-medium);';
+                else if (s.stock.indexOf('中等') !== -1) stockStyle = 'color:var(--warning-dark);';
+                else stockStyle = 'color:var(--success-dark);';
+                listHtml += '<tr>';
+                listHtml += '  <td style="font-weight:var(--font-weight-medium);">' + s.name + '</td>';
+                listHtml += '  <td style="' + roleStyle + '">' + s.role + '</td>';
+                listHtml += '  <td style="' + stockStyle + '">' + s.stock + '</td>';
+                listHtml += '  <td style="' + assignStyle + '">' + assignStatus + '</td>';
+                listHtml += '</tr>';
+            });
+            document.getElementById('detailSupplierListBody').innerHTML = listHtml;
+            openModal('orderDetailModal');
+        }
+
+        // ===== 编辑订单（单条） =====
+        function editOrder(no) {
+            currentEditOrderNo = no;
+            var data = orderDataMap[no];
+            if (!data) { showToast('订单数据不存在', 'error'); return; }
+
+            document.getElementById('editOrderNo').textContent = no;
+            document.getElementById('editProduct').textContent = data.productName;
+            document.getElementById('editSource').textContent = data.source;
+            document.getElementById('editAmount').textContent = data.amount;
+
+            var listHtml = '';
+            supplierList.forEach(function(s) {
+                var checked = (data.assign === s.name) ? 'checked' : '';
+                listHtml += '<div class="supplier-list-item" onclick="selectEditSupplier(this, \'' + s.name + '\')">';
+                listHtml += '  <input type="radio" class="supplier-radio" name="editSupplierRadio" value="' + s.name + '" ' + checked + '>';
+                listHtml += '  <div class="supplier-info">';
+                listHtml += '    <div class="supplier-name">' + s.name + '</div>';
+                listHtml += '    <div class="supplier-meta">' + s.level + ' · 健康度' + s.health + '</div>';
+                listHtml += '  </div>';
+                listHtml += '</div>';
+            });
+            listHtml += '<div class="supplier-list-item" onclick="selectEditSupplier(this, \'\')">';
+            listHtml += '  <input type="radio" class="supplier-radio" name="editSupplierRadio" value="" ' + (!data.assign ? 'checked' : '') + '>';
+            listHtml += '  <div class="supplier-info">';
+            listHtml += '    <div class="supplier-name" style="color:var(--text-tertiary);">不分配（取消分配）</div>';
+            listHtml += '  </div>';
+            listHtml += '</div>';
+            document.getElementById('editSupplierList').innerHTML = listHtml;
+            selectedSupplier = data.assign || '';
+            openModal('editOrderModal');
+        }
+
+        function selectEditSupplier(el, name) {
+            document.querySelectorAll('#editSupplierList .supplier-list-item').forEach(function(item) {
+                item.classList.remove('selected');
+            });
+            el.classList.add('selected');
+            var radio = el.querySelector('.supplier-radio');
+            if (radio) radio.checked = true;
+            selectedSupplier = name;
+        }
+
+        function confirmEditOrder() {
+            if (!currentEditOrderNo) { showToast('请选择要编辑的订单', 'error'); return; }
+            var targetRow = null;
+            document.querySelectorAll('#orderTableBody tr').forEach(function(row) {
+                var code = row.querySelector('code');
+                if (code && code.textContent === currentEditOrderNo) targetRow = row;
+            });
+            if (!targetRow) { showToast('未找到订单行', 'error'); return; }
+
+            var currentStatus = targetRow.getAttribute('data-status');
+            if (isTerminalState(currentStatus)) {
+                showToast('订单 ' + currentEditOrderNo + ' 已处于终态，不可变更分配', 'error');
+                return;
+            }
+
+            var assignCell = targetRow.querySelector('td:nth-child(7)');
+            var assignStatusCell = targetRow.querySelector('td:nth-child(6)');
+            if (selectedSupplier) {
+                targetRow.setAttribute('data-assign', selectedSupplier);
+                var supplierInfo = supplierList.find(function(s) { return s.name === selectedSupplier; });
+                assignCell.innerHTML = '<span class="assign-supplier">' + selectedSupplier + '</span>';
+                assignStatusCell.innerHTML = '<span class="status-tag assigned">已分配</span>';
+                if (currentStatus === 'unassigned') {
+                    targetRow.setAttribute('data-status', 'assigned');
+                    var statusCell = targetRow.querySelector('td:nth-child(8)');
+                    statusCell.innerHTML = '<span class="status-tag assigned">已分配</span>';
+                }
+            } else {
+                if (currentStatus !== 'unassigned' && currentStatus !== 'assigned') {
+                    showToast('订单 ' + currentEditOrderNo + ' 当前履约状态为 [' + currentStatus + ']，不允许清空供应商', 'error');
+                    return;
+                }
+                targetRow.setAttribute('data-assign', '');
+                assignCell.innerHTML = '<span class="assign-unassigned">未分配</span>';
+                assignStatusCell.innerHTML = '<span class="status-tag unassigned">未分配</span>';
+            }
+
+            if (orderDataMap[currentEditOrderNo]) {
+                orderDataMap[currentEditOrderNo].assign = selectedSupplier;
+            }
+
+            showToast('订单 ' + currentEditOrderNo + ' 已更新供应商分配', 'success');
+            closeModal('editOrderModal');
+            currentEditOrderNo = '';
+        }
+
+        var TERMINAL_FULFILL_STATES = ['completed', 'cancelled', 'refunded', 'fulfill_failed'];
+
+function isTerminalState(status) {
+    return TERMINAL_FULFILL_STATES.indexOf(status) !== -1;
+}
+
+// ===== 批量分配 =====
+function openAssignModal() {
+    var selected = getSelectedOrders();
+    var unselectedOrders = [];
+    selected.forEach(function(no) {
+        document.querySelectorAll('#orderTableBody tr').forEach(function(r) {
+            var code = r.querySelector('code');
+            if (code && code.textContent === no) {
+                var assign = r.getAttribute('data-assign');
+                var status = r.getAttribute('data-status');
+                if (!assign && !isTerminalState(status)) unselectedOrders.push(no);
+                else if (isTerminalState(status)) {
+                    showToast('订单 ' + no + ' 已处于终态，不可再分配', 'error');
+                }
+            }
+        });
+    });
+
+            if (unselectedOrders.length === 0) {
+                showToast('请选择未分配的订单进行分配', 'error');
+                return;
+            }
+
+            var listHtml = '';
+            unselectedOrders.forEach(function(no) {
+                var data = orderDataMap[no];
+                listHtml += '<div class="selected-order-item">';
+                listHtml += '  <span class="order-no">' + no + '</span>';
+                listHtml += '  <span class="order-source">' + (data ? data.source : '-') + ' · ' + (data ? data.productName : '-') + '</span>';
+                listHtml += '</div>';
+            });
+            document.getElementById('assignOrderList').innerHTML = listHtml;
+
+            var supplierHtml = '';
+            supplierList.forEach(function(s) {
+                supplierHtml += '<div class="supplier-list-item" onclick="selectAssignSupplier(this, \'' + s.name + '\')">';
+                supplierHtml += '  <input type="radio" class="supplier-radio" name="assignSupplierRadio" value="' + s.name + '">';
+                supplierHtml += '  <div class="supplier-info">';
+                supplierHtml += '    <div class="supplier-name">' + s.name + '</div>';
+                supplierHtml += '    <div class="supplier-meta">' + s.level + ' · 健康度' + s.health + '</div>';
+                supplierHtml += '  </div>';
+                supplierHtml += '</div>';
+            });
+            document.getElementById('assignSupplierList').innerHTML = supplierHtml;
+            selectedSupplier = '';
+            openModal('assignOrderModal');
+        }
+
+        function selectAssignSupplier(el, name) {
+            document.querySelectorAll('#assignSupplierList .supplier-list-item').forEach(function(item) {
+                item.classList.remove('selected');
+            });
+            el.classList.add('selected');
+            var radio = el.querySelector('.supplier-radio');
+            if (radio) radio.checked = true;
+            selectedSupplier = name;
+        }
+
+        function confirmAssign() {
+            if (!selectedSupplier) { showToast('请选择一个供应商', 'error'); return; }
+
+            var selected = getSelectedOrders();
+            var assignedCount = 0;
+            selected.forEach(function(no) {
+                document.querySelectorAll('#orderTableBody tr').forEach(function(row) {
+                    var code = row.querySelector('code');
+                    if (code && code.textContent === no) {
+                        var assign = row.getAttribute('data-assign');
+                        if (!assign) {
+                            row.setAttribute('data-assign', selectedSupplier);
+                            var assignCell = row.querySelector('td:nth-child(7)');
+                            assignCell.innerHTML = '<span class="assign-supplier">' + selectedSupplier + '</span>';
+                            if (orderDataMap[no]) orderDataMap[no].assign = selectedSupplier;
+                            assignedCount++;
+                        }
+                    }
+                });
+            });
+
+            showToast('成功为 ' + assignedCount + ' 个订单分配供应商：' + selectedSupplier, 'success');
+            closeModal('assignOrderModal');
+            document.getElementById('checkAll').checked = false;
+            document.querySelectorAll('.row-checkbox').forEach(function(cb) { cb.checked = false; });
+            updateSelectedCount();
+        }
+
+        // ===== 批量取消分配 =====
+        function openUnassignModal() {
+            var selected = getSelectedOrders();
+            var assignedOrders = [];
+            selected.forEach(function(no) {
+                document.querySelectorAll('#orderTableBody tr').forEach(function(r) {
+                    var code = r.querySelector('code');
+                    if (code && code.textContent === no) {
+                        if (r.getAttribute('data-assign')) assignedOrders.push(no);
+                    }
+                });
+            });
+
+            if (assignedOrders.length === 0) {
+                showToast('请选择已分配供应商的订单进行取消分配', 'error');
+                return;
+            }
+
+            var listHtml = '';
+            assignedOrders.forEach(function(no) {
+                var data = orderDataMap[no];
+                listHtml += '<div class="selected-order-item">';
+                listHtml += '  <span class="order-no">' + no + '</span>';
+                listHtml += '  <span class="order-source">当前供应商：' + (data ? data.assign : '-') + '</span>';
+                listHtml += '</div>';
+            });
+            document.getElementById('unassignOrderList').innerHTML = listHtml;
+            openModal('unassignOrderModal');
+        }
+
+        function confirmUnassign() {
+            var selected = getSelectedOrders();
+            var unassignedCount = 0;
+            selected.forEach(function(no) {
+                document.querySelectorAll('#orderTableBody tr').forEach(function(row) {
+                    var code = row.querySelector('code');
+                    if (code && code.textContent === no) {
+                        if (row.getAttribute('data-assign')) {
+                            row.setAttribute('data-assign', '');
+                            var assignCell = row.querySelector('td:nth-child(7)');
+                            assignCell.innerHTML = '<span class="assign-unassigned">未分配</span>';
+                            if (orderDataMap[no]) orderDataMap[no].assign = '';
+                            unassignedCount++;
+                        }
+                    }
+                });
+            });
+
+            showToast('成功取消 ' + unassignedCount + ' 个订单的供应商分配', 'success');
+            closeModal('unassignOrderModal');
+            document.getElementById('checkAll').checked = false;
+            document.querySelectorAll('.row-checkbox').forEach(function(cb) { cb.checked = false; });
+            updateSelectedCount();
+        }
+
+        // ===== 导出 =====
+        function exportOrderData() {
+            FuloMax.toast.show('正在导出订单数据...', 'info');
+            setTimeout(function() { FuloMax.toast.show('订单数据导出成功', 'success'); }, 1500);
+        }
+
+        // ===== 筛选 =====
+        function filterTable() {
+            var keyword = document.getElementById('searchOrder').value.trim().toLowerCase();
+            var productKeyword = document.getElementById('searchProductName').value.trim().toLowerCase();
+            var source = document.getElementById('filterSource').value;
+            var supplierName = document.getElementById('searchSupplier').value.trim().toLowerCase();
+            var dateStart = document.getElementById('filterDateStart').value;
+            var filterStatusVal = document.getElementById('filterStatus').value;
+            var filterAssignVal = document.getElementById('filterAssign').value;
+
+            document.querySelectorAll('#orderTableBody tr').forEach(function(row) {
+                var show = true;
+                if (source && row.getAttribute('data-source') !== source) show = false;
+                if (filterStatusVal && row.getAttribute('data-status') !== filterStatusVal) show = false;
+                if (filterAssignVal === 'assigned' && !row.getAttribute('data-assign')) show = false;
+                if (filterAssignVal === 'unassigned' && row.getAttribute('data-assign')) show = false;
+                if (keyword) {
+                    var code = row.querySelector('code');
+                    var orderNo = code ? code.textContent.toLowerCase() : '';
+                    if (orderNo.indexOf(keyword) === -1) show = false;
+                }
+                if (productKeyword) {
+                    var cells = row.querySelectorAll('td');
+                    var productName = cells.length >= 3 ? cells[2].textContent.trim().toLowerCase() : '';
+                    if (productName.indexOf(productKeyword) === -1) show = false;
+                }
+                if (supplierName) {
+                    var assign = (row.getAttribute('data-assign') || '').toLowerCase();
+                    if (assign.indexOf(supplierName) === -1) show = false;
+                }
+                if (dateStart) {
+                    var dateCell = row.querySelector('td:nth-child(9)');
+                    var dateText = dateCell ? dateCell.textContent.trim() : '';
+                    if (dateText < dateStart) show = false;
+                }
+                row.style.display = show ? '' : 'none';
+            });
+            showToast('筛选完成', 'success');
+        }
+
+        function resetFilter() {
+            document.getElementById('searchOrder').value = '';
+            document.getElementById('searchProductName').value = '';
+            document.getElementById('filterSource').value = '';
+            document.getElementById('searchSupplier').value = '';
+            document.getElementById('filterDateStart').value = '';
+            document.getElementById('filterStatus').value = '';
+            document.getElementById('filterAssign').value = '';
+            document.querySelectorAll('#orderTableBody tr').forEach(function(r) { r.style.display = ''; });
+            showToast('已重置筛选条件', 'success');
+        }
+
+        function changePageSize(size) {
+            showToast('已切换每页 ' + size + ' 条', 'info');
+        }
+
+        // ===== 保留的旧功能 =====
+        function createOrder() {
+            document.getElementById('coProductName').value = '';
+            document.getElementById('coCategory').value = '';
+            document.getElementById('coSku').value = '自动生成';
+            document.getElementById('coQty').value = '1';
+            document.getElementById('coCustomerName').value = '';
+            document.getElementById('coPhone').value = '';
+            document.getElementById('coEmail').value = '';
+            document.getElementById('coAmount').value = '';
+            document.getElementById('coRemark').value = '';
+            openModal('createOrderModal');
+        }
+
+        function confirmCreateOrder() {
+            var productName = document.getElementById('coProductName').value.trim();
+            var category = document.getElementById('coCategory').value;
+            var qty = parseInt(document.getElementById('coQty').value) || 1;
+            var customerName = document.getElementById('coCustomerName').value.trim();
+            var phone = document.getElementById('coPhone').value.trim();
+            var email = document.getElementById('coEmail').value.trim();
+            if (!productName) { showToast('请输入商品名称', 'error'); return; }
+            if (!category) { showToast('请选择商品分类', 'error'); return; }
+            if (!customerName) { showToast('请输入客户名称', 'error'); return; }
+            if (!phone) { showToast('请输入客户手机号', 'error'); return; }
+            if (!/^1[3-9]\d{9}$/.test(phone) && !/^\d{2,4}-?\d{7,8}$/.test(phone)) {
+                showToast('手机号格式不正确，请输入11位手机号', 'error'); return;
+            }
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                showToast('邮箱格式不正确', 'error'); return;
+            }
+            if (isNaN(qty) || qty < 1) { showToast('数量必须大于0', 'error'); return; }
+            if (qty > 10000) { showToast('单笔订单数量不能超过10,000', 'error'); return; }
+            var priceMap = { '话费充值': 50, '视频会员': 30, '游戏礼包': 100, '礼品卡': 100, '会员卡': 25, '电子卡': 50 };
+            var unitPrice = priceMap[category] || 50;
+            var total = unitPrice * qty;
+            showToast('订单创建成功，金额 ¥' + total.toFixed(2), 'success');
+            closeModal('createOrderModal');
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay[style*="flex"], .modal-overlay.show').forEach(function(m) {
+                    m.style.display = 'none';
+                    m.classList.remove('show');
+                });
+                document.body.style.overflow = '';
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('order-management.html 页面初始化完成');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

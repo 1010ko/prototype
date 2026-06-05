@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分销商 - 限时抢购配置</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="../layout/dist-sup-common.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../annotation/annotation-engine.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="common.js"></script>
+    <script src="../annotation/annotation-engine.js"></script>
+    <script src="../annotation/distributor-annotation-engine.js"></script>
+    <style>
+        /* ========== 步骤条 ========== */
+        .stepper {
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: var(--spacing-6); padding: var(--spacing-5);
+            background: var(--bg-primary); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+        }
+        .step-item { display: flex; align-items: center; gap: var(--spacing-2); cursor: pointer; }
+        .step-circle {
+            width: 36px; height: 36px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: var(--font-size-sm); font-weight: 600;
+            border: 2px solid var(--neutral-300); color: var(--text-quaternary);
+            background: var(--bg-primary); transition: all 0.3s; flex-shrink: 0;
+        }
+        .step-item.active .step-circle { border-color: var(--primary-500); background: var(--primary-500); color: white; }
+        .step-item.done .step-circle { border-color: var(--success-main); background: var(--success-main); color: white; }
+        .step-label { font-size: var(--font-size-sm); color: var(--text-tertiary); font-weight: 500; white-space: nowrap; }
+        .step-item.active .step-label { color: var(--primary-600); font-weight: 600; }
+        .step-item.done .step-label { color: var(--success-dark); }
+        .step-line { width: 80px; height: 2px; background: var(--neutral-200); margin: 0 var(--spacing-3); flex-shrink: 0; }
+        .step-line.done { background: var(--success-main); }
+
+        .step-content { display: none; }
+        .step-content.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .step-card {
+            background: var(--bg-primary); border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm); padding: var(--spacing-6);
+        }
+        .step-section-title {
+            font-size: var(--font-size-base); font-weight: 600; color: var(--text-primary);
+            margin-bottom: var(--spacing-4); padding-bottom: var(--spacing-2);
+            border-bottom: 1px solid var(--border-primary);
+            display: flex; align-items: center; gap: var(--spacing-2);
+        }
+        .step-section-title i { color: var(--primary-500); }
+
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-4); }
+        .form-group { margin-bottom: var(--spacing-4); }
+        .form-label {
+            display: block; font-size: var(--font-size-sm); font-weight: 500;
+            color: var(--text-secondary); margin-bottom: var(--spacing-2);
+        }
+        .form-label .required { color: var(--error-main); margin-left: 2px; }
+        .form-input, .form-select {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); font-size: var(--font-size-sm);
+            min-height: 44px; background: var(--bg-primary); color: var(--text-primary);
+        }
+        .form-input:focus, .form-select:focus {
+            border-color: var(--primary-500); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); outline: none;
+        }
+        .form-input.error { border-color: var(--error-main); box-shadow: 0 0 0 3px rgba(239,68,68,0.1); }
+        .form-hint { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .form-error { font-size: var(--font-size-xs); color: var(--error-main); margin-top: var(--spacing-1); display: none; }
+
+        /* 商品单选 */
+        .product-radio-list { display: flex; flex-direction: column; gap: var(--spacing-2); }
+        .product-radio-item {
+            display: flex; align-items: center; gap: var(--spacing-3);
+            padding: var(--spacing-3) var(--spacing-4); border: 2px solid var(--border-primary);
+            border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s;
+        }
+        .product-radio-item:hover { border-color: var(--primary-300); background: var(--primary-50); }
+        .product-radio-item.selected { border-color: var(--primary-500); background: var(--primary-50); }
+        .product-radio-item .radio-dot {
+            width: 20px; height: 20px; border: 2px solid var(--neutral-300);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; transition: all 0.2s;
+        }
+        .product-radio-item.selected .radio-dot { border-color: var(--primary-500); }
+        .product-radio-item.selected .radio-dot::after {
+            content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--primary-500);
+        }
+        .product-radio-name { font-size: var(--font-size-sm); font-weight: 500; color: var(--text-primary); }
+        .product-radio-price { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+
+        /* 折扣力度展示 */
+        .discount-display {
+            display: flex; align-items: center; gap: var(--spacing-4);
+            padding: var(--spacing-4); background: var(--error-light);
+            border-radius: var(--radius-md); margin-top: var(--spacing-3);
+            border: 1px solid rgba(239,68,68,0.15);
+        }
+        .discount-big {
+            font-size: var(--font-size-3xl); font-weight: 800; color: var(--error-main);
+            line-height: 1;
+        }
+        .discount-info { font-size: var(--font-size-sm); color: var(--error-dark); }
+        .discount-save { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 2px; }
+
+        /* 倒计时预览 */
+        .countdown-preview {
+            display: flex; align-items: center; gap: var(--spacing-3);
+            padding: var(--spacing-4); background: var(--warning-light);
+            border-radius: var(--radius-md); margin-top: var(--spacing-3);
+            border: 1px solid rgba(245,158,11,0.15);
+        }
+        .countdown-block {
+            display: flex; flex-direction: column; align-items: center;
+            padding: var(--spacing-2) var(--spacing-3); background: var(--warning-main);
+            border-radius: var(--radius-sm); color: white; min-width: 48px;
+        }
+        .countdown-number { font-size: var(--font-size-xl); font-weight: 700; line-height: 1.2; }
+        .countdown-unit { font-size: var(--font-size-xs); opacity: 0.8; }
+        .countdown-sep { font-size: var(--font-size-2xl); font-weight: 700; color: var(--warning-main); }
+
+        /* 确认汇总 */
+        .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-3); }
+        .summary-item { display: flex; flex-direction: column; gap: 4px; padding: var(--spacing-3); background: var(--neutral-50); border-radius: var(--radius-md); }
+        .summary-label { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .summary-value { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); }
+        .summary-value.price { color: var(--error-main); }
+
+        /* 抢购管理 */
+        .sale-manage { margin-top: var(--spacing-5); }
+        .sale-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--spacing-3); margin-bottom: var(--spacing-4); }
+        .sale-stat {
+            background: var(--neutral-50); border-radius: var(--radius-md);
+            padding: var(--spacing-4); text-align: center;
+        }
+        .sale-stat-value { font-size: var(--font-size-2xl); font-weight: 700; color: var(--error-main); }
+        .sale-stat-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 4px; }
+
+        .sale-table { width: 100%; border-collapse: collapse; }
+        .sale-table th {
+            padding: 10px 16px; font-size: var(--font-size-xs); font-weight: 600;
+            color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em;
+            background: var(--neutral-50); text-align: left; white-space: nowrap;
+            border-bottom: 1px solid var(--border-primary);
+        }
+        .sale-table td {
+            padding: 12px 16px; font-size: var(--font-size-sm); color: var(--text-secondary);
+            border-bottom: 1px solid var(--border-primary); vertical-align: middle;
+        }
+        .sale-table tbody tr:hover td { background: var(--primary-50); }
+        .sale-status {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 10px; border-radius: 9999px; font-size: var(--font-size-xs); font-weight: 500;
+        }
+        .sale-status.not-started { background: var(--info-light); color: var(--info-dark); }
+        .sale-status.running { background: var(--error-light); color: var(--error-dark); }
+        .sale-status.ended { background: var(--neutral-100); color: var(--text-quaternary); }
+
+        /* H5链接 */
+        .h5-link-box {
+            display: flex; align-items: center; gap: var(--spacing-4);
+            padding: var(--spacing-4); background: var(--primary-50);
+            border-radius: var(--radius-md); border: 1px solid var(--primary-100);
+        }
+        .h5-link-input {
+            flex: 1; padding: var(--spacing-2) var(--spacing-3); border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); font-size: var(--font-size-sm);
+            font-family: var(--font-family-mono); background: var(--bg-primary);
+        }
+        .qr-placeholder {
+            width: 80px; height: 80px; background: var(--neutral-100);
+            border-radius: var(--radius-md); display: flex; align-items: center;
+            justify-content: center; color: var(--text-quaternary); flex-shrink: 0;
+        }
+
+        .step-actions {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-top: var(--spacing-6); padding-top: var(--spacing-4);
+            border-top: 1px solid var(--border-primary);
+        }
+    </style></head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <nav class="header-right">
+            <button class="header-icon-btn" onclick="goTo('notification.html')"><i class="fas fa-bell"></i><span class="badge">3</span></button>
+            <button class="admin-avatar avatar avatar-green" onclick="goTo('profile.html')">分</button>
+        </nav>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main" id="main-content">
+        <div class="page-header">
+            <div class="page-header-left">
+                <div class="page-title">限时抢购配置</div>
+                <div class="page-subtitle">创建限时特价抢购活动</div>
+            </div>
+            <div class="page-actions">
+            </div>
+        </div>
+        <div class="content">
+            <!-- 步骤条 -->
+            <div class="stepper">
+                <div class="step-item active" data-step="1" onclick="goToStep(1)">
+                    <div class="step-circle">1</div><div class="step-label">选择商品</div>
+                </div>
+                <div class="step-line" id="line1"></div>
+                <div class="step-item" data-step="2" onclick="goToStep(2)">
+                    <div class="step-circle">2</div><div class="step-label">定价策略</div>
+                </div>
+                <div class="step-line" id="line2"></div>
+                <div class="step-item" data-step="3" onclick="goToStep(3)">
+                    <div class="step-circle">3</div><div class="step-label">时间设置</div>
+                </div>
+                <div class="step-line" id="line3"></div>
+                <div class="step-item" data-step="4" onclick="goToStep(4)">
+                    <div class="step-circle">4</div><div class="step-label">确认发布</div>
+                </div>
+            </div>
+
+            <!-- Step 1: 选择商品 -->
+            <div class="step-content active" id="step1">
+                <div class="step-card">
+                    <div class="step-section-title"><i class="fas fa-box"></i> 选择商品（单选）</div>
+                    <div class="product-radio-list" id="productList"></div>
+                </div>
+                <div class="step-actions">
+                    <div></div>
+                    <button class="btn btn-primary" onclick="goToStep(2)">下一步 <i class="fas fa-arrow-right"></i></button>
+                </div>
+            </div>
+
+            <!-- Step 2: 定价策略 -->
+            <div class="step-content" id="step2">
+                <div class="step-card">
+                    <div class="step-section-title"><i class="fas fa-dollar-sign"></i> 定价策略</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">原价（市场价）</label>
+                            <input type="text" class="form-input" id="originalPrice" readonly style="background:var(--neutral-50);color:var(--text-tertiary);">
+                            <div class="form-hint">自动填充所选商品采购价</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">抢购价 <span class="required">*</span></label>
+                            <input type="number" class="form-input" id="salePrice" placeholder="请输入抢购价" min="0.01" step="0.01" oninput="calcDiscount()">
+                            <div class="form-error" id="salePriceError">抢购价必须低于采购价</div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">库存限量 <span class="required">*</span></label>
+                            <input type="number" class="form-input" id="stockLimit" placeholder="抢购库存数量" min="1" value="100">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">每人限购数量 <span class="required">*</span></label>
+                            <select class="form-select" id="perLimit">
+                                <option value="1">1件</option><option value="2">2件</option><option value="3">3件</option><option value="5">5件</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 折扣力度展示 -->
+                    <div class="discount-display" id="discountDisplay" style="display:none;">
+                        <div class="discount-big" id="discountBig">5折</div>
+                        <div>
+                            <div class="discount-info" id="discountInfo">折扣力度：50%</div>
+                            <div class="discount-save" id="discountSave">每件节省 ¥44.50</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-default" onclick="goToStep(1)"><i class="fas fa-arrow-left"></i> 上一步</button>
+                    <button class="btn btn-primary" onclick="goToStep(3)">下一步 <i class="fas fa-arrow-right"></i></button>
+                </div>
+            </div>
+
+            <!-- Step 3: 时间设置 -->
+            <div class="step-content" id="step3">
+                <div class="step-card">
+                    <div class="step-section-title"><i class="fas fa-clock"></i> 抢购时间</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">开始时间 <span class="required">*</span></label>
+                            <input type="datetime-local" class="form-input" id="startTime" value="2026-05-20T10:00">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">结束时间 <span class="required">*</span></label>
+                            <input type="datetime-local" class="form-input" id="endTime" value="2026-05-27T10:00">
+                            <div class="form-hint">抢购活动最长7天</div>
+                        </div>
+                    </div>
+
+                    <!-- 倒计时预览 -->
+                    <div class="countdown-preview">
+                        <div style="font-size:var(--font-size-sm);color:var(--warning-dark);font-weight:600;margin-right:var(--spacing-2);">倒计时预览</div>
+                        <div class="countdown-block"><div class="countdown-number">07</div><div class="countdown-unit">天</div></div>
+                        <div class="countdown-sep">:</div>
+                        <div class="countdown-block"><div class="countdown-number">12</div><div class="countdown-unit">时</div></div>
+                        <div class="countdown-sep">:</div>
+                        <div class="countdown-block"><div class="countdown-number">45</div><div class="countdown-unit">分</div></div>
+                        <div class="countdown-sep">:</div>
+                        <div class="countdown-block"><div class="countdown-number">30</div><div class="countdown-unit">秒</div></div>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-default" onclick="goToStep(2)"><i class="fas fa-arrow-left"></i> 上一步</button>
+                    <button class="btn btn-primary" onclick="goToStep(4)">下一步 <i class="fas fa-arrow-right"></i></button>
+                </div>
+            </div>
+
+            <!-- Step 4: 确认发布 -->
+            <div class="step-content" id="step4">
+                <div class="step-card" id="confirmView">
+                    <div class="step-section-title"><i class="fas fa-clipboard-check"></i> 抢购活动确认</div>
+                    <div class="summary-grid">
+                        <div class="summary-item"><span class="summary-label">商品名称</span><span class="summary-value" id="sumProduct">-</span></div>
+                        <div class="summary-item"><span class="summary-label">原价</span><span class="summary-value" id="sumOriginal">-</span></div>
+                        <div class="summary-item"><span class="summary-label">抢购价</span><span class="summary-value price" id="sumSale">-</span></div>
+                        <div class="summary-item"><span class="summary-label">折扣力度</span><span class="summary-value price" id="sumDiscount">-</span></div>
+                        <div class="summary-item"><span class="summary-label">库存限量</span><span class="summary-value" id="sumStock">-</span></div>
+                        <div class="summary-item"><span class="summary-label">每人限购</span><span class="summary-value" id="sumLimit">-</span></div>
+                        <div class="summary-item"><span class="summary-label">开始时间</span><span class="summary-value" id="sumStart">-</span></div>
+                        <div class="summary-item"><span class="summary-label">结束时间</span><span class="summary-value" id="sumEnd">-</span></div>
+                    </div>
+                    <div style="margin-top:var(--spacing-6);text-align:center;">
+                        <button class="btn btn-primary btn-large" onclick="publishSale()"><i class="fas fa-paper-plane"></i> 确认发布</button>
+                    </div>
+                </div>
+
+                <!-- 发布后管理 -->
+                <div id="publishedView" style="display:none;">
+                    <div class="step-card" style="margin-bottom:var(--spacing-5);">
+                        <div class="step-section-title"><i class="fas fa-check-circle" style="color:var(--success-main);"></i> 发布成功</div>
+                        <div class="sale-stats">
+                            <div class="sale-stat"><div class="sale-stat-value">100</div><div class="sale-stat-label">库存限量</div></div>
+                            <div class="sale-stat"><div class="sale-stat-value">67</div><div class="sale-stat-label">已售</div></div>
+                            <div class="sale-stat"><div class="sale-stat-value">33</div><div class="sale-stat-label">剩余</div></div>
+                            <div class="sale-stat"><div class="sale-stat-value">189</div><div class="sale-stat-label">参与人数</div></div>
+                        </div>
+                        <div class="step-section-title"><i class="fas fa-link"></i> 活动链接</div>
+                        <div class="h5-link-box">
+                            <input type="text" class="h5-link-input" value="https://h5.fulomax.com/flash-sale/FS20260516001" readonly id="h5Link">
+                            <button class="btn btn-primary" onclick="copyLink()"><i class="fas fa-copy"></i> 复制</button>
+                            <div class="qr-placeholder"><i class="fas fa-qrcode" style="font-size:32px;"></i></div>
+                        </div>
+                    </div>
+
+                    <div class="step-card sale-manage">
+                        <div class="step-section-title"><i class="fas fa-list"></i> 抢购管理</div>
+                        <div style="overflow-x:auto;">
+                            <table class="sale-table">
+                                <thead>
+                                    <tr>
+                                        <th>活动名称</th>
+                                        <th>抢购价</th>
+                                        <th>已售/库存</th>
+                                        <th>参与人数</th>
+                                        <th>状态</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td style="font-weight:500;color:var(--text-primary);">精华液限时特惠</td>
+                                        <td style="color:var(--error-main);font-weight:600;">¥44.50</td>
+                                        <td>67/100</td>
+                                        <td>189</td>
+                                        <td><span class="sale-status running"><i class="fas fa-circle" style="font-size:6px;"></i> 抢购中</span></td>
+                                        <td><button class="btn btn-text btn-text-primary" onclick="FY.toast.show('查看详情','info')">详情</button></td>
+                                    </tr>
+                                    <tr>
+                                        <td style="font-weight:500;color:var(--text-primary);">母亲节特惠抢购</td>
+                                        <td style="color:var(--error-main);font-weight:600;">¥64.00</td>
+                                        <td>200/200</td>
+                                        <td>567</td>
+                                        <td><span class="sale-status ended"><i class="fas fa-circle" style="font-size:6px;"></i> 已结束</span></td>
+                                        <td><button class="btn btn-text btn-text-primary" onclick="FY.toast.show('查看详情','info')">详情</button></td>
+                                    </tr>
+                                    <tr>
+                                        <td style="font-weight:500;color:var(--text-primary);">618预售秒杀</td>
+                                        <td style="color:var(--error-main);font-weight:600;">¥39.90</td>
+                                        <td>0/150</td>
+                                        <td>0</td>
+                                        <td><span class="sale-status not-started"><i class="fas fa-circle" style="font-size:6px;"></i> 未开始</span></td>
+                                        <td><button class="btn btn-text btn-text-danger" onclick="FY.confirm.show('取消活动','确认取消此抢购活动？',function(){FY.toast.show('活动已取消','success');})">取消</button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div style="text-align:center;margin-top:var(--spacing-5);">
+                        <button class="btn btn-default" onclick="goTo('distribution-platform.html')">返回分销平台</button>
+                        <button class="btn btn-primary" onclick="goTo('marketing-h5-template.html?type=flash-sale')" style="margin-left:12px;"><i class="fas fa-external-link-alt"></i> 预览H5页面</button>
+                        <button class="btn btn-outline" onclick="goTo('activity-management.html')" style="margin-left:12px;"><i class="fas fa-chart-line"></i> 活动管理</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../layout/base.js"></script>
+    <script>
+        var currentStep = 1;
+        var selectedProduct = null;
+
+        var myProducts = [
+            { id: 1, name: '中国移动话费100元', price: 98.50 },
+            { id: 2, name: '腾讯视频VIP年卡', price: 148.00 },
+            { id: 3, name: '网易云音乐黑胶会员', price: 128.00 },
+            { id: 4, name: '爱奇艺黄金VIP年卡', price: 138.00 },
+            { id: 5, name: '优酷酷喵影视会员', price: 129.00 },
+            { id: 6, name: '芒果TV会员12个月', price: 118.00 },
+        ];
+
+        function renderProductList() {
+            var list = document.getElementById('productList');
+            var html = '';
+            myProducts.forEach(function(p) {
+                var isSelected = selectedProduct === p.id;
+                html += '<div class="product-radio-item' + (isSelected ? ' selected' : '') + '" onclick="selectProduct(' + p.id + ')">'
+                    + '<div class="radio-dot"></div>'
+                    + '<div><div class="product-radio-name">' + p.name + '</div>'
+                    + '<div class="product-radio-price">采购价 ¥' + p.price.toFixed(2) + '</div></div>'
+                    + '</div>';
+            });
+            list.innerHTML = html;
+        }
+
+        function selectProduct(id) {
+            selectedProduct = id;
+            renderProductList();
+            var product = myProducts.find(function(p) { return p.id === id; });
+            if (product) {
+                document.getElementById('originalPrice').value = '¥' + product.price.toFixed(2);
+            }
+        }
+
+        function calcDiscount() {
+            var salePrice = parseFloat(document.getElementById('salePrice').value);
+            var product = myProducts.find(function(p) { return p.id === selectedProduct; });
+            var display = document.getElementById('discountDisplay');
+            var errorEl = document.getElementById('salePriceError');
+            var inputEl = document.getElementById('salePrice');
+
+            if (!product || isNaN(salePrice)) {
+                display.style.display = 'none';
+                inputEl.classList.remove('error');
+                errorEl.style.display = 'none';
+                return;
+            }
+
+            if (salePrice >= product.price) {
+                inputEl.classList.add('error');
+                errorEl.style.display = 'block';
+                display.style.display = 'none';
+                return;
+            }
+
+            inputEl.classList.remove('error');
+            errorEl.style.display = 'none';
+            display.style.display = 'flex';
+
+            var discount = (salePrice / product.price * 10).toFixed(1);
+            var save = (product.price - salePrice).toFixed(2);
+            document.getElementById('discountBig').textContent = discount + '折';
+            document.getElementById('discountInfo').textContent = '折扣力度：' + (100 - salePrice / product.price * 100).toFixed(1) + '%';
+            document.getElementById('discountSave').textContent = '每件节省 ¥' + save;
+        }
+
+        function goToStep(step) {
+            if (step < 1 || step > 4) return;
+            if (step > 1 && currentStep === 1 && !selectedProduct) {
+                FY.toast.show('请选择一个商品', 'warning');
+                return;
+            }
+            if (step > 2 && currentStep === 2) {
+                var salePrice = parseFloat(document.getElementById('salePrice').value);
+                var product = myProducts.find(function(p) { return p.id === selectedProduct; });
+                if (!salePrice || isNaN(salePrice)) {
+                    FY.toast.show('请输入抢购价', 'warning');
+                    return;
+                }
+                if (product && salePrice >= product.price) {
+                    FY.toast.show('抢购价必须低于采购价', 'error');
+                    return;
+                }
+            }
+            currentStep = step;
+            document.querySelectorAll('.step-item').forEach(function(item) {
+                var s = parseInt(item.dataset.step);
+                item.classList.remove('active', 'done');
+                if (s === step) item.classList.add('active');
+                else if (s < step) item.classList.add('done');
+            });
+            document.querySelectorAll('.step-line').forEach(function(line, idx) {
+                line.classList.toggle('done', idx + 1 < step);
+            });
+            document.querySelectorAll('.step-content').forEach(function(c) { c.classList.remove('active'); });
+            document.getElementById('step' + step).classList.add('active');
+            if (step === 4) updateSummary();
+        }
+
+        function updateSummary() {
+            var product = myProducts.find(function(p) { return p.id === selectedProduct; });
+            var salePrice = parseFloat(document.getElementById('salePrice').value) || 0;
+            var originalPrice = product ? product.price : 0;
+            var discount = originalPrice > 0 ? (salePrice / originalPrice * 10).toFixed(1) : '-';
+            document.getElementById('sumProduct').textContent = product ? product.name : '-';
+            document.getElementById('sumOriginal').textContent = '¥' + originalPrice.toFixed(2);
+            document.getElementById('sumSale').textContent = '¥' + salePrice.toFixed(2);
+            document.getElementById('sumDiscount').textContent = discount + '折';
+            document.getElementById('sumStock').textContent = document.getElementById('stockLimit').value || '-';
+            document.getElementById('sumLimit').textContent = document.getElementById('perLimit').value + '件';
+            document.getElementById('sumStart').textContent = document.getElementById('startTime').value.replace('T', ' ');
+            document.getElementById('sumEnd').textContent = document.getElementById('endTime').value.replace('T', ' ');
+        }
+
+        function publishSale() {
+            FY.confirm.show('确认发布', '确认发布此限时抢购活动？发布后将按设定时间自动开始。', function() {
+                var product = myProducts.find(function(p) { return p.id === selectedProduct; });
+                var salePrice = parseFloat(document.getElementById('salePrice').value) || 0;
+                var originalPrice = product ? product.price : 0;
+                var stockLimit = document.getElementById('stockLimit').value || '100';
+                var perLimit = document.getElementById('perLimit').value || '1';
+                var startTime = document.getElementById('startTime').value || '';
+                var endTime = document.getElementById('endTime').value || '';
+                var discount = originalPrice > 0 ? (salePrice / originalPrice * 10).toFixed(1) : '-';
+
+                var actId = 'FS' + Date.now().toString(36).toUpperCase();
+                var newActivity = {
+                    id: actId,
+                    name: (product ? product.name : '未命名商品') + '限时特惠',
+                    type: '限时抢购',
+                    participants: '0人',
+                    rate: '-',
+                    commission: '¥0',
+                    status: 'running',
+                    statusText: '进行中',
+                    date: new Date().toISOString().slice(0, 10),
+                    products: '1个',
+                    productIds: ['P' + String(selectedProduct || 1).padStart(3, '0')],
+                    desc: (product ? product.name : '-') + '限时抢购，原价¥' + originalPrice + '，抢购价¥' + salePrice.toFixed(2) + '，' + discount + '折',
+                    h5Link: 'https://h5.fulomax.com/flash-sale/' + actId,
+                    detail: { salePrice: salePrice, originalPrice: originalPrice, discount: discount, stockLimit: stockLimit, perLimit: perLimit, startTime: startTime, endTime: endTime }
+                };
+
+                var stored = JSON.parse(localStorage.getItem('fulomax_activities') || '[]');
+                stored.unshift(newActivity);
+                localStorage.setItem('fulomax_activities', JSON.stringify(stored));
+
+                document.getElementById('h5Link').value = newActivity.h5Link;
+                document.getElementById('confirmView').style.display = 'none';
+                document.getElementById('publishedView').style.display = 'block';
+                FY.toast.show('抢购活动发布成功！已在活动管理中可见', 'success');
+            });
+        }
+
+        function copyLink() {
+            var input = document.getElementById('h5Link');
+            input.select();
+            document.execCommand('copy');
+            FY.toast.show('链接已复制到剪贴板', 'success');
+        }
+
+        renderProductList();
+    </script></body>
+</html>

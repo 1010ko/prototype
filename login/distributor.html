@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分销商后台登录 - 权益系统服务</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="login.css">
+</head>
+<body>
+    <div class="login-container" data-role="distributor">
+        <div class="login-box">
+            <div class="login-header">
+                <h2 class="login-title">分销商后台登录</h2>
+                <p class="login-subtitle">请输入您的账号和密码</p>
+            </div>
+
+            <form class="login-form" onsubmit="return login(event)">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" placeholder="请输入用户名" autocomplete="username">
+                    <span class="error-message" id="username-error"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="password" name="password" placeholder="请输入密码" autocomplete="current-password">
+                        <button type="button" class="password-toggle" onclick="togglePassword()" aria-label="切换密码可见性">
+                            <i class="fas fa-eye" id="password-icon"></i>
+                        </button>
+                    </div>
+                    <span class="error-message" id="password-error"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="captcha">验证码</label>
+                    <div class="captcha-container">
+                        <input type="text" id="captcha" name="captcha" placeholder="请输入验证码" maxlength="4" autocomplete="off">
+                        <div class="captcha-image" onclick="refreshCaptcha()" title="点击刷新验证码">
+                            <canvas id="captchaCanvas" width="100" height="40"></canvas>
+                        </div>
+                    </div>
+                    <span class="error-message" id="captcha-error"></span>
+                </div>
+
+                <div class="form-options">
+                    <label class="remember-me">
+                        <input type="checkbox" id="rememberMe" name="rememberMe">
+                        <span>记住我</span>
+                    </label>
+                    <a href="#" class="forgot-password" data-action="confirm" data-message="密码重置功能开发中">忘记密码？</a>
+                </div>
+
+                <button type="submit" class="login-btn" id="loginBtn" data-action="confirm" data-message="正在登录...">
+                    <span class="btn-text">登录</span>
+                    <span class="btn-loader"><div class="spinner"></div></span>
+                </button>
+            </form>
+
+            <div class="back-link">
+                <a href="../index.html" data-action="navigate" data-url="../index.html"><i class="fas fa-arrow-left"></i> 返回首页</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 验证码相关
+        let currentCaptcha = '';
+
+        // 生成动态验证码
+        function generateCaptcha() {
+            const canvas = document.getElementById('captchaCanvas');
+            const ctx = canvas.getContext('2d');
+            const code = '1234';
+            currentCaptcha = code;
+
+            // 清空画布
+            ctx.fillStyle = '#f5f5f5';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 绘制干扰线
+            for (let i = 0; i < 3; i++) {
+                ctx.strokeStyle = 'rgba(245, 87, 108, 0.4)';
+                ctx.beginPath();
+                ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
+                ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
+                ctx.stroke();
+            }
+
+            // 绘制验证码 - 使用角色主题色
+            ctx.font = 'bold 24px Arial';
+            ctx.fillStyle = '#f5576c';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // 每个字符稍微旋转
+            for (let i = 0; i < code.length; i++) {
+                ctx.save();
+                ctx.translate(15 + i * 22, 20);
+                ctx.rotate((Math.random() - 0.5) * 0.3);
+                ctx.fillText(code[i], 0, 0);
+                ctx.restore();
+            }
+        }
+
+        // 刷新验证码
+        function refreshCaptcha() {
+            generateCaptcha();
+        }
+
+        // 密码显示/隐藏切换
+        function togglePassword() {
+            const passwordInput = document.getElementById('password');
+            const passwordIcon = document.getElementById('password-icon');
+
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                passwordIcon.className = 'fas fa-eye-slash';
+            } else {
+                passwordInput.type = 'password';
+                passwordIcon.className = 'fas fa-eye';
+            }
+        }
+
+        // 表单验证
+        function validateUsername(username) {
+            if (!username || username.trim().length === 0) {
+                return { valid: false, message: '请输入用户名' };
+            }
+            if (username.trim().length < 3) {
+                return { valid: false, message: '用户名至少3个字符' };
+            }
+            if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+                return { valid: false, message: '用户名只能包含字母、数字和下划线' };
+            }
+            return { valid: true };
+        }
+
+        function validatePassword(password) {
+            if (!password || password.length === 0) {
+                return { valid: false, message: '请输入密码' };
+            }
+            if (password.length < 6) {
+                return { valid: false, message: '密码至少6位' };
+            }
+            return { valid: true };
+        }
+
+        function validateCaptcha(captcha) {
+            if (!captcha || captcha.trim().length === 0) {
+                return { valid: false, message: '请输入验证码' };
+            }
+            if (captcha.toUpperCase() !== currentCaptcha.toUpperCase()) {
+                return { valid: false, message: '验证码class="tag tag-danger">' };
+            }
+            return { valid: true };
+        }
+
+        // 显示class="tag tag-danger">
+        function showError(fieldId, message) {
+            const input = document.getElementById(fieldId);
+            const errorSpan = document.getElementById(fieldId + '-error');
+            input.classList.add('error');
+            errorSpan.textContent = message;
+        }
+
+        // 清除class="tag tag-danger">
+        function clearError(fieldId) {
+            const input = document.getElementById(fieldId);
+            const errorSpan = document.getElementById(fieldId + '-error');
+            input.classList.remove('error');
+            errorSpan.textContent = '';
+        }
+
+        // 显示Toast提示
+        function showToast(message, type = 'success') {
+            // 移除已存在的toast
+            const existingToast = document.querySelector('.toast');
+            if (existingToast) {
+                existingToast.remove();
+            }
+
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideIn 0.3s ease reverse';
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 3000);
+        }
+
+        // 忘记密码
+        function showForgotPassword() {
+            showToast('请联系管理员重置密码', 'error');
+        }
+
+        // 登录功能
+        function login(event) {
+            event.preventDefault();
+
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const captcha = document.getElementById('captcha').value;
+
+            // 清除所有class="tag tag-danger">
+            clearError('username');
+            clearError('password');
+            clearError('captcha');
+
+            // 验证
+            const usernameValid = validateUsername(username);
+            const passwordValid = validatePassword(password);
+            const captchaValid = validateCaptcha(captcha);
+
+            let hasError = false;
+
+            if (!usernameValid.valid) {
+                showError('username', usernameValid.message);
+                hasError = true;
+            }
+
+            if (!passwordValid.valid) {
+                showError('password', passwordValid.message);
+                hasError = true;
+            }
+
+            if (!captchaValid.valid) {
+                showError('captcha', captchaValid.message);
+                hasError = true;
+            }
+
+            if (hasError) {
+                return false;
+            }
+
+            // 显示loading状态
+            const loginBtn = document.getElementById('loginBtn');
+            loginBtn.classList.add('loading');
+            loginBtn.disabled = true;
+
+            // 模拟登录请求
+            setTimeout(() => {
+                loginBtn.classList.remove('loading');
+                loginBtn.disabled = false;
+                showToast('登录成功', 'success');
+
+                try {
+                    const id = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+                    localStorage.setItem('fy:session:v1', JSON.stringify({
+                        id,
+                        role: 'distributor',
+                        user: { id: 1, name: username },
+                        loginAt: new Date().toISOString()
+                    }));
+                } catch {}
+
+                // 跳转到分销商后台
+                setTimeout(() => {
+                    window.location.href = '../distributor/dashboard.html';
+                }, 1000);
+            }, 1500);
+
+            return false;
+        }
+
+        // 实时清除class="tag tag-danger">
+        document.getElementById('username').addEventListener('input', function() {
+            if (this.classList.contains('error')) {
+                clearError('username');
+            }
+        });
+
+        document.getElementById('password').addEventListener('input', function() {
+            if (this.classList.contains('error')) {
+                clearError('password');
+            }
+        });
+
+        document.getElementById('captcha').addEventListener('input', function() {
+            if (this.classList.contains('error')) {
+                clearError('captcha');
+            }
+        });
+
+        // 页面加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            generateCaptcha();
+            // console.log('分销商后台登录页面加载完成');
+        });
+    </script>
+</body>
+</html>

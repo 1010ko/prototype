@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 商户订单</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .stat-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:var(--spacing-4); margin-bottom:var(--spacing-5); }
+        @media(max-width:1200px){.stat-cards{grid-template-columns:repeat(2,1fr);}}
+        @media(max-width:768px){.stat-cards{grid-template-columns:1fr;}}
+        .stat-item { background:var(--bg-primary); border:1px solid var(--border-primary); border-radius:var(--radius-lg); padding:var(--spacing-5); display:flex; align-items:center; gap:var(--spacing-4); transition:all var(--transition-normal); }
+        .stat-item:hover{box-shadow:var(--shadow-md);transform:translateY(-2px);}
+        .stat-icon{width:48px;height:48px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+        .stat-icon.blue{background:var(--primary-50);color:var(--primary-600);}
+        .stat-icon.green{background:var(--success-light);color:var(--success-main);}
+        .stat-icon.orange{background:var(--warning-light);color:var(--warning-main);}
+        .stat-icon.red{background:var(--error-light);color:var(--error-main);}
+        .stat-val{font-size:var(--font-size-xl);font-weight:var(--font-weight-bold);color:var(--text-primary);}
+        .stat-lbl{font-size:var(--font-size-xs);color:var(--text-tertiary);margin-top:2px;}
+        .refund-info{background:var(--neutral-50);border:1px solid var(--border-primary);border-radius:var(--radius-md);padding:var(--spacing-4);margin-bottom:var(--spacing-4);}
+        .refund-info-item{display:flex;justify-content:space-between;padding:var(--spacing-2) 0;border-bottom:1px dashed var(--border-secondary);font-size:var(--font-size-sm);}
+        .refund-info-item:last-child{border-bottom:none;}
+        .refund-total{font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);color:var(--error-main);}
+        @media(max-width:768px){.stat-cards{grid-template-columns:1fr;}}
+    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航" style="color:#666;">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">商户订单</h1>
+                <p class="page-subtitle">管理商户订单、查看售后状态、处理退款</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+        <div class="content">
+            <div class="stat-cards">
+                <div class="stat-item"><div class="stat-icon blue"></div><div><div class="stat-val">256</div><div class="stat-lbl">总订单数</div></div></div>
+                <div class="stat-item"><div class="stat-icon green"></div><div><div class="stat-val">218</div><div class="stat-lbl">已完成</div></div></div>
+                <div class="stat-item"><div class="stat-icon orange"></div><div><div class="stat-val">28</div><div class="stat-lbl">处理中</div></div></div>
+                <div class="stat-item"><div class="stat-icon red"></div><div><div class="stat-val">10</div><div class="stat-lbl">售后/退款</div></div></div>
+            </div>
+            <div class="filter-bar" role="search" aria-label="订单筛选">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" placeholder="搜索订单号/商户/商品..." id="searchInput" oninput="filterOrders()">
+                    <select class="form-select" onchange="filterOrders()" id="statusFilter">
+                        <option value="">全部状态</option>
+                        <option value="completed">已完成</option>
+                        <option value="processing">发放中</option>
+                        <option value="paid">已支付</option>
+                        <option value="disputing">争议中</option>
+                        <option value="refunded">已退款</option>
+                        <option value="cancelled">已关闭</option>
+                    </select>
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-primary btn-small" onclick="filterOrders()">查询</button>
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:var(--spacing-3);margin-bottom:var(--spacing-4);flex-wrap:wrap;">
+                <button class="btn btn-default btn-small" onclick="exportTableData()"> 导出全部</button>
+            </div>
+            <div class="table-container" style="overflow-x:auto;">
+                <table class="table" id="orderTable" aria-label="订单列表">
+                    <thead>
+                        <tr>
+                            <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
+                            <th>序号</th>
+                            <th class="sortable">订单号</th>
+                            <th class="sortable">商户</th>
+                            <th class="sortable">商品</th>
+                            <th class="sortable">金额</th>
+                            <th class="sortable">下单时间</th>
+                            <th class="sortable">订单状态</th>
+                            <th class="sortable">售后状态</th>
+                            <th style="width:140px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orderTableBody"></tbody>
+                </table>
+            </div>
+            <div class="pagination-container" id="paginationContainer"></div></div>
+    </main>
+
+    <!-- 争议处理弹窗 -->
+    <div id="refundModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="refundModalTitle">争议处理</h3>
+                <button class="modal-close" onclick="FuloMax.modal.close('refundModal')" aria-label="关闭">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="refund-info">
+                    <div class="refund-info-item"><span>订单号</span><span id="rfOrderId" style="font-weight:var(--font-weight-medium);">-</span></div>
+                    <div class="refund-info-item"><span>商户</span><span id="rfMerchant">-</span></div>
+                    <div class="refund-info-item"><span>商品</span><span id="rfProduct">-</span></div>
+                    <div class="refund-info-item"><span>订单金额</span><span id="rfAmount">-</span></div>
+                    <div class="refund-info-item"><span>退款金额</span><span class="refund-total" id="rfRefundAmount">¥0.00</span></div>
+                </div>
+                <form>
+                    <div class="form-group">
+                        <label class="form-label">退款原因 <span class="required">*</span></label>
+                        <select class="form-select" id="rfReason">
+                            <option value="">请选择争议原因</option>
+                            <option>充值失败未到账</option>
+                            <option>到账金额不符</option>
+                            <option>重复扣款</option>
+                            <option>商户服务异常</option>
+                            <option>用户主动申请</option>
+                            <option>其他原因</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">退款备注</label>
+                        <textarea class="form-input" rows="3" placeholder="请输入退款备注说明..." id="rfNote"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">处理方式</label>
+                        <label class="switch" style="margin-right:var(--spacing-3);">
+                            <input type="checkbox" id="rfFullRefund" checked onchange="toggleRefundType()">
+                            <span class="slider"></span>
+                        </label>
+                        <span id="rfTypeLabel">全额退款</span>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="FuloMax.modal.close('refundModal')">取消</button>
+                <button class="btn btn-error" onclick="confirmRefund()">确认处理</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        // ========== 状态映射 ==========
+        var statusMap = {
+            'completed': { text: '已完成', cls: 'tag-success' },
+            'processing': { text: '发放中', cls: 'tag-info' },
+            'paid': { text: '已支付', cls: 'tag-primary' },
+            'disputing': { text: '争议中', cls: 'tag-warning' },
+            'refunded': { text: '已退款', cls: 'tag-error' },
+            'cancelled': { text: '已关闭', cls: 'tag-default' }
+        };
+
+        var afterSaleMap = {
+            'none': { text: '无售后', cls: 'tag-default' },
+            'disputing': { text: '争议处理中', cls: 'tag-warning' },
+            'refunded': { text: '已退款', cls: 'tag-error' }
+        };
+
+        // ========== Mock数据 ==========
+        var allOrders = [
+            { id: 1, orderNo: 'ORD-20260501-001', merchant: '宏远数码科技', product: '中国移动话费充值 ¥50', amount: 50.00, createTime: '2026-05-01 14:30', status: 'completed', afterSale: 'none' },
+            { id: 2, orderNo: 'ORD-20260501-002', merchant: '天域电商', product: '腾讯视频VIP月卡', amount: 30.00, createTime: '2026-05-01 16:45', status: 'processing', afterSale: 'none' },
+            { id: 3, orderNo: 'ORD-20260430-015', merchant: '博达信息技术', product: '网易一卡通100元', amount: 100.00, createTime: '2026-04-30 10:20', status: 'disputing', afterSale: 'disputing' },
+            { id: 4, orderNo: 'ORD-20260429-008', merchant: '极光网络科技', product: '京东E卡100元面值', amount: 100.00, createTime: '2026-04-29 09:15', status: 'disputing', afterSale: 'disputing' },
+            { id: 5, orderNo: 'ORD-20260428-012', merchant: '云帆贸易集团', product: 'Apple Music个人订阅', amount: 11.00, createTime: '2026-04-28 15:30', status: 'refunded', afterSale: 'refunded' },
+            { id: 6, orderNo: 'ORD-20260428-005', merchant: '锐意创新科技', product: '原神创世结晶6480', amount: 648.00, createTime: '2026-04-28 11:00', status: 'completed', afterSale: 'none' },
+            { id: 7, orderNo: 'ORD-20260502-003', merchant: '盛世华章文化传媒', product: 'Spotify Premium 1个月', amount: 68.00, createTime: '2026-05-02 08:00', status: 'paid', afterSale: 'none' },
+            { id: 8, orderNo: 'ORD-20260427-020', merchant: '海纳百川商贸', product: '爱奇艺VIP季卡', amount: 58.00, createTime: '2026-04-27 13:40', status: 'disputing', afterSale: 'disputing' },
+            { id: 9, orderNo: 'ORD-20260426-011', merchant: '宏远数码科技', product: '中国联通30元话费', amount: 30.00, createTime: '2026-04-26 19:55', status: 'completed', afterSale: 'none' },
+            { id: 10, orderNo: 'ORD-20260425-006', merchant: '天域电商', product: 'Steam钱包充值 ¥100', amount: 100.00, createTime: '2026-04-25 20:10', status: 'refunded', afterSale: 'refunded' },
+            { id: 11, orderNo: 'ORD-20260424-018', merchant: '星辰数码专营店', product: '王者荣耀648点券', amount: 66.00, createTime: '2026-04-24 16:20', status: 'processing', afterSale: 'none' },
+            { id: 12, orderNo: 'ORD-20260423-007', merchant: '博达信息技术', product: '中国移动话费100元', amount: 95.00, createTime: '2026-04-23 09:45', status: 'paid', afterSale: 'none' },
+            { id: 13, orderNo: 'ORD-20260422-022', merchant: '极光网络科技', product: '网易云音乐黑胶年卡', amount: 128.00, createTime: '2026-04-22 14:30', status: 'cancelled', afterSale: 'none' },
+            { id: 14, orderNo: 'ORD-20260421-015', merchant: '云帆贸易集团', product: '美团外卖会员季卡', amount: 28.00, createTime: '2026-04-21 11:20', status: 'completed', afterSale: 'none' },
+            { id: 15, orderNo: 'ORD-20260420-010', merchant: '锐意创新科技', product: '和平精英648点券', amount: 62.00, createTime: '2026-04-20 17:55', status: 'disputing', afterSale: 'disputing' }
+        ];
+
+        // ========== 分页状态 ==========
+        var currentPage = 1;
+        var pageSize = 10;
+        var selectedIds = {};
+
+        // ========== 统计数据更新 ==========
+        function updateStats() {
+            document.querySelector('.stat-item:nth-child(1) .stat-val').textContent = allOrders.length;
+            document.querySelector('.stat-item:nth-child(2) .stat-val').textContent = allOrders.filter(function(o){return o.status==='completed';}).length;
+            document.querySelector('.stat-item:nth-child(3) .stat-val').textContent = allOrders.filter(function(o){return o.status==='processing'||o.status==='paid';}).length;
+            document.querySelector('.stat-item:nth-child(4) .stat-val').textContent = allOrders.filter(function(o){return o.afterSale!=='none';}).length;
+        }
+
+        // ========== 筛选 ==========
+        function getFilteredOrders() {
+            var list = allOrders.slice();
+            var search = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+            var status = document.getElementById('statusFilter').value;
+            
+            if (search) {
+                list = list.filter(function(o){
+                    return o.orderNo.toLowerCase().indexOf(search) > -1 || 
+                           o.merchant.toLowerCase().indexOf(search) > -1 || 
+                           o.product.toLowerCase().indexOf(search) > -1;
+                });
+            }
+            
+            if (status) {
+                list = list.filter(function(o){ return o.status === status; });
+            }
+            
+            return list;
+        }
+
+        function filterOrders() {
+            currentPage = 1;
+            renderTable();
+        }
+
+        function resetFilter() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('statusFilter').value = '';
+            currentPage = 1;
+            renderTable();
+            FuloMax.toast.show('筛选条件已重置', 'info');
+        }
+
+        // ========== 表格渲染 ==========
+        function renderTable() {
+            var filtered = getFilteredOrders();
+            var total = filtered.length;
+            var totalPages = Math.max(1, Math.ceil(total / pageSize));
+            
+            if (currentPage > totalPages) currentPage = totalPages;
+            
+            var start = (currentPage - 1) * pageSize;
+            var pageItems = filtered.slice(start, start + pageSize);
+            var tbody = document.getElementById('orderTableBody');
+
+            if (pageItems.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:48px;color:#9ca3af;"><i class="fas fa-inbox" style="font-size:32px;display:block;margin-bottom:12px;opacity:0.4;"></i>暂无订单数据</td></tr>';
+            } else {
+                tbody.innerHTML = pageItems.map(function(o, index) {
+                    var st = statusMap[o.status] || { text: o.status, cls: 'tag-default' };
+                    var as = afterSaleMap[o.afterSale] || { text: o.afterSale, cls: 'tag-default' };
+                    var checked = selectedIds[o.id] ? ' checked' : '';
+                    var actions = '<button class="btn btn-text btn-text-primary" onclick="viewOrder(\'' + o.orderNo + '\')">查看</button>';
+                    
+                    if (o.status === 'disputing') {
+                        actions += '<button class="btn btn-text btn-text-danger" onclick="openRefund(\'' + o.orderNo + '\')">退款</button>';
+                    }
+
+                    return '<tr data-id="' + o.id + '" data-status="' + o.status + '">'
+                        + '<td><input type="checkbox" class="row-checkbox"' + checked + ' onchange="toggleCheck(' + o.id + ',this)" aria-label="选择"></td>'
+                        + '<td style="text-align:center;">' + (start + index + 1) + '</td>'
+                        + '<td><code style="font-size:11px;">' + o.orderNo + '</code></td>'
+                        + '<td>' + o.merchant + '</td>'
+                        + '<td>' + o.product + '</td>'
+                        + '<td>¥' + o.amount.toFixed(2) + '</td>'
+                        + '<td>' + o.createTime + '</td>'
+                        + '<td><span class="tag ' + st.cls + '">' + st.text + '</span></td>'
+                        + '<td><span class="tag ' + as.cls + '">' + as.text + '</span></td>'
+                        + '<td>' + actions + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+
+            renderPagination(totalPages);
+            updateStats();
+        }
+
+        // ========== 分页渲染 ==========
+        function renderPagination(totalPages) {
+            var container = document.getElementById('paginationContainer');
+            if (totalPages <= 1) {
+                container.innerHTML = '';
+                return;
+            }
+
+            var html = '<div class="pagination">';
+            html += '<button class="page-btn" onclick="goToPage(' + (currentPage - 1) + ')"' + (currentPage === 1 ? ' disabled' : '') + '><i class="fas fa-chevron-left"></i></button>';
+
+            for (var i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+                    html += '<button class="page-btn' + (i === currentPage ? ' active' : '') + '" onclick="goToPage(' + i + ')">' + i + '</button>';
+                } else if (i === currentPage - 2 || i === currentPage + 2) {
+                    html += '<span class="page-dot">...</span>';
+                }
+            }
+
+            html += '<button class="page-btn" onclick="goToPage(' + (currentPage + 1) + ')"' + (currentPage === totalPages ? ' disabled' : '') + '><i class="fas fa-chevron-right"></i></button>';
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        function goToPage(page) {
+            var filtered = getFilteredOrders();
+            var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            renderTable();
+        }
+
+        // ========== 选择功能 ==========
+        function toggleSelectAll(cb) {
+            var filtered = getFilteredOrders();
+            var start = (currentPage - 1) * pageSize;
+            var end = start + pageSize;
+            var pageItems = filtered.slice(start, end);
+
+            pageItems.forEach(function(o) {
+                if (cb.checked) {
+                    selectedIds[o.id] = true;
+                } else {
+                    delete selectedIds[o.id];
+                }
+            });
+
+            document.querySelectorAll('.row-checkbox').forEach(function(c) { c.checked = cb.checked; });
+        }
+
+        function toggleCheck(id, checkbox) {
+            if (checkbox.checked) {
+                selectedIds[id] = true;
+            } else {
+                delete selectedIds[id];
+            }
+        }
+
+        // ========== 操作功能 ==========
+        function viewOrder(orderNo) {
+            console.log('[viewOrder] 查看订单:', orderNo);
+            window.location.href = 'merchant-order-detail.html?id=' + encodeURIComponent(orderNo);
+        }
+
+        var currentRefundOrder = null;
+
+        function openRefund(orderNo) {
+            currentRefundOrder = orderNo;
+            var o = allOrders.find(function(item){ return item.orderNo === orderNo; });
+            if (!o) {
+                FuloMax.toast.show('订单不存在', 'error');
+                return;
+            }
+
+            document.getElementById('refundModalTitle').textContent = '争议处理 - ' + orderNo;
+            document.getElementById('rfOrderId').textContent = orderNo;
+            document.getElementById('rfMerchant').textContent = o.merchant;
+            document.getElementById('rfProduct').textContent = o.product;
+            document.getElementById('rfAmount').textContent = '¥' + o.amount.toFixed(2);
+            document.getElementById('rfRefundAmount').textContent = '¥' + o.amount.toFixed(2);
+            document.getElementById('rfReason').value = '';
+            document.getElementById('rfNote').value = '';
+            document.getElementById('rfFullRefund').checked = true;
+            document.getElementById('rfTypeLabel').textContent = '全额退款';
+            FuloMax.modal.open('refundModal');
+        }
+
+        function toggleRefundType() {
+            var isFull = document.getElementById('rfFullRefund').checked;
+            document.getElementById('rfTypeLabel').textContent = isFull ? '全额退款' : '部分退款';
+        }
+
+        function confirmRefund() {
+            var reason = document.getElementById('rfReason').value;
+            if (!reason) {
+                FuloMax.toast.show('请选择争议原因', 'error');
+                return;
+            }
+
+            var o = allOrders.find(function(item){ return item.orderNo === currentRefundOrder; });
+            if (!o) return;
+
+            FuloMax.confirm.show('确认处理', '确定要对订单 ' + currentRefundOrder + ' 执行争议处理操作吗？\n\n商户：' + o.merchant + '\n商品：' + o.product + '\n金额：¥' + o.amount.toFixed(2), function() {
+                o.status = 'refunded';
+                o.afterSale = 'refunded';
+                
+                delete selectedIds[o.id];
+                renderTable();
+                FuloMax.modal.close('refundModal');
+                FuloMax.toast.show('订单 ' + currentRefundOrder + ' 争议处理成功', 'success');
+            });
+        }
+
+        // ========== 导出功能 ==========
+        function exportTableData() {
+            var filtered = getFilteredOrders();
+            if (filtered.length === 0) {
+                FuloMax.toast.show('没有可导出的数据', 'warning');
+                return;
+            }
+
+            function escapeCsvField(val) {
+                var s = String(val);
+                if (s.indexOf(',') > -1 || s.indexOf('"') > -1 || s.indexOf('\n') > -1) {
+                    return '"' + s.replace(/"/g, '""') + '"';
+                }
+                return s;
+            }
+
+            var csv = '序号,订单号,商户,商品,金额,下单时间,订单状态,售后状态\n';
+            filtered.forEach(function(o, index) {
+                var st = statusMap[o.status] || { text: o.status };
+                var as = afterSaleMap[o.afterSale] || { text: o.afterSale };
+                csv += (index + 1) + ',' 
+                    + escapeCsvField(o.orderNo) + ',' 
+                    + escapeCsvField(o.merchant) + ',' 
+                    + escapeCsvField(o.product) + ',' 
+                    + escapeCsvField('¥' + o.amount.toFixed(2)) + ',' 
+                    + escapeCsvField(o.createTime) + ',' 
+                    + escapeCsvField(st.text) + ',' 
+                    + escapeCsvField(as.text) + '\n';
+            });
+
+            var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = '商户订单_' + new Date().toISOString().slice(0, 10) + '.csv';
+            a.click();
+
+            FuloMax.toast.show('导出成功，共 ' + filtered.length + ' 条记录', 'success');
+        }
+
+        // ========== 初始化 ==========
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('merchant-orders.html 初始化完成');
+            updateStats();
+            renderTable();
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

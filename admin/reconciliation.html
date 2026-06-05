@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 对账管理</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; flex: 1; }
+        .filter-bar-left .filter-input { min-width: 160px; }
+        .filter-bar-left .filter-select { min-width: 140px; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); }
+        .content-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); overflow: hidden; }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); flex-wrap: wrap; gap: var(--spacing-3); }
+        .content-card-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 2px solid var(--border-primary); white-space: nowrap; }
+        .table td { padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary); vertical-align: middle; color: var(--text-primary); font-size: var(--font-size-sm); }
+        .table tr:hover { background: var(--neutral-50); }
+        .status-badge { display: inline-flex; align-items: center; gap: var(--spacing-1); padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .status-badge.completed { background: var(--success-light); color: var(--success-dark); }
+        .status-badge.pending { background: var(--warning-light); color: var(--warning-dark); }
+        .status-badge.processing { background: var(--primary-50); color: var(--primary-700); }
+        .status-badge.error { background: var(--error-light); color: var(--error-dark); }
+        .diff-positive { color: var(--error-color); font-weight: var(--font-weight-semibold); }
+        .diff-negative { color: var(--success-color); font-weight: var(--font-weight-semibold); }
+        .diff-zero { color: var(--text-tertiary); }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-4); }
+        .detail-section { margin-top: var(--spacing-4); padding-top: var(--spacing-4); border-top: 1px solid var(--border-primary); }
+        .detail-section-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: var(--spacing-3); display: flex; align-items: center; gap: var(--spacing-2); }
+        .detail-field .field-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-1); }
+        .detail-field .field-value { font-size: var(--font-size-sm); color: var(--text-primary); font-weight: var(--font-weight-medium); }
+        .diff-table { width: 100%; border-collapse: collapse; margin-top: var(--spacing-2); font-size: var(--font-size-xs); }
+        .diff-table th { background: var(--neutral-50); padding: var(--spacing-2) var(--spacing-3); text-align: left; font-weight: var(--font-weight-semibold); color: var(--text-secondary); border-bottom: 1px solid var(--border-primary); }
+        .diff-table td { padding: var(--spacing-2) var(--spacing-3); border-bottom: 1px solid var(--border-primary); }
+        .timeline-item { display: flex; gap: var(--spacing-3); padding: var(--spacing-2) 0; position: relative; padding-left: var(--spacing-5); border-left: 2px solid var(--border-primary); margin-left: var(--spacing-2); }
+        .timeline-item:last-child { border-left-color: transparent; }
+        .timeline-item .dot { position: absolute; left: -6px; top: 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--success-main); }
+        .timeline-item .time { font-size: var(--font-size-xs); color: var(--text-quaternary); }
+        .timeline-item .desc { font-size: var(--font-size-sm); color: var(--text-primary); }
+        @media (max-width: 768px) {
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .filter-bar-left { flex-direction: column; }
+            .filter-bar-left .filter-input,
+            .filter-bar-left .filter-select { width: 100%; min-width: auto; }
+            .filter-bar-right { width: 100%; justify-content: flex-end; }
+            .detail-grid { grid-template-columns: 1fr; }
+        }
+    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">对账管理</h1>
+                <p class="page-subtitle">平台资金对账 · 差异处理 · 对账周期管理</p>
+            </div>
+            <div class="page-actions">
+                <button class="btn btn-default" onclick="showToast('正在导出对账数据...', 'info')"><span>导出</span></button>
+            </div>
+        </section>
+        <div class="content">
+            <div class="stat-cards-grid">
+                <div class="stat-card" data-href="settlements.html">
+                    <div class="stat-icon stat-icon-blue"></div>
+                    <div class="stat-label">待对账单数</div>
+                    <div class="stat-value">12</div>
+                    <div class="stat-change stat-change-up">较上月 +3</div>
+                </div>
+                <div class="stat-card warning" data-href="settlement-audit.html">
+                    <div class="stat-icon stat-icon-orange"></div>
+                    <div class="stat-label">差异单数</div>
+                    <div class="stat-value">5</div>
+                    <div class="stat-change stat-change-down">较上月 +2</div>
+                </div>
+                <div class="stat-card success" data-href="settlements.html">
+                    <div class="stat-icon stat-icon-green"></div>
+                    <div class="stat-label">已完成</div>
+                    <div class="stat-value">1,284</div>
+                    <div class="stat-change stat-change-up">较上月 +156</div>
+                </div>
+                <div class="stat-card info" data-href="settlement-rules.html">
+                    <div class="stat-icon stat-icon-purple"></div>
+                    <div class="stat-label">对账率</div>
+                    <div class="stat-value">97.3%</div>
+                    <div class="stat-change stat-change-up">较上月 +1.2%</div>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input filter-input" placeholder="搜索对账单号..." id="searchInput" aria-label="搜索对账单号" onkeyup="if(event.key==='Enter')filterTable()">
+                    <input type="date" class="form-input filter-input" style="min-width:140px" id="dateStart" aria-label="开始日期">
+                    <input type="date" class="form-input filter-input" style="min-width:140px" id="dateEnd" aria-label="结束日期">
+                    <select class="form-select filter-select" id="statusFilter" aria-label="状态筛选">
+                        <option value="">全部状态</option>
+                        <option value="completed">已完成</option>
+                        <option value="processing">差异处理中</option>
+                        <option value="pending">待对账</option>
+                        <option value="error">异常</option>
+                    </select>
+                    <select class="form-select filter-select" id="supplierFilter" aria-label="供应商筛选">
+                        <option value="">全部供应商</option>
+                        <option>中国移动官方旗舰店</option>
+                        <option>中国联通合作伙伴</option>
+                        <option>腾讯视频VIP代理</option>
+                        <option>网易游戏充值中心</option>
+                        <option>Spotify官方授权</option>
+                        <option>爱奇艺官方</option>
+                    </select>
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="filterTable()">查询</button>
+                </div>
+            </div>
+
+            <!-- 操作栏 -->
+            <div class="action-bar" style="display:flex;align-items:center;gap:var(--spacing-2);margin-bottom:var(--spacing-4);">
+                <button class="btn btn-primary btn-small" onclick="exportAll()" aria-label="导出全部">导出全部</button>
+            </div>
+
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">对账列表</div>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th class="sortable">对账单号</th>
+                                <th class="sortable">供应商</th>
+                                <th class="sortable">对账周期</th>
+                                <th class="sortable">平台金额</th>
+                                <th class="sortable">对方金额</th>
+                                <th class="sortable">差异金额</th>
+                                <th class="sortable">状态</th>
+                                <th class="sortable">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>REC-2026-05001</code></td>
+                                <td><strong>中国移动官方旗舰店</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥1,285,600.00</td>
+                                <td>¥1,285,600.00</td>
+                                <td><span class="diff-zero">¥0.00</span></td>
+                                <td><span class="status-badge completed">已完成</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05001')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05001')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05001')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05002</code></td>
+                                <td><strong>中国联通合作伙伴</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥856,300.00</td>
+                                <td>¥856,280.00</td>
+                                <td><span class="diff-negative">-¥20.00</span></td>
+                                <td><span class="status-badge completed">已完成</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05002')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05002')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05002')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05003</code></td>
+                                <td><strong>腾讯视频VIP代理</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥2,156,800.00</td>
+                                <td>¥2,156,500.00</td>
+                                <td><span class="diff-positive">¥300.00</span></td>
+                                <td><span class="status-badge processing">差异处理中</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05003')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05003')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05003')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05004</code></td>
+                                <td><strong>网易游戏充值中心</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥3,456,200.00</td>
+                                <td>¥3,456,200.00</td>
+                                <td><span class="diff-zero">¥0.00</span></td>
+                                <td><span class="status-badge completed">已完成</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05004')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05004')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05004')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05005</code></td>
+                                <td><strong>Spotify官方授权</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥523,100.00</td>
+                                <td>¥523,050.00</td>
+                                <td><span class="diff-negative">-¥50.00</span></td>
+                                <td><span class="status-badge processing">差异处理中</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05005')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05005')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05005')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05006</code></td>
+                                <td><strong>爱奇艺官方</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥1,892,400.00</td>
+                                <td>¥1,892,400.00</td>
+                                <td><span class="diff-zero">¥0.00</span></td>
+                                <td><span class="status-badge completed">已完成</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05006')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05006')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05006')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05007</code></td>
+                                <td><strong>京东E卡代理</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥2,345,000.00</td>
+                                <td>¥2,344,800.00</td>
+                                <td><span class="diff-positive">¥200.00</span></td>
+                                <td><span class="status-badge processing">差异处理中</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05007')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05007')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05007')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05008</code></td>
+                                <td><strong>哔哩哔哩大会员</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥734,500.00</td>
+                                <td>¥734,500.00</td>
+                                <td><span class="diff-zero">¥0.00</span></td>
+                                <td><span class="status-badge completed">已完成</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05008')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05008')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05008')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05009</code></td>
+                                <td><strong>华为音乐会员</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥412,800.00</td>
+                                <td>¥412,700.00</td>
+                                <td><span class="diff-positive">¥100.00</span></td>
+                                <td><span class="status-badge pending">待对账</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05009')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05009')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05009')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><code>REC-2026-05010</code></td>
+                                <td><strong>QQ音乐绿钻</strong></td>
+                                <td>2026-04-01 ~ 2026-04-30</td>
+                                <td>¥623,900.00</td>
+                                <td>¥623,900.00</td>
+                                <td><span class="diff-zero">¥0.00</span></td>
+                                <td><span class="status-badge completed">已完成</span></td>
+                                <td>
+                                    <div style="display:flex;gap:4px;align-items:center;">
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewReconciliation('REC-2026-05010')">详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="exportReconciliation('REC-2026-05010')">导出</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDiffDetail('REC-2026-05010')">差异详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="pg-reconciliation" class="pagination-container" data-pg-table=".content-card .table" data-pg-size="10"></div></div>
+        </div>
+    </main>
+
+    <div id="detailModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">对账单详情</h3>
+                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:60vh;overflow-y:auto;">
+                <div class="detail-grid">
+                    <div class="detail-field">
+                        <div class="field-label">对账单号</div>
+                        <div class="field-value" id="detail-rec-no">REC-2026-05003</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">供应商</div>
+                        <div class="field-value" id="detail-supplier">腾讯视频VIP代理</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">对账周期</div>
+                        <div class="field-value" id="detail-period">2026-04-01 ~ 2026-04-30</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">状态</div>
+                        <div class="field-value"><span class="status-badge processing" id="detail-status-badge">差异处理中</span></div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">平台结算金额</div>
+                        <div class="field-value" style="font-size:var(--font-size-lg);font-weight:var(--font-weight-bold)" id="detail-platform-amount">¥2,156,800.00</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">供应商结算金额</div>
+                        <div class="field-value" style="font-size:var(--font-size-lg);font-weight:var(--font-weight-bold)" id="detail-supplier-amount">¥2,156,500.00</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">差异金额</div>
+                        <div class="field-value" style="font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);color:var(--error-color)" id="detail-diff-amount">¥300.00</div>
+                    </div>
+                    <div class="detail-field">
+                        <div class="field-label">对账时间</div>
+                        <div class="field-value">2026-05-01 10:30:00</div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title"> 差异明细</div>
+                    <table class="diff-table">
+                        <thead>
+                            <tr>
+                                <th>订单编号</th>
+                                <th>平台金额</th>
+                                <th>对方金额</th>
+                                <th>差异金额</th>
+                                <th>差异原因</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>ORD-2026-042301</code></td>
+                                <td>¥12,800.00</td>
+                                <td>¥12,500.00</td>
+                                <td style="color:var(--error-color);font-weight:600;">¥300.00</td>
+                                <td><span class="status-badge error">手续费未扣除</span></td>
+                            </tr>
+                            <tr>
+                                <td><code>ORD-2026-042302</code></td>
+                                <td>¥8,560.00</td>
+                                <td>¥8,560.00</td>
+                                <td style="color:var(--text-tertiary);">¥0.00</td>
+                                <td><span class="status-badge completed">一致</span></td>
+                            </tr>
+                            <tr>
+                                <td><code>ORD-2026-042303</code></td>
+                                <td>¥15,200.00</td>
+                                <td>¥15,200.00</td>
+                                <td style="color:var(--text-tertiary);">¥0.00</td>
+                                <td><span class="status-badge completed">一致</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title"> 处理记录</div>
+                    <div class="timeline-item">
+                        <div class="dot"></div>
+                        <div>
+                            <div class="desc">财务发起对账，系统自动比对完成</div>
+                            <div class="time">2026-05-01 10:30:00 系统自动</div>
+                        </div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="dot"></div>
+                        <div>
+                            <div class="desc">检测到差异金额 ¥300.00，标记为差异处理中</div>
+                            <div class="time">2026-05-01 10:30:05 系统自动</div>
+                        </div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="dot"></div>
+                        <div>
+                            <div class="desc">财务人员确认差异，正在与供应商沟通</div>
+                            <div class="time">2026-05-02 09:15:00 张经理</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
+                <button class="btn btn-outline btn-small" onclick="showToast('对账单已回退到待对账状态', 'info'); closeModal('detailModal');" id="btn-back-to-pending" style="display:none;" aria-label="回退到待对账">回退到待对账</button>
+                <button class="btn btn-primary" onclick="showToast('正在导出对账单...', 'info')">导出</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        function viewReconciliation(id) {
+            document.getElementById('detail-rec-no').textContent = id;
+            var detailStatus = document.getElementById('detail-status-badge');
+            var backBtn = document.getElementById('btn-back-to-pending');
+            if (detailStatus && backBtn) {
+                var currentStatus = detailStatus.textContent.trim();
+                backBtn.style.display = (currentStatus === '差异处理中') ? '' : 'none';
+            }
+            openModal('detailModal');
+        }
+
+        function viewDiffDetail(id) {
+            openModal('detailModal');
+            showToast('正在加载差异明细: ' + id, 'info');
+        }
+
+        function exportReconciliation(id) {
+            showToast('正在导出对账单: ' + id, 'info');
+            setTimeout(function() {
+                showToast('对账单 ' + id + ' 导出成功', 'success');
+            }, 1000);
+        }
+
+        function resetFilter() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('dateStart').value = '';
+            document.getElementById('dateEnd').value = '';
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('supplierFilter').value = '';
+            showToast('筛选条件已重置', 'success');
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('reconciliation.html initialized');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

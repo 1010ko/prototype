@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 订单详情</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <style>
+        :root {
+            --bg: #0a0a0f; --surface: #12121a; --border: rgba(255,255,255,0.08);
+            --gold: #ffd700; --gold-dim: #ffaa00; --text: #fff; --text2: #aaa;
+            --accent: #ff9800; --danger: #ff4444; --success: #4caf50;
+            --radius: 12px; --radius-lg: 16px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+        .header { background: linear-gradient(180deg, var(--bg), #0f0f1a); padding: 14px 20px; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); }
+        .header-inner { display: flex; align-items: center; justify-content: space-between; }
+        .back-btn { color: var(--text); text-decoration: none; font-size: 17px; display: flex; align-items: center; gap: 4px; cursor: pointer; min-width: 70px; transition: all 0.25s; }
+        .back-btn:hover { transform: translateX(-3px); color: var(--gold); }
+        .page-title { font-size: 18px; font-weight: 700; flex: 1; text-align: center; }
+        .header-right { min-width: 70px; text-align: right; }
+        .header-right a { color: var(--text2); font-size: 18px; text-decoration: none; }
+
+        .main { padding: 18px 20px 100px; max-width: 720px; margin: 0 auto; }
+
+        .status-banner { background: linear-gradient(135deg, #1a1a2e, #16213e); border-radius: var(--radius-lg); padding: 22px 24px; margin-bottom: 16px; border: 1px solid rgba(255,215,0,0.12); position: relative; overflow: hidden; }
+        .status-banner::before { content:''; position:absolute; top:-40px; right:-40px; width:140px; height:140px; border-radius:50%; background:rgba(255,215,0,0.06); }
+        .status-title { font-size: 21px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+        .status-title.pending { color: var(--gold); }
+        .status-title.paid { color: var(--success); }
+        .status-title.completed { color: var(--success); }
+        .status-title.delivered { color: var(--gold); }
+        .status-title.dispute { color: var(--accent); }
+        .status-title.cancelled { color: var(--danger); }
+        .status-desc { font-size: 13.5px; color: var(--text2); line-height: 1.5; }
+
+        .timeline { display: flex; gap: 0; padding: 20px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 16px; overflow-x: auto; }
+        .tl-item { flex: 1; min-width: 80px; text-align: center; position: relative; padding: 0 4px; }
+        .tl-item:not(:last-child)::after { content:''; position:absolute; top:16px; left:calc(50% + 18px); width:calc(100% - 36px); height: 3px; background: rgba(255,255,255,0.08); border-radius: 2px; }
+        .tl-item.completed:not(:last-child)::after { background: linear-gradient(90deg, var(--gold), var(--gold-dim)); }
+        .tl-dot { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 15px; margin: 0 auto 8px; transition: all 0.3s; }
+        .tl-item.completed .tl-dot, .tl-item.active .tl-dot { background: linear-gradient(135deg, var(--gold), var(--gold-dim)); color: var(--bg); box-shadow: 0 3px 10px rgba(255,215,0,0.3); }
+        .tl-item.active .tl-dot { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.07);} }
+        .tl-label { font-size: 11.5px; color: #666; font-weight: 500; white-space: nowrap; }
+        .tl-item.completed .tl-label, .tl-item.active .tl-label { color: var(--text); font-weight: 600; }
+        .tl-time { font-size: 10.5px; color: #555; margin-top: 2px; }
+
+        .card { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 14px; }
+        .card-title { font-size: 14.5px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 7px; }
+
+        .product-row { display: flex; gap: 14px; align-items: center; }
+        .product-img { width: 72px; height: 72px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; background: linear-gradient(135deg,rgba(255,215,0,0.08),rgba(255,215,0,0.03)); cursor: pointer; }
+        .product-img:hover { transform: scale(1.04); }
+        .product-info { flex: 1; min-width: 0; }
+        .product-name { font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; line-height: 1.4; }
+        .product-name:hover { color: var(--gold); }
+        .product-spec { font-size: 12px; color: var(--text2); margin-top: 3px; }
+        .product-price-col { text-align: right; flex-shrink: 0; }
+        .product-price { font-size: 15px; font-weight: 700; color: var(--gold); }
+        .product-price small { font-size: 12px; }
+        .product-qty { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+
+        .card-security { background: linear-gradient(145deg, #16162a, #111122); border: 1px solid rgba(255,215,0,0.2); border-radius: var(--radius-lg); padding: 22px; position: relative; overflow: hidden; }
+        .card-security::before { content:''; position:absolute; inset:0; background-image: linear-gradient(rgba(255,215,0,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,215,0,0.025) 1px, transparent 1px); background-size: 18px 18px; pointer-events:none; opacity: 0.45; }
+        .cs-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; position: relative; z-index: 1; }
+        .cs-title { font-size: 15px; font-weight: 700; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+        .cs-badge { font-size: 11.5px; padding: 3px 11px; border-radius: 14px; font-weight: 600; }
+        .badge-unviewed { background: rgba(255,193,7,0.12); color: #ffc107; border: 1px solid rgba(255,193,7,0.28); }
+        .badge-viewed { background: rgba(76,175,80,0.12); color: #4caf50; border: 1px solid rgba(76,175,80,0.28); }
+        .badge-masked { background: rgba(244,67,54,0.12); color: #f44336; border: 1px solid rgba(244,67,54,0.28); }
+
+        .state-unviewed { text-align: center; padding: 26px 16px; }
+        .unviewed-warn { background: rgba(255,152,0,0.08); border: 1px solid rgba(255,152,0,0.25); border-radius: 10px; padding: 14px; margin-bottom: 20px; display: flex; align-items: flex-start; gap: 10px; text-align: left; }
+        .unviewed-warn-icon { font-size: 22px; flex-shrink: 0; animation: shake 2.5s ease-in-out infinite; }
+        @keyframes shake { 0%,100%{transform:rotate(0);} 25%{transform:rotate(-5deg);} 75%{transform:rotate(5deg);} }
+        .unviewed-warn-text { font-size: 12.5px; color: #ffb74d; line-height: 1.6; }
+        .masked-preview { background: rgba(0,0,0,0.5); border: 2px dashed rgba(255,215,0,0.25); border-radius: 10px; padding: 28px 16px; margin-bottom: 20px; position: relative; overflow: hidden; }
+        .blur-overlay { position:absolute; inset:0; backdrop-filter: blur(8px); background: linear-gradient(135deg, rgba(26,26,46,0.88), rgba(22,33,62,0.92)); display:flex; align-items:center; justify-content: center; z-index: 2; }
+        .blur-text { font-family:'Courier New',monospace; font-size: 17px; font-weight: 700; letter-spacing: 3px; color: rgba(255,255,255,0.28); user-select: none; }
+        .hidden-code { font-family:'Courier New',monospace; font-size: 15px; color: rgba(255,255,255,0.07); letter-spacing: 2px; user-select: none; line-height: 1.7; }
+        .btn-view-card { background: linear-gradient(135deg, var(--gold), var(--gold-dim)); color: var(--bg); border: none; padding: 13px 32px; border-radius: 24px; font-size: 14.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.25s; box-shadow: 0 4px 14px rgba(255,215,0,0.32); }
+        .btn-view-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,215,0,0.45); }
+
+        .state-viewed { animation: fadeInUp 0.4s ease; }
+        @keyframes fadeInUp { from{opacity:0;transform:translateY(10px);} to{opacity:1;transform:translateY(0);} }
+        .card-fields { display: grid; gap: 12px; margin-bottom: 16px; }
+        .card-field { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,215,0,0.12); border-radius: 8px; padding: 12px 14px; }
+        .cf-label { font-size: 11.5px; color: var(--text2); margin-bottom: 5px; }
+        .cf-value { font-family:'Courier New',monospace; font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: 1.5px; word-break: break-all; user-select: all; }
+        .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 16px; padding: 14px; background: rgba(76,175,80,0.06); border: 1px solid rgba(76,175,80,0.15); border-radius: 8px; }
+        .meta-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; }
+        .meta-label { color: var(--text2); }
+        .meta-val { color: var(--success); font-weight: 600; }
+        .btn-copy { padding: 9px 20px; border-radius: 18px; font-size: 12.5px; font-weight: 600; cursor: pointer; border: 1px solid rgba(255,215,0,0.28); background: rgba(255,215,0,0.15); color: var(--gold); display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s; }
+        .btn-copy:hover { background: rgba(255,215,0,0.28); transform: translateY(-1px); }
+
+        .state-masked { animation: fadeInUp 0.4s ease; text-align: center; padding: 20px; }
+        .masked-field { background: rgba(0,0,0,0.28); border: 1px solid rgba(244,67,54,0.15); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+        .masked-fv { font-family:'Courier New',monospace; font-size: 15px; font-weight: 700; color: rgba(255,255,255,0.55); letter-spacing: 1.5px; }
+        .security-note { background: rgba(244,67,54,0.08); border: 1px solid rgba(244,67,54,0.2); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+        .note-title { font-size: 13px; font-weight: 600; color: #f44336; margin-bottom: 6px; }
+        .note-text { font-size: 12.5px; color: #ef9a9a; line-height: 1.6; margin-bottom: 12px; }
+        .btn-contact-service { background: linear-gradient(135deg, #2196f3, #1976d2); color: #fff; border: none; padding: 11px 24px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 3px 10px rgba(33,150,243,0.28); }
+        .btn-contact-service:hover { transform: translateY(-1px); box-shadow: 0 5px 16px rgba(33,150,243,0.38); }
+
+        .info-list { display: grid; grid-template-columns: 120px 1fr; gap: 8px 16px; font-size: 13px; }
+        .il-label { color: var(--text2); }
+        .il-value { color: var(--text); font-weight: 500; }
+
+        .track-item { display: flex; gap: 12px; padding: 13px 0; position: relative; }
+        .track-item:not(:last-child)::before { content:'';position:absolute;left:17px;top:35px;width:2px;height:calc(100% - 24px);background:rgba(255,255,255,0.06); }
+        .track-dot { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; z-index: 1; }
+        .track-item:first-child .track-dot { background: linear-gradient(135deg,#52c41a,#389e0d); color:#fff; }
+        .track-body { flex: 1; padding-top: 2px; }
+        .track-text { font-size: 13.5px; color: var(--text); line-height: 1.45; }
+        .track-time { font-size: 11.5px; color: #777; margin-top: 3px; }
+        .track-item:first-child .track-text { font-weight: 600; }
+
+        .price-row { display: flex; justify-content: space-between; padding: 9px 0; font-size: 13.5px; }
+        .plabel { color: var(--text2); }
+        .pvalue { font-weight: 500; }
+        .pdivider { height: 1px; background: var(--border); margin: 3px 0; }
+        .ptotal { display: flex; justify-content: space-between; padding: 13px 0 0; margin-top: 5px; border-top: 2px solid var(--border); }
+        .ptotal .plabel { font-size: 15px; font-weight: 600; }
+        .ptotal .pvalue { font-size: 19px; font-weight: 800; color: var(--gold); }
+        .ptotal .pvalue small { font-size: 13px; }
+
+        .action-bar { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(10,10,15,0.94); backdrop-filter: blur(10px); border-top: 1px solid var(--border); z-index: 100; }
+        .bar-inner { max-width: 800px; margin: 0 auto; padding: 13px 20px; display: flex; justify-content: flex-end; gap: 9px; flex-wrap: wrap; }
+        .abtn { padding: 11px 22px; border-radius: 20px; font-size: 13.5px; cursor: pointer; transition: all 0.25s; font-weight: 500; border: none; outline: none; }
+        .abtn-outline { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: var(--text); }
+        .abtn-outline:hover { border-color: var(--gold); color: var(--gold); }
+        .abtn-primary { background: linear-gradient(135deg, var(--gold), var(--gold-dim)); color: var(--bg); }
+        .abtn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255,215,0,0.28); }
+        .abtn-accent { background: transparent; border: 1px solid rgba(255,152,0,0.38); color: var(--accent); }
+        .abtn-accent:hover { background: rgba(255,152,0,0.08); }
+        .abtn-danger { background: transparent; border: 1px solid rgba(255,68,68,0.35); color: #ff6666; }
+        .abtn-danger:hover { background: rgba(255,68,68,0.06); }
+
+        .toast-container { position: fixed; top: 65px; left: 50%; transform: translateX(-50%); z-index: 2000; }
+        .toast { padding: 11px 24px; border-radius: 10px; background: rgba(255,255,255,0.09); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); color: var(--text); font-size: 13.5px; box-shadow: 0 4px 20px rgba(0,0,0,0.35); animation: fadeInUp 0.3s ease; white-space: nowrap; }
+
+        /* Modal (Dispute) - base.css handles display:none/display:flex !important */
+        .modal-overlay { opacity:0; transition: opacity 0.28s; }
+        .modal-box { background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; width: 92%; max-width: 450px; max-height: 88vh; overflow-y:auto; box-shadow: 0 25px 60px rgba(0,0,0,0.48); transform: scale(0.95) translateY(14px); transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .modal-overlay.show .modal-box { transform: scale(1) translateY(0); }
+        .modal-hdr { display:flex; align-items:center; justify-content:space-between; padding: 15px 18px; border-bottom: 1px solid var(--border); }
+        .modal-close { width: 28px; height: 28px; border: none; background: rgba(255,255,255,0.06); border-radius: 50%; color: #888; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .modal-close:hover { background: rgba(255,68,68,0.14); color: #ff6666; }
+        .modal-bdy { padding: 17px 18px; }
+        .modal-ftr { display:flex; justify-content: flex-end; gap: 9px; padding: 13px 18px; border-top: 1px solid var(--border); }
+        .dchip { display:inline-block; padding: 6px 13px; font-size: 12px; border-radius: 18px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #999; cursor: pointer; transition: all 0.2s; user-select: none; line-height: 1.3; }
+        .dchip:hover { background: rgba(255,152,0,0.07); border-color: rgba(255,152,0,0.28); color: #bbb; }
+        .dchip.active { background: linear-gradient(135deg, rgba(255,152,0,0.17), rgba(245,124,0,0.09)); border-color: var(--accent); color: #ffb74d; font-weight: 600; }
+
+        /* Evidence Thumbnails */
+        .ev-thumb-wrap { position:relative; display:inline-block; }
+        .ev-thumb-del { position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#ff4444;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;border:1.5px solid var(--surface); }
+
+        /* Progress Panel */
+        .pp-overlay { position:fixed; inset:0; background: rgba(0,0,0,0.65); backdrop-filter: blur(6px); z-index: 9999; display:none; align-items:center; justify-content:center; opacity:0; transition: opacity 0.28s; }
+        .pp-box { background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; width: 92%; max-width: 420px; max-height: 85vh; overflow-y:auto; box-shadow: 0 25px 60px rgba(0,0,0,0.48); transform: scale(0.95) translateY(14px); transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .pp-overlay[style*="opacity: 1"] .pp-box { transform: scale(1) translateY(0); }
+        .pp-hdr { display:flex; align-items:center; justify-content:space-between; padding: 15px 18px; border-bottom: 1px solid var(--border); }
+        .pp-hdr-title { font-size: 15.5px; font-weight: 700; color: var(--accent); }
+        .pp-body { padding: 16px 18px; }
+        .pp-meta { display:grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12.5px; margin-bottom: 16px; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 10px; }
+        .pp-meta-lbl { color: var(--text2); }
+        .pp-meta-val { color: var(--text); font-weight: 500; }
+        .pp-s-tag { display:inline-block; padding: 2px 10px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+        .pp-s-review { background: rgba(255,152,0,0.15); color: var(--accent); }
+        .pp-s-proc { background: rgba(33,150,243,0.15); color: #64b5f6; }
+        .pp-s-ok { background: rgba(76,175,80,0.15); color: var(--success); }
+        .pp-tl-wrap { padding: 10px 0; }
+        .pp-node { display: flex; position: relative; padding-left: 8px; }
+        .pp-dot { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; z-index: 1; }
+        .pp-done { background: linear-gradient(135deg,#52c41a,#389e0d); color:#fff; }
+        .pp-active { background: linear-gradient(135deg,var(--gold),var(--gold-dim)); color:var(--bg); animation:pulse 2s infinite; }
+        .pp-wait { background: rgba(255,255,255,0.08); color:#666; }
+        .pp-line { position:absolute; left:22px; top:30px; width: 2px; height: calc(100% - 10px); background: rgba(255,255,255,0.08); }
+        .pp-line-done { background: linear-gradient(180deg,var(--gold),var(--gold-dim)); }
+        .pp-info { padding-left: 10px; padding-top: 3px; }
+        .pp-label { font-size: 13px; font-weight: 600; color: var(--text); }
+        .pp-time { font-size: 11px; color: #777; margin-top: 1px; }
+        .pp-ftr { display:flex; justify-content:flex-end; padding: 12px 18px; border-top: 1px solid var(--border); }
+        .pp-ftr button { padding: 8px 20px; border: 1px solid rgba(255,255,255,0.13); border-radius: 7px; background: transparent; color: #aaa; font-size: 12.5px; cursor: pointer; }
+        .pp-ftr button:hover { border-color: var(--text2); color: var(--text); }
+
+        @media (max-width: 480px) {
+            .main { padding: 12px 16px 100px; }
+            .card { padding: 14px 16px; }
+            .timeline { padding: 14px; }
+            .product-img { width: 60px; height: 60px; font-size: 24px; }
+            .info-list { grid-template-columns: 100px 1fr; }
+            .bar-inner { padding: 11px 16px; }
+            .card-security { padding: 18px 16px; }
+            .cf-value { font-size: 13px; letter-spacing: 1px; }
+        }
+    </style>
+    <script src="common.js"></script>
+</head>
+<body>
+
+<header class="header">
+    <div class="header-inner">
+        <a class="back-btn" onclick="history.back()">← 返回</a>
+        <h1 class="page-title">订单详情</h1>
+        <div class="header-right"><a href="orders.html">📋</a></div>
+    </div>
+</header>
+
+<main class="main">
+
+    <!-- Status Banner -->
+    <div class="status-banner" id="statusBanner">
+        <div class="status-title" id="stTitle">🎴 卡密已生成</div>
+        <div class="status-desc" id="stDesc">请妥善保管卡密信息，卡密仅显示一次</div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="timeline" id="orderTimeline"></div>
+
+    <!-- Product Info -->
+    <div class="card">
+        <div class="card-title">📦 商品信息</div>
+        <div class="product-row">
+            <div class="product-img" onclick="location.href='product-detail.html?id=P004'">🎬</div>
+            <div class="product-info">
+                <div class="product-name" onclick="location.href='product-detail.html?id=P004'">视频VIP年卡（通用）</div>
+                <div class="product-spec">规格：年卡（12个月）| 全平台通用</div>
+            </div>
+            <div class="product-price-col">
+                <span class="product-price"><small>¥</small>198</span>
+                <span class="product-qty">×2</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card Security -->
+    <div class="card-security" id="cardSecArea">
+        <div class="cs-header">
+            <span class="cs-title">🔒 卡密信息 <span style="font-size:11px;color:#888;font-weight:normal;">（一次性查看）</span></span>
+            <span class="cs-badge badge-unviewed" id="csBadge">未查看</span>
+        </div>
+        <div id="cardContent">
+
+            <!-- Unviewed State -->
+            <div class="state-unviewed" id="stUnviewed">
+                <div class="unviewed-warn"><span class="unviewed-warn-icon">⚠️</span><div class="unviewed-warn-text"><strong>重要提示：</strong>此卡密仅可查看一次，确认查看后将无法再次显示完整内容。请在安全环境下操作。</div></div>
+                <div class="masked-preview">
+                    <div class="hidden-code">卡号：NEBA-2026-0X8K-9M3L-7P2Q<br><br>密码：8842-7631-5290-1147</div>
+                    <div class="blur-overlay"><span class="blur-text">███████████████████████████████</span></div>
+                </div>
+                <button class="btn-view-card" data-action="view_card">👁 确认查看卡密</button>
+            </div>
+
+            <!-- Viewed State -->
+            <div class="state-viewed" id="stViewed" style="display:none;">
+                <div class="card-fields">
+                    <div class="card-field"><div class="cf-label">卡号</div><div class="cf-value" id="vCardNo">NEBA-2026-0X8K-9M3L-7P2Q</div></div>
+                    <div class="card-field"><div class="cf-label">密码</div><div class="cf-value" id="vCardPwd">8842-7631-5290-1147</div></div>
+                    <div class="card-field"><div class="cf-label">序列号</div><div class="cf-value">SN20260420001</div></div>
+                </div>
+                <div class="meta-grid">
+                    <div class="meta-row"><span class="meta-label">有效期至</span><span class="meta-val">2027-04-20</span></div>
+                    <div class="meta-row"><span class="meta-label">查看时间</span><span class="meta-val" id="vViewTime">--</span></div>
+                    <div class="meta-row"><span class="meta-label">状态</span><span class="meta-val">✓ 已查看</span></div>
+                </div>
+                <div style="text-align:center;"><button class="btn-copy" data-action="copy_card">📋 复制到剪贴板</button></div>
+                <canvas id="watermarkCanvas" width="280" height="28" style="width:100%;max-width:280px;margin:10px auto 0;display:block;border-radius:4px;background:rgba(0,0,0,0.2);"></canvas>
+                <div style="background:rgba(255,152,0,0.07);border:1px solid rgba(255,152,0,0.2);border-radius:8px;padding:10px;font-size:11.5px;color:#ffb74d;text-align:center;margin-top:12px;">⚠️ 此卡密已标记为"已读"，刷新页面后将显示脱敏版本</div>
+            </div>
+
+            <!-- Masked State -->
+            <div class="state-masked" id="stMasked" style="display:none;">
+                <div class="masked-field"><div class="cf-label">卡号</div><div class="masked-fv">NEBA-****-****-7P2Q</div></div>
+                <div class="masked-field"><div class="cf-label">密码</div><div class="masked-fv">8842-****-****-****</div></div>
+                <div class="security-note">
+                    <div class="note-title">🔒 安全保护</div>
+                    <div class="note-text">完整卡密仅限单次查看，当前显示为脱敏版本</div>
+                    <div style="font-size:11.5px;color:#ef9a9a;margin-bottom:12px;">如需再次查看完整卡密，请联系客服进行身份验证</div>
+                    <button class="btn-contact-service" onclick="goCS()">💬 联系在线客服</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Order Info -->
+    <div class="card">
+        <div class="card-title">📋 订单信息</div>
+        <div class="info-list">
+            <span class="il-label">订单编号</span><span class="il-value" id="oiOrderNo">C2026040500089 <span style="color:var(--gold);font-size:11.5px;margin-left:6px;cursor:pointer;" onclick="copyText(this.previousSibling.textContent.trim())">复制</span></span>
+            <span class="il-label">下单时间</span><span class="il-value" id="oiCreateTime">2026-04-05 09:18:42</span>
+            <span class="il-label">支付时间</span><span class="il-value" id="oiPayTime">2026-04-05 09:19:03</span>
+            <span class="il-label">支付方式</span><span class="il-value">支付宝</span>
+            <span class="il-label">充值方式</span><span class="il-value">卡密兑换</span>
+        </div>
+    </div>
+
+    <!-- Delivery Track -->
+    <div class="card" id="deliveryTrackCard">
+        <div class="card-title">📮 交付记录</div>
+        <div id="deliveryTracks"></div>
+    </div>
+
+    <!-- Price Detail -->
+    <div class="card">
+        <div class="card-title">💰 费用明细</div>
+        <div class="price-row"><span class="plabel">商品总额</span><span class="pvalue">¥396.00</span></div>
+        <div class="pdivider"></div>
+        <div class="price-row"><span class="plabel">充值方式</span><span class="pvalue" style="color:#51cf66;">卡密（免手续费）</span></div>
+        <div class="pdivider"></div>
+        <div class="price-row"><span class="plabel">优惠券</span><span class="pvalue" style="color:#ff4444;">-¥0.00</span></div>
+        <div class="ptotal"><span class="plabel">实付金额</span><span class="pvalue"><small>¥</small>396.00</span></div>
+    </div>
+
+</main>
+
+<!-- Action Bar -->
+<div class="action-bar">
+    <div class="bar-inner" id="actionBarInner">
+
+        <button class="abtn abtn-primary" id="btnPay" style="display:none;" onclick="goPay()">去支付</button>
+        <button class="abtn abtn-outline" id="btnCancel" style="display:none;" onclick="cancelOrder()">取消订单</button>
+        <button class="abtn abtn-outline" id="btnContact" onclick="goCS()">联系客服</button>
+        <button class="abtn abtn-primary" id="btnShop" style="display:none;" onclick="goShop()">继续购物</button>
+        <button class="abtn abtn-outline" id="btnRebuy" style="display:none;" onclick="rebuy()">再次购买</button>
+        <button class="abtn abtn-outline" id="btnDispute" style="display:none;"
+            onclick="
+                var m=document.getElementById('disputeModal');
+                document.getElementById('dmOrderInfo').innerHTML='<b>订单号:</b> '+(document.getElementById('oiOrderNo').textContent.trim()||'C2026040500089');
+                document.getElementById('dmDesc').value='';
+                m.classList.add('show');
+                setTimeout(function(){m.style.opacity='1';},250);
+            "
+        >申请售后</button>
+        <button class="abtn abtn-primary" id="btnViewCard" style="display:none;" onclick="revealCard()">查看卡密</button>
+        <button class="abtn abtn-outline" id="btnCopyCard" style="display:none;" onclick="copyCardToClipboard()">复制卡密</button>
+        <button class="abtn abtn-primary" id="btnRedeem" style="display:none;" onclick="confirmRedeem()">确认查收</button>
+        <button class="abtn abtn-outline" id="btnViewProgress" style="display:none;" onclick="viewDisputeProgress()">查看进度</button>
+        <button class="abtn abtn-outline" id="btnAddEvidence" style="display:none;" onclick="addEvidence()">补充证据</button>
+        <button class="abtn abtn-danger" id="btnCancelDispute" style="display:none;" onclick="cancelDisputeAction()">撤销争议</button>
+
+    </div>
+</div>
+
+<!-- Dispute Modal -->
+<div class="modal-overlay" id="disputeModal" style="display:none;opacity:0;">
+    <div class="modal-box">
+        <div class="modal-hdr">
+            <span class="card-title" style="color:var(--accent);font-size:15.5px;">⚠️ 申请售后</span>
+            <button class="modal-close" onclick="closeDM()">✕</button>
+        </div>
+        <div class="modal-bdy">
+            <div style="margin-bottom:15px;padding:11px 13px;background:rgba(255,152,0,0.06);border-radius:9px;border-left:3px solid var(--accent);">
+                <div style="font-size:11.5px;color:var(--accent);font-weight:700;margin-bottom:4px;">📋 售后须知</div>
+                <ul style="font-size:11px;color:#aaa;line-height:1.85;list-style:none;padding:0;margin:0;">
+                    <li>• 请在充值完成后 <b style="color:var(--accent);">48小时内</b> 发起售后</li>
+                    <li>• 需提供充值记录截图作为凭证材料</li>
+                    <li>• 处理周期为 <b style="color:var(--accent);">1-3个工作日</b></li>
+                    <li>• 虚假申请将影响账户信用评分</li>
+                </ul>
+            </div>
+            <div style="margin-bottom:13px;">
+                <label style="display:block;font-size:11.5px;color:#888;margin-bottom:6px;font-weight:600;">订单信息</label>
+                <div id="dmOrderInfo" style="width:100%;padding:9px 11px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:7px;color:#999;font-size:12px;"></div>
+            </div>
+            <div style="margin-bottom:13px;">
+                <label style="display:block;font-size:11.5px;color:#888;margin-bottom:6px;font-weight:600;">问题类型 <span style="color:var(--danger);">*</span></label>
+                <div id="dmChips" style="display:flex;flex-wrap:wrap;gap:7px;">
+                    <label><input type="radio" name="dt" value="ci" checked style="display:none;"><span class="dchip active" onclick="selDT(this,'ci')">🎴 卡密无效/未到账</span></label>
+                    <label><input type="radio" name="dt" value="wp" style="display:none;"><span class="dchip" onclick="selDT(this,'wp')">❌ 商品发错</span></label>
+                    <label><input type="radio" name="dt" value="ae" style="display:none;"><span class="dchip" onclick="selDT(this,'ae')">💰 金额不符</span></label>
+                    <label><input type="radio" name="dt" value="qi" style="display:none;"><span class="dchip" onclick="selDT(this,'qi')">🐛 质量问题</span></label>
+                    <label><input type="radio" name="dt" value="ot" style="display:none;"><span class="dchip" onclick="selDT(this,'ot')">📝 其他</span></label>
+                </div>
+            </div>
+            <div style="margin-bottom:13px;">
+                <label style="display:block;font-size:11.5px;color:#888;margin-bottom:6px;font-weight:600;">问题描述 <span style="color:var(--danger);">*</span></label>
+                <textarea id="dmDesc" rows="3" placeholder="请详细描述您遇到的问题..." style="width:100%;padding:9px 11px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:7px;color:#ddd;font-size:12.5px;resize:vertical;outline:none;font-family:inherit;line-height:1.5;"></textarea>
+            </div>
+            <div>
+                <label style="display:block;font-size:11.5px;color:#888;margin-bottom:6px;font-weight:600;">上传凭证（可选，最多5张）</label>
+                <input type="file" id="evFileInput" accept="image/jpeg,image/png,image/gif,image/webp" multiple style="display:none;">
+                <div id="evZone" style="border:2px dashed rgba(255,152,0,0.18);border-radius:11px;padding:20px;text-align:center;cursor:pointer;transition:all 0.25s;">
+                    <div style="font-size:28px;">📎</div>
+                    <div style="font-size:11.5px;color:#777;">点击或拖拽上传截图 / 凭证</div>
+                    <div id="evPrev" style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap;justify-content:center;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-ftr">
+            <button onclick="closeDM()" style="padding:8px 20px;border:1px solid rgba(255,255,255,0.13);border-radius:7px;background:transparent;color:#aaa;font-size:12.5px;cursor:pointer;">取消</button>
+            <button onclick="submitDM()" style="padding:8px 22px;border:none;border-radius:7px;background:linear-gradient(135deg,var(--accent),#f57c00);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;">提交售后申请</button>
+        </div>
+    </div>
+</div>
+
+<!-- Progress Panel -->
+<div class="pp-overlay" id="progressPanel" style="display:none;opacity:0;">
+    <div class="pp-box">
+        <div class="pp-hdr">
+            <span class="pp-hdr-title">📋 售后进度</span>
+            <button class="modal-close" onclick="closePP()">✕</button>
+        </div>
+        <div class="pp-body">
+            <div class="pp-meta">
+                <span class="pp-meta-lbl">问题类型</span><span class="pp-meta-val" id="ppType">-</span>
+                <span class="pp-meta-lbl">当前状态</span><span class="pp-meta-val"><span class="pp-s-tag pp-s-review" id="ppStatus">-</span></span>
+                <span class="pp-meta-lbl">提交时间</span><span class="pp-meta-val" id="ppSubmitted">-</span>
+                <span class="pp-meta-lbl">问题描述</span><span class="pp-meta-val" id="ppDesc" style="grid-column:1/-1;">-</span>
+            </div>
+            <div class="pp-tl-wrap" id="ppTimeline"></div>
+        </div>
+        <div class="pp-ftr">
+            <button onclick="closePP()">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ========== Order States ==========
+const STATES = {
+    pending:     { icon:'⏳', title:'等待支付', desc:'订单已生成，请尽快完成支付',
+                   tl:[{l:'提交订单',i:'✓',t:'04-05 09:18',s:'completed'},{l:'支付确认',i:'💳',t:'待确认',s:'active'},{l:'卡密生成',i:'🎴',t:'等待中',s:'pending'},{l:'查收卡密',i:'📧',t:'等待中',s:'pending'},{l:'已完成',i:'✅',t:'等待中',s:'pending'}],
+                   card:false, actions:['pay','cancel'] },
+    paid:         { icon:'✅', title:'支付成功', desc:'正在为您生成卡密，请耐心等待',
+                   tl:[{l:'提交订单',i:'✓',t:'04-05 09:18',s:'completed'},{l:'支付成功',i:'💳',t:'04-05 09:19',s:'completed'},{l:'卡密生成',i:'🎴',t:'处理中...',s:'active'},{l:'查收卡密',i:'📧',t:'等待中',s:'pending'},{l:'已完成',i:'✅',t:'等待中',s:'pending'}],
+                   card:false, actions:[] },
+    card_generated:{ icon:'🎴', title:'卡密已生成', desc:'请妥善保管卡密信息，卡密仅显示一次',
+                   tl:[{l:'提交订单',i:'✓',t:'04-05 09:18',s:'completed'},{l:'支付成功',i:'💳',t:'04-05 09:19',s:'completed'},{l:'卡密生成',i:'🎴',t:'04-05 09:19:30',s:'completed'},{l:'查收卡密',i:'📧',t:'进行中',s:'active'},{l:'已完成',i:'✅',t:'待兑换',s:'pending'}],
+                   card:true, actions:['shop','dispute'] },
+    completed:    { icon:'✅', title:'订单已完成', desc:'卡密已发送，请在游戏中兑换使用',
+                   tl:[{l:'提交订单',i:'✓',t:'04-05 09:18',s:'completed'},{l:'支付成功',i:'💳',t:'04-05 09:19',s:'completed'},{l:'卡密生成',i:'🎴',t:'04-05 09:19:30',s:'completed'},{l:'查收卡密',i:'📧',t:'04-05 09:19:40',s:'completed'},{l:'已完成',i:'✅',t:'已兑换',s:'completed'}],
+                   card:true, actions:['rebuy','dispute'] },
+    delivered:    { icon:'🎴', title:'卡密已就绪', desc:'卡密已生成，请及时查看并妥善保管',
+                   tl:[{l:'提交订单',i:'✓',t:'04-13 14:22',s:'completed'},{l:'支付成功',i:'💳',t:'04-13 14:23',s:'completed'},{l:'卡密发放',i:'🎴',t:'04-13 14:25',s:'active'},{l:'查收确认',i:'📧',t:'等待中',s:'pending'},{l:'已完成',i:'✅',t:'等待中',s:'pending'}],
+                   card:true, actions:['view_card','copy_card','redeem'] },
+    dispute:      { icon:'⚠️', title:'争议处理中', desc:'客服正在处理您的售后申请，预计1-3个工作日完成',
+                   tl:[{l:'提交订单',i:'✓',t:'04-13 09:15',s:'completed'},{l:'支付成功',i:'💳',t:'04-13 09:16',s:'completed'},{l:'卡密发放',i:'🎴',t:'04-13 09:17',s:'completed'},{l:'发起售后',i:'⚠️',t:'04-13 10:00',s:'completed'},{l:'客服介入',i:'💬',t:'04-13 11:20',s:'active'},{l:'处理结果',i:'📋',t:'处理中...',s:'pending'}],
+                   card:true, actions:['view_progress','add_evidence','cancel_dispute'] },
+    cancelled:    { icon:'❌', title:'订单已取消', desc:'', cancelReason:'',
+                   tl:[{l:'提交订单',i:'✓',t:'',s:'completed'},{l:'订单取消',i:'❌',t:'',s:'completed'}],
+                   card:false, actions:['rebuy'] },
+    refunded:     { icon:'↩️', title:'已退款', desc:'订单已退款，资金将退回原支付方式',
+                   tl:[{l:'提交订单',i:'✓',t:'04-05 09:18',s:'completed'},{l:'支付成功',i:'💳',t:'04-05 09:19',s:'completed'},{l:'申请退款',i:'📝',t:'04-06 10:00',s:'completed'},{l:'退款到账',i:'↩️',t:'04-06 10:30',s:'completed'}],
+                   card:false, actions:['shop'] }
+};
+
+const CARD_DATA = { no:btoa('NEBA-2026-0X8K-9M3L-7P2Q'), pwd:btoa('8842-7631-5290-1147'), sn:btoa('SN20260420001'), uid:btoa('USR20260420001') };
+function dc(f){ return atob(CARD_DATA[f]); }
+let curState = 'card_generated';
+let cvState = 'unviewed';
+let paying = false;
+
+// ========== Render ==========
+function render(stateKey) {
+    var s = STATES[stateKey];
+    if (!s) { s = STATES['card_generated']; stateKey = 'card_generated'; }
+    curState = stateKey;
+
+    var stEl = document.getElementById('stTitle');
+    stEl.textContent = s.icon + ' ' + s.title;
+    stEl.className = 'status-title ' + stateKey;
+
+    var sdEl = document.getElementById('stDesc');
+    if (stateKey === 'cancelled' && s.cancelReason) {
+        sdEl.innerHTML = '<span style="color:#ff8888;">' + s.cancelReason + '</span>';
+    } else {
+        sdEl.textContent = s.desc || '';
+    }
+
+    document.getElementById('orderTimeline').innerHTML = s.tl.map(function(it){
+        var sc = it.s === 'completed' ? 'completed' : (it.s === 'active' ? 'active' : '');
+        return '<div class="tl-item '+sc+'"><div class="tl-dot">'+it.i+'</div><div class="tl-label">'+it.l+'</div><div class="tl-time">'+it.t+'</div></div>';
+    }).join('');
+
+    document.getElementById('cardSecArea').style.display = s.card ? 'block' : 'none';
+
+    var dtCard = document.getElementById('deliveryTrackCard');
+    if (dtCard) dtCard.style.display = s.card ? 'block' : 'none';
+    if (s.card && stateKey === 'delivered') {
+        document.getElementById('deliveryTracks').innerHTML =
+            '<div class="track-item"><div class="track-dot">✓</div><div class="track-body"><div class="track-text">卡密已生成</div><div class="track-time">04-13 14:25</div></div></div>' +
+            '<div class="track-item"><div class="track-dot">📧</div><div class="track-body"><div class="track-text">邮件已发送</div><div class="track-time">04-13 14:27</div></div></div>';
+    } else if (s.card && stateKey === 'completed') {
+        document.getElementById('deliveryTracks').innerHTML =
+            '<div class="track-item"><div class="track-dot">✓</div><div class="track-body"><div class="track-text">卡密已生成</div><div class="track-time">04-05 09:19:30</div></div></div>' +
+            '<div class="track-item"><div class="track-dot">📧</div><div class="track-body"><div class="track-text">发送成功</div><div class="track-time">04-05 09:19:35</div></div></div>' +
+            '<div class="track-item"><div class="track-dot">💾</div><div class="track-body"><div class="track-text">用户已确认查收</div><div class="track-time">04-05 09:19:40</div></div></div>';
+    } else if (!s.card || stateKey === 'paid') {
+        document.getElementById('deliveryTracks').innerHTML = '';
+    } else {
+        document.getElementById('deliveryTracks').innerHTML =
+            '<div class="track-item"><div class="track-dot">✓</div><div class="track-body"><div class="track-text">卡密已生成</div><div class="track-time">04-05 09:19:30</div></div></div>' +
+            '<div class="track-item"><div class="track-dot">📧</div><div class="track-body"><div class="track-text">发送中...</div><div class="track-time">04-05 09:19:33</div></div></div>';
+    }
+
+    renderAB(s);
+}
+
+function renderAB(s) {
+    var all = ['btnPay','btnCancel','btnContact','btnShop','btnRebuy','btnDispute',
+                'btnViewCard','btnCopyCard','btnRedeem','btnViewProgress','btnAddEvidence','btnCancelDispute'];
+    all.forEach(function(id){ var el = document.getElementById(id); if(el) el.style.display = 'none'; });
+
+    var map = {
+        pay:'btnPay', cancel:'btnCancel', contact:'btnContact', shop:'btnShop',
+        rebuy:'btnRebuy', dispute:'btnDispute', view_card:'btnViewCard',
+        copy_card:'btnCopyCard', redeem:'btnRedeem', view_progress:'btnViewProgress',
+        add_evidence:'btnAddEvidence', cancel_dispute:'btnCancelDispute'
+    };
+    s.actions.forEach(function(a){
+        var id = map[a];
+        if(id){
+            var el = document.getElementById(id);
+            if(el) el.style.display = 'inline-flex';
+        }
+    });
+}
+
+// ========== Actions (Enhanced) ==========
+
+function goPay() {
+    if(paying) return;
+    paying = true;
+    var btn = document.querySelector('[data-a="pay"]');
+    if(btn){ btn.textContent='处理中...'; btn.style.opacity='0.7'; btn.style.pointerEvents='none'; }
+    showToast('正在跳转支付页面...');
+    setTimeout(function(){ location.href = 'payment-processing.html?order='+(localStorage.getItem('fulomax_view_order')||'C2026040500089'); }, 600);
+}
+
+function cancelOrder() {
+    FY.confirm.show('取消订单', '确定要取消该订单吗？\n\n取消后订单将无法恢复，如需购买请重新下单。', function(){
+        var now = new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(/\//g,'-');
+        STATES['cancelled'].cancelReason = '用户主动取消';
+        STATES['cancelled'].tl[0].t = now;
+        STATES['cancelled'].tl[1].t = now;
+        render('cancelled');
+        showToast('订单已取消', 'success');
+    });
+}
+
+function goCS() { location.href = 'customer-service.html?order='+(localStorage.getItem('fulomax_view_order')||''); }
+function goShop() { location.href = 'index.html'; }
+
+function rebuy() {
+    FY.cart.add('P004', 2, {
+        spuCode:'SPU-VIP-YEAR', skuCode:'SKU-VIP-YEAR-12M',
+        nameZh:'视频VIP年卡（通用）', nameEn:'Video VIP Annual Card',
+        price:198, category:'video-vip', image:''
+    });
+    showToast('已加入购物车，共2件', 'success');
+    setTimeout(function(){ location.href='cart.html'; }, 800);
+}
+
+function copyCardToClipboard() {
+    var t = '卡号: '+dc('no')+'\n密码: '+dc('pwd')+'\n序列号: '+dc('sn');
+    navigator.clipboard.writeText(t).then(function(){
+        showToast('卡密已复制到剪贴板', 'success');
+    }).catch(function(){
+        var ta = document.createElement('textarea'); ta.value=t; ta.style.position='fixed';ta.style.left='-9999px';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        showToast('卡密已复制到剪贴板', 'success');
+    });
+}
+
+function confirmRedeem() {
+    FY.confirm.show('确认查收', '确认已成功兑换卡密？\n\n确认后订单将标记为已完成状态。', function(){
+        render('completed');
+        showToast('🎉 订单已完成！感谢您的购买', 'success');
+    });
+}
+
+// Card View States
+function revealCard() {
+    FY.confirm.show('查看卡密安全提示', '⚠️ 重要提醒\n\n此操作将显示完整卡密信息，且仅可查看一次。\n\n• 确认后在安全环境下操作\n• 请勿截图或分享给他人\n• 刷新页面后将显示脱敏版本', function(){
+        switchToViewed();
+    });
+}
+function switchToViewed() {
+    cvState = 'viewed';
+    document.getElementById('stUnviewed').style.display = 'none';
+    var v = document.getElementById('stViewed'); v.style.display = 'block';
+    document.getElementById('csBadge').textContent = '已查看'; document.getElementById('csBadge').className = 'cs-badge badge-viewed';
+    document.getElementById('vViewTime').textContent = new Date().toLocaleString('zh-CN');
+    renderWatermark(); setTimeout(function(){ showToast('✅ 卡密已显示，请妥善保管', 'success'); }, 300);
+}
+function switchToMasked() {
+    cvState = 'masked';
+    document.getElementById('stUnviewed').style.display = 'none';
+    document.getElementById('stViewed').style.display = 'none';
+    var m = document.getElementById('stMasked'); m.style.display = 'block';
+    document.getElementById('csBadge').textContent = '已读'; document.getElementById('csBadge').className = 'cs-badge badge-masked';
+}
+
+// Dispute Modal
+function openDM() {
+    console.log('[DEBUG] openDM called');
+    var oid = localStorage.getItem('fulomax_view_order') || document.getElementById('oiOrderNo').textContent.trim() || 'C2026040500089';
+    console.log('[DEBUG] orderId:', oid);
+    document.getElementById('dmOrderInfo').innerHTML = '<b>订单号:</b> '+oid;
+    document.getElementById('dmDesc').value = '';
+    resetEvidencePreviews();
+    document.querySelectorAll('.dchip').forEach(function(el,i){ el.classList.toggle('active', i===0); });
+    document.querySelector('input[name="dt"][value="ci"]').checked = true;
+    var m = document.getElementById('disputeModal');
+    m.classList.add('show');
+    setTimeout(function(){ m.style.opacity = '1'; }, 250);
+}
+function closeDM() {
+    var m = document.getElementById('disputeModal');
+    m.style.opacity = '0';
+    setTimeout(function(){ m.classList.remove('show'); }, 300);
+}
+function selDT(el,v) { document.querySelectorAll('.dchip').forEach(function(c){c.classList.remove('active');}); el.classList.add('active'); document.querySelector('input[name="dt"][value="'+v+'"]').checked = true; }
+function submitDM() {
+    var dt = document.querySelector('input[name="dt"]:checked');
+    if(!dt){ showToast('请选择问题类型','error'); return; }
+    var desc = document.getElementById('dmDesc').value.trim();
+    if(!desc){ showToast('请填写问题描述','error'); return; }
+    if(desc.length < 5){ showToast('描述至少需要5个字','error'); return; }
+    var labels = { ci:'卡密无效/未到账', wp:'商品发错', ae:'金额不符', qi:'质量问题', ot:'其他问题' };
+    var oid = localStorage.getItem('fulomax_view_order') || '';
+    localStorage.setItem('fulomax_dispute_order', oid);
+    localStorage.setItem('fulomax_dispute_data', JSON.stringify({
+        orderId:oid, type:dt.value, typeLabel:labels[dt.value],
+        description:desc, evidenceCount:document.getElementById('evPrev').children.length,
+        submittedAt:new Date().toISOString(), status:'pending_review',
+        timeline:[
+            {l:'提交申请',i:'📝',t:new Date().toLocaleString('zh-CN'),s:'completed'},
+            {l:'客服审核',i:'🔍',t:'',s:'active'},
+            {l:'处理结果',i:'📋',t:'',s:'pending'}
+        ]
+    }));
+    closeDM(); showToast('售后申请已提交 ✓', 'success');
+    setTimeout(function(){ render('dispute'); showToast('客服将在1-3个工作日内处理', 'info'); }, 550);
+}
+function cancelDisputeAction() {
+    FY.confirm.show('撤销售后申请', '确定撤销售后申请？\n\n• 订单将恢复为已完成状态\n• 已提交的凭证将被清除\n• 可随时重新发起售后申请', function(){
+        localStorage.removeItem('fulomax_dispute_data');
+        localStorage.removeItem('fulomax_dispute_order');
+        render('completed');
+        showToast('已撤销售后申请', 'success');
+    });
+}
+
+// Progress Panel (replaces alert)
+function viewDisputeProgress() {
+    var d = localStorage.getItem('fulomax_dispute_data');
+    if(!d){ showToast('暂无售后进度信息','info'); return; }
+    var o = JSON.parse(d);
+    var panel = document.getElementById('progressPanel');
+    if(!panel) return;
+    var tlHTML = '';
+    if(o.timeline && o.timeline.length){
+        o.timeline.forEach(function(ti, idx){
+            var iconCls = ti.s === 'completed' ? 'pp-done' : (ti.s === 'active' ? 'pp-active' : 'pp-wait');
+            var lineHtml = idx < o.timeline.length - 1 ? '<div class="pp-line '+(ti.s==='completed'?'pp-line-done':'')+'"></div>' : '';
+            tlHTML += '<div class="pp-node"><div class="pp-dot '+iconCls+'">'+ti.i+'</div>'+lineHtml+
+                '<div class="pp-info"><div class="pp-label">'+ti.l+'</div><div class="pp-time">'+(ti.t||'待定')+'</div></div></div>';
+        });
+    }
+    document.getElementById('ppTimeline').innerHTML = tlHTML || '<div style="color:#888;padding:20px;text-align:center;">暂无进度数据</div>';
+    document.getElementById('ppType').textContent = o.typeLabel || '-';
+    document.getElementById('ppDesc').textContent = o.description || '-';
+    var st = o.status === 'pending_review'?'审核中':(o.status==='processing'?'处理中':(o.status==='resolved'?'已完成':'未知'));
+    document.getElementById('ppStatus').textContent = st;
+    document.getElementById('ppStatus').className = 'pp-s-tag '+(o.status==='resolved'?'pp-s-ok':(o.status==='pending_review'?'pp-s-review':'pp-s-proc'));
+    document.getElementById('ppSubmitted').textContent = o.submittedAt ? new Date(o.submittedAt).toLocaleString('zh-CN') : '-';
+    panel.style.display = 'flex'; setTimeout(function(){ panel.style.opacity = '1'; }, 10);
+}
+function closePP() { var p = document.getElementById('progressPanel'); p.style.opacity = '0'; setTimeout(function(){ p.style.display = 'none'; }, 250); }
+
+// Evidence Upload (real file handling)
+var evFiles = [];
+function initEvidenceUpload() {
+    var zone = document.getElementById('evZone');
+    var input = document.getElementById('evFileInput');
+    if(!zone || !input) return;
+    zone.addEventListener('click', function(e){
+        if(e.target.closest('.ev-thumb-wrap')) return;
+        input.click();
+    });
+    zone.addEventListener('dragover', function(e){ e.preventDefault(); zone.style.borderColor='rgba(255,152,0,0.6)'; zone.style.background='rgba(255,152,0,0.06)'; });
+    zone.addEventListener('dragleave', function(e){ e.preventDefault(); zone.style.borderColor='rgba(255,152,0,0.18)'; zone.style.background='transparent'; });
+    zone.addEventListener('drop', function(e){
+        e.preventDefault(); zone.style.borderColor='rgba(255,152,0,0.18)'; zone.style.background='transparent';
+        handleEvidenceFiles(e.dataTransfer.files);
+    });
+    input.addEventListener('change', function(){ handleEvidenceFiles(this.files); this.value = ''; });
+}
+function handleEvidenceFiles(files) {
+    var prev = document.getElementById('evPrev');
+    for(var i=0;i<files.length;i++){
+        if(evFiles.length >= 5){ showToast('最多上传5张凭证','warning'); break; }
+        var f = files[i];
+        if(!f.type.match(/^image\/(jpeg|png|gif|webp)$/)){ showToast(f.name+' 格式不支持','error'); continue; }
+        if(f.size > 5*1024*1024){ showToast(f.name+' 超过5MB限制','error'); continue; }
+        evFiles.push(f);
+        (function(file){
+            var reader = new FileReader();
+            reader.onload = function(e){
+                var wrap = document.createElement('div');
+                wrap.className = 'ev-thumb-wrap';
+                wrap.innerHTML = '<img src="'+e.target.result+'" alt="'+file.name+'" style="width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,0.1);cursor:pointer;"><span class="ev-thumb-del" title="删除">✕</span>';
+                prev.appendChild(wrap);
+                wrap.querySelector('.ev-thumb-del').addEventListener('click', function(ev){
+                    ev.stopPropagation(); ev.preventDefault();
+                    evFiles = evFiles.filter(function(ef){ return ef.name !== file.name; });
+                    wrap.remove();
+                    showToast('已删除 '+file.name, 'info');
+                });
+            };
+            reader.readAsDataURL(f);
+        })(f);
+    }
+}
+function addEvidence() {
+    var d = localStorage.getItem('fulomax_dispute_data');
+    if(d){ var o=JSON.parse(d); if(o.status==='resolved'){ showToast('该售后已处理完成，无法补充证据','error'); return; }}
+    openDM();
+    setTimeout(function(){
+        var z = document.getElementById('evZone');
+        if(z) z.scrollIntoView({behavior:'smooth', block:'center'});
+        showToast('请选择要上传的凭证文件（图片格式，单张≤5MB）', 'info');
+    }, 350);
+}
+function resetEvidencePreviews() { evFiles = []; var prev = document.getElementById('evPrev'); if(prev) prev.innerHTML = ''; }
+
+// Watermark
+function renderWatermark() {
+    var c = document.getElementById('watermarkCanvas'); if(!c) return;
+    var ctx = c.getContext('2d'); ctx.clearRect(0,0,c.width,c.height);
+    ctx.font='11px Arial'; ctx.fillStyle='rgba(255,255,255,0.23)';
+    ctx.textAlign='right'; ctx.fillText(dc('uid')+' | '+new Date().toLocaleString('zh-CN'), c.width-5, c.height-7);
+    setTimeout(renderWatermark, 30000);
+}
+function copyText(t) { if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ showToast('已复制', 'success'); }); }
+
+// Init
+document.addEventListener('DOMContentLoaded', function() {
+    var up = new URLSearchParams(location.search);
+    var vo = localStorage.getItem('fulomax_view_order');
+    var us = up.get('status');
+    var rs = 'card_generated';
+
+    if(us && STATES[us]) { rs = us; }
+    else if(vo) {
+        var om = { 'ORD202604140055':'dispute', 'ORD202604130033':'delivered', 'ORD202604100012':'cancelled', 'ORD202604050000':'cancelled' };
+        if(om[vo]) {
+            rs = om[vo];
+            if(rs === 'cancelled') {
+                STATES['cancelled'].cancelReason = (vo==='ORD202604050000')?'(超时自动取消)':'(用户主动取消)';
+                STATES['cancelled'].tl[1].t = (vo==='ORD202604050000')?'04-05 02:00':'04-10 17:35';
+                STATES['cancelled'].tl[0].t = (vo==='ORD202604050000')?'04-04 22:15':'04-10 17:33';
+            }
+        }
+    }
+
+    render(rs);
+    renderWatermark();
+    initEvidenceUpload();
+
+    // Card security area click delegation
+    document.getElementById('cardContent').addEventListener('click', function(e) {
+        var t = e.target.closest('[data-action]') || e.target.closest('button[data-action]');
+        if(t) {
+            var a = (t.getAttribute('data-action') || t.getAttribute('data-a'));
+            if(a === 'view_card') revealCard();
+            else if(a === 'copy') copyCardToClipboard();
+            else if(a === 'view') goCS();
+        }
+    });
+
+    // Global keyboard handler: Escape closes any open modal/panel
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var dm = document.getElementById('disputeModal');
+            if(dm && dm.style.display === 'flex'){ closeDM(); return; }
+            var pp = document.getElementById('progressPanel');
+            if(pp && pp.style.display === 'flex'){ closePP(); return; }
+        }
+    });
+});
+</script>
+</body>
+</html>

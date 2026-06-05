@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 分销日志</title>
+
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .dist-status-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:500; }
+        .dist-status-badge.settled { background:#ECFDF5; color:#059669; }
+        .dist-status-badge.pending { background:#FFFBEB; color:#D97706; }
+        .dist-status-badge.frozen { background:#EFF6FF; color:#2563EB; }
+        .dist-status-badge.cancelled { background:#F1F5F9; color:#64748B; }
+        .detail-row { display:flex; padding:10px 0; border-bottom:1px solid var(--border-primary); }
+        .detail-label { width:120px; font-weight:600; color:var(--text-tertiary); flex-shrink:0; }
+        .detail-value { flex:1; color:var(--text-primary); }
+        .chain-card { background:var(--neutral-50); border-radius:var(--radius-md); padding:12px; }
+        .chain-step { display:flex; align-items:center; gap:8px; padding:6px 0; }
+        .chain-step .step-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+        .chain-step .step-dot.success { background:var(--success-main); }
+        .chain-step .step-dot.pending { background:var(--warning-main); }
+        .chain-step .step-arrow { color:var(--text-tertiary); font-size:12px; }
+        .commission-row { display:flex; justify-content:space-between; padding:6px 0; font-size:13px; border-bottom:1px dashed var(--border-primary); }
+        .commission-total { display:flex; justify-content:space-between; padding:8px 0; font-weight:700; color:var(--primary-600); font-size:14px; }
+        .level-badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:500; }
+        .level-badge.l1 { background:#F3E8FF; color:#9333EA; }
+        .level-badge.l2 { background:#DBEAFE; color:#2563EB; }
+        .level-badge.l3 { background:#FEF3C7; color:#D97706; }        .dropdown-item:hover { background:var(--neutral-50); }
+        .action-wrap { position:relative; display:inline-block; }
+        .commission-amount { font-weight:600; color:var(--primary-600); }
+        @media (max-width:768px) {
+            .filter-bar { flex-direction:column; align-items:stretch; }
+            .filter-bar .filter-bar-left { flex-direction:column; }
+            .stat-cards-grid { grid-template-columns:1fr 1fr; }
+        }
+    </style>
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">分销日志</h1>
+                <p class="page-subtitle">分销佣金分配明细 · 分销链路追踪 · 佣金结算审计</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+        <div class="content">
+            <!-- Stat Cards -->
+            <div class="stat-cards-grid">
+                <div class="stat-card" data-href="distributor-management.html">
+                    <div class="stat-icon blue"></div>
+                    <div class="stat-value">3,521</div>
+                    <div class="stat-label">分销总单数</div>
+                    <div class="stat-change up">较昨日 +8.1%</div>
+                </div>
+                <div class="stat-card success" data-href="commission-management.html">
+                    <div class="stat-icon green"></div>
+                    <div class="stat-value">¥128,650</div>
+                    <div class="stat-label">总佣金</div>
+                    <div class="stat-change up">较昨日 +5.3%</div>
+                </div>
+                <div class="stat-card warning" data-href="commission-management.html">
+                    <div class="stat-icon orange"></div>
+                    <div class="stat-value">¥23,450</div>
+                    <div class="stat-label">待结算佣金</div>
+                    <div class="stat-change neutral">冻结/待处理</div>
+                </div>
+                <div class="stat-card info" data-href="distributor-management.html">
+                    <div class="stat-icon purple"></div>
+                    <div class="stat-value">1,286</div>
+                    <div class="stat-label">分销商参与数</div>
+                    <div class="stat-change up">较昨日 +2.4%</div>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" placeholder="搜索订单号/分销商..." id="searchKeyword" aria-label="搜索" onkeyup="handleSearch(event)">
+                    <select class="form-select" onchange="filterLevel(this.value)" aria-label="分销层级">
+                        <option value="">全部层级</option>
+                        <option value="l1">一级分销</option>
+                        <option value="l2">二级分销</option>
+                        <option value="l3">三级分销</option>
+                    </select>
+                    <select class="form-select" onchange="filterStatus(this.value)" aria-label="结算状态">
+                        <option value="">全部状态</option>
+                        <option value="settled">已结算</option>
+                        <option value="pending">待结算</option>
+                        <option value="frozen">已冻结</option>
+                        <option value="cancelled">已取消</option>
+                    </select>
+                    <input type="date" class="form-input" style="width:135px;" aria-label="开始日期">
+                    <input type="date" class="form-input" style="width:135px;" aria-label="结束日期">
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="doSearch()">查询</button>
+                </div>
+            </div>
+
+            <!-- Export Button -->
+            <div style="display:flex;gap:var(--spacing-2);margin-bottom:var(--spacing-4);align-items:center;">
+                <button class="btn btn-outline btn-small" onclick="exportLogs()" aria-label="导出表格">导出表格</button>
+                <button class="btn btn-outline btn-small" onclick="batchExportSelected()" aria-label="导出选中"> 导出选中</button>
+            </div>
+
+            <!-- Distribution Log Table -->
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">分销日志列表</div>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
+                                <th>分销ID</th>
+                                <th>订单号</th>
+                                <th>分销商</th>
+                                <th>分销层级</th>
+                                <th>佣金金额</th>
+                                <th>佣金比例</th>
+                                <th>分配状态</th>
+                                <th>创建时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-001</code></td>
+                                <td><code>ORD-20260506-001</code></td>
+                                <td>王明</td>
+                                <td><span class="level-badge l1">一级分销</span></td>
+                                <td><span class="commission-amount">¥10.00</span></td>
+                                <td>20%</td>
+                                <td><span class="dist-status-badge settled">已结算</span></td>
+                                <td>2026-05-06 09:30</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-001')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-001')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-001')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-002</code></td>
+                                <td><code>ORD-20260506-001</code></td>
+                                <td>华东代理</td>
+                                <td><span class="level-badge l2">二级分销</span></td>
+                                <td><span class="commission-amount">¥2.50</span></td>
+                                <td>5%</td>
+                                <td><span class="dist-status-badge settled">已结算</span></td>
+                                <td>2026-05-06 09:30</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-002')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-002')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-002')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-003</code></td>
+                                <td><code>ORD-20260506-002</code></td>
+                                <td>李华</td>
+                                <td><span class="level-badge l1">一级分销</span></td>
+                                <td><span class="commission-amount">¥5.00</span></td>
+                                <td>20%</td>
+                                <td><span class="dist-status-badge pending">待结算</span></td>
+                                <td>2026-05-06 09:28</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-003')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-003')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-003')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-004</code></td>
+                                <td><code>ORD-20260506-003</code></td>
+                                <td>张伟</td>
+                                <td><span class="level-badge l1">一级分销</span></td>
+                                <td><span class="commission-amount">¥13.60</span></td>
+                                <td>20%</td>
+                                <td><span class="dist-status-badge frozen">已冻结</span></td>
+                                <td>2026-05-06 09:25</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-004')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-004')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-004')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-005</code></td>
+                                <td><code>ORD-20260506-004</code></td>
+                                <td>陈静</td>
+                                <td><span class="level-badge l1">一级分销</span></td>
+                                <td><span class="commission-amount">¥39.60</span></td>
+                                <td>20%</td>
+                                <td><span class="dist-status-badge settled">已结算</span></td>
+                                <td>2026-05-06 09:20</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-005')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-005')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-005')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-006</code></td>
+                                <td><code>ORD-20260506-005</code></td>
+                                <td>刘洋</td>
+                                <td><span class="level-badge l1">一级分销</span></td>
+                                <td><span class="commission-amount">¥2.60</span></td>
+                                <td>20%</td>
+                                <td><span class="dist-status-badge settled">已结算</span></td>
+                                <td>2026-05-06 09:15</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-006')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-006')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-006')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-007</code></td>
+                                <td><code>ORD-20260506-006</code></td>
+                                <td>王明</td>
+                                <td><span class="level-badge l1">一级分销</span></td>
+                                <td><span class="commission-amount">¥20.00</span></td>
+                                <td>20%</td>
+                                <td><span class="dist-status-badge pending">待结算</span></td>
+                                <td>2026-05-06 09:10</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-007')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-007')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-007')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-008</code></td>
+                                <td><code>ORD-20260506-008</code></td>
+                                <td>张伟</td>
+                                <td><span class="level-badge l1">一级分销</span></td>
+                                <td><span class="commission-amount">¥3.80</span></td>
+                                <td>20%</td>
+                                <td><span class="dist-status-badge settled">已结算</span></td>
+                                <td>2026-05-06 08:50</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-008')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-008')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-008')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-009</code></td>
+                                <td><code>ORD-20260506-010</code></td>
+                                <td>陈静</td>
+                                <td><span class="level-badge l1">一级分销</span></td>
+                                <td><span class="commission-amount">¥33.60</span></td>
+                                <td>20%</td>
+                                <td><span class="dist-status-badge cancelled">已取消</span></td>
+                                <td>2026-05-06 08:30</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-009')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-009')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-009')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>#DIST-010</code></td>
+                                <td><code>ORD-20260506-010</code></td>
+                                <td>华南代理</td>
+                                <td><span class="level-badge l3">三级分销</span></td>
+                                <td><span class="commission-amount">¥8.40</span></td>
+                                <td>5%</td>
+                                <td><span class="dist-status-badge cancelled">已取消</span></td>
+                                <td>2026-05-06 08:30</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('DIST-010')">查看详情</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewChain('DIST-010')">分销链路</button>
+<button type="button" class="btn btn-text btn-text-primary" onclick="viewCalc('DIST-010')">佣金计算</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <div id="pg-distribution-log" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div>
+            </div>
+    </main>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">分销详情</h3>
+                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:60vh;overflow-y:auto;">
+                <div class="detail-row"><div class="detail-label">分销ID</div><div class="detail-value"><code>#DIST-001</code></div></div>
+                <div class="detail-row"><div class="detail-label">订单号</div><div class="detail-value"><code>ORD-20260506-001</code></div></div>
+                <div class="detail-row"><div class="detail-label">商品</div><div class="detail-value">中国移动50元话费充值</div></div>
+                <div class="detail-row"><div class="detail-label">分销商</div><div class="detail-value">王明（分销商ID: DS-001）</div></div>
+                <div class="detail-row"><div class="detail-label">分销层级</div><div class="detail-value"><span class="level-badge l1">一级分销</span></div></div>
+                <div class="detail-row"><div class="detail-label">上级代理</div><div class="detail-value">华东区域代理（代理ID: AG-E-001）</div></div>
+                <div class="detail-row"><div class="detail-label">佣金金额</div><div class="detail-value"><strong style="color:var(--primary-600);">¥10.00</strong></div></div>
+                <div class="detail-row"><div class="detail-label">佣金比例</div><div class="detail-value">20%</div></div>
+                <div class="detail-row"><div class="detail-label">结算状态</div><div class="detail-value"><span class="dist-status-badge settled">已结算</span></div></div>
+                <div class="detail-row"><div class="detail-label">结算时间</div><div class="detail-value">2026-05-06 10:00:00</div></div>
+                <div class="detail-row" style="border-bottom:none;"><div class="detail-label">备注</div><div class="detail-value">无异常</div></div>
+
+                <div style="margin-top:16px;padding-top:16px;border-top:2px solid var(--border-primary);">
+                    <h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-primary);"> 分销链路</h4>
+                    <div class="chain-card">
+                        <div class="chain-step"><span class="step-dot success"></span><span><strong>平台</strong></span><span class="step-arrow">→</span></div>
+                        <div class="chain-step" style="padding-left:24px;"><span class="step-dot success"></span><span><strong>华东代理</strong>（二级分销）</span><span style="color:var(--text-tertiary);font-size:12px;margin-left:8px;">分佣: 5%</span><span class="step-arrow">→</span></div>
+                        <div class="chain-step" style="padding-left:48px;"><span class="step-dot success"></span><span><strong>王明</strong>（一级分销商）</span><span style="color:var(--text-tertiary);font-size:12px;margin-left:8px;">分佣: 20%</span></div>
+                    </div>
+                </div>
+
+                <div style="margin-top:16px;padding:12px;background:var(--neutral-50);border-radius:var(--radius-md);">
+                    <h4 style="font-size:13px;font-weight:600;margin-bottom:8px;">佣金计算明细</h4>
+                    <div class="commission-row"><span>订单金额</span><span>¥50.00</span></div>
+                    <div class="commission-row"><span>基础佣金池</span><span>¥50.00 × 25% = ¥12.50</span></div>
+                    <div class="commission-row"><span>平台抽成</span><span>¥0.00</span></div>
+                    <div class="commission-row"><span>二级分销佣金（华东代理 5%）</span><span>¥50.00 × 5% = ¥2.50</span></div>
+                    <div class="commission-row" style="border-bottom:none;"><span>一级分销佣金（王明 20%）</span><span>¥50.00 × 20% = ¥10.00</span></div>
+                    <div class="commission-total"><span>佣金合计</span><span>¥12.50</span></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chain Modal -->
+    <div id="chainModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">分销链路详情</h3>
+                <button class="modal-close" onclick="closeModal('chainModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><div class="detail-label">分销ID</div><div class="detail-value"><code>#DIST-001</code></div></div>
+                <div class="detail-row"><div class="detail-label">订单号</div><div class="detail-value"><code>ORD-20260506-001</code></div></div>
+                <div style="margin-top:16px;">
+                    <h4 style="font-size:14px;font-weight:600;margin-bottom:12px;">完整分销链路</h4>
+                    <div class="chain-card">
+                        <div class="chain-step"><span class="step-dot success"></span><span><strong>平台</strong></span><span style="color:var(--text-tertiary);font-size:12px;">入口: 平台商城</span><span class="step-arrow">→</span></div>
+                        <div class="chain-step" style="padding-left:24px;"><span class="step-dot success"></span><span><strong>华东区域代理</strong></span><span style="color:var(--text-tertiary);font-size:12px;">佣金比例: 5% | 状态: 已结算</span><span class="step-arrow">→</span></div>
+                        <div class="chain-step" style="padding-left:48px;"><span class="step-dot success"></span><span><strong>王明（一级分销商）</strong></span><span style="color:var(--text-tertiary);font-size:12px;">佣金比例: 20% | 状态: 已结算</span><span class="step-arrow">→</span></div>
+                        <div class="chain-step" style="padding-left:72px;"><span class="step-dot success"></span><span><strong>终端用户</strong></span><span style="color:var(--text-tertiary);font-size:12px;">用户ID: U-10086</span></div>
+                    </div>
+                </div>
+                <div class="detail-row" style="margin-top:12px;"><div class="detail-label">链路层级</div><div class="detail-value">3级（平台 → 代理 → 分销商）</div></div>
+                <div class="detail-row"><div class="detail-label">总佣金池</div><div class="detail-value">¥12.50</div></div>
+                <div class="detail-row"><div class="detail-label">链路状态</div><div class="detail-value"><span class="dist-status-badge settled">全部已结算</span></div></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('chainModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calc Modal -->
+    <div id="calcModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">佣金计算明细</h3>
+                <button class="modal-close" onclick="closeModal('calcModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><div class="detail-label">分销ID</div><div class="detail-value"><code>#DIST-001</code></div></div>
+                <div class="detail-row"><div class="detail-label">订单金额</div><div class="detail-value">¥50.00</div></div>
+                <div style="margin-top:16px;padding:12px;background:var(--neutral-50);border-radius:var(--radius-md);">
+                    <h4 style="font-size:13px;font-weight:600;margin-bottom:12px;">计算过程</h4>
+                    <div class="commission-row"><span>步骤1: 订单金额</span><span>¥50.00</span></div>
+                    <div class="commission-row"><span>步骤2: 适用分销规则</span><span>标准商品分销规则 (DR-001)</span></div>
+                    <div class="commission-row"><span>步骤3: 佣金池计算</span><span>¥50.00 × 25% = ¥12.50</span></div>
+                    <div class="commission-row"><span>步骤4: 层级拆分配额</span><span>一级 20% = ¥10.00 / 二级 5% = ¥2.50</span></div>
+                    <div class="commission-row"><span>步骤5: 冻结检测</span><span>未触发冻结规则</span></div>
+                    <div class="commission-row" style="border-bottom:none;"><span>步骤6: 最终佣金</span><span style="font-weight:700;">¥10.00</span></div>
+                </div>
+                <div style="margin-top:12px;">
+                    <div class="detail-row"><div class="detail-label">规则版本</div><div class="detail-value">DR-001 v2.1</div></div>
+                    <div class="detail-row" style="border-bottom:none;"><div class="detail-label">计算引擎</div><div class="detail-value">commission-engine-5 (v1.8.3)</div></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('calcModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function getCheckedIds() {
+            var ids = [];
+            document.querySelectorAll('.row-checkbox:checked').forEach(function(cb) {
+                var tr = cb.closest('tr');
+                if (tr) {
+                    var code = tr.querySelector('code');
+                    if (code) ids.push(code.textContent.trim());
+                }
+            });
+            return ids;
+        }
+
+        function batchExportSelected() {
+            var ids = getCheckedIds();
+            if (ids.length === 0) { FuloMax.toast.show('请先选择要导出的项', 'warning'); return; }
+            FuloMax.toast.show('已导出 ' + ids.length + ' 条数据', 'success');
+        }
+
+        function handleSearch(e) { if(e.key==='Enter') doSearch(); }
+        function filterLevel(v) { if(v) FuloMax.toast.show('已按层级筛选: '+v,'info'); }
+        function filterStatus(v) { if(v) FuloMax.toast.show('已按结算状态筛选: '+v,'info'); }
+        function resetFilter() {
+            document.querySelectorAll('.filter-bar select, .filter-bar input').forEach(function(el){el.value='';});
+            FuloMax.toast.show('已重置筛选条件','success');
+        }
+        function doSearch() {
+            var kw = document.getElementById('searchKeyword').value;
+            FuloMax.toast.show('搜索: '+(kw||'全部'),'info');
+        }
+        function refreshLogs() { FuloMax.toast.show('正在刷新分销日志...','info'); }
+        function exportLogs() {
+            FuloMax.toast.show('正在导出分销日志...','info');
+            setTimeout(function(){FuloMax.toast.show('分销日志导出成功！','success');},1000);
+        }
+
+        function viewDetail(id) { openModal('detailModal'); }
+        function viewChain(id) {
+            // dropdown removed
+            openModal('chainModal');
+        }
+        function viewCalc(id) {
+            // dropdown removed
+            openModal('calcModal');
+        }
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.action-wrap')) {
+                // dropdown removed
+            }
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

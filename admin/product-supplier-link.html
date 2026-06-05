@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 商品供应商关联</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .page-header { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5) var(--spacing-6); margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
+        .page-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: var(--spacing-2); }
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .page-actions { display: flex; gap: var(--spacing-2); }
+        .content-card { background: var(--bg-primary); border-radius: var(--radius-md); border: 1px solid var(--border-primary); overflow: hidden; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); background: var(--neutral-50); }
+        .content-card-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 1px solid var(--border-primary); }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); letter-spacing: 0.05em; }
+        .table td { font-size: var(--font-size-sm); color: var(--text-primary); vertical-align: middle; }
+        .table tr:hover td { background: var(--neutral-50); }
+        .col-check { width: 40px; }
+        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .status-tag.active { background: var(--success-light); color: var(--success-dark); }
+        .status-tag.warning { background: var(--warning-light); color: var(--warning-dark); }
+        .status-tag.info { background: var(--info-light); color: var(--info-dark); }
+        .status-tag.primary { background: var(--primary-50); color: var(--primary-700); }
+        .status-tag.success { background: var(--success-light); color: var(--success-dark); }
+        .page-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-tertiary); font-size: var(--font-size-sm); cursor: pointer; transition: all var(--transition-fast); }
+        .page-btn:hover:not(:disabled) { border-color: var(--primary-500); color: var(--primary-500); background: var(--primary-50); }
+        .page-btn.active { background: var(--primary-500); color: var(--bg-primary); border-color: var(--primary-500); }
+        .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-4); }
+        @media (max-width: 768px) { .filter-bar { flex-direction: column; align-items: stretch; } }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">商</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">关联供应商</h1>
+                <p class="page-subtitle">管理商品与供应商的关联关系</p>
+            </div>
+            <div class="page-actions"></div>
+        </div>
+
+        <div class="content">
+            <div class="filter-bar" style="padding:var(--spacing-4);background:var(--neutral-50);border-radius:var(--radius-md);margin-bottom:var(--spacing-4);border:1px solid var(--border-primary);">
+                <div style="display:flex;flex-wrap:wrap;gap:var(--spacing-3);align-items:flex-end;">
+                    <div style="min-width:160px;">
+                        <input type="text" class="form-input" id="filterKeyword" placeholder="商品名称/SPU编码" style="height:32px;font-size:var(--font-size-sm);">
+                    </div>
+                    <div style="min-width:160px;">
+                        <input type="text" class="form-input" id="filterSupplier" placeholder="供应商名称" style="height:32px;font-size:var(--font-size-sm);">
+                    </div>
+                    <div style="min-width:120px;">
+                        <select class="form-select" id="filterProductType" style="height:32px;font-size:var(--font-size-sm);">
+                            <option value="">商品类型</option>
+                            <option value="product">商品</option>
+                            <option value="api">API商品</option>
+                        </select>
+                    </div>
+                    <div style="min-width:120px;">
+                        <select class="form-select" id="filterCategory" style="height:32px;font-size:var(--font-size-sm);">
+                            <option value="">商品分类</option>
+                            <option value="话费通讯">话费通讯</option>
+                            <option value="视频会员">视频会员</option>
+                            <option value="游戏充值">游戏充值</option>
+                            <option value="音乐会员">音乐会员</option>
+                            <option value="电商卡券">电商卡券</option>
+                        </select>
+                    </div>
+                    <div style="min-width:120px;">
+                        <select class="form-select" id="filterLinkStatus" style="height:32px;font-size:var(--font-size-sm);">
+                            <option value="">关联状态</option>
+                            <option value="生效">已关联</option>
+                            <option value="待配置">未关联</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;gap:var(--spacing-2);align-items:flex-end;padding-bottom:0;">
+                        <button class="btn btn-primary btn-small" onclick="searchLinkage()" style="height:32px;">搜索</button>
+                        <button class="btn btn-default btn-small" onclick="resetLinkageFilter()" style="height:32px;">重置</button>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:var(--spacing-3);margin-bottom:var(--spacing-4);">
+                <button class="btn btn-primary btn-small" onclick="batchLink()" aria-label="批量关联">批量关联</button>
+                <button class="btn btn-default btn-small" onclick="batchUnlink()" aria-label="批量取消关联">批量取消</button>
+            </div>
+
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">关联供应商</div>
+                    <button class="btn btn-primary btn-small" onclick="openViewSelected()" aria-label="查看">查看</button>
+                </div>
+                <div class="table-container">
+                    <table class="table" id="linkageTable">
+                        <thead>
+                            <tr>
+                                <th class="col-check"><input type="checkbox" onclick="toggleAllLinkage(this)" aria-label="全选"></th>
+                                <th>SPU</th>
+                                <th>商品类型</th>
+                                <th>商品名称</th>
+                                <th>商品分类</th>
+                                <th>供应商（主）</th>
+                                <th>关联状态</th>
+                                <th style="width:160px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="linkageTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="pg-supplier-link" class="pagination-container" data-pg-table="#linkageTable" data-pg-size="10"></div>
+                
+            </div>
+        </div>
+    </main>
+
+    <div class="modal-overlay" id="confirmModal" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title" id="confirmTitle">确认操作</h3>
+                <button class="modal-close" onclick="closeModal('confirmModal')">&times;</button>
+            </div>
+            <div class="modal-body"><p id="confirmMessage">确定要执行此操作吗？</p></div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('confirmModal')">取消</button>
+                <button class="btn btn-primary" id="confirmBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="noSelectionModal" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title">提示</h3>
+                <button class="modal-close" onclick="closeModal('noSelectionModal')">&times;</button>
+            </div>
+            <div class="modal-body"><p>请先选择需要操作的商品</p></div>
+            <div class="modal-footer"><button class="btn btn-primary" onclick="closeModal('noSelectionModal')">确定</button></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="linkageModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="linkageModalTitle">编辑供应商关联</h3>
+                <button class="modal-close" onclick="closeModal('linkageModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background:var(--neutral-50);padding:var(--spacing-4);border-radius:var(--radius-md);margin-bottom:var(--spacing-5);">
+                    <p id="editProductInfo" style="margin:0;font-size:var(--font-size-sm);color:var(--text-secondary);"></p>
+                </div>
+                <h4 style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);margin-bottom:var(--spacing-3);">已关联供应商</h4>
+                <p id="editLinkedEmpty" style="color:var(--text-tertiary);font-size:var(--font-size-sm);">暂无已关联供应商</p>
+                <div class="table-container" style="margin-bottom:var(--spacing-5);">
+                    <table class="table">
+                        <thead><tr><th style="width:40px;"><input type="checkbox" onclick="toggleEditLinkedAll(this)" aria-label="全选"></th><th>供应商名称</th><th>联系电话</th><th>角色</th><th style="width:60px;">操作</th></tr></thead>
+                        <tbody id="editLinkedSupplierList"></tbody>
+                    </table>
+                </div>
+                <button class="btn btn-danger btn-small" id="btnRemoveSuppliers" onclick="removeSelectedSuppliers()" style="margin-bottom:var(--spacing-5);">移除选中</button>
+                <h4 style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);margin-bottom:var(--spacing-3);">添加供应商</h4>
+                <div style="display:flex;gap:var(--spacing-2);margin-bottom:var(--spacing-3);">
+                    <input type="text" class="form-input" id="editAddSupplierSearch" placeholder="搜索供应商名称" onkeyup="searchAddSupplier()" style="flex:1;">
+                    <button class="btn btn-default btn-small" onclick="searchAddSupplier()">搜索</button>
+                </div>
+                <div class="table-container" style="margin-bottom:var(--spacing-2);">
+                    <table class="table">
+                        <thead><tr><th style="width:40px;"><input type="checkbox" onclick="toggleEditAddAll(this)" aria-label="全选"></th><th>供应商名称</th><th>联系电话</th><th>状态</th></tr></thead>
+                        <tbody id="editAddSupplierList"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('linkageModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveEditLinkage()">保存修改</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="viewLinkageModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="viewLinkageTitle">关联详情</h3>
+                <button class="modal-close" onclick="closeModal('viewLinkageModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <h4 style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);margin-bottom:var(--spacing-3);">商品信息</h4>
+                <div id="viewProductInfoGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--spacing-3);background:var(--neutral-50);padding:var(--spacing-4);border-radius:var(--radius-md);margin-bottom:var(--spacing-5);"></div>
+                <h4 style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);margin-bottom:var(--spacing-3);">已关联供应商</h4>
+                <div class="table-container">
+                    <table class="table">
+                        <thead><tr><th>供应商名称</th><th>联系电话</th><th>关联角色</th><th>状态</th></tr></thead>
+                        <tbody id="viewSupplierListBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-default" onclick="closeModal('viewLinkageModal')">关闭</button></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="batchLinkModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">批量关联供应商</h3>
+                <button class="modal-close" onclick="closeModal('batchLinkModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="batchSelectedInfo" style="color:var(--text-tertiary);margin-bottom:var(--spacing-3);"></p>
+                <div style="display:flex;gap:var(--spacing-2);margin-bottom:var(--spacing-3);">
+                    <input type="text" class="form-input" id="batchLinkSupplierSearch" placeholder="输入供应商名称搜索" style="flex:1;height:36px;" onkeyup="searchBatchLinkSupplier()">
+                    <button class="btn btn-default btn-small" onclick="searchBatchLinkSupplier()">搜索</button>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead><tr><th style="width:40px;"><input type="checkbox" id="batchLinkSelectAll" onchange="toggleBatchLinkAll(this)" aria-label="全选"></th><th>供应商名称</th><th>联系电话</th><th>状态</th></tr></thead>
+                        <tbody id="batchLinkSupplierList"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('batchLinkModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveBatchLink()">确认关联</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="batchUnlinkModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title">批量取消关联</h3>
+                <button class="modal-close" onclick="closeModal('batchUnlinkModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="batchUnselectedInfo" style="color:var(--text-tertiary);margin-bottom:var(--spacing-3);"></p>
+                <div class="table-container">
+                    <table class="table">
+                        <thead><tr><th style="width:40px;"><input type="checkbox" id="batchUnlinkSelectAll" onchange="toggleBatchUnlinkAll(this)" aria-label="全选"></th><th>商品名称</th><th>供应商</th><th>状态</th></tr></thead>
+                        <tbody id="batchUnlinkProductList"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('batchUnlinkModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveBatchUnlink()">确认取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        var currentEditId = null;
+        var supplierList = [
+            { id:'SUP001', name:'中国移动官方旗舰店', contact:'10086', status:'合作中' },
+            { id:'SUP002', name:'腾讯视频VIP代理', contact:'0755-12345678', status:'合作中' },
+            { id:'SUP003', name:'网易游戏充值中心', contact:'0571-88888888', status:'合作中' },
+            { id:'SUP004', name:'京东E卡代理商', contact:'010-66668888', status:'合作中' },
+            { id:'SUP005', name:'美团外卖代金券供应商', contact:'010-88889999', status:'合作中' },
+            { id:'SUP006', name:'Spotify官方授权', contact:'021-33334444', status:'合作中' },
+            { id:'SUP007', name:'爱奇艺VIP代理', contact:'010-55556666', status:'合作中' },
+            { id:'SUP008', name:'完美世界游戏平台', contact:'010-77778888', status:'合作中' },
+            { id:'SUP009', name:'中国联通合作伙伴', contact:'10010', status:'合作中' },
+            { id:'SUP010', name:'Steam点卡代理商', contact:'021-99990000', status:'已暂停' }
+        ];
+
+        var linkageData = {
+            'SPU10001': { name:'移动话费充值卡 100元', type:'product', category:'话费通讯', primary:'中国移动官方旗舰店', backup:'中国联通合作伙伴', linkType:'primary', status:'生效' },
+            'SPU10002': { name:'腾讯视频VIP月卡', type:'product', category:'视频会员', primary:'腾讯视频VIP代理', backup:'爱奇艺VIP代理', linkType:'primary', status:'生效' },
+            'SPU10003': { name:'网易游戏点卡 50元', type:'product', category:'游戏充值', primary:'网易游戏充值中心', backup:'完美世界游戏平台', linkType:'primary', status:'生效' },
+            'SPU10004': { name:'Spotify Premium 月卡', type:'api', category:'音乐会员', primary:'Spotify官方授权', backup:'', linkType:'backup', status:'待配置' },
+            'SPU10005': { name:'京东E卡 100元', type:'product', category:'电商卡券', primary:'京东E卡代理商', backup:'美团外卖代金券供应商', linkType:'primary', status:'生效' },
+            'SPU10006': { name:'美团外卖红包月卡', type:'api', category:'电商卡券', primary:'美团外卖代金券供应商', backup:'', linkType:'primary', status:'生效' },
+            'SPU10007': { name:'爱奇艺VIP季卡', type:'product', category:'视频会员', primary:'爱奇艺VIP代理', backup:'腾讯视频VIP代理', linkType:'backup', status:'生效' },
+            'SPU10008': { name:'联通流量包 10GB', type:'api', category:'话费通讯', primary:'中国联通合作伙伴', backup:'中国移动官方旗舰店', linkType:'primary', status:'生效' },
+            'SPU10009': { name:'Steam 50美元充值卡', type:'product', category:'游戏充值', primary:'', backup:'', linkType:'primary', status:'待配置' },
+            'SPU10010': { name:'网易云音乐会员月卡', type:'api', category:'音乐会员', primary:'', backup:'', linkType:'primary', status:'待配置' }
+        };
+
+        function getTypeLabel(type) { return type === 'api' ? '<span class="status-tag info">API商品</span>' : '<span class="status-tag success">商品</span>'; }
+        function getStatusLabel(status) { return status === '生效' ? '<span class="status-tag active">已关联</span>' : '<span class="status-tag warning">未关联</span>'; }
+        function getSupplierContact(name) {
+            for (var i = 0; i < supplierList.length; i++) { if (supplierList[i].name === name) return supplierList[i].contact; }
+            return '—';
+        }
+
+        function renderLinkageTable(data) {
+            data = data || linkageData;
+            var html = '';
+            var spus = Object.keys(data);
+            for (var i = 0; i < spus.length; i++) {
+                var id = spus[i], item = data[id];
+                var supplierDisplay = item.primary || '<span style="color:var(--text-tertiary);">未配置</span>';
+                html += '<tr>' +
+                    '<td><input type="checkbox" class="row-check" value="' + id + '" aria-label="选择"></td>' +
+                    '<td><code>' + id + '</code></td>' + '<td>' + getTypeLabel(item.type) + '</td>' +
+                    '<td><span style="font-weight:var(--font-weight-medium);">' + item.name + '</span></td>' +
+                    '<td>' + item.category + '</td>' + '<td>' + supplierDisplay + '</td>' +
+                    '<td>' + getStatusLabel(item.status) + '</td>' +
+                    '<td><button class="btn btn-text btn-text-primary" onclick="viewLinkage(\'' + id + '\')">查看</button> <button class="btn btn-text btn-text-primary" onclick="editLinkage(\'' + id + '\')">编辑</button></td>' +
+                    '</tr>';
+            }
+            document.getElementById('linkageTableBody').innerHTML = html;
+            if (window._lkgPagination) window._lkgPagination.refresh(spus.length);
+        }
+
+        function searchLinkage() {
+            var type = document.getElementById('filterProductType').value;
+            var keyword = document.getElementById('filterKeyword').value.trim().toLowerCase();
+            var category = document.getElementById('filterCategory').value;
+            var linkStatus = document.getElementById('filterLinkStatus').value;
+            var supplier = document.getElementById('filterSupplier').value.trim().toLowerCase();
+            var filtered = {};
+            var spus = Object.keys(linkageData);
+            for (var i = 0; i < spus.length; i++) {
+                var id = spus[i], item = linkageData[id];
+                if (type && item.type !== type) continue;
+                if (keyword && item.name.toLowerCase().indexOf(keyword) === -1 && id.toLowerCase().indexOf(keyword) === -1) continue;
+                if (category && item.category !== category) continue;
+                if (linkStatus && item.status !== linkStatus) continue;
+                if (supplier && item.primary.toLowerCase().indexOf(supplier) === -1 && item.backup.toLowerCase().indexOf(supplier) === -1) continue;
+                filtered[id] = item;
+            }
+            renderLinkageTable(filtered);
+            if (Object.keys(filtered).length === 0) FuloMax.toast.show('未找到匹配的记录', 'info');
+        }
+
+        function resetLinkageFilter() {
+            document.getElementById('filterProductType').value = '';
+            document.getElementById('filterKeyword').value = '';
+            document.getElementById('filterCategory').value = '';
+            document.getElementById('filterLinkStatus').value = '';
+            document.getElementById('filterSupplier').value = '';
+            renderLinkageTable();
+            FuloMax.toast.show('已重置筛选条件', 'info');
+        }
+
+        function toggleAllLinkage(checkbox) {
+            document.querySelectorAll('#linkageTable .row-check').forEach(function(c) { c.checked = checkbox.checked; });
+        }
+
+        function openViewSelected() {
+            var checked = document.querySelectorAll('#linkageTable .row-check:checked');
+            if (checked.length === 0) { openModal('noSelectionModal'); return; }
+            if (checked.length === 1) { viewLinkage(checked[0].value); } else { viewMultipleLinkage(checked); }
+        }
+
+        function viewLinkage(id) {
+            var item = linkageData[id] || { name:id, type:'product', category:'', primary:'', backup:'', linkType:'primary', status:'待配置' };
+            document.getElementById('viewLinkageTitle').textContent = '关联详情 - ' + item.name;
+            var infoGrid = '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">SPU</label><div style="font-weight:var(--font-weight-medium);">' + id + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">商品名称</label><div style="font-weight:var(--font-weight-medium);">' + item.name + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">商品类型</label><div>' + getTypeLabel(item.type) + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">商品分类</label><div>' + item.category + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">关联状态</label><div>' + getStatusLabel(item.status) + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">关联类型</label><div>' + (item.linkType === 'primary' ? '<span class="status-tag primary">主供应商</span>' : '<span class="status-tag info">备选供应商</span>') + '</div></div>';
+            document.getElementById('viewProductInfoGrid').innerHTML = infoGrid;
+            var supHtml = '';
+            if (item.primary) supHtml += '<tr><td>' + item.primary + '</td><td>' + getSupplierContact(item.primary) + '</td><td><span class="status-tag primary">主供应商</span></td><td><span class="status-tag active">合作中</span></td></tr>';
+            if (item.backup) supHtml += '<tr><td>' + item.backup + '</td><td>' + getSupplierContact(item.backup) + '</td><td><span class="status-tag info">备选供应商</span></td><td><span class="status-tag active">合作中</span></td></tr>';
+            if (!supHtml) supHtml = '<tr><td colspan="4" style="text-align:center;padding:var(--spacing-6);color:var(--text-tertiary);">该商品暂无已关联供应商</td></tr>';
+            document.getElementById('viewSupplierListBody').innerHTML = supHtml;
+            openModal('viewLinkageModal');
+        }
+
+        function viewMultipleLinkage(checkedItems) {
+            document.getElementById('viewLinkageTitle').textContent = '批量查看 - 已选 ' + checkedItems.length + ' 个商品';
+            var firstId = checkedItems[0].value, firstItem = linkageData[firstId] || { name:firstId };
+            document.getElementById('viewProductInfoGrid').innerHTML =
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">选中数量</label><div style="font-weight:var(--font-weight-medium);">' + checkedItems.length + ' 个商品</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">首项商品</label><div style="font-weight:var(--font-weight-medium);">' + firstItem.name + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">首项SPU</label><div><code>' + firstId + '</code></div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">首项分类</label><div>' + (firstItem.category || '—') + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">首项状态</label><div>' + getStatusLabel(firstItem.status || '待配置') + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">提示</label><div style="color:var(--text-tertiary);font-size:var(--font-size-sm);">点击列表行内"查看"查看单个详情</div></div>';
+            var supHtml = '', seen = {};
+            for (var i = 0; i < checkedItems.length; i++) {
+                var cid = checkedItems[i].value, citem = linkageData[cid];
+                if (!citem) continue;
+                if (citem.primary && !seen[citem.primary]) { seen[citem.primary] = true; supHtml += '<tr><td>' + citem.primary + '</td><td>' + getSupplierContact(citem.primary) + '</td><td>「' + citem.name + '」的主供应商</td><td><span class="status-tag active">合作中</span></td></tr>'; }
+                if (citem.backup && !seen[citem.backup]) { seen[citem.backup] = true; supHtml += '<tr><td>' + citem.backup + '</td><td>' + getSupplierContact(citem.backup) + '</td><td>「' + citem.name + '」的备选供应商</td><td><span class="status-tag active">合作中</span></td></tr>'; }
+            }
+            if (!supHtml) supHtml = '<tr><td colspan="4" style="text-align:center;padding:var(--spacing-6);color:var(--text-tertiary);">所选商品暂无已关联供应商</td></tr>';
+            document.getElementById('viewSupplierListBody').innerHTML = supHtml;
+            openModal('viewLinkageModal');
+        }
+
+        function editLinkage(id) {
+            currentEditId = id;
+            var item = linkageData[id] || { name:id, type:'product', category:'', primary:'', backup:'', linkType:'primary', status:'待配置' };
+            document.getElementById('linkageModalTitle').textContent = '编辑供应商关联 - ' + item.name;
+            document.getElementById('editProductInfo').innerHTML = '<strong>' + item.name + '</strong> <span style="color:var(--text-tertiary);margin-left:8px;">| SPU: ' + id + ' | 分类: ' + item.category + ' | 类型: ' + (item.type === 'api' ? 'API商品' : '商品') + '</span>';
+            var linkedHtml = '', hasLinked = false;
+            if (item.primary) { hasLinked = true; linkedHtml += '<tr><td><input type="checkbox" class="linked-check" value="' + item.primary + '" data-role="primary" aria-label="选择"></td><td>' + item.primary + '</td><td>' + getSupplierContact(item.primary) + '</td><td><span class="status-tag primary">主供应商</span></td><td><button class="btn btn-text btn-text-danger btn-small" onclick="removeSingleSupplier(\'' + item.primary + '\')">取消</button></td></tr>'; }
+            if (item.backup) { hasLinked = true; linkedHtml += '<tr><td><input type="checkbox" class="linked-check" value="' + item.backup + '" data-role="backup" aria-label="选择"></td><td>' + item.backup + '</td><td>' + getSupplierContact(item.backup) + '</td><td><span class="status-tag info">备选供应商</span></td><td><button class="btn btn-text btn-text-danger btn-small" onclick="removeSingleSupplier(\'' + item.backup + '\')">取消</button></td></tr>'; }
+            if (!hasLinked) {
+                document.getElementById('editLinkedSupplierList').parentElement.style.display = 'none';
+                document.getElementById('editLinkedEmpty').style.display = 'block';
+                document.getElementById('btnRemoveSuppliers').style.display = 'none';
+            } else {
+                document.getElementById('editLinkedSupplierList').parentElement.style.display = '';
+                document.getElementById('editLinkedEmpty').style.display = 'none';
+                document.getElementById('btnRemoveSuppliers').style.display = '';
+                document.getElementById('editLinkedSupplierList').innerHTML = linkedHtml;
+            }
+            renderAddSupplierList('');
+            document.getElementById('editAddSupplierSearch').value = '';
+            openModal('linkageModal');
+        }
+
+        function toggleEditLinkedAll(cb) { document.querySelectorAll('#editLinkedSupplierList .linked-check').forEach(function(c) { c.checked = cb.checked; }); }
+        function toggleEditAddAll(cb) { document.querySelectorAll('#editAddSupplierList .add-check').forEach(function(c) { c.checked = cb.checked; }); }
+
+        function removeSingleSupplier(supName) {
+            showConfirm('取消关联', '确定要取消与「' + supName + '」的关联吗？', function() {
+                FuloMax.toast.show('已取消与「' + supName + '」的关联', 'success');
+                editLinkage(currentEditId);
+            });
+        }
+
+        function removeSelectedSuppliers() {
+            var checked = document.querySelectorAll('#editLinkedSupplierList .linked-check:checked');
+            if (checked.length === 0) { FuloMax.toast.show('请先勾选要取消关联的供应商', 'error'); return; }
+            var names = [];
+            for (var i = 0; i < checked.length; i++) names.push(checked[i].value);
+            showConfirm('批量取消关联', '确定要取消与「' + names.join('、') + '」的关联吗？', function() {
+                FuloMax.toast.show('已取消 ' + names.length + ' 个供应商的关联', 'success');
+                editLinkage(currentEditId);
+            });
+        }
+
+        function searchAddSupplier() { renderAddSupplierList(document.getElementById('editAddSupplierSearch').value); }
+
+        function renderAddSupplierList(searchVal) {
+            var item = linkageData[currentEditId] || {};
+            var existingNames = {};
+            if (item.primary) existingNames[item.primary] = true;
+            if (item.backup) existingNames[item.backup] = true;
+            var html = '', filtered = [];
+            for (var i = 0; i < supplierList.length; i++) {
+                if (existingNames[supplierList[i].name]) continue;
+                if (searchVal && supplierList[i].name.toLowerCase().indexOf(searchVal.toLowerCase()) === -1) continue;
+                filtered.push(supplierList[i]);
+            }
+            for (var j = 0; j < filtered.length; j++) {
+                var s = filtered[j];
+                html += '<tr><td><input type="checkbox" class="add-check" value="' + s.id + '" data-name="' + s.name + '" aria-label="选择"></td><td>' + s.name + '</td><td>' + s.contact + '</td><td>' + (s.status === '合作中' ? '<span class="status-tag active">合作中</span>' : '<span class="status-tag warning">已暂停</span>') + '</td></tr>';
+            }
+            if (filtered.length === 0) html = '<tr><td colspan="4" style="text-align:center;padding:var(--spacing-6);color:var(--text-tertiary);">无可用供应商（已全部关联或未找到）</td></tr>';
+            document.getElementById('editAddSupplierList').innerHTML = html;
+        }
+
+        function saveEditLinkage() {
+            var addChecked = document.querySelectorAll('#editAddSupplierList .add-check:checked');
+            var removeChecked = document.querySelectorAll('#editLinkedSupplierList .linked-check:checked');
+            var actionParts = [];
+            if (addChecked.length > 0) {
+                var addNames = [];
+                for (var i = 0; i < addChecked.length; i++) addNames.push(addChecked[i].getAttribute('data-name'));
+                actionParts.push('添加「' + addNames.join('、') + '」');
+            }
+            if (removeChecked.length > 0) {
+                var rmNames = [];
+                for (var j = 0; j < removeChecked.length; j++) rmNames.push(removeChecked[j].value);
+                actionParts.push('移除「' + rmNames.join('、') + '」');
+            }
+            if (actionParts.length === 0) { FuloMax.toast.show('未做任何修改', 'info'); closeModal('linkageModal'); return; }
+            var itemName = linkageData[currentEditId] ? linkageData[currentEditId].name : currentEditId;
+            closeModal('linkageModal');
+            showConfirm('保存修改', '确定为「' + itemName + '」' + actionParts.join('，') + ' 吗？', function() {
+                FuloMax.toast.show('供应商关联修改已保存', 'success');
+                renderLinkageTable();
+            });
+        }
+
+        function renderSupplierList(containerId, list, searchVal) {
+            var html = '', filtered = list;
+            if (searchVal) { var s = searchVal.toLowerCase(); filtered = []; for (var i = 0; i < list.length; i++) { if (list[i].name.toLowerCase().indexOf(s) !== -1) filtered.push(list[i]); } }
+            for (var k = 0; k < filtered.length; k++) {
+                var sup = filtered[k];
+                html += '<tr><td><input type="checkbox" class="sup-check" value="' + sup.id + '" data-name="' + sup.name + '" aria-label="选择"></td><td>' + sup.name + '</td><td>' + sup.contact + '</td><td>' + (sup.status === '合作中' ? '<span class="status-tag active">合作中</span>' : '<span class="status-tag warning">已暂停</span>') + '</td></tr>';
+            }
+            if (filtered.length === 0) html += '<tr><td colspan="4" style="text-align:center;padding:var(--spacing-6);color:var(--text-tertiary);">未找到匹配的供应商</td></tr>';
+            document.getElementById(containerId).innerHTML = html;
+        }
+
+        function toggleBatchLinkAll(cb) { document.querySelectorAll('#batchLinkSupplierList .sup-check').forEach(function(c) { c.checked = cb.checked; }); }
+        function toggleBatchUnlinkAll(cb) { document.querySelectorAll('#batchUnlinkProductList .sup-check').forEach(function(c) { c.checked = cb.checked; }); }
+        function searchBatchLinkSupplier() { renderSupplierList('batchLinkSupplierList', supplierList, document.getElementById('batchLinkSupplierSearch').value); }
+
+        function batchLink() {
+            var checked = document.querySelectorAll('#linkageTable .row-check:checked');
+            if (checked.length === 0) { openModal('noSelectionModal'); return; }
+            document.getElementById('batchSelectedInfo').textContent = '已选择 ' + checked.length + ' 个商品，请选择要关联的供应商';
+            renderSupplierList('batchLinkSupplierList', supplierList, '');
+            document.getElementById('batchLinkSupplierSearch').value = '';
+            openModal('batchLinkModal');
+        }
+
+        function saveBatchLink() {
+            var checked = document.querySelectorAll('#batchLinkSupplierList .sup-check:checked');
+            if (checked.length === 0) { FuloMax.toast.show('请选择要关联的供应商', 'error'); return; }
+            var supNames = [];
+            document.querySelectorAll('#batchLinkSupplierList .sup-check:checked').forEach(function(c) { supNames.push(c.getAttribute('data-name')); });
+            closeModal('batchLinkModal');
+            var productCount = document.querySelectorAll('#linkageTable .row-check:checked').length;
+            showConfirm('批量关联确认', '确定为 ' + productCount + ' 个商品关联供应商「' + supNames.join('、') + '」吗？', function() {
+                FuloMax.toast.show(productCount + ' 个商品已成功关联供应商', 'success');
+                renderLinkageTable();
+            });
+        }
+
+        function batchUnlink() {
+            var checked = document.querySelectorAll('#linkageTable .row-check:checked');
+            if (checked.length === 0) { openModal('noSelectionModal'); return; }
+            document.getElementById('batchUnselectedInfo').textContent = '已选择 ' + checked.length + ' 个商品，请勾选要取消关联的商品';
+            var html = '';
+            for (var i = 0; i < checked.length; i++) {
+                var id = checked[i].value;
+                var item = linkageData[id] || { name:id, primary:'未配置', status:'待配置' };
+                html += '<tr><td><input type="checkbox" class="sup-check" value="' + id + '" aria-label="选择"></td><td>' + item.name + '</td><td>' + (item.primary || '未配置') + '</td><td>' + getStatusLabel(item.status) + '</td></tr>';
+            }
+            document.getElementById('batchUnlinkProductList').innerHTML = html;
+            openModal('batchUnlinkModal');
+        }
+
+        function saveBatchUnlink() {
+            var checked = document.querySelectorAll('#batchUnlinkProductList .sup-check:checked');
+            if (checked.length === 0) { FuloMax.toast.show('请选择要取消关联的商品', 'error'); return; }
+            var names = [];
+            for (var i = 0; i < checked.length; i++) { var item = linkageData[checked[i].value]; if (item) names.push(item.name); }
+            closeModal('batchUnlinkModal');
+            showConfirm('批量取消确认', '确定要取消 ' + names.length + ' 个商品的供应商关联吗？', function() {
+                FuloMax.toast.show('已取消 ' + names.length + ' 个商品的供应商关联', 'success');
+                renderLinkageTable();
+            });
+        }
+
+        function showConfirm(title, msg, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = msg;
+            document.getElementById('confirmBtn').onclick = function() { closeModal('confirmModal'); if (typeof onConfirm === 'function') onConfirm(); };
+            openModal('confirmModal');
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            renderLinkageTable();
+            window._lkgPagination = FuloMax.initPagination({
+                tbody: '#linkageTableBody',
+                container: '#linkagePagination',
+                pageSize: 10,
+                total: Object.keys(linkageData).length
+            });
+            console.log('✅ product-supplier-link.html 初始化完成');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

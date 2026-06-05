@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 履约监控</title>
+
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .fulfill-status-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:500; }
+        .fulfill-status-badge.pending { background:#FFFBEB; color:#D97706; }
+        .fulfill-status-badge.processing { background:#EFF6FF; color:#2563EB; }
+        .fulfill-status-badge.completed { background:#ECFDF5; color:#059669; }
+        .fulfill-status-badge.failed { background:#FEF2F2; color:#DC2626; }
+        .fulfill-status-badge.timeout { background:#FCE7F3; color:#DB2777; }
+        .detail-row { display:flex; padding:10px 0; border-bottom:1px solid var(--border-primary); }
+        .detail-label { width:120px; font-weight:600; color:var(--text-tertiary); flex-shrink:0; }
+        .detail-value { flex:1; color:var(--text-primary); }
+        .contact-item { display:flex; align-items:center; gap:6px; padding:4px 0; font-size:13px; }
+        .contact-item i { width:16px; color:var(--primary-500); }
+        .progress-bar { width:100%; height:6px; background:var(--neutral-100); border-radius:3px; overflow:hidden; margin-top:4px; }
+        .progress-bar .progress-fill { height:100%; border-radius:3px; transition:width 0.3s; }
+        .progress-fill.green { background:var(--success-main); }
+        .progress-fill.blue { background:var(--primary-500); }
+        .progress-fill.orange { background:var(--warning-main); }
+        .product-cell { display:flex; align-items:center; gap:10px; }
+        .product-icon { width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:12px; color:#fff; flex-shrink:0; }        .dropdown-item:hover { background:var(--neutral-50); }        .dropdown-item.danger:hover { background:var(--error-light); }
+        .action-wrap { position:relative; display:inline-block; }
+        @media (max-width:768px) {
+            .filter-bar { flex-direction:column; align-items:stretch; }
+            .filter-bar .filter-bar-left { flex-direction:column; }
+            .stat-cards-grid { grid-template-columns:1fr 1fr; }
+        }
+    </style>
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">履约监控</h1>
+                <p class="page-subtitle">订单履约全流程监控 · 供应商履约追踪</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+        <div class="content">
+            <!-- Stat Cards 标准样式 -->
+            <div class="stat-cards-grid">
+                <div class="stat-card" data-href="order-management.html">
+                    <div class="stat-icon blue"></div>
+                    <div class="stat-value">892</div>
+                    <div class="stat-label">履约中</div>
+                    <div class="stat-change neutral">供应商处理中</div>
+                </div>
+                <div class="stat-card success" data-href="order-management.html">
+                    <div class="stat-icon green"></div>
+                    <div class="stat-value">1,786</div>
+                    <div class="stat-label">履约完成</div>
+                    <div class="stat-change up">完成率 62.5%</div>
+                </div>
+                <div class="stat-card warning" data-href="order-monitor.html">
+                    <div class="stat-icon orange"></div>
+                    <div class="stat-value">38</div>
+                    <div class="stat-label">即将超时</div>
+                    <div class="stat-change neutral">需关注催促</div>
+                </div>
+                <div class="stat-card danger" data-href="order-monitor.html">
+                    <div class="stat-icon red"></div>
+                    <div class="stat-value">12</div>
+                    <div class="stat-label">履约异常</div>
+                    <div class="stat-change down">需及时处理</div>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" placeholder="搜索订单号..." id="searchOrder" aria-label="搜索订单" onkeyup="handleSearch(event)">
+                    <select class="form-select" onchange="filterStatus(this.value)" aria-label="履约状态">
+                        <option value="">全部状态</option>
+                        <option value="pending">待履约</option>
+                        <option value="processing">履约中</option>
+                        <option value="completed">已完成</option>
+                        <option value="failed">履约失败</option>
+                        <option value="timeout">超时未履约</option>
+                    </select>
+                    <select class="form-select" onchange="filterSupplier(this.value)" aria-label="供应商">
+                        <option value="">全部供应商</option>
+                        <option>中国移动</option>
+                        <option>腾讯视频</option>
+                        <option>网易游戏</option>
+                        <option>爱奇艺</option>
+                        <option>Spotify</option>
+                    </select>
+                    <input type="date" class="form-input" style="width:135px;" aria-label="开始日期">
+                    <input type="date" class="form-input" style="width:135px;" aria-label="结束日期">
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
+                    <button class="btn btn-primary btn-small" onclick="doSearch()">查询</button>
+                </div>
+            </div>
+
+            <!-- Fulfillment Table -->
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title">履约列表</div>
+                </div>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
+                                <th>订单号</th>
+                                <th>商品信息</th>
+                                <th>供应商</th>
+                                <th>供应商联系方式</th>
+                                <th>履约状态</th>
+                                <th>超时剩余</th>
+                                <th>履约进度</th>
+                                <th>下单时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-001</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);"></div>
+                                        <div>中国移动50元话费</div>
+                                    </div>
+                                </td>
+                                <td>中国移动</td>
+                                <td class="supplier-contact">138****1001</td>
+                                <td><span class="fulfill-status-badge completed">已完成</span></td>
+                                <td>—</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill green" style="width:100%;"></div></div>
+                                    <span style="font-size:11px;color:var(--success-main);">100%</span>
+                                </td>
+                                <td>2026-05-06 09:30</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-001')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-001')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-001')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-002</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);"></div>
+                                        <div>腾讯视频VIP月卡</div>
+                                    </div>
+                                </td>
+                                <td>腾讯视频</td>
+                                <td class="supplier-contact">139****2002</td>
+                                <td><span class="fulfill-status-badge processing">履约中</span></td>
+                                <td>23:45</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill blue" style="width:45%;"></div></div>
+                                    <span style="font-size:11px;color:var(--primary-500);">45%</span>
+                                </td>
+                                <td>2026-05-06 09:28</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-002')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-002')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-002')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-003</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#10b981,#047857);"></div>
+                                        <div>网易云音乐黑胶VIP季卡</div>
+                                    </div>
+                                </td>
+                                <td>网易游戏</td>
+                                <td class="supplier-contact">137****3003</td>
+                                <td><span class="fulfill-status-badge pending">待履约</span></td>
+                                <td>47:30</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill orange" style="width:5%;"></div></div>
+                                    <span style="font-size:11px;color:var(--warning-main);">5%</span>
+                                </td>
+                                <td>2026-05-06 09:25</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-003')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-003')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-003')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-004</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#ef4444,#b91c1c);"></div>
+                                        <div>爱奇艺黄金VIP年卡</div>
+                                    </div>
+                                </td>
+                                <td>爱奇艺</td>
+                                <td class="supplier-contact">136****4004</td>
+                                <td><span class="fulfill-status-badge timeout">超时未履约</span></td>
+                                <td>—</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill orange" style="width:30%;"></div></div>
+                                    <span style="font-size:11px;color:var(--error-main);">30%</span>
+                                </td>
+                                <td>2026-05-06 09:20</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-004')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-004')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-004')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-005</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);"></div>
+                                        <div>Spotify Premium 1个月</div>
+                                    </div>
+                                </td>
+                                <td>Spotify</td>
+                                <td class="supplier-contact">135****5005</td>
+                                <td><span class="fulfill-status-badge completed">已完成</span></td>
+                                <td>—</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill green" style="width:100%;"></div></div>
+                                    <span style="font-size:11px;color:var(--success-main);">100%</span>
+                                </td>
+                                <td>2026-05-06 09:15</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-005')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-005')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-005')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-006</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#6366f1,#4338ca);"></div>
+                                        <div>星巴克电子礼品卡100元</div>
+                                    </div>
+                                </td>
+                                <td>中国移动</td>
+                                <td class="supplier-contact">138****1001</td>
+                                <td><span class="fulfill-status-badge processing">履约中</span></td>
+                                <td>11:20</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill blue" style="width:60%;"></div></div>
+                                    <span style="font-size:11px;color:var(--primary-500);">60%</span>
+                                </td>
+                                <td>2026-05-06 09:10</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-006')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-006')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-006')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-007</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#ec4899,#db2777);"></div>
+                                        <div>哔哩哔哩大会员季卡</div>
+                                    </div>
+                                </td>
+                                <td>腾讯视频</td>
+                                <td class="supplier-contact">139****2002</td>
+                                <td><span class="fulfill-status-badge failed">履约失败</span></td>
+                                <td>—</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill orange" style="width:0%;"></div></div>
+                                    <span style="font-size:11px;color:var(--error-main);">失败</span>
+                                </td>
+                                <td>2026-05-06 08:55</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-007')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-007')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-007')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-008</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#14b8a6,#0d9488);"></div>
+                                        <div>微信读书无限卡月卡</div>
+                                    </div>
+                                </td>
+                                <td>网易游戏</td>
+                                <td class="supplier-contact">137****3003</td>
+                                <td><span class="fulfill-status-badge completed">已完成</span></td>
+                                <td>—</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill green" style="width:100%;"></div></div>
+                                    <span style="font-size:11px;color:var(--success-main);">100%</span>
+                                </td>
+                                <td>2026-05-06 08:50</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-008')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-008')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-008')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-009</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#f97316,#ea580c);"></div>
+                                        <div>京东E卡200元</div>
+                                    </div>
+                                </td>
+                                <td>爱奇艺</td>
+                                <td class="supplier-contact">136****4004</td>
+                                <td><span class="fulfill-status-badge processing">履约中</span></td>
+                                <td>35:10</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill blue" style="width:20%;"></div></div>
+                                    <span style="font-size:11px;color:var(--primary-500);">20%</span>
+                                </td>
+                                <td>2026-05-06 08:45</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-009')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-009')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-009')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
+                                <td><code>ORD-20260506-010</code></td>
+                                <td>
+                                    <div class="product-cell">
+                                        <div class="product-icon" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);"></div>
+                                        <div>QQ音乐豪华绿钻年卡</div>
+                                    </div>
+                                </td>
+                                <td>腾讯视频</td>
+                                <td class="supplier-contact">139****2002</td>
+                                <td><span class="fulfill-status-badge completed">已完成</span></td>
+                                <td>—</td>
+                                <td>
+                                    <div class="progress-bar"><div class="progress-fill green" style="width:100%;"></div></div>
+                                    <span style="font-size:11px;color:var(--success-main);">100%</span>
+                                </td>
+                                <td>2026-05-06 08:30</td>
+                                <td>
+                                    <div class="action-wrap">
+                                        <button class="btn btn-text btn-text-primary" onclick="viewDetail('ORD-20260506-010')">查看</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier('ORD-20260506-010')">催单</button>
+                                        <button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue('ORD-20260506-010')">上报异常</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <div id="pg-fulfillment" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div>
+            </div>
+    </main>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">履约详情</h3>
+                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><div class="detail-label">订单号</div><div class="detail-value"><code>ORD-20260506-001</code></div></div>
+                <div class="detail-row"><div class="detail-label">商品</div><div class="detail-value">中国移动50元话费充值</div></div>
+                <div class="detail-row"><div class="detail-label">采购金额</div><div class="detail-value">¥50.00</div></div>
+                <div class="detail-row"><div class="detail-label">履约状态</div><div class="detail-value"><span class="fulfill-status-badge completed">已完成</span></div></div>
+                <div class="detail-row"><div class="detail-label">履约进度</div><div class="detail-value">
+                    <div class="progress-bar" style="width:200px;display:inline-block;"><div class="progress-fill green" style="width:100%;"></div></div>
+                    <span style="font-size:12px;margin-left:8px;color:var(--success-main);">100%</span>
+                </div></div>
+                <div class="detail-row"><div class="detail-label">超时剩余</div><div class="detail-value">—</div></div>
+
+                <div style="margin-top:16px;padding-top:16px;border-top:2px solid var(--border-primary);">
+                    <h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-primary);">供应商信息</h4>
+                    <div class="detail-row"><div class="detail-label">供应商名称</div><div class="detail-value">中国移动通信集团</div></div>
+                    <div class="detail-row"><div class="detail-label">供应商ID</div><div class="detail-value"><code>SUP-001</code></div></div>
+                    <div class="detail-row"><div class="detail-label">联系人</div><div class="detail-value"><div class="contact-item">李经理</div></div></div>
+                    <div class="detail-row"><div class="detail-label">联系电话</div><div class="detail-value"><div class="contact-item">138-xxxx-1001</div></div></div>
+                    <div class="detail-row"><div class="detail-label">邮箱</div><div class="detail-value"><div class="contact-item">lim@chinamobile.com</div></div></div>
+                    <div class="detail-row"><div class="detail-label">供应商履约状态</div><div class="detail-value"><span class="tag tag-success">正常</span></div></div>
+                    <div class="detail-row" style="border-bottom:none;"><div class="detail-label">履约记录</div><div class="detail-value">今日完成 156 单 · 成功率 99.3%</div></div>
+                </div>
+
+                <div style="margin-top:16px;padding-top:16px;border-top:2px solid var(--border-primary);">
+                    <h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-primary);">履约时间线</h4>
+                    <div class="detail-row"><div class="detail-label">下单时间</div><div class="detail-value">2026-05-06 09:30:15</div></div>
+                    <div class="detail-row"><div class="detail-label">分配时间</div><div class="detail-value">2026-05-06 09:30:19</div></div>
+                    <div class="detail-row"><div class="detail-label">供应商接单</div><div class="detail-value">2026-05-06 09:30:22</div></div>
+                    <div class="detail-row"><div class="detail-label">开始履约</div><div class="detail-value">2026-05-06 09:30:23</div></div>
+                    <div class="detail-row" style="border-bottom:none;"><div class="detail-label">完成时间</div><div class="detail-value">2026-05-06 09:30:25</div></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
+                <button class="btn btn-primary" onclick="contactSupplier();closeModal('detailModal')">联系供应商</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Issue Modal -->
+    <div id="issueModal" class="modal-overlay" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title">上报履约异常</h3>
+                <button class="modal-close" onclick="closeModal('issueModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><div class="detail-label">订单号</div><div class="detail-value"><code>ORD-20260506-007</code></div></div>
+                <div class="detail-row"><div class="detail-label">当前状态</div><div class="detail-value"><span class="fulfill-status-badge failed">履约失败</span></div></div>
+                <div style="margin-top:16px;">
+                    <div class="form-group">
+                        <label>异常类型</label>
+                        <select class="form-select">
+                            <option>供应商取消履约</option>
+                            <option>商品库存不足</option>
+                            <option>系统对接失败</option>
+                            <option>供应商未响应</option>
+                            <option>其他异常</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>异常描述</label>
+                        <textarea class="form-input" rows="4" placeholder="请详细描述异常情况..."></textarea>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;">
+                        <label>处理优先级</label>
+                        <select class="form-select">
+                            <option>P0 - 紧急</option>
+                            <option>P1 - 高优先级</option>
+                            <option>P2 - 普通</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('issueModal')">取消</button>
+                <button class="btn btn-primary" onclick="submitIssue()">提交上报</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function getCheckedIds() {
+            var ids = [];
+            document.querySelectorAll('.row-checkbox:checked').forEach(function(cb) {
+                var tr = cb.closest('tr');
+                if (tr) {
+                    var code = tr.querySelector('code');
+                    if (code) ids.push(code.textContent.trim());
+                }
+            });
+            return ids;
+        }
+
+        function batchExportSelected() {
+            var ids = getCheckedIds();
+            if (ids.length === 0) { FuloMax.toast.show('请先选择要导出的项', 'warning'); return; }
+            FuloMax.toast.show('已导出 ' + ids.length + ' 条数据', 'success');
+        }
+
+        function handleSearch(e) { if(e.key==='Enter') doSearch(); }
+        function filterStatus(v) { if(v) FuloMax.toast.show('已按履约状态筛选: '+v,'info'); }
+        function filterSupplier(v) { if(v) FuloMax.toast.show('已按供应商筛选: '+v,'info'); }
+        function resetFilter() {
+            document.querySelectorAll('.filter-bar select, .filter-bar input').forEach(function(el){el.value='';});
+            FuloMax.toast.show('已重置筛选条件','success');
+        }
+        function doSearch() {
+            var kw = document.getElementById('searchOrder').value;
+            FuloMax.toast.show('搜索: '+(kw||'全部'),'info');
+        }
+        function refreshData() { FuloMax.toast.show('正在刷新履约数据...','info'); }
+        function exportData() {
+            FuloMax.toast.show('正在导出履约数据...','info');
+            setTimeout(function(){FuloMax.toast.show('履约数据导出成功！','success');},1000);
+        }
+
+        function viewDetail(id) { openModal('detailModal'); }
+        function remindSupplier(id) {
+            FuloMax.confirm.show('催单确认','确定要向供应商发送催单通知吗？',function(){
+                FuloMax.toast.show('已发送催单通知给供应商','success');
+            });
+        }
+        function reportIssue(id) {
+            // dropdown removed
+            openModal('issueModal');
+        }
+        function submitIssue() {
+            FuloMax.confirm.show('确认上报','确定要提交履约异常上报吗？',function(){
+                FuloMax.toast.show('异常上报成功，已通知相关处理团队','success');
+                closeModal('issueModal');
+            });
+        }
+        function contactSupplier() {
+            FuloMax.toast.show('已向供应商发送联系请求','info');
+        }
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.action-wrap')) {
+                // dropdown removed
+            }
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>
