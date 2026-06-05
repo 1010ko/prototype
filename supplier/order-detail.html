@@ -7,6 +7,25 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../layout/base.css">
     <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .overtime-warning {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 20px;
+            background: linear-gradient(135deg, #FEF2F2, #FEE2E2);
+            border: 1px solid #FECACA;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            animation: warningPulse 2s ease-in-out infinite;
+        }
+        .overtime-warning-icon { font-size: 20px; flex-shrink: 0; }
+        .overtime-warning-text { font-size: 14px; font-weight: 600; color: #DC2626; }
+        @keyframes warningPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.2); }
+            50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+        }
+    </style>
     <script src="../layout/transition.js"></script>
     <script src="../layout/sidebar.js"></script>
     <script src="../layout/header-enhanced.js"></script>
@@ -51,6 +70,12 @@
         </div>
             
         <div class="content">
+            <!-- 履约超时警告 -->
+            <div class="overtime-warning" id="overtimeWarning" style="display:none;">
+                <div class="overtime-warning-icon">⚠️</div>
+                <div class="overtime-warning-text">该订单已超过预计履约时间，请尽快处理</div>
+            </div>
+            
             <div class="content-card mb-6">
                 <div class="content-card-title">
                     <span>订单信息</span>
@@ -224,13 +249,81 @@
             
             <div class="flex justify-end gap-3">
                 <button class="btn btn-outline" onclick="history.back()">返回</button>
+                <button class="btn btn-danger" id="btnReject" onclick="openRejectModal()">拒绝接单</button>
                 <button class="btn btn-primary" data-action="confirm">确认交付</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 拒单确认弹窗 -->
+    <div class="modal-overlay" id="rejectModal" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title">⚠️ 拒绝接单</h3>
+                <button class="modal-close" onclick="closeRejectModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">拒单原因 <span class="text-danger">*</span></label>
+                    <select id="rejectReasonSelect" class="form-select">
+                        <option value="">请选择拒单原因</option>
+                        <option value="out_of_stock">库存不足</option>
+                        <option value="price_error">价格异常</option>
+                        <option value="region_limit">地区限制</option>
+                        <option value="product_offline">商品已下架</option>
+                        <option value="other">其他原因</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">详细说明</label>
+                    <textarea id="rejectReasonDetail" class="form-input" rows="3" placeholder="请详细描述拒单原因..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeRejectModal()">取消</button>
+                <button class="btn btn-danger" onclick="confirmReject()">确认拒绝</button>
             </div>
         </div>
     </div>
 
     <script src="../layout/base.js"></script>
     <script>
+        function openRejectModal() {
+            document.getElementById('rejectReasonSelect').value = '';
+            document.getElementById('rejectReasonDetail').value = '';
+            document.getElementById('rejectModal').style.display = 'flex';
+            document.getElementById('rejectModal').classList.add('show');
+        }
+
+        function closeRejectModal() {
+            document.getElementById('rejectModal').style.display = 'none';
+            document.getElementById('rejectModal').classList.remove('show');
+        }
+
+        function confirmReject() {
+            var reason = document.getElementById('rejectReasonSelect').value;
+            if (!reason) {
+                showToast('请选择拒单原因', 'error');
+                return;
+            }
+            closeRejectModal();
+            var statusBadge = document.querySelector('.status-badge');
+            if (statusBadge) {
+                statusBadge.className = 'status-badge status-rejected';
+                statusBadge.textContent = '已拒绝';
+            }
+            var btnReject = document.getElementById('btnReject');
+            if (btnReject) btnReject.style.display = 'none';
+            var btnConfirm = document.querySelector('[data-action="confirm"]');
+            if (btnConfirm) btnConfirm.style.display = 'none';
+            showToast('订单已拒绝，原因: ' + ensureReasonLabel(reason), 'success');
+        }
+
+        function ensureReasonLabel(val) {
+            var map = { out_of_stock:'库存不足', price_error:'价格异常', region_limit:'地区限制', product_offline:'商品已下架', other:'其他原因' };
+            return map[val] || val;
+        }
+
         function submitDelivery() {
             showToast('正在提交卡密交付...', 'info');
             setTimeout(() => {
@@ -286,6 +379,34 @@
                 showAlert('问题反馈已提交\n\n问题类型：' + issueType + '\n问题描述：' + description + '\n处理时效：24小时内响应\n工单号：ISSUE-' + Date.now());
             }
         }
+
+        function checkOvertime() {
+            var statusBadge = document.querySelector('.status-badge');
+            if (!statusBadge) return;
+            var statusText = statusBadge.textContent.trim();
+            var fulfillingStates = ['待发货', '待确认', '履约中', 'processing'];
+            if (fulfillingStates.indexOf(statusText) === -1) return;
+
+            var labels = document.querySelectorAll('.form-label');
+            var timeValue = null;
+            labels.forEach(function(label) {
+                if (label.textContent.trim() === '下单时间') {
+                    timeValue = label.nextElementSibling;
+                }
+            });
+            if (!timeValue) return;
+            var match = timeValue.textContent.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
+            if (!match) return;
+            var createdTime = new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], +match[6]);
+            var now = new Date();
+            var diffMinutes = (now - createdTime) / 1000 / 60;
+
+            if (diffMinutes > 30) {
+                document.getElementById('overtimeWarning').style.display = 'flex';
+            }
+        }
+
+        checkOvertime();
     </script>
     </main></body>
 </html>

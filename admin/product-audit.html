@@ -240,6 +240,7 @@
         ];
 
         var currentAuditItem = null;
+        var batchRejectItems = [];
 
         function getAuditStatusClass(status) {
             if (status === '审核通过') return 'active';
@@ -317,16 +318,14 @@
         function batchRejectAudit() {
             var checked = document.querySelectorAll('.audit-row-check:checked');
             if (checked.length === 0) { FuloMax.toast.show('请先勾选需要驳回的商品', 'error'); return; }
-            FuloMax.confirm.show('批量驳回', '确定要驳回选中的 ' + checked.length + ' 个商品吗？驳回后需要供应商修改后重新提交。', function() {
-                for (var i = 0; i < checked.length; i++) {
-                    var id = checked[i].value;
-                    for (var j = 0; j < auditProductData.length; j++) {
-                        if (auditProductData[j].id === id && auditProductData[j].status === '待审核') { auditProductData[j].status = '审核驳回'; break; }
-                    }
-                }
-                rerenderAfterBatch();
-                FuloMax.toast.show(checked.length + ' 个商品已驳回', 'error');
-            });
+            batchRejectItems = [];
+            for (var i = 0; i < checked.length; i++) {
+                var item = findAuditItem(checked[i].value);
+                if (item && item.status === '待审核') batchRejectItems.push(item);
+            }
+            if (batchRejectItems.length === 0) { FuloMax.toast.show('所选商品中没有待审核项', 'error'); return; }
+            document.getElementById('rejectReasonText').value = '';
+            FuloMax.modal.open('rejectReasonModal');
         }
 
         function quickApprove(id) {
@@ -342,6 +341,7 @@
         function openRejectModal(id) {
             currentAuditItem = findAuditItem(id);
             if (!currentAuditItem) return;
+            batchRejectItems = [];
             document.getElementById('rejectReasonText').value = '';
             FuloMax.modal.open('rejectReasonModal');
         }
@@ -349,13 +349,24 @@
         function confirmRejectWithReason() {
             var reason = document.getElementById('rejectReasonText').value.trim();
             if (!reason) { FuloMax.toast.show('请填写驳回原因', 'error'); return; }
-            if (!currentAuditItem) return;
-            currentAuditItem.status = '审核驳回';
-            currentAuditItem.rejectReason = reason;
-            FuloMax.modal.close('rejectReasonModal');
-            renderAuditProducts();
-            FuloMax.toast.show('「' + currentAuditItem.name + '」已驳回', 'error');
-            currentAuditItem = null;
+
+            if (batchRejectItems.length > 0) {
+                for (var i = 0; i < batchRejectItems.length; i++) {
+                    batchRejectItems[i].status = '审核驳回';
+                    batchRejectItems[i].rejectReason = reason;
+                }
+                FuloMax.modal.close('rejectReasonModal');
+                rerenderAfterBatch();
+                FuloMax.toast.show(batchRejectItems.length + ' 个商品已驳回', 'error');
+                batchRejectItems = [];
+            } else if (currentAuditItem) {
+                currentAuditItem.status = '审核驳回';
+                currentAuditItem.rejectReason = reason;
+                FuloMax.modal.close('rejectReasonModal');
+                renderAuditProducts();
+                FuloMax.toast.show('「' + currentAuditItem.name + '」已驳回', 'error');
+                currentAuditItem = null;
+            }
         }
 
         function reSubmitAudit(id) {

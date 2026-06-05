@@ -361,7 +361,9 @@ function addToCart(productId, qty, productData) {
                 category: productData.category || '',
                 game: productData.game || '',
                 addedAt: Date.now(),
-                image: productData.image || ''
+                image: productData.image || '',
+                stock: productData.stock !== undefined ? productData.stock : undefined,
+                status: productData.status || undefined
             });
         }
     } else {

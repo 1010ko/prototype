@@ -725,6 +725,35 @@
                 font-size: 20px;
             }
         }
+
+        .payment-countdown {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 16px;
+            background: rgba(255,215,0,0.08);
+            border: 1px solid rgba(255,215,0,0.2);
+            border-radius: 10px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: #ffd700;
+        }
+        .payment-countdown.warning {
+            background: rgba(239,68,68,0.1);
+            border-color: rgba(239,68,68,0.35);
+            color: #f87171;
+            animation: pulse 1s ease-in-out infinite;
+        }
+        .payment-countdown .countdown-time {
+            font-weight: 700;
+            font-size: 15px;
+            font-variant-numeric: tabular-nums;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
     </style>
     <link rel="stylesheet" href="../layout/shared-components.css">
     <script src="common.js"></script>
@@ -742,6 +771,12 @@
         <div class="logo-area">
             <div class="fulomax-logo">FuloMax</div>
             <div class="secure-badge">安全支付 · SSL加密传输</div>
+        </div>
+
+        <div class="payment-countdown" id="paymentCountdown" style="display: none;">
+            <span>⏱️</span>
+            <span>支付剩余时间</span>
+            <span class="countdown-time" id="countdownTime">15:00</span>
         </div>
 
         <!-- 步骤指示器 -->
@@ -914,6 +949,8 @@
         // ==================== 状态管理 ====================
         let currentStep = 1;
         let pollingTimer = null;
+        let countdownTimer = null;
+        let countdownSeconds = 15 * 60;
 
         const PASSWORD_LENGTH = 6;
         let passwordValue = '';
@@ -961,6 +998,50 @@
             renderOrderInfo();
             setupPasswordInput();
             updateStepsLine();
+            startPaymentCountdown();
+        }
+
+        function startPaymentCountdown() {
+            var countdownEl = document.getElementById('paymentCountdown');
+            var timeEl = document.getElementById('countdownTime');
+            if (!countdownEl || !timeEl) return;
+
+            countdownEl.style.display = 'flex';
+            countdownSeconds = 15 * 60;
+            updateCountdownDisplay(timeEl, countdownEl);
+
+            countdownTimer = setInterval(function() {
+                countdownSeconds--;
+                updateCountdownDisplay(timeEl, countdownEl);
+
+                if (countdownSeconds <= 0) {
+                    stopPaymentCountdown();
+                    savePaymentResult(false, 'TIMEOUT', '支付超时，订单已自动取消');
+                    cleanupPaymentData();
+                    window.location.href = 'payment-result-new.html?status=fail&reason=timeout';
+                }
+            }, 1000);
+        }
+
+        function updateCountdownDisplay(timeEl, countdownEl) {
+            var min = Math.floor(countdownSeconds / 60);
+            var sec = countdownSeconds % 60;
+            timeEl.textContent = String(min).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+
+            if (countdownSeconds <= 300) {
+                countdownEl.classList.add('warning');
+            } else {
+                countdownEl.classList.remove('warning');
+            }
+        }
+
+        function stopPaymentCountdown() {
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            var countdownEl = document.getElementById('paymentCountdown');
+            if (countdownEl) countdownEl.style.display = 'none';
         }
 
         function renderOrderInfo() {
@@ -1191,6 +1272,7 @@
                 'INSUFFICIENT_BALANCE': '账户余额不足',
             };
 
+            stopPaymentCountdown();
             savePaymentResult(false, errorCode, errorMessages[errorCode] || '支付失败');
 
             window.location.href = 'payment-result-new.html';
@@ -1237,6 +1319,7 @@
         }
 
         function finalizePayment() {
+            stopPaymentCountdown();
             const successProbability = 0.95;
             const isSuccess = Math.random() < successProbability;
 
@@ -1295,6 +1378,7 @@
                     pollingTimer = null;
                 }
 
+                stopPaymentCountdown();
                 savePaymentResult(false, 'USER_CANCELLED', '用户主动取消支付');
                 cleanupPaymentData();
 

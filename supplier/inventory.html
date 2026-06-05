@@ -923,27 +923,29 @@
     }
 
     function submitFulfill() {
-        const text = document.getElementById('fulfillCode').value.trim();
-        if (!text && fulfillItems.length === 0) { showToast('请输入卡密内容或点击解析按钮', 'warning'); return; }
-        if (fulfillItems.length === 0) {
-            parseCardKeyInput();
-            if (fulfillItems.length === 0) { showToast('没有有效的卡密内容', 'warning'); return; }
+            const text = document.getElementById('fulfillCode').value.trim();
+            if (!text && fulfillItems.length === 0) { showToast('请输入卡密内容或点击解析按钮', 'warning'); return; }
+            if (fulfillItems.length === 0) {
+                parseCardKeyInput();
+                if (fulfillItems.length === 0) { showToast('没有有效的卡密内容', 'warning'); return; }
+            }
+            const item = inventoryData.find(d => d.sku === currentFulfillSku);
+            if (item) {
+                const addQty = Math.min(fulfillItems.length, item.upperLimit - item.current);
+                if (addQty <= 0) { showToast('库存已达上限 (' + item.upperLimit + '件)，无法继续添加', 'warning'); return; }
+                var newStock = item.current + addQty;
+                if (newStock > 999999) { showToast('库存数量不能超过 999,999', 'error'); return; }
+                item.current = newStock;
+                item.available += addQty;
+                if (item.upperLimit) item.pct = Math.round((item.current / item.upperLimit) * 100);
+                item.updated = new Date().toISOString().slice(0, 10);
+            }
+            closeModal('fulfillModal');
+            filteredData = [...inventoryData];
+            renderTable();
+            updateStats();
+            showToast('成功添加 ' + Math.min(fulfillItems.length, item ? item.upperLimit - item.current + fulfillItems.length : fulfillItems.length) + ' 条卡密，库存已更新', 'success');
         }
-        const item = inventoryData.find(d => d.sku === currentFulfillSku);
-        if (item) {
-            const addQty = Math.min(fulfillItems.length, item.upperLimit - item.current);
-            if (addQty <= 0) { showToast('库存已达上限 (' + item.upperLimit + '件)，无法继续添加', 'warning'); return; }
-            item.current += addQty;
-            item.available += addQty;
-            if (item.upperLimit) item.pct = Math.round((item.current / item.upperLimit) * 100);
-            item.updated = new Date().toISOString().slice(0, 10);
-        }
-        closeModal('fulfillModal');
-        filteredData = [...inventoryData];
-        renderTable();
-        updateStats();
-        showToast('成功添加 ' + Math.min(fulfillItems.length, item ? item.upperLimit - item.current + fulfillItems.length : fulfillItems.length) + ' 条卡密，库存已更新', 'success');
-    }
 
     let selectedImportSku = null;
 
@@ -1020,8 +1022,10 @@
             const item = inventoryData.find(d => d.sku === sku);
             if (item) {
                 const importQty = parseInt(document.getElementById('previewCount').textContent) || 150;
+                var newStock = (item.current || 0) + importQty;
+                if (newStock > 999999) { showToast('库存数量不能超过 999,999', 'error'); submitBtn.disabled = false; submitBtn.innerHTML = '<i class="fas fa-upload"></i> 开始导入'; return; }
                 item.imported = (item.imported || 0) + importQty;
-                item.current = (item.current || 0) + importQty;
+                item.current = newStock;
                 item.available = item.current;
                 item.pct = Math.min(100, Math.round((item.available / item.imported) * 100));
                 item.updated = '2026-05-12';
@@ -1246,8 +1250,10 @@
             skus.forEach(sku => {
                 const item = inventoryData.find(d => d.sku === sku);
                 if (item) {
+                    var newStock = (item.current || 0) + count;
+                    if (newStock > 999999) { showToast('库存数量不能超过 999,999，部分商品已跳过', 'error'); return; }
                     item.imported = (item.imported || 0) + count;
-                    item.current = (item.current || 0) + count;
+                    item.current = newStock;
                     item.available = item.current;
                     item.pct = Math.min(100, Math.round((item.available / item.imported) * 100));
                     item.updated = '2026-05-12';

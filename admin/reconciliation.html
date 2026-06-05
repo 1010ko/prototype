@@ -429,6 +429,9 @@
                 <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
                 <button class="btn btn-outline btn-small" onclick="showToast('对账单已回退到待对账状态', 'info'); closeModal('detailModal');" id="btn-back-to-pending" style="display:none;" aria-label="回退到待对账">回退到待对账</button>
                 <button class="btn btn-primary" onclick="showToast('正在导出对账单...', 'info')">导出</button>
+                <button class="btn btn-success btn-small" onclick="confirmWriteOff()" id="btn-write-off" style="display:none;" aria-label="确认冲销">确认冲销</button>
+                <button class="btn btn-warning btn-small" onclick="suspendAccount()" id="btn-suspend" style="display:none;" aria-label="挂账">挂账</button>
+                <button class="btn btn-outline btn-small" onclick="manualAdjust()" id="btn-manual-adjust" style="display:none;" aria-label="手动调整">手动调整</button>
             </div>
         </div>
     </div>
@@ -443,11 +446,66 @@
             document.getElementById('detail-rec-no').textContent = id;
             var detailStatus = document.getElementById('detail-status-badge');
             var backBtn = document.getElementById('btn-back-to-pending');
-            if (detailStatus && backBtn) {
+            var writeOffBtn = document.getElementById('btn-write-off');
+            var suspendBtn = document.getElementById('btn-suspend');
+            var adjustBtn = document.getElementById('btn-manual-adjust');
+            if (detailStatus) {
                 var currentStatus = detailStatus.textContent.trim();
-                backBtn.style.display = (currentStatus === '差异处理中') ? '' : 'none';
+                var showDiff = (currentStatus === '差异处理中' || currentStatus === '待对账');
+                if (backBtn) backBtn.style.display = (currentStatus === '差异处理中') ? '' : 'none';
+                if (writeOffBtn) writeOffBtn.style.display = showDiff ? '' : 'none';
+                if (suspendBtn) suspendBtn.style.display = showDiff ? '' : 'none';
+                if (adjustBtn) adjustBtn.style.display = showDiff ? '' : 'none';
             }
             openModal('detailModal');
+        }
+
+        function confirmWriteOff() {
+            var id = document.getElementById('detail-rec-no').textContent;
+            FuloMax.confirm.show('确认冲销', '确定要对对账单 ' + id + ' 执行冲销操作吗？冲销后差异将标记为已处理。', function() {
+                var badge = document.getElementById('detail-status-badge');
+                if (badge) {
+                    badge.className = 'status-badge completed';
+                    badge.textContent = '已完成';
+                }
+                var btns = ['btn-write-off', 'btn-suspend', 'btn-manual-adjust', 'btn-back-to-pending'];
+                btns.forEach(function(bid) {
+                    var b = document.getElementById(bid);
+                    if (b) b.style.display = 'none';
+                });
+                showToast('对账单 ' + id + ' 差异已冲销，状态更新为已完成', 'success');
+            });
+        }
+
+        function suspendAccount() {
+            var id = document.getElementById('detail-rec-no').textContent;
+            FuloMax.confirm.show('挂账', '确定要将对账单 ' + id + ' 标记为挂账吗？挂账后将暂停处理，待后续审核。', function() {
+                var badge = document.getElementById('detail-status-badge');
+                if (badge) {
+                    badge.className = 'status-badge pending';
+                    badge.textContent = '挂账中';
+                }
+                showToast('对账单 ' + id + ' 已标记为挂账，待后续处理', 'info');
+            });
+        }
+
+        function manualAdjust() {
+            var id = document.getElementById('detail-rec-no').textContent;
+            var currentDiff = document.getElementById('detail-diff-amount');
+            var diffText = currentDiff ? currentDiff.textContent.replace(/[^0-9.-]/g, '') : '0';
+            var amount = prompt('请输入调整后差异金额（当前差异: ¥' + diffText + '）:', diffText);
+            if (amount === null) return;
+            var numAmount = parseFloat(amount);
+            if (isNaN(numAmount)) {
+                showToast('请输入有效的金额', 'error');
+                return;
+            }
+            if (currentDiff) {
+                var color = numAmount === 0 ? 'var(--text-tertiary)' : (numAmount > 0 ? 'var(--error-color)' : 'var(--success-color)');
+                currentDiff.textContent = '¥' + numAmount.toFixed(2);
+                currentDiff.style.color = color;
+            }
+            showToast('对账单 ' + id + ' 差异金额已手动调整为 ¥' + numAmount.toFixed(2), 'info');
         }
 
         function viewDiffDetail(id) {

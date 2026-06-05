@@ -593,6 +593,14 @@
         .toast.info { background: rgba(59,130,246,0.9); color: #fff; }
         .toast.warning { background: rgba(245,158,11,0.9); color: #fff; }
 
+        .cart-item.issue {
+            border-color: rgba(239,68,68,0.6) !important;
+            background: rgba(239,68,68,0.08) !important;
+        }
+        .cart-item.issue .item-name {
+            color: #f87171;
+        }
+
         @media (max-width: 768px) {
             .cart-item {
                 flex-wrap: wrap;
@@ -751,7 +759,7 @@
             cart.forEach((item, index) => {
                 const isSelected = selectedItems.has(item.productId);
                 html += `
-                    <div class="cart-item" data-id="${item.productId}">
+                    <div class="cart-item" data-id="${item.productId}" data-stock="${item.stock !== undefined ? item.stock : 999}" data-status="${item.status || 'online'}">
                         <div class="item-select">
                             <div class="custom-checkbox ${isSelected ? 'checked' : ''}"
                                  onclick="toggleItemSelection('${item.productId}')"
@@ -917,14 +925,54 @@
                 return;
             }
 
-            const cart = getCart();
-            const selectedCart = cart.filter(item => selectedItems.has(item.productId));
+            var cart = getCart();
+            var selectedCart = cart.filter(function(item) { return selectedItems.has(item.productId); });
+            var issues = [];
+            var issueIds = new Set();
+
+            var cartItems = document.querySelectorAll('.cart-item');
+            cartItems.forEach(function(el) {
+                var id = el.getAttribute('data-id');
+                if (!selectedItems.has(id)) return;
+
+                var stock = parseInt(el.getAttribute('data-stock') || '0', 10);
+                var status = el.getAttribute('data-status') || 'online';
+                var cartItem = selectedCart.find(function(i) { return i.productId === id; });
+                var qty = cartItem ? (cartItem.quantity || 1) : 1;
+                var name = cartItem ? (cartItem.nameZh || cartItem.name || '未知商品') : '未知商品';
+
+                if (status === 'offline') {
+                    issues.push(name + ' 已下架，无法结算');
+                    issueIds.add(id);
+                    el.classList.add('issue');
+                } else if (stock <= 0) {
+                    issues.push(name + ' 已售罄，无法结算');
+                    issueIds.add(id);
+                    el.classList.add('issue');
+                } else if (stock < qty) {
+                    issues.push(name + ' 库存不足（剩余' + stock + '件，需要' + qty + '件）');
+                    issueIds.add(id);
+                    el.classList.add('issue');
+                } else {
+                    el.classList.remove('issue');
+                }
+            });
+
+            if (issues.length > 0) {
+                showToast('⚠️ ' + issues[0] + (issues.length > 1 ? ' 等' + issues.length + '个问题' : ''), 'error');
+                if (issues.length > 1) {
+                    setTimeout(function() {
+                        showToast('⚠️ 请检查红色标记的商品后重试', 'warning');
+                    }, 2800);
+                }
+                return;
+            }
 
             sessionStorage.setItem('checkout_items', JSON.stringify(selectedCart));
 
             showToast('🚀 正在前往结算...', 'success');
 
-            setTimeout(() => {
+            setTimeout(function() {
                 window.location.href = 'order-confirm.html';
             }, 500);
         }

@@ -1575,7 +1575,7 @@
             if (selectedCouponIndex === -1) return 0;
 
             const coupon = mockCoupons[selectedCouponIndex];
-            if (!coupon || coupon.isExpired) return 0;
+            if (!coupon || coupon.isExpired || isCouponActuallyExpired(coupon)) return 0;
 
             if (subtotal < coupon.threshold) return 0;
 
@@ -1654,13 +1654,14 @@
             `;
 
             mockCoupons.forEach((coupon, index) => {
+                var couponExpired = coupon.isExpired || isCouponActuallyExpired(coupon);
                 const isSelected = tempSelectedCouponIndex === index;
-                const isDisabled = coupon.isExpired ||
+                const isDisabled = couponExpired ||
                     subtotal < coupon.threshold ||
                     !isCouponApplicable(coupon, availableItems);
 
                 let tagHtml = '';
-                if (coupon.isExpired) {
+                if (couponExpired) {
                     tagHtml = '<span class="coupon-expired-tag">已过期</span>';
                 } else if (!isCouponApplicable(coupon, availableItems)) {
                     tagHtml = '<span class="coupon-not-applicable-tag">不适用于当前商品</span>';
@@ -1702,6 +1703,16 @@
             );
         }
 
+        function isCouponActuallyExpired(coupon) {
+            if (!coupon.validityStart || !coupon.validityEnd) return false;
+            var now = new Date();
+            var start = new Date(coupon.validityStart.replace(/\./g, '-'));
+            var end = new Date(coupon.validityEnd.replace(/\./g, '-'));
+            if (isNaN(start.getTime()) || isNaN(end.getTime())) return false;
+            end.setHours(23, 59, 59, 999);
+            return now < start || now > end;
+        }
+
         function selectCouponOption(index) {
             tempSelectedCouponIndex = index;
             renderCouponOptions();
@@ -1730,6 +1741,19 @@
         }
 
         function confirmCouponSelection() {
+            if (tempSelectedCouponIndex >= 0 && tempSelectedCouponIndex < mockCoupons.length) {
+                const coupon = mockCoupons[tempSelectedCouponIndex];
+                if (coupon.isExpired || isCouponActuallyExpired(coupon)) {
+                    showToast('⚠️ 该优惠券已过期，已自动取消选择', 'warning');
+                    tempSelectedCouponIndex = -1;
+                }
+                const availableItems = getAvailableItems(cartData?.items || []);
+                const subtotal = calculateSubtotal(availableItems);
+                if (!isCouponApplicable(coupon, availableItems)) {
+                    showToast('⚠️ 该优惠券不适用于当前商品，已自动取消选择', 'warning');
+                    tempSelectedCouponIndex = -1;
+                }
+            }
             selectedCouponIndex = tempSelectedCouponIndex;
             closeCouponModal();
             recalculatePrices();

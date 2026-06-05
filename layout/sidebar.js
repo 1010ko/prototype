@@ -112,6 +112,7 @@ const adminSidebarHTML = `
             <a href="product-auth-overview.html" class="menu-item" data-page="product-auth-overview"><i class="fas fa-check-circle"></i><span>商品授权</span></a>
             <a href="agent-management.html" class="menu-item" data-page="agent-management"><i class="fas fa-globe"></i><span>区域代理管理</span></a>
             <a href="distributor-management.html" class="menu-item" data-page="distributor-management"><i class="fas fa-store"></i><span>分销商管理</span></a>
+            <a href="distributor-order-management.html" class="menu-item" data-page="distributor-order-management"><i class="fas fa-file-invoice-dollar"></i><span>分销订单管理</span></a>
             <a href="distributor-recharge.html" class="menu-item" data-page="distributor-recharge"><i class="fas fa-wallet"></i><span>分销商充值管理</span></a>
             <a href="operator-settlements.html" class="menu-item" data-page="operator-settlements"><i class="fas fa-file-invoice-dollar"></i><span>经营方结算管理</span></a>
             <a href="customer-management.html" class="menu-item" data-page="customer-management"><i class="fas fa-users"></i><span>客户管理</span></a>

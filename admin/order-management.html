@@ -56,6 +56,7 @@
 
         .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
 .status-tag.unassigned { background: var(--neutral-100); color: var(--text-quaternary); }
+.status-tag.wait_pay { background: #FFF7ED; color: #EA580C; border: 1px solid #FED7AA; }
 .status-tag.assigned { background: var(--primary-50); color: var(--primary-700); }
 .status-tag.pending_complete { background: var(--warning-light); color: var(--warning-dark); }
 .status-tag.shipped { background: var(--info-light); color: var(--info-dark); }
@@ -159,6 +160,7 @@
                 <input type="text" class="form-input" id="searchSupplier" placeholder="搜索供应商..." aria-label="搜索供应商">
                 <select class="form-select" id="filterStatus" aria-label="履约状态">
                     <option value="">全部履约状态</option>
+                    <option value="wait_pay">待支付</option>
                     <option value="unassigned">未分配</option>
                     <option value="assigned">已分配</option>
                     <option value="shipped">已发货</option>
@@ -222,6 +224,19 @@
                             </tr>
                         </thead>
                         <tbody id="orderTableBody">
+                            <tr data-supplier="" data-assign="" data-status="wait_pay" data-source="商城用户">
+                                <td><input type="checkbox" class="row-checkbox" value="ORD-20260601-013" onchange="updateSelectedCount()"></td>
+                                <td><code>ORD-20260601-013</code></td>
+                                <td>腾讯视频VIP年卡</td>
+                                <td style="text-align:right;font-weight:var(--font-weight-medium);">¥198.00</td>
+                                <td><span style="font-size:var(--font-size-sm);color:var(--text-secondary);">UID_202506（商城用户）</span></td>
+                                <td><span class="status-tag unassigned">未分配</span></td>
+                                <td><span class="assign-unassigned">未分配</span></td>
+                                <td><span class="status-tag wait_pay">待支付</span></td>
+                                <td>2026-06-01 08:30:00</td>
+                                <td><span style="color:var(--text-quaternary);font-size:var(--font-size-xs);">-</span></td>
+                                <td style="text-align:center;"><button class="btn btn-text btn-text-primary" onclick="viewOrder('ORD-20260601-013')">查看</button></td>
+                            </tr>
                             <tr data-supplier="中国移动官方旗舰店" data-assign="中国移动官方旗舰店" data-status="completed" data-source="经营方（分销商）">
                                 <td><input type="checkbox" class="row-checkbox" value="ORD-20260501-001" onchange="updateSelectedCount()"></td>
                                 <td><code>ORD-20260501-001</code></td>
@@ -623,6 +638,25 @@
     <script src="../layout/header-enhanced.js"></script>
     <script src="../layout/shared-components.js"></script>
     <script>
+        // ============================================================
+        // 统一订单状态枚举 (Unified Order Status Enum)
+        // 标准流程: wait_pay → paid → allocated → fulfilling → completed
+        // 异常分支: cancelled（已取消）、refunding（退款中）、refunded（已退款）
+        // 状态映射:
+        //   wait_pay       = 待支付（用户已下单但未支付）
+        //   paid           = 已支付（用户已支付，等待分配）
+        //   allocated      = 已分配（已分配给供应商，等待履约）
+        //   fulfilling     = 履约中（供应商正在履约/发货）
+        //   completed      = 已完成（订单正常完结）
+        //   cancelled      = 已取消（订单取消）
+        //   refunding      = 退款中（申请退款处理中）
+        //   refunded       = 已退款（退款已完成）
+        // 本页面是 Admin 端订单管理，履约状态在此基础上扩展:
+        //   unassigned     = 未分配（等价于 paid 但尚未 allocated）
+        //   shipped        = 已发货（等价于 fulfilling 的子状态）
+        //   pending_complete = 待完成（等价于 fulfilling 的末尾阶段）
+        //   fulfill_failed = 履约失败
+        // ============================================================
         var currentEditOrderNo = '';
         var selectedSupplier = '';
 
@@ -639,6 +673,7 @@
 ];
 
         var orderDataMap = {
+            'ORD-20260601-013': { productName:'腾讯视频VIP年卡', source:'商城用户', customerInfo:'UID_202506（商城用户）', qty:'1', amount:'¥198.00', status:'wait_pay', statusText:'待支付', time:'2026-06-01 08:30:00', completionTime:'', assign:'' },
             'ORD-20260501-001': { productName:'中国移动50元话费充值', source:'经营方（分销商）', customerInfo:'王强（分销商）', qty:'500', amount:'¥24,500.00', status:'completed', statusText:'已完成', time:'2026-05-01 09:15:30', completionTime:'2026-05-03 14:22:10', assign:'中国移动官方旗舰店' },
             'ORD-20260501-002': { productName:'腾讯视频VIP月卡', source:'商城用户', customerInfo:'UID_10086（商城用户）', qty:'1,200', amount:'¥35,760.00', status:'pending_complete', statusText:'待完成', time:'2026-05-01 10:22:15', completionTime:'', assign:'腾讯视频VIP代理' },
             'ORD-20260501-003': { productName:'网易一卡通100元', source:'经营方（区域代理）', customerInfo:'华东代理-王强（区域代理）', qty:'800', amount:'¥78,400.00', status:'assigned', statusText:'已分配', time:'2026-05-01 11:05:42', completionTime:'', assign:'中国联通合作伙伴' },

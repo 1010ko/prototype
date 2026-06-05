@@ -18,10 +18,21 @@ const CommissionDataModel = (() => {
     const ATTRIBUTION_KEY = 'fulomax_attribution';
     const INCOME_SOURCES_KEY = 'fulomax_income_sources';
 
-    // ========== 全局参数（来自全局参数字典 v1.0）==========
+    // ========== 全局参数（来自全局参数字典 v1.0 + §2.3佣金规则 + §7.3代理商评级）==========
     const GLOBAL_PARAMS = {
+        // 分销商基础佣金率范围
         distributor_base_rate: { min: 0.03, max: 0.05, default: 0.04, unit: '%' },
-        regional_agent_share: { rate: 0.10, unit: '%' },
+
+        // 分销商分层佣金率（§2.3 + §7.3，按年销售额评级）
+        distributor_tier_rates: {
+            diamond:   { name: '钻石级分销商', threshold: 2000000, rate: 0.05, diffBonusMax: 0.02, label: '年销售额≥¥200万' },
+            platinum:  { name: '白金级分销商', threshold: 1000000, rate: 0.045, diffBonusMax: 0.015, label: '年销售额≥¥100万' },
+            gold:      { name: '黄金级分销商', threshold: 500000, rate: 0.04, diffBonusMax: 0.01, label: '年销售额≥¥50万' },
+            silver_bronze: { name: '银铜级分销商', threshold: 0, rate: 0.03, diffBonusMax: 0.005, label: '年销售额<¥50万' }
+        },
+
+        // 区域代理商分成（§2.4：固定10%，从下属分销商佣金中抽取）
+        regional_agent_share: { rate: 0.10, unit: '%', note: '所有等级统一，从下属分销商佣金中抽取' },
         commission_freezing_period_days: 7,
         attribution_window_days: 7,
         settlement_cycle: 'T+7',
@@ -112,6 +123,22 @@ const CommissionDataModel = (() => {
     function calculateCommission(orderAmount, baseRate) {
         const rate = baseRate || GLOBAL_PARAMS.distributor_base_rate.default;
         return parseFloat((orderAmount * rate).toFixed(2));
+    }
+
+    // 根据年销售额获取分销商等级佣金率（§7.3评级规则）
+    function getDistributorTierRate(annualSales) {
+        const tiers = GLOBAL_PARAMS.distributor_tier_rates;
+        if (annualSales >= tiers.diamond.threshold)   return { ...tiers.diamond };
+        if (annualSales >= tiers.platinum.threshold)  return { ...tiers.platinum };
+        if (annualSales >= tiers.gold.threshold)      return { ...tiers.gold };
+        return { ...tiers.silver_bronze };
+    }
+
+    // 按等级计算含商品差异化加成的佣金
+    function calculateTieredCommission(orderAmount, annualSales, diffBonus = 0) {
+        const tier = getDistributorTierRate(annualSales);
+        const effectiveRate = Math.min(tier.rate + diffBonus, tier.rate + tier.diffBonusMax);
+        return parseFloat((orderAmount * effectiveRate).toFixed(2));
     }
 
     function calculateAgentShare(commissionAmount) {
@@ -320,6 +347,8 @@ const CommissionDataModel = (() => {
         deductForDispute: handleDisputeDeduction,
         getCommissionsByAccount,
         getSummary: getCommissionSummary,
+        getDistributorTierRate,
+        calculateTieredCommission,
 
         on(eventType, callback) {
             eventListeners.push({ eventType, callback });
@@ -385,7 +414,11 @@ const CommissionDataModel = (() => {
             
             console.log(`\n全局参数:`);
             console.log(`  分销商佣金率: ${(GLOBAL_PARAMS.distributor_base_rate.min * 100)}% - ${(GLOBAL_PARAMS.distributor_base_rate.max * 100)}%`);
-            console.log(`  区域代理分成: ${GLOBAL_PARAMS.regional_agent_share.rate * 100}%`);
+            console.log(`  分销商分层佣金率:`);
+            Object.entries(GLOBAL_PARAMS.distributor_tier_rates).forEach(([k, v]) => {
+                console.log(`    ${v.name}: ${v.rate * 100}% (+差异化≤${v.diffBonusMax * 100}%) [${v.label}]`);
+            });
+            console.log(`  区域代理分成: ${GLOBAL_PARAMS.regional_agent_share.rate * 10}%（固定，${GLOBAL_PARAMS.regional_agent_share.note}）`);
             console.log(`  冻结期: ${GLOBAL_PARAMS.commission_freezing_period_days}天`);
             console.log(`  供应商结算: ${(GLOBAL_PARAMS.supplier_settlement_rate.min * 100)}% - ${(GLOBAL_PARAMS.supplier_settlement_rate.max * 100)}%`);
             console.log('==============================================\n');
