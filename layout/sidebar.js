@@ -54,40 +54,6 @@ const adminSidebarHTML = `
         </div>
     </div>
 
-    <!-- ========== 支付管理 ========== -->
-    <div class="menu-group">
-        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
-            <span>支付管理</span>
-            <i class="fas fa-chevron-down menu-group-arrow"></i>
-        </div>
-        <div class="menu-group-items">
-            <a href="payment-routing.html" class="menu-item" data-page="payment-routing"><i class="fas fa-route"></i><span>路由总台</span></a>
-            <a href="payment-methods.html" class="menu-item" data-page="payment-methods"><i class="fas fa-credit-card"></i><span>支付方式</span></a>
-            <a href="payment-channels.html" class="menu-item" data-page="payment-channels"><i class="fas fa-exchange-alt"></i><span>支付渠道</span></a>
-            <a href="payment-promotions.html" class="menu-item" data-page="payment-promotions"><i class="fas fa-gift"></i><span>支付活动</span></a>
-            <a href="payment-risk.html" class="menu-item" data-page="payment-risk"><i class="fas fa-shield-alt"></i><span>支付风控</span></a>
-            <a href="routing-monitor.html" class="menu-item" data-page="routing-monitor"><i class="fas fa-satellite-dish"></i><span>路由监控</span></a>
-        </div>
-    </div>
-
-    <!-- ========== 交易与订单 ========== -->
-    <div class="menu-group">
-        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
-            <span>交易与订单</span>
-            <i class="fas fa-chevron-down menu-group-arrow"></i>
-        </div>
-        <div class="menu-group-items">
-            <a href="order-monitor.html" class="menu-item" data-page="order-monitor"><i class="fas fa-eye"></i><span>订单管理</span></a>
-            <a href="allocation-log.html" class="menu-item" data-page="allocation-log"><i class="fas fa-history"></i><span>分配日志</span></a>
-            <a href="distribution-log.html" class="menu-item" data-page="distribution-log"><i class="fas fa-code-branch"></i><span>分销日志</span></a>
-            <a href="allocation-rule-list.html" class="menu-item" data-page="allocation-rule-list"><i class="fas fa-random"></i><span>分配规则管理</span></a>
-            <a href="distribution-rules.html" class="menu-item" data-page="distribution-rules"><i class="fas fa-gavel"></i><span>分销规则管理</span></a>
-            <a href="inventory-management.html" class="menu-item" data-page="inventory-management"><i class="fas fa-warehouse"></i><span>库存管理</span></a>
-            <a href="fulfillment-monitor.html" class="menu-item" data-page="fulfillment-monitor"><i class="fas fa-tasks"></i><span>履约监控</span></a>
-            <a href="circuit-breaker.html" class="menu-item" data-page="circuit-breaker"><i class="fas fa-bolt"></i><span>订单熔断机制</span></a>
-        </div>
-    </div>
-
     <!-- ========== 商户管理 ========== -->
     <div class="menu-group">
         <div class="menu-group-title" onclick="toggleMenuGroup(this)">
@@ -114,9 +80,48 @@ const adminSidebarHTML = `
             <a href="distributor-management.html" class="menu-item" data-page="distributor-management"><i class="fas fa-store"></i><span>分销商管理</span></a>
             <a href="distributor-order-management.html" class="menu-item" data-page="distributor-order-management"><i class="fas fa-file-invoice-dollar"></i><span>分销订单管理</span></a>
             <a href="distributor-recharge.html" class="menu-item" data-page="distributor-recharge"><i class="fas fa-wallet"></i><span>分销商充值管理</span></a>
+            <a href="distributor-purchase-orders.html" class="menu-item" data-page="distributor-purchase-orders"><i class="fas fa-shopping-cart"></i><span>分销商采购订单</span></a>
             <a href="operator-settlements.html" class="menu-item" data-page="operator-settlements"><i class="fas fa-file-invoice-dollar"></i><span>经营方结算管理</span></a>
+            <a href="distributor-levels.html" class="menu-item" data-page="distributor-levels"><i class="fas fa-layer-group"></i><span>分销商等级设置</span></a>
+            <a href="agent-levels.html" class="menu-item" data-page="agent-levels"><i class="fas fa-map-marked-alt"></i><span>区域代理等级设置</span></a>
             <a href="customer-management.html" class="menu-item" data-page="customer-management"><i class="fas fa-users"></i><span>客户管理</span></a>
             <a href="commission-management.html" class="menu-item" data-page="commission-management"><i class="fas fa-hand-holding-usd"></i><span>佣金管理</span></a>
+        </div>
+    </div>
+
+    <!-- ========== 支付管理 ========== -->
+    <div class="menu-group">
+        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
+            <span>支付管理</span>
+            <i class="fas fa-chevron-down menu-group-arrow"></i>
+        </div>
+        <div class="menu-group-items">
+            <a href="payment-routing.html" class="menu-item" data-page="payment-routing"><i class="fas fa-route"></i><span>路由总台</span></a>
+            <a href="payment-methods.html" class="menu-item" data-page="payment-methods"><i class="fas fa-credit-card"></i><span>支付方式</span></a>
+            <a href="payment-channels.html" class="menu-item" data-page="payment-channels"><i class="fas fa-exchange-alt"></i><span>支付渠道</span></a>
+            <a href="payment-promotions.html" class="menu-item" data-page="payment-promotions"><i class="fas fa-gift"></i><span>支付活动</span></a>
+            <a href="payment-risk.html" class="menu-item" data-page="payment-risk"><i class="fas fa-shield-alt"></i><span>支付风控</span></a>
+            <a href="routing-monitor.html" class="menu-item" data-page="routing-monitor"><i class="fas fa-satellite-dish"></i><span>路由监控</span></a>
+            <a href="payment-reconciliation.html" class="menu-item" data-page="payment-reconciliation"><i class="fas fa-file-invoice-dollar"></i><span>支付渠道对账</span></a>
+        </div>
+    </div>
+
+    <!-- ========== 交易与订单 ========== -->
+    <div class="menu-group">
+        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
+            <span>交易与订单</span>
+            <i class="fas fa-chevron-down menu-group-arrow"></i>
+        </div>
+        <div class="menu-group-items">
+            <a href="order-monitor.html" class="menu-item" data-page="order-monitor"><i class="fas fa-eye"></i><span>订单管理</span></a>
+            <a href="allocation-log.html" class="menu-item" data-page="allocation-log"><i class="fas fa-history"></i><span>分配日志</span></a>
+            <a href="distribution-log.html" class="menu-item" data-page="distribution-log"><i class="fas fa-code-branch"></i><span>分销日志</span></a>
+            <a href="allocation-rule-list.html" class="menu-item" data-page="allocation-rule-list"><i class="fas fa-random"></i><span>分配规则管理</span></a>
+            <a href="distribution-rules.html" class="menu-item" data-page="distribution-rules"><i class="fas fa-gavel"></i><span>分销规则管理</span></a>
+            <a href="inventory-management.html" class="menu-item" data-page="inventory-management"><i class="fas fa-warehouse"></i><span>库存管理</span></a>
+            <a href="fulfillment-monitor.html" class="menu-item" data-page="fulfillment-monitor"><i class="fas fa-tasks"></i><span>履约监控</span></a>
+            <a href="circuit-breaker.html" class="menu-item" data-page="circuit-breaker"><i class="fas fa-bolt"></i><span>订单熔断机制</span></a>
+            <a href="refund-management.html" class="menu-item" data-page="refund-management"><i class="fas fa-undo-alt"></i><span>退款管理</span></a>
         </div>
     </div>
 
@@ -222,6 +227,7 @@ const supplierSidebarHTML = `
         </div>
         <div class="menu-group-items">
             <a href="profile-settings.html" class="menu-item" data-page="profile-settings"><i class="fas fa-user-cog"></i><span>基本信息</span></a>
+            <a href="operation-log.html" class="menu-item" data-page="operation-log"><i class="fas fa-history"></i><span>操作日志</span></a>
         </div>
     </div>
 </nav>`;
@@ -352,6 +358,7 @@ const distributorSidebarHTML = `
         <div class="menu-group-items">
             <a href="profile.html" class="menu-item" data-page="profile">
                 <i class="fas fa-user-circle"></i><span>企业信息</span></a>
+            <a href="operation-log.html" class="menu-item" data-page="operation-log"><i class="fas fa-history"></i><span>操作日志</span></a>
         </div>
     </div>
 </nav>`;

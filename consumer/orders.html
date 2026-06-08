@@ -226,6 +226,10 @@
             background: rgba(255,152,0,0.15);
             color: #ff9800;
         }
+        .status-pending-complete {
+            background: rgba(24,144,255,0.15);
+            color: #2196f3;
+        }
 
         /* 订单时间线 */
         .order-timeline {
@@ -262,6 +266,7 @@
         .timeline-dot.status-completed { border-color: #888; background: rgba(136,136,136,0.3); }
         .timeline-dot.status-cancelled { border-color: #f44336; background: rgba(244,67,54,0.3); }
         .timeline-dot.status-dispute { border-color: #ff9800; background: rgba(255,152,0,0.3); }
+        .timeline-dot.status-pending_complete { border-color: #2196f3; background: rgba(33,150,243,0.3); }
         .timeline-dot.current {
             width: 12px;
             height: 12px;
@@ -805,17 +810,26 @@
 
     <script>
     // ============================================================
-    // 统一订单状态枚举 (Unified Order Status Enum)
-    // 标准流程: wait_pay → paid → allocated → fulfilling → completed
-    // 异常分支: cancelled（已取消）、refunding（退款中）、refunded（已退款）
+    // 统一订单状态枚举 (Unified Order Status Enum) - v2.0
+    // 核心状态机:
+    //   待支付(wait_pay) → 待分配(paid) → 处理中(processing/fulfilling)
+    //     → 已发货(shipped) → 待完成(pending_complete, NEW) → 已完成(completed)
+    //
     // 消费者端状态映射 (C端简化展示):
-    //   pending_payment = wait_pay（待支付）
+    //   pending_payment  = wait_pay（待支付）
     //   paid            = paid（已支付，待分配）
-    //   delivered       = fulfilling（履约中/已发放）
+    //   delivered       = shipped / fulfilling（已发货/履约中）
+    //   pending_complete = pending_complete (NEW)（待完成：等待确认到账）
+    //                     → 已发货后进入的中间态
+    //                     → 消费者需确认 OR T+1自动确认 → 已完成
     //   completed       = completed（已完成）
     //   cancelled       = cancelled（已取消）
     //   dispute         = refunding（争议/售后中）
     //   refunded        = refunded（已退款）
+    //
+    // 双触发完成逻辑:
+    //   - 消费者主动点击"确认查收" → 立即流转到已完成
+    //   - T+1 自动确认（发货后24小时未操作）→ 自动流转到已完成
     // ============================================================
     // Mock 数据定义
     // ============================================================
@@ -1012,6 +1026,38 @@
                 { type: 'created', label: '创建订单', time: '04-05 20:30' },
                 { type: 'cancelled', label: '已取消', time: '04-05 21:00', detail: '(超时自动取消)' }
             ]
+        },
+        {
+            orderNo: 'ORD202604040001',
+            status: 'pending_complete',
+            createdAt: '2026-04-04T18:22:00Z',
+            totalAmount: 128.00,
+            items: [
+                { productId: 'SKU-KEEP-MON', name: 'Keep会员月卡', quantity: 1, price: 128.00 }
+            ],
+            category: 'other',
+            timeline: [
+                { type: 'created', label: '创建订单', time: '04-04 18:22' },
+                { type: 'paid', label: '支付成功', time: '04-04 18:23', detail: '(微信支付)' },
+                { type: 'shipped', label: '卡密已发放', time: '04-04 18:25' },
+                { type: 'pending_complete', label: '等待确认到账', time: '', detail: '确认中（剩余18h自动确认）', current: true }
+            ]
+        },
+        {
+            orderNo: 'ORD202604030001',
+            status: 'pending_complete',
+            createdAt: '2026-04-03T20:10:00Z',
+            totalAmount: 68.00,
+            items: [
+                { productId: 'SKU-QQVIP-QTR', name: 'QQ音乐超级会员季卡', quantity: 1, price: 68.00 }
+            ],
+            category: 'video',
+            timeline: [
+                { type: 'created', label: '创建订单', time: '04-03 20:10' },
+                { type: 'paid', label: '支付成功', time: '04-03 20:11', detail: '(支付宝)' },
+                { type: 'shipped', label: '卡密已发放', time: '04-03 20:13' },
+                { type: 'pending_complete', label: '等待确认到账', time: '', detail: '确认中（剩余6h自动确认）', current: true }
+            ]
         }
     ];
 
@@ -1029,7 +1075,7 @@
     let currentTab = 'all';
     let sortMode = 'desc';
     let activeFilters = {
-        statuses: ['pending_payment','paid','delivered','completed','cancelled','dispute'],
+        statuses: ['pending_payment','paid','delivered','pending_complete','completed','cancelled','dispute'],
         minAmount: null,
         maxAmount: null,
         timeRange: '7d',
@@ -1077,6 +1123,7 @@
             { key: 'all', label: '全部订单', count: counts.all },
             { key: 'pending_payment', label: '待付款', count: counts.pending_payment },
             { key: 'paid', label: '已支付/待领取', count: counts.paid + counts.delivered },
+            { key: 'pending_complete', label: '待完成', count: counts.pending_complete },
             { key: 'completed', label: '已完成', count: counts.completed },
             { key: 'cancelled', label: '已取消', count: counts.cancelled }
         ];
@@ -1096,6 +1143,7 @@
             pending_payment: filtered.filter(function(o){ return o.status === 'pending_payment'; }).length,
             paid: filtered.filter(function(o){ return o.status === 'paid'; }).length,
             delivered: filtered.filter(function(o){ return o.status === 'delivered'; }).length,
+            pending_complete: filtered.filter(function(o){ return o.status === 'pending_complete'; }).length,
             completed: filtered.filter(function(o){ return o.status === 'completed'; }).length,
             dispute: filtered.filter(function(o){ return o.status === 'dispute'; }).length,
             cancelled: filtered.filter(function(o){ return o.status === 'cancelled'; }).length
@@ -1175,6 +1223,7 @@
             case 'all': return allFiltered;
             case 'pending_payment': return allFiltered.filter(function(o){ return o.status === 'pending_payment'; });
             case 'paid': return allFiltered.filter(function(o){ return o.status === 'paid' || o.status === 'delivered'; });
+            case 'pending_complete': return allFiltered.filter(function(o){ return o.status === 'pending_complete'; });
             case 'completed': return allFiltered.filter(function(o){ return o.status === 'completed'; });
             case 'cancelled': return allFiltered.filter(function(o){ return o.status === 'cancelled'; });
             default: return allFiltered;
@@ -1281,6 +1330,10 @@
             'delivered':
                 '<button class="action-btn btn-outline" data-action="view" data-orderno="' + order.orderNo + '">查看订单</button>' +
                 '<button class="action-btn btn-primary" data-action="redeem" data-orderno="' + order.orderNo + '">确认查收</button>',
+            'pending_complete':
+                '<button class="action-btn btn-outline" data-action="view" data-orderno="' + order.orderNo + '">查看订单</button>' +
+                '<button class="action-btn btn-primary" data-action="redeem" data-orderno="' + order.orderNo + '">确认到账</button>' +
+                '<button class="action-btn btn-outline" data-action="contact" data-orderno="' + order.orderNo + '">联系客服</button>',
             'completed':
                 '<button class="action-btn btn-outline" data-action="rebuy" data-orderno="' + order.orderNo + '">再次购买</button>' +
                 '<button class="action-btn btn-primary" data-action="view" data-orderno="' + order.orderNo + '">查看订单</button>' +
@@ -1445,6 +1498,7 @@
             'fulfilling': 'shipping',
             'shipped': 'shipping',
             'delivered': 'redeem',
+            'pending_complete': 'pending-complete',
             'completed': 'completed',
             'cancelled': 'cancelled',
             'dispute': 'dispute'
@@ -1461,6 +1515,7 @@
             'fulfilling': '履约中',
             'shipped': '已发货',
             'delivered': '卡密就绪',
+            'pending_complete': '待完成',
             'completed': '已完成',
             'cancelled': '已取消',
             'refunding': '退款中',

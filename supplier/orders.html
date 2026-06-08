@@ -144,7 +144,9 @@
                         <option>全部状态</option>
                         <option>待确认</option>
                         <option>待发货</option>
+                        <option>待完成</option>
                         <option>已完成</option>
+                        <option>异常</option>
                         <option>已取消</option>
                     </select>
                     <button class="btn btn-primary filter-btn">
@@ -163,6 +165,7 @@
                 <div class="tab active" onclick="switchTab(this)">全部订单</div>
                 <div class="tab" onclick="switchTab(this)">待确认 (12)</div>
                 <div class="tab" onclick="switchTab(this)">待发货 (8)</div>
+                <div class="tab" onclick="switchTab(this)">待完成 (5)</div>
                 <div class="tab" onclick="switchTab(this)">已完成</div>
                 <div class="tab" onclick="switchTab(this)">异常 (2)</div>
             </div>
@@ -311,6 +314,34 @@
                                 <td>
                                     <div class="action-buttons-group">
                                         <button class="btn-text" onclick="viewOrder('PO088')">详情</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><input type="checkbox" class="order-checkbox" value="PO090" onclick="updateBatchButtons()"></td>
+                                <td>
+                                    <div class="order-info-cell">
+                                        <div class="order-id">PO-S20260405-090</div>
+                                        <div class="order-time">2026-04-05 10:15</div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="buyer-info-cell">
+                                        <div class="buyer-avatar buyer-avatar-green">杭</div>
+                                        <div class="buyer-details">
+                                            <div class="buyer-name">杭州云创科技</div>
+                                            <div class="buyer-type">分销商</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><div class="product-name">WPS超级会员年卡 ×30</div></td>
+                                <td><div class="quantity-value">30</div></td>
+                                <td><div class="amount-value">¥2,970</div></td>
+                                <td><span class="priority-badge priority-normal">普通</span></td>
+                                <td><span class="status-badge status-active">待完成</span></td>
+                                <td>
+                                    <div class="action-buttons-group">
+                                        <button class="btn-text" onclick="viewOrder('PO090')">详情</button>
                                     </div>
                                 </td>
                             </tr>
@@ -770,17 +801,23 @@
     </style>
     <script>
         // ============================================================
-        // 统一订单状态枚举 (Unified Order Status Enum)
-        // 标准流程: wait_pay → paid → allocated → fulfilling → completed
-        // 异常分支: cancelled（已取消）、refunding（退款中）、refunded（已退款）
+        // 统一订单状态枚举 (Unified Order Status Enum) - v2.0
+        // 核心状态机:
+        //   待支付(wait_pay) → 待分配(unassigned) → 待确认(pending_confirmation, 30min超时)
+        //     → 处理中(processing) → 已发货(shipped) → 待完成(pending_complete, NEW)
+        //     → 已完成(completed)
+        //
         // 供应商端状态映射:
         //   pending_payment = wait_pay（待支付，供应商不可见）
-        //   paid            = paid（已支付，等待供应商确认）
-        //   allocated       = allocated（已分配，等待供应商接单）
+        //   paid / pending_confirmation = paid/pending_confirmation（已支付/待确认）
+        //   allocated       = allocated（已分配给本供应商）
         //   processing      = fulfilling（履约中/待发货）
-        //   completed       = completed（已完成）
+        //   shipped         = shipped（已发货，等待消费者确认）
+        //   pending_complete = pending_complete (NEW)（待完成：等待消费者确认到账）
+        //                    → 双触发：消费者主动确认 OR T+1自动确认(24h)
+        //   completed       = completed（已完成，可结算）
         //   cancelled       = cancelled（已取消）
-        //   rejected        = rejected（供应商拒单）
+        //   rejected        = rejected（供应商拒单后，订单转待重新分配）
         // ============================================================
         let currentOrderId = '';
         let batchAction = '';
@@ -851,10 +888,11 @@
         function filterOrdersByStatus(orders) {
             const statusMap = {
                 'all': () => true,
-                'pending': o => o.status === 'pending_payment',
-                'shipping': o => ['paid', 'processing', 'allocated'].includes(o.status),
+                'pending': o => o.status === 'pending_payment' || o.status === 'pending_confirmation',
+                'shipping': o => ['paid', 'processing', 'allocated', 'fulfilling'].includes(o.status),
+                'pending_complete': o => o.status === 'shipped' || o.status === 'pending_complete' || o.status === 'delivered',
                 'completed': o => o.status === 'completed',
-                'cancelled': o => o.status === 'cancelled'
+                'cancelled': o => o.status === 'cancelled' || o.status === 'rejected' || o.status === 'fulfill_failed'
             };
             const filter = statusMap[currentTab] || statusMap['all'];
             return orders.filter(filter);
@@ -868,7 +906,8 @@
             });
             
             const completedCount = orders.filter(o => o.status === 'completed').length;
-            const pendingCount = orders.filter(o => ['pending_payment', 'paid', 'processing'].includes(o.status)).length;
+            const pendingCount = orders.filter(o => ['pending_payment', 'paid', 'processing', 'pending_confirmation'].includes(o.status)).length;
+            const pendingCompleteCount = orders.filter(o => ['shipped', 'pending_complete', 'delivered'].includes(o.status)).length;
             const totalAmount = todayOrders.reduce((sum, o) => sum + o.totalAmount, 0);
             
             document.querySelectorAll('.stat-value')[0].textContent = todayOrders.length;
@@ -921,15 +960,18 @@
             const classes = {
                 'pending_payment': 'status-pending',
                 'paid': 'status-processing',
+                'pending_confirmation': 'status-pending',
                 'processing': 'status-processing',
                 'allocated': 'status-processing',
                 'fulfilling': 'status-processing',
                 'shipped': 'status-active',
+                'pending_complete': 'status-active',
                 'delivered': 'status-active',
                 'completed': 'status-active',
                 'cancelled': 'status-danger',
                 'refunding': 'status-warning',
-                'refunded': 'status-danger'
+                'refunded': 'status-danger',
+                'rejected': 'status-warning'
             };
             return classes[status] || 'status-default';
         }
@@ -938,7 +980,7 @@
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
             tab.classList.add('active');
             
-            const tabNames = { '全部订单': 'all', '待确认 (12)': 'pending', '待发货 (8)': 'shipping', '已完成': 'completed', '异常 (2)': 'cancelled' };
+            const tabNames = { '全部订单': 'all', '待确认 (12)': 'pending', '待发货 (8)': 'shipping', '待完成 (5)': 'pending_complete', '已完成': 'completed', '异常 (2)': 'cancelled' };
             currentTab = tabNames[tab.textContent] || 'all';
             
             loadSupplierOrders();

@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分销商 - 操作日志</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="../layout/dist-sup-common.css">
+    <link rel="stylesheet" href="list-template.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../annotation/annotation-engine.css">
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="common.js"></script>
+    <script src="../annotation/annotation-engine.js"></script>
+    <script src="../annotation/distributor-annotation-engine.js"></script>
+    <style>
+        /* ====== 统计卡片区域 ====== */
+        .stat-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: var(--spacing-4);
+            margin-bottom: var(--spacing-5);
+        }
+        .stat-card {
+            background: var(--bg-primary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+            padding: var(--spacing-5);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        .stat-card-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            margin-bottom: var(--spacing-3);
+            flex-shrink: 0;
+        }
+        .stat-card-icon.today { background: #DBEAFE; color: #2563EB; }
+        .stat-card-icon.week { background: #D1FAE5; color: #059669; }
+        .stat-card-icon.finance { background: #F3E8FF; color: #7C3AED; }
+        .stat-card-icon.last { background: #FEF3C7; color: #D97706; }
+        .stat-label {
+            font-size: var(--font-size-xs);
+            color: var(--text-tertiary);
+            margin-bottom: var(--spacing-1);
+        }
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.2;
+            margin-bottom: var(--spacing-1);
+        }
+        .stat-value .unit {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-tertiary);
+            margin-left: 2px;
+        }
+        .stat-sub {
+            font-size: 12px;
+            color: var(--text-quaternary);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .stat-sub.purple { color: #7C3AED; font-weight: 600; }
+
+        /* ====== 操作类型标签颜色分类 ====== */
+        .op-type-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .op-type-tag.promotion { background: #DBEAFE; color: #2563EB; }       /* 推广/营销 - 蓝色 */
+        .op-type-tag.purchase { background: #FEF3C7; color: #B45309; }      /* 采购/钱包 - 橙色 */
+        .op-type-tag.commission { background: #D1FAE5; color: #059669; }   /* 佣金/结算 - 绿色 */
+        .op-type-tag.team { background: #F3E8FF; color: #7C3AED; }         /* 团队管理 - 紫色 */
+        .op-type-tag.security { background: #FEE2E2; color: #DC2626; }     /* 安全敏感 - 红色 */
+        .op-type-tag.setting { background: #F3F4F6; color: #6B7280; }      /* 设置/其他 - 灰色 */
+
+        /* ====== 操作模块标签 ====== */
+        .module-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: var(--radius-sm);
+            font-size: 11px;
+            font-weight: 500;
+        }
+        .module-tag.mod-promo { background: #EFF6FF; color: #1D4ED8; }
+        .module-tag.mod-marketing { background: #F0FDF4; color: #15803D; }
+        .module-tag.mod-purchase { background: #FFFBEB; color: #B45309; }
+        .module-tag.mod-commission { background: #ECFDF5; color: #047857; }
+        .module-tag.mod-wallet { background: #FFF7ED; color: #C2410C; }
+        .module-tag.mod-team { background: #FAF5FF; color: #6D28D9; }
+        .module-tag.mod-setting { background: #F9FAFB; color: #374151; }
+
+        /* ====== 操作结果标签 ====== */
+        .result-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .result-tag.success { background: #D1FAE5; color: #059669; }
+        .result-tag.failed { background: #FEE2E2; color: #DC2626; }
+
+        /* ====== 安全标记 ====== */
+        .security-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            font-size: 13px;
+            margin-left: 4px;
+            cursor: default;
+        }
+        .security-badge .badge-icon {
+            font-style: normal;
+        }
+
+        /* ====== 操作内容截断 ====== */
+        .log-content {
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: var(--font-size-sm);
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+        .log-content:hover {
+            color: var(--primary-600);
+        }
+
+        /* ====== 关联信息列 ====== */
+        .related-info {
+            font-size: 12px;
+            color: var(--text-tertiary);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .related-link {
+            color: var(--primary-600);
+            cursor: pointer;
+            text-decoration: none;
+            font-family: monospace;
+            font-size: 11px;
+        }
+        .related-link:hover { text-decoration: underline; }
+        .ip-address {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-quaternary);
+        }
+
+        /* ====== 侧滑详情面板 ====== */
+        .slide-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 9998;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.25s ease, visibility 0.25s ease;
+        }
+        .slide-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .slide-panel {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 520px;
+            max-width: 90vw;
+            background: var(--bg-primary);
+            z-index: 9999;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -8px 0 30px rgba(0, 0, 0, 0.15);
+        }
+        .slide-panel.show {
+            transform: translateX(0);
+        }
+        .slide-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: var(--spacing-5) var(--spacing-6);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        .slide-panel-title {
+            font-size: var(--font-size-lg);
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+        .slide-panel-close {
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius-md);
+            border: none;
+            background: var(--neutral-100);
+            color: var(--text-tertiary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.15s;
+        }
+        .slide-panel-close:hover {
+            background: var(--neutral-200);
+            color: var(--text-primary);
+        }
+        .slide-panel-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: var(--spacing-5) var(--spacing-6);
+        }
+        .detail-section {
+            margin-bottom: var(--spacing-5);
+        }
+        .detail-section-title {
+            font-size: var(--font-size-sm);
+            font-weight: 600;
+            color: var(--text-primary);
+            padding-bottom: var(--spacing-2);
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: var(--spacing-3);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+        .detail-section-title i {
+            color: var(--primary-500);
+            font-size: 14px;
+        }
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--spacing-3) var(--spacing-4);
+        }
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .detail-item.full-width {
+            grid-column: 1 / -1;
+        }
+        .detail-label {
+            font-size: 12px;
+            color: var(--text-tertiary);
+        }
+        .detail-value {
+            font-size: var(--font-size-sm);
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+        .detail-value.code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+        .detail-content-box {
+            background: var(--neutral-50);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: var(--spacing-3) var(--spacing-4);
+            font-size: var(--font-size-sm);
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
+        /* 变更对比 */
+        .change-diff {
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+        .change-diff-header {
+            display: flex;
+            background: var(--neutral-50);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .change-diff-header span {
+            flex: 1;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+        .change-diff-header span:first-child {
+            border-right: 1px solid var(--border-color);
+            color: #DC2626;
+        }
+        .change-diff-header span:last-child {
+            color: #059669;
+        }
+        .change-diff-body {
+            display: flex;
+        }
+        .change-diff-body div {
+            flex: 1;
+            padding: var(--spacing-3) var(--spacing-4);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .change-diff-body div:first-child {
+            border-right: 1px solid var(--border-color);
+            color: #DC2626;
+            background: #FEF2F2;
+        }
+        .change-diff-body div:last-child {
+            color: #059669;
+            background: #ECFDF5;
+        }
+
+        @media (max-width: 1024px) {
+            .stat-cards-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 768px) {
+            .stat-cards-grid { grid-template-columns: 1fr; }
+            .slide-panel { width: 100vw; max-width: 100vw; }
+            .detail-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<header class="header" role="banner">
+    <div class="logo">FuloMax</div>
+    <nav class="header-right" role="navigation" aria-label="顶部导航">
+        <div class="header-icon-btn" role="button" aria-label="查看通知" tabindex="0"><i class="fas fa-bell" aria-hidden="true"></i><span class="badge">3</span></div>
+        <div class="admin-avatar avatar-gradient-primary" role="button" aria-label="用户菜单" tabindex="0">分</div>
+    </nav>
+</header>
+
+<aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+<main class="main-content" role="main">
+    <div class="page-header">
+        <div class="page-header-left">
+            <h1 class="page-title">操作日志</h1>
+            <p class="page-subtitle">记录并追溯分销商在系统中的所有关键操作</p>
+        </div>
+        <div class="page-actions"></div>
+    </div>
+
+    <div class="content">
+        <!-- ========== 统计卡片区域（4个）========== -->
+        <div class="stat-cards-grid" id="statCardsGrid"></div>
+
+        <!-- ========== 筛选栏 ========== -->
+        <div class="filter-bar">
+            <div class="filter-bar-left">
+                <input type="text" class="form-input filter-input" placeholder="搜索操作内容关键词..." id="searchInput" onkeyup="if(event.key==='Enter')doSearch()">
+                <select class="form-select filter-select" id="typeFilter" onchange="doSearch()">
+                    <option value="">全部类型</option>
+                    <option value="login">登录系统</option>
+                    <option value="logout">登出系统</option>
+                    <option value="link_create">推广链接</option>
+                    <option value="link_update">推广链接配置</option>
+                    <option value="coupon_issue">营销活动</option>
+                    <option value="purchase_order">采购管理</option>
+                    <option value="commission_view">佣金查看</option>
+                    <option value="wallet_recharge">钱包充值</option>
+                    <option value="withdraw_apply">提现操作</option>
+                    <option value="team_view">团队管理</option>
+                    <option value="invite_member">邀请成员</option>
+                    <option value="report_view">报表查看</option>
+                    <option value="profile_update">资料修改</option>
+                    <option value="password_change">密码修改</option>
+                    <option value="account_security">账户安全</option>
+                    <option value="other">其他</option>
+                </select>
+                <select class="form-select filter-select" id="moduleFilter" onchange="doSearch()">
+                    <option value="">全部模块</option>
+                    <option value="promo">推广中心</option>
+                    <option value="marketing">营销工具</option>
+                    <option value="purchase">采购中心</option>
+                    <option value="commission">佣金系统</option>
+                    <option value="wallet">钱包</option>
+                    <option value="team">团队</option>
+                    <option value="setting">设置</option>
+                </select>
+                <select class="form-select filter-select" id="resultFilter" onchange="doSearch()">
+                    <option value="">全部结果</option>
+                    <option value="success">成功</option>
+                    <option value="failed">失败</option>
+                </select>
+                <select class="form-select filter-select" id="timeRangeFilter" onchange="doSearch()">
+                    <option value="">全部时间</option>
+                    <option value="today">今天</option>
+                    <option value="week7">近7天</option>
+                    <option value="month30">近30天</option>
+                </select>
+            </div>
+            <div class="filter-bar-right">
+                <button class="btn btn-default btn-sm" onclick="resetFilters()"><i class="fas fa-redo-alt"></i> 重置</button>
+                <button class="btn btn-primary btn-sm" onclick="doSearch()"><i class="fas fa-search"></i> 搜索</button>
+                <button class="btn btn-secondary btn-sm" onclick="exportLogs()"><i class="fas fa-download"></i> 导出日志</button>
+            </div>
+        </div>
+
+        <!-- ========== 操作日志表格 ========== -->
+        <div class="data-table-container">
+            <div class="list-header">
+                <div class="list-header-title">
+                    <i class="fas fa-history" style="color:var(--primary-500);"></i> 操作记录列表
+                </div>
+                <div style="font-size: 13px; color: var(--text-tertiary);">
+                    共 <strong id="totalCount" style="color:var(--primary-600);">0</strong> 条记录
+                </div>
+            </div>
+            <div class="table-container" style="overflow-x:auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width:50px;">序号</th>
+                            <th style="width:160px;">操作时间</th>
+                            <th style="width:110px;">操作类型</th>
+                            <th style="width:100px;">操作模块</th>
+                            <th>操作内容</th>
+                            <th style="width:140px;">关联单号/IP</th>
+                            <th style="width:80px;">操作结果</th>
+                            <th style="width:80px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logTableBody"></tbody>
+                </table>
+            </div>
+            <!-- 分页 -->
+            <div class="pagination-bar" id="paginationBar"></div>
+        </div>
+    </div>
+</main>
+
+<!-- ========== 日志详情侧滑面板 ========== -->
+<div class="slide-overlay" id="slideOverlay" onclick="closeDetailPanel()"></div>
+<div class="slide-panel" id="slidePanel">
+    <div class="slide-panel-header">
+        <div class="slide-panel-title">
+            <i class="fas fa-file-alt" style="color:var(--primary-500);"></i> 操作日志详情
+        </div>
+        <button class="slide-panel-close" onclick="closeDetailPanel()" aria-label="关闭">&times;</button>
+    </div>
+    <div class="slide-panel-body" id="slidePanelBody"></div>
+</div>
+
+<script src="../layout/base.js"></script>
+<script>
+// ==================== 配置常量 ====================
+
+var PAGE_SIZE = 15;
+var currentPage = 1;
+
+/* 操作类型 -> 标签样式映射 */
+var TYPE_STYLE_MAP = {
+    login:          { label:'登录系统',     cls:'promotion', icon:'fa-sign-in-alt' },
+    logout:         { label:'登出系统',     cls:'setting',   icon:'fa-sign-out-alt' },
+    link_create:    { label:'创建推广链接', cls:'promotion', icon:'fa-link' },
+    link_update:    { label:'修改推广配置', cls:'promotion', icon:'fa-edit' },
+    coupon_issue:   { label:'发放优惠券',   cls:'promotion', icon:'fa-ticket-alt' },
+    purchase_order: { label:'采购商品入库', cls:'purchase',  icon:'fa-shopping-cart' },
+    commission_view:{ label:'查看佣金明细', cls:'commission',icon:'fa-coins' },
+    wallet_recharge:{ label:'充值钱包余额', cls:'purchase',  icon:'fa-wallet' },
+    withdraw_apply: { label:'发起提现申请', cls:'commission',icon:'fa-money-bill-wave' },
+    team_view:      { label:'查看团队列表', cls:'team',      icon:'fa-users' },
+    invite_member:  { label:'邀请下级分销商',cls:'team',     icon:'fa-user-plus' },
+    report_view:    { label:'查看销售报表', cls:'promotion', icon:'fa-chart-bar' },
+    profile_update: { label:'修改个人资料', cls:'setting',   icon:'fa-user-edit' },
+    password_change:{ label:'修改登录密码', cls:'security',  icon:'fa-key' },
+    account_security:{ label:'账户安全设置',cls:'security',  icon:'fa-shield-alt' },
+    other:          { label:'其他操作',     cls:'setting',   icon:'fa-circle' }
+};
+
+/* 模块 -> 标签映射 */
+var MODULE_MAP = {
+    promo:      { label:'推广中心', cls:'mod-promo' },
+    marketing:  { label:'营销工具', cls:'mod-marketing' },
+    purchase:   { label:'采购中心', cls:'mod-purchase' },
+    commission: { label:'佣金系统', cls:'mod-commission' },
+    wallet:     { label:'钱包',    cls:'mod-wallet' },
+    team:       { label:'团队',    cls:'mod-team' },
+    setting:    { label:'设置',    cls:'mod-setting' }
+};
+
+/* 敏感操作标记 */
+var SECURITY_BADGE_MAP = {
+    withdraw_apply:   { icon:'\uD83D\uDCB0', tip:'涉及资金操作' },           // 💰
+    password_change:  { icon:'\uD83D\uDD10', tip:'涉及账户安全' },           // 🔐
+    account_security: { icon:'\uD83D\uDD10', tip:'涉及账户安全' }             // 🔐
+};
+
+// ==================== Mock 数据（24条，覆盖近7天）====================
+
+var logData = [
+    // ---- 今天 (2026-06-08) ----
+    { id:1,  time:'2026-06-08 14:32:18', type:'login',          module:'setting',    content:'通过密码登录系统，设备：Chrome / Windows', ip:'114.88.55.12', refNo:'', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:2,  time:'2026-06-08 14:15:42', type:'commission_view', module:'commission', content:'查看2026年6月佣金明细，筛选条件：已结算', ip:'114.88.55.12', refNo:'', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:3,  time:'2026-06-08 13:48:05', type:'link_create',     module:'promo',      content:'创建推广链接「夏季大促专属」，绑定商品SKU共12个', ip:'114.88.55.12', refNo:'LNK-2026080014', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:4,  time:'2026-06-08 12:20:33', type:'coupon_issue',    module:'marketing',   content:'向客户张先生发放满减优惠券「新人专享券」x5张', ip:'114.88.55.12', refNo:'CPN-2026080003', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:5,  time:'2026-06-08 11:05:17', type:'purchase_order',  module:'purchase',    content:'采购商品：Steam 充值卡(100元)x10、PSN会员卡(年费)x3', ip:'114.88.55.12', refNo:'PO-2026080042', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:6,  time:'2026-06-08 10:30:45', type:'withdraw_apply', module:'wallet',      content:'申请提现 ¥3,200.00 至工商银行尾号8888', ip:'114.88.55.12', refNo:'WD-2026080007', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'可结算余额: ¥25,680.00', changeAfter:'可结算余额: ¥22,480.00' },
+    { id:7,  time:'2026-06-08 09:18:22', type:'team_view',       module:'team',        content:'查看团队成员列表，当前共28名下级分销商', ip:'114.88.55.12', refNo:'', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:8,  time:'2026-06-08 08:42:56', type:'invite_member',   module:'team',        content:'邀请用户成为下级分销商（手机号：139****8866），分配等级：Lv2', ip:'114.88.55.12', refNo:'INV-2026080011', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+
+    // ---- 昨天 (2026-06-07) ----
+    { id:9,  time:'2026-06-07 17:55:10', type:'link_update',     module:'promo',      content:'修改推广链接「618活动码」的佣金比例：8% → 10%', ip:'114.88.55.12', refNo:'LNK-2026070008', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'佣金比例: 8%', changeAfter:'佣金比例: 10%' },
+    { id:10, time:'2026-06-07 16:20:38', type:'wallet_recharge', module:'wallet',      content:'通过支付宝充值钱包余额 ¥5,000.00', ip:'114.88.55.12', refNo:'RC-2026070003', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'钱包余额: ¥41,678.50', changeAfter:'钱包余额: ¥46,678.50' },
+    { id:11, time:'2026-06-07 14:35:22', type:'report_view',     module:'promo',      content:'查看2026年6月第1周销售报表数据', ip:'114.88.55.12', refNo:'', result:'success', device:'Chrome 125 / macOS', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:12, time:'2026-06-07 11:10:45', type:'profile_update',   module:'setting',    content:'修改个人资料：更新店铺名称为「李氏数码专营店」', ip:'114.88.55.12', refNo:'', result:'success', device:'Safari / iOS 18', location:'广东深圳', changeBefore:'店铺名称: 李氏数码店', changeAfter:'店铺名称: 李氏数码专营店' },
+    { id:13, time:'2026-06-07 09:28:14', type:'login',           module:'setting',    content:'通过密码登录系统，设备：Safari / iPhone', ip:'116.236.55.45', refNo:'', result:'success', device:'Safari / iOS 18', location:'广东深圳', changeBefore:'', changeAfter:'' },
+    { id:14, time:'2026-06-07 08:05:33', type:'logout',          module:'setting',    content:'正常退出系统', ip:'116.236.55.45', refNo:'', result:'success', device:'Safari / iOS 18', location:'广东深圳', changeBefore:'', changeAfter:'' },
+
+    // ---- 前天 (2026-06-06) ----
+    { id:15, time:'2026-06-06 15:42:08', type:'password_change', module:'setting',    content:'修改登录密码（密码强度：强）', ip:'114.88.55.12', refNo:'', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'密码最后修改: 2026-03-15', changeAfter:'密码最后修改: 2026-06-06' },
+    { id:16, time:'2026-06-06 13:18:55', type:'coupon_issue',   module:'marketing',   content:'批量发放优惠券「端午特惠券」给客户群组A（共86人）', ip:'114.88.55.12', refNo:'CPN-2026060009', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:17, time:'2026-06-06 10:25:40', type:'purchase_order', module:'purchase',    content:'采购商品：Nintendo eShop充值卡(200元)x5', ip:'114.88.55.12', refNo:'PO-2026060038', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:18, time:'2026-06-06 09:10:22', type:'commission_view',module:'commission', content:'导出2026年5月佣金明细报表Excel', ip:'114.88.55.12', refNo:'EXP-2026060002', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+
+    // ---- 6月5日 ----
+    { id:19, time:'2026-06-05 16:55:30', type:'withdraw_apply', module:'wallet',      content:'申请提现 ¥5,000.00 至支付宝 138****1234', ip:'114.88.55.12', refNo:'WD-2026060005', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'可结算余额: ¥31,280.00', changeAfter:'可结算余额: ¥26,280.00' },
+    { id:20, time:'2026-06-05 14:20:15', type:'link_create',     module:'promo',      content:'创建推广链接「游戏季特惠」', ip:'114.88.55.12', refNo:'LNK-2026050022', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:21, time:'2026-06-05 11:38:42', type:'team_view',       module:'team',        content:'查看团队成员业绩排行（本月TOP10）', ip:'114.88.55.12', refNo:'', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:22, time:'2026-06-05 09:45:18', type:'invite_member',   module:'team',        content:'邀请用户成为下级分销商（手机号：137****5522），分配等级：Lv1', ip:'114.88.55.12', refNo:'INV-2026050008', result:'failed', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'', failReason:'该手机号已注册为其他分销商的下级' },
+
+    // ---- 6月4日 ~ 6月2日 ----
+    { id:23, time:'2026-06-04 17:10:28', type:'report_view',     module:'promo',      content:'查看Q2季度销售汇总报告', ip:'114.88.55.12', refNo:'', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'', changeAfter:'' },
+    { id:24, time:'2026-06-03 10:55:12', type:'account_security',module:'setting',    content:'开启两步验证（绑定手机号 138****1234）', ip:'114.88.55.12', refNo:'', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'两步验证: 关闭', changeAfter:'两步验证: 已开启' },
+    { id:25, time:'2026-06-02 15:30:45', type:'wallet_recharge', module:'wallet',      content:'通过微信支付充值钱包余额 ¥10,000.00', ip:'114.88.55.12', refNo:'RC-2026020007', result:'success', device:'Chrome 125 / Windows 10', location:'广东广州', changeBefore:'钱包余额: ¥32,156.80', changeAfter:'钱包余额: ¥42,156.80' }
+];
+
+// ==================== 初始化 ====================
+
+document.addEventListener('DOMContentLoaded', function() {
+    renderStatCards();
+    doSearch();
+});
+
+// ==================== 渲染统计卡片 ====================
+
+function renderStatCards() {
+    var todayCount = logData.filter(function(l){ return l.time.startsWith('2026-06-08'); }).length;
+    var weekCount = logData.filter(function(l){
+        var d = new Date(l.time);
+        var now = new Date('2026-06-08');
+        var diff = (now - d) / (1000*60*60*24);
+        return diff <= 7;
+    }).length;
+    var financeCount = logData.filter(function(l){ return l.type === 'withdraw_apply' || l.type === 'wallet_recharge'; }).length;
+
+    document.getElementById('statCardsGrid').innerHTML = ''
+        + '<div class="stat-card">'
+        + '  <div class="stat-card-icon today"><i class="fas fa-hand-pointer"></i></div>'
+        + '  <div class="stat-label">今日操作次数</div>'
+        + '  <div class="stat-value">' + todayCount + '<span class="unit">次</span></div>'
+        + '  <div class="stat-sub"><i class="fas fa-arrow-up" style="color:#059669;"></i> 较昨日 +12%</div>'
+        + '</div>'
+        + '<div class="stat-card">'
+        + '  <div class="stat-card-icon week"><i class="fas fa-calendar-week"></i></div>'
+        + '  <div class="stat-label">本周操作次数</div>'
+        + '  <div class="stat-value">' + weekCount + '<span class="unit">次</span></div>'
+        + '  <div class="stat-sub"><i class="fas fa-clock" style="color:#059669;"></i> 近7天累计</div>'
+        + '</div>'
+        + '<div class="stat-card">'
+        + '  <div class="stat-card-icon finance"><i class="fas fa-yen-sign"></i></div>'
+        + '  <div class="stat-label">涉及资金操作数</div>'
+        + '  <div class="stat-value purple">' + financeCount + '<span class="unit">次</span></div>'
+        + '  <div class="stat-sub purple"><i class="fas fa-exclamation-circle"></i> 提现/充值类需关注</div>'
+        + '</div>'
+        + '<div class="stat-card">'
+        + '  <div class="stat-card-icon last"><i class="fas fa-clock"></i></div>'
+        + '  <div class="stat-label">最后操作时间</div>'
+        + '  <div class="stat-value" style="font-size:18px;">5 分钟前</div>'
+        + '  <div class="stat-sub">查看佣金明细</div>'
+        + '</div>';
+}
+
+// ==================== 筛选与搜索 ====================
+
+function getFilteredData() {
+    var search = document.getElementById('searchInput').value.trim().toLowerCase();
+    var typeVal = document.getElementById('typeFilter').value;
+    var moduleVal = document.getElementById('moduleFilter').value;
+    var resultVal = document.getElementById('resultFilter').value;
+    var timeVal = document.getElementById('timeRangeFilter').value;
+
+    return logData.filter(function(item) {
+        if (typeVal && item.type !== typeVal) return false;
+        if (moduleVal && item.module !== moduleVal) return false;
+        if (resultVal && item.result !== resultVal) return false;
+        if (search) {
+            var searchable = (item.content + ' ' + item.refNo + ' ' + item.ip).toLowerCase();
+            if (searchable.indexOf(search) === -1) return false;
+        }
+        if (timeVal) {
+            var itemDate = new Date(item.time);
+            var now = new Date('2026-06-08 23:59:59');
+            var startOfDay = new Date('2026-06-08 00:00:00');
+            var days7 = new Date(now.getTime() - 6 * 86400000);
+            var days30 = new Date(now.getTime() - 29 * 86400000);
+            if (timeVal === 'today' && itemDate < startOfDay) return false;
+            if (timeVal === 'week7' && itemDate < days7) return false;
+            if (timeVal === 'month30' && itemDate < days30) return false;
+        }
+        return true;
+    });
+}
+
+function doSearch() {
+    currentPage = 1;
+    renderTable();
+}
+
+function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('typeFilter').selectedIndex = 0;
+    document.getElementById('moduleFilter').selectedIndex = 0;
+    document.getElementById('resultFilter').selectedIndex = 0;
+    document.getElementById('timeRangeFilter').selectedIndex = 0;
+    doSearch();
+}
+
+function exportLogs() {
+    FY.toast.show('正在导出操作日志，请稍候...', 'info');
+    setTimeout(function(){ FY.toast.show('日志导出成功！共 ' + getFilteredData().length + ' 条记录', 'success'); }, 1200);
+}
+
+// ==================== 表格渲染 ====================
+
+function getTypeTagHtml(type) {
+    var cfg = TYPE_STYLE_MAP[type] || TYPE_STYLE_MAP.other;
+    var badge = '';
+    if (SECURITY_BADGE_MAP[type]) {
+        badge = '<span class="security-badge" title="' + SECURITY_BADGE_MAP[type].tip + '"><span class="badge-icon">' + SECURITY_BADGE_MAP[type].icon + '</span></span>';
+    }
+    return '<span class="op-type-tag ' + cfg.cls + '"><i class="fas ' + cfg.icon + '"></i> ' + cfg.label + '</span>' + badge;
+}
+
+function getModuleTagHtml(module) {
+    var cfg = MODULE_MAP[module] || { label:module, cls:'' };
+    return '<span class="module-tag ' + (cfg.cls||'') + '">' + cfg.label + '</span>';
+}
+
+function getResultTagHtml(result) {
+    if (result === 'success') {
+        return '<span class="result-tag success"><i class="fas fa-check-circle"></i> 成功</span>';
+    }
+    return '<span class="result-tag failed"><i class="fas fa-times-circle"></i> 失败</span>';
+}
+
+function truncateText(text, maxLen) {
+    if (!text) return '-';
+    return text.length > maxLen ? text.substring(0, maxLen) + '...' : text;
+}
+
+function renderTable() {
+    var filtered = getFilteredData();
+    var total = filtered.length;
+    var totalPages = Math.ceil(total / PAGE_SIZE);
+    if (currentPage > totalPages) currentPage = Math.max(1, totalPages);
+
+    var startIdx = (currentPage - 1) * PAGE_SIZE;
+    var pageData = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+    document.getElementById('totalCount').textContent = total;
+
+    if (pageData.length === 0) {
+        document.getElementById('logTableBody').innerHTML = ''
+            + '<tr><td colspan="8" style="padding:50px;text-align:center;color:var(--text-quaternary);">'
+            + '<i class="fas fa-inbox" style="font-size:36px;display:block;margin-bottom:10px;opacity:0.3;"></i>'
+            + '<div>暂无符合条件的操作日志</div></td></tr>';
+    } else {
+        var html = '';
+        pageData.forEach(function(item, idx) {
+            html += '<tr>'
+                + '<td style="text-align:center;color:var(--text-quaternary);font-size:12px;">' + (startIdx + idx + 1) + '</td>'
+                + '<td><span class="table-time">' + item.time + '</span></td>'
+                + '<td>' + getTypeTagHtml(item.type) + '</td>'
+                + '<td>' + getModuleTagHtml(item.module) + '</td>'
+                + '<td><div class="log-content" title="' + item.content + '">' + truncateText(item.content, 30) + '</div></td>'
+                + '<td><div class="related-info">'
+                + (item.refNo ? '<a class="related-link" onclick="goToRef(\'' + item.refNo + '\')">' + item.refNo + '</a>' : '')
+                + (item.ip ? '<span class="ip-address">' + item.ip + '</span>' : '')
+                + '</div></td>'
+                + '<td>' + getResultTagHtml(item.result) + '</td>'
+                + '<td><button class="table-action-link" onclick="showDetail(' + item.id + ')">查看详情</button></td>'
+                + '</tr>';
+        });
+        document.getElementById('logTableBody').innerHTML = html;
+    }
+
+    renderPagination(totalPages, total);
+}
+
+// ==================== 分页渲染 ====================
+
+function renderPagination(totalPages, totalItems) {
+    var container = document.getElementById('paginationBar');
+    if (totalPages <= 1 && totalItems <= PAGE_SIZE) {
+        container.innerHTML = ''
+            + '<div class="pagination-left">显示 1-' + totalItems + ' 条 / 共 ' + totalItems + ' 条</div>';
+        return;
+    }
+
+    var startItem = (currentPage - 1) * PAGE_SIZE + 1;
+    var endItem = Math.min(currentPage * PAGE_SIZE, totalItems);
+
+    var pagesHtml = '';
+    pagesHtml += '<button class="page-btn" onclick="goPage(' + (currentPage - 1) + ')" ' + (currentPage <= 1 ? 'disabled' : '') + '><i class="fas fa-chevron-left"></i></button>';
+
+    var maxVisible = 5;
+    var startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+    var endPage = Math.min(totalPages, startPage + maxVisible - 1);
+    if (endPage - startPage < maxVisible - 1) startPage = Math.max(1, endPage - maxVisible + 1);
+
+    if (startPage > 1) {
+        pagesHtml += '<button class="page-btn" onclick="goPage(1)">1</button>';
+        if (startPage > 2) pagesHtml += '<span style="color:#d1d5db;padding:0 4px;">...</span>';
+    }
+    for (var p = startPage; p <= endPage; p++) {
+        pagesHtml += '<button class="page-btn' + (p === currentPage ? ' active' : '') + '" onclick="goPage(' + p + ')">' + p + '</button>';
+    }
+    if (endPage < totalPages) {
+        if (endPage < totalPages - 1) pagesHtml += '<span style="color:#d1d5db;padding:0 4px;">...</span>';
+        pagesHtml += '<button class="page-btn" onclick="goPage(' + totalPages + ')">' + totalPages + '</button>';
+    }
+
+    pagesHtml += '<button class="page-btn" onclick="goPage(' + (currentPage + 1) + ')" ' + (currentPage >= totalPages ? 'disabled' : '') + '><i class="fas fa-chevron-right"></i></button>';
+
+    container.innerHTML = ''
+        + '<div class="pagination-left">显示 ' + startItem + '-' + endItem + ' 条 / 共 ' + totalItems + ' 条</div>'
+        + '<div class="pagination-right">' + pagesHtml + '</div>';
+}
+
+function goPage(page) {
+    var filtered = getFilteredData();
+    var totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+    if (page < 1 || page > totalPages) return;
+    currentPage = page;
+    renderTable();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ==================== 详情侧滑面板 ====================
+
+function showDetail(logId) {
+    var item = logData.find(function(l){ return l.id === logId; });
+    if (!item) return;
+
+    var typeCfg = TYPE_STYLE_MAP[item.type] || TYPE_STYLE_MAP.other;
+    var modCfg = MODULE_MAP[item.module] || { label:item.module };
+    var secBadge = SECURITY_BADGE_MAP[item.type]
+        ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:600;background:#FEF3C7;color:#B45309;"><span>' + SECURITY_BADGE_MAP[item.type].icon + '</span> ' + SECURITY_BADGE_MAP[item.type].tip + '</span>'
+        : '';
+
+    var html = '';
+
+    /* 基本信息 */
+    html += '<div class="detail-section">'
+        + '<div class="detail-section-title"><i class="fas fa-info-circle"></i> 操作基本信息</div>'
+        + '<div class="detail-grid">'
+        + '<div class="detail-item"><span class="detail-label">操作时间</span><span class="detail-value code">' + item.time + '</span></div>'
+        + '<div class="detail-item"><span class="detail-label">IP 地址</span><span class="detail-value code">' + item.ip + '</span></div>'
+        + '<div class="detail-item"><span class="detail-label">地理位置</span><span class="detail-value">' + item.location + '</span></div>'
+        + '<div class="detail-item"><span class="detail-label">操作结果</span><span class="detail-value">' + getResultTagHtml(item.result) + '</span></div>'
+        + '<div class="detail-item full-width"><span class="detail-label">设备信息</span><span class="detail-value">' + item.device + '</span></div>'
+        + '</div></div>';
+
+    /* 操作详情 */
+    html += '<div class="detail-section">'
+        + '<div class="detail-section-title"><i class="fas fa-file-alt"></i> 操作详情</div>'
+        + '<div class="detail-grid">'
+        + '<div class="detail-item"><span class="detail-label">操作类型</span><span class="detail-value">' + getTypeTagHtml(item.type) + ' ' + secBadge + '</span></div>'
+        + '<div class="detail-item"><span class="detail-label">所属模块</span><span class="detail-value">' + getModuleTagHtml(item.module) + ' ' + modCfg.label + '</span></div>'
+        + '</div>'
+        + '<div style="margin-top:var(--spacing-3);"><span class="detail-label" style="display:block;margin-bottom:6px;">完整操作内容</span>'
+        + '<div class="detail-content-box">' + item.content + '</div></div>'
+        + '</div>';
+
+    /* 失败原因 */
+    if (item.result === 'failed' && item.failReason) {
+        html += '<div class="detail-section">'
+            + '<div class="detail-section-title"><i class="fas fa-exclamation-triangle" style="color:#DC2626;"></i> 失败原因</div>'
+            + '<div style="background:#FEE2E2;border:1px solid #FECACA;border-radius:var(--radius-md);padding:var(--spacing-3) var(--spacing-4);color:#DC2626;font-size:var(--font-size-sm);">'
+            + '<i class="fas fa-exclamation-circle" style="margin-right:6px;"></i>' + item.failReason
+            + '</div></div>';
+    }
+
+    /* 变更前后对比 */
+    if (item.changeBefore || item.changeAfter) {
+        html += '<div class="detail-section">'
+            + '<div class="detail-section-title"><i class="fas fa-exchange-alt" style="color:#F59E0B;"></i> 数据变更对比</div>'
+            + '<div class="change-diff">'
+            + '<div class="change-diff-header"><span>变更前</span><span>变更后</span></div>'
+            + '<div class="change-diff-body">'
+            + '<div>' + (item.changeBefore || '(无)') + '</div>'
+            + '<div>' + (item.changeAfter || '(无)') + '</div>'
+            + '</div></div></div>';
+    }
+
+    /* 关联信息 */
+    if (item.refNo) {
+        html += '<div class="detail-section">'
+            + '<div class="detail-section-title"><i class="fas fa-link"></i> 关联信息</div>'
+            + '<div style="display:flex;flex-direction:column;gap:8px;">'
+            + '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--neutral-50);border:1px solid var(--border-color);border-radius:var(--radius-md);">'
+            + '<div><div style="font-size:12px;color:var(--text-tertiary);margin-bottom:2px;">关联单号</div>'
+            + '<a class="related-link" style="font-size:14px;" onclick="goToRef(\'' + item.refNo + '\')">' + item.refNo + '</a></div>'
+            + '<button class="btn btn-sm btn-default" onclick="goToRef(\'' + item.refNo + '\')"><i class="fas fa-external-link-alt"></i> 跳转</button>'
+            + '</div></div></div>';
+    }
+
+    document.getElementById('slidePanelBody').innerHTML = html;
+    openDetailPanel();
+}
+
+function openDetailPanel() {
+    document.getElementById('slideOverlay').classList.add('show');
+    document.getElementById('slidePanel').classList.add('show');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeDetailPanel() {
+    document.getElementById('slideOverlay').classList.remove('show');
+    document.getElementById('slidePanel').classList.remove('show');
+    document.body.style.overflow = '';
+}
+
+function goToRef(refNo) {
+    FY.toast.show('跳转到 ' + refNo + ' 详情页面...', 'info');
+}
+
+// ESC 关闭面板
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeDetailPanel();
+});
+</script>
+</body>
+</html>

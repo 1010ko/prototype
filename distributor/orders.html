@@ -362,6 +362,15 @@
         .status-dot.cancelled { background: var(--neutral-100); color: var(--neutral-500); }
         .status-dot.cancelled .status-icon-dot { background: var(--neutral-400); }
 
+        .status-dot.queuing { background: rgba(139, 92, 246, 0.08); color: #7C3AED; }
+        .status-dot.queuing .status-icon-dot { background: #7C3AED; }
+
+        .status-dot.abnormal { background: rgba(239, 68, 68, 0.08); color: var(--error-main); }
+        .status-dot.abnormal .status-icon-dot { background: var(--error-main); }
+
+        .status-dot.refunded { background: var(--neutral-100); color: var(--neutral-500); }
+        .status-dot.refunded .status-icon-dot { background: var(--neutral-400); }
+
         
 
         .commission-cell {
@@ -628,9 +637,12 @@
                     </select>
                     <select class="form-select filter-select" id="orderStatusFilter" onchange="filterByOrderStatus(this.value)" aria-label="订单状态筛选">
                         <option value="">全部状态</option>
+                        <option value="queuing">排队中</option>
                         <option value="processing">处理中</option>
                         <option value="shipping">发货中</option>
                         <option value="completed">已完成</option>
+                        <option value="abnormal">异常</option>
+                        <option value="refunded">已退款</option>
                         <option value="cancelled">已取消</option>
                     </select>
                     <div class="filter-date-group">
@@ -649,6 +661,9 @@
                 <button type="button" class="order-tab-btn active" data-status="all" role="tab" aria-selected="true" onclick="switchOrderTab('all', this)">
                     <i class="fas fa-list"></i> 全部<span class="order-tab-badge">1286</span>
                 </button>
+                <button type="button" class="order-tab-btn" data-status="queuing" role="tab" aria-selected="false" onclick="switchOrderTab('queuing', this)">
+                    <i class="fas fa-clock"></i> 排队中<span class="order-tab-badge">68</span>
+                </button>
                 <button type="button" class="order-tab-btn" data-status="processing" role="tab" aria-selected="false" onclick="switchOrderTab('processing', this)">
                     <i class="fas fa-cog"></i> 处理中<span class="order-tab-badge">142</span>
                 </button>
@@ -657,6 +672,12 @@
                 </button>
                 <button type="button" class="order-tab-btn" data-status="completed" role="tab" aria-selected="false" onclick="switchOrderTab('completed', this)">
                     <i class="fas fa-check-circle"></i> 已完成<span class="order-tab-badge">986</span>
+                </button>
+                <button type="button" class="order-tab-btn" data-status="abnormal" role="tab" aria-selected="false" onclick="switchOrderTab('abnormal', this)">
+                    <i class="fas fa-exclamation-triangle"></i> 异常<span class="order-tab-badge">12</span>
+                </button>
+                <button type="button" class="order-tab-btn" data-status="refunded" role="tab" aria-selected="false" onclick="switchOrderTab('refunded', this)">
+                    <i class="fas fa-undo"></i> 已退款<span class="order-tab-badge">8</span>
                 </button>
                 <button type="button" class="order-tab-btn" data-status="cancelled" role="tab" aria-selected="false" onclick="switchOrderTab('cancelled', this)">
                     <i class="fas fa-times-circle"></i> 已取消<span class="order-tab-badge">26</span>
@@ -722,14 +743,24 @@
     <script src="../layout/base.js"></script>
     <script>
         // ============================================================
-        // 统一订单状态枚举 (Unified Order Status Enum)
-        // 标准流程: wait_pay → paid → allocated → fulfilling → completed
-        // 异常分支: cancelled（已取消）、refunding（退款中）、refunded（已退款）
-        // 分销商端状态映射 (分销商视角):
-        //   processing      = allocated（已分配，等待供应商接单）
-        //   shipping        = fulfilling（履约中/发货中）
-        //   completed       = completed（已完成，可提现佣金）
-        //   cancelled       = cancelled（已取消，佣金已扣回）
+        // 统一订单状态枚举 (Unified Order Status Enum) - v2.0
+        // 核心状态机:
+        //   待支付 → 待分配 → 待确认 → 处理中 → 已发货 → 待完成 → 已完成
+        //
+        // 分销商端状态映射 (分销商视角简化):
+        //   queuing         = 排队中(NEW)（对应平台 pending_allocation + pending_confirmation）
+        //                     → 等待系统分配供应商 / 供应商确认接单
+        //   processing      = 处理中（对应平台 processing / fulfilling）
+        //                     → 供应商正在履约
+        //   shipping        = 发货中（对应平台 shipped）
+        //                     → 已发货，等待消费者确认
+        //   completed       = 已完成（对应平台 completed）
+        //                     → 订单正常完结，佣金可提现
+        //   abnormal        = 异常(NEW)（对应平台 fulfillment_failed + reallocate_pending）
+        //                     → 履约失败或等待重新分配
+        //   refunded        = 已退款（对应平台 refunded）
+        //                     → 退款已完成，佣金扣回
+        //   cancelled       = 已取消（对应平台 cancelled）
         // ============================================================
         var mockOrders = [
             { id: 'O001', orderNo: 'ORD20260515001', buyer: '张先生', buyerPhone: '13811112222', product: '高级会员年卡', amount: 299, source: 'direct', sourceLabel: '直接购买', status: 'processing', statusLabel: '处理中', statusSub: '分配订单-匹配供应商', commission: 14.95, commissionStatus: '待冻结', time: '2026-05-15 10:23', campaign: '' },
@@ -747,7 +778,12 @@
             { id: 'O013', orderNo: 'ORD20260505001', buyer: '马先生', buyerPhone: '15533334444', product: '篮球场月租', amount: 600, source: 'direct', sourceLabel: '直接购买', status: 'completed', statusLabel: '已完成', statusSub: '已发货-订单完成', commission: 30.00, commissionStatus: '可提现', time: '2026-05-05 11:45', campaign: '' },
             { id: 'O014', orderNo: 'ORD20260504001', buyer: '何女士', buyerPhone: '15644445555', product: '舞蹈季卡', amount: 450, source: 'flash', sourceLabel: '限时抢购', status: 'shipping', statusLabel: '发货中', statusSub: '供应商履约', commission: 22.50, commissionStatus: '冻结中', time: '2026-05-04 09:30', campaign: '五一舞蹈风暴' },
             { id: 'O015', orderNo: 'ORD20260503001', buyer: '罗先生', buyerPhone: '15755556666', product: '羽毛球年卡', amount: 780, source: 'coupon-pack', sourceLabel: '优惠券礼包', status: 'shipping', statusLabel: '发货中', statusSub: '供应商履约', commission: 39.00, commissionStatus: '冻结中', time: '2026-05-03 15:00', campaign: '运动大礼包' },
-            { id: 'O016', orderNo: 'ORD20260502001', buyer: '谢女士', buyerPhone: '15866667777', product: '温泉度假套餐', amount: 1288, source: 'direct', sourceLabel: '直接购买', status: 'cancelled', statusLabel: '已取消', statusSub: '订单已取消-已回退', commission: 0, commissionStatus: '已扣回', time: '2026-05-02 13:20', campaign: '' }
+            { id: 'O016', orderNo: 'ORD20260502001', buyer: '谢女士', buyerPhone: '15866667777', product: '温泉度假套餐', amount: 1288, source: 'direct', sourceLabel: '直接购买', status: 'cancelled', statusLabel: '已取消', statusSub: '订单已取消-已回退', commission: 0, commissionStatus: '已扣回', time: '2026-05-02 13:20', campaign: '' },
+            { id: 'O017', orderNo: 'ORD20260603001', buyer: '韩先生', buyerPhone: '13511112222', product: '优酷视频VIP年卡', amount: 198, source: 'direct', sourceLabel: '直接购买', status: 'queuing', statusLabel: '排队中', statusSub: '等待分配供应商', commission: 9.90, commissionStatus: '待冻结', time: '2026-06-03 08:15', campaign: '' },
+            { id: 'O018', orderNo: 'ORD20260602001', buyer: '曹女士', buyerPhone: '13622223333', product: '芒果TV会员季卡', amount: 118, source: 'coupon-pack', sourceLabel: '优惠券礼包', status: 'queuing', statusLabel: '排队中', statusSub: '等待供应商确认接单', commission: 5.90, commissionStatus: '待冻结', time: '2026-06-02 14:30', campaign: '暑期影音礼包' },
+            { id: 'O019', orderNo: 'ORD20260601001', buyer: '邓总', buyerPhone: '13733334444', product: 'WPS超级会员年卡', amount: 268, source: 'direct', sourceLabel: '直接购买', status: 'abnormal', statusLabel: '异常', statusSub: '履约失败-重新分配中', commission: 0, commissionStatus: '冻结释放', time: '2026-06-01 10:45', campaign: '' },
+            { id: 'O020', orderNo: 'ORD20260530001', buyer: '姚小姐', buyerPhone: '13844445555', product: '百度网盘SVIP月卡', amount: 38, source: 'coupon', sourceLabel: '优惠券', status: 'abnormal', statusLabel: '异常', statusSub: '供应商拒单-待重试', commission: 0, commissionStatus: '已扣回', time: '2026-05-30 16:20', campaign: '新用户专享优惠券' },
+            { id: 'O021', orderNo: 'ORD20260528001', buyer: '傅先生', buyerPhone: '13955556666', product: '网易云音乐黑胶VIP', amount: 298, source: 'flash', sourceLabel: '限时抢购', status: 'refunded', statusLabel: '已退款', statusSub: '退款完成-佣金扣回', commission: 0, commissionStatus: '已扣回', time: '2026-05-28 11:00', campaign: '音乐狂欢节' }
         ];
 
         var state = {
@@ -1217,40 +1253,64 @@
 
             function getOrderStatusContent() {
                 return '<div class="anno-section">' +
-                    '<div class="anno-h1">订单状态体系</div>' +
-                    '<blockquote>分销订单的支付、履约、售后均由平台处理，分销商无需介入底层流程。订单状态反映的是平台对订单的处理进度，以下为各状态对应的平台处理逻辑。</blockquote>' +
+                    '<div class="anno-h1">订单状态体系（分销商视角 v2.0）</div>' +
+                    '<blockquote>分销订单的支付、履约、售后均由平台处理，分销商无需介入底层流程。以下为各状态对应的平台处理逻辑。</blockquote>' +
                     '</div>' +
+                    '<div class="anno-status-item">' +
+                    '<span class="anno-status-dot queuing" style="background:#7C3AED;"></span>' +
+                    '<div class="anno-status-content">' +
+                    '<div class="anno-status-name">排队中 (NEW)</div>' +
+                    '<div><span class="anno-tag trigger">触发</span>客户下单后进入排队，等待系统分配供应商或等待供应商确认接单</div>' +
+                    '<div><span class="anno-tag logic">平台逻辑</span>对应平台 pending_allocation（待分配）+ pending_confirmation（待确认）状态。系统自动匹配最优供应商，30分钟超时自动升级处理</div>' +
+                    '<div><span class="anno-tag commission">佣金</span>待冻结 — 订单尚未进入履约阶段</div>' +
+                    '</div></div>' +
                     '<div class="anno-status-item">' +
                     '<span class="anno-status-dot processing"></span>' +
                     '<div class="anno-status-content">' +
                     '<div class="anno-status-name">处理中</div>' +
-                    '<div><span class="anno-tag trigger">触发</span>客户通过分销渠道下单后，系统自动进入处理状态</div>' +
-                    '<div><span class="anno-tag logic">平台逻辑</span>平台按分配规则（商品类型、地域、供应商优先级）自动匹配供应商 → 实时库存校验 → 供应商在线状态与负载检查 → 锁定订单归属 → 生成分配记录</div>' +
-                    '<div><span class="anno-tag commission">佣金</span>待冻结 — 订单分配完成但尚未进入履约阶段</div>' +
+                    '<div><span class="anno-tag trigger">触发</span>供应商已确认接单，正在执行履约</div>' +
+                    '<div><span class="anno-tag logic">平台逻辑</span>供应商执行履约交付（PIN码获取、直充提交等），平台实时监控进度与超时预警</div>' +
+                    '<div><span class="anno-tag commission">佣金</span>冻结中 — 履约进行中</div>' +
                     '</div></div>' +
                     '<div class="anno-status-item">' +
                     '<span class="anno-status-dot shipping"></span>' +
                     '<div class="anno-status-content">' +
                     '<div class="anno-status-name">发货中</div>' +
-                    '<div><span class="anno-tag trigger">触发</span>供应商确认订单后开始执行履约</div>' +
-                    '<div><span class="anno-tag logic">平台逻辑</span>供应商执行履约交付（PIN码获取、直充提交等），平台实时监控履约进度与超时预警</div>' +
-                    '<div><span class="anno-tag commission">佣金</span>冻结中 — 履约进行中，佣金冻结待确认完成</div>' +
+                    '<div><span class="anno-tag trigger">触发</span>供应商完成履约交付，商品已发放给客户</div>' +
+                    '<div><span class="anno-tag logic">平台逻辑</span>进入"待完成"中间态，等待消费者确认收货 OR T+1（24h）自动确认</div>' +
+                    '<div><span class="anno-tag commission">佣金</span>冻结中 — 等待最终确认</div>' +
                     '</div></div>' +
                     '<div class="anno-status-item">' +
                     '<span class="anno-status-dot completed"></span>' +
                     '<div class="anno-status-content">' +
                     '<div class="anno-status-name">已完成</div>' +
-                    '<div><span class="anno-tag trigger">触发</span>供应商完成履约交付</div>' +
-                    '<div><span class="anno-tag logic">平台逻辑</span>订单正常完结 → 触发佣金结算（佣金从冻结转为可提现） → 触发多方分账结算</div>' +
-                    '<div><span class="anno-tag commission">佣金</span>可提现 — 佣金已结算完成，分销商可申请提现</div>' +
+                    '<div><span class="anno-tag trigger">触发</span>消费者确认收货 or T+1自动确认后，订单正常完结</div>' +
+                    '<div><span class="anno-tag logic">平台逻辑</span>触发佣金结算（从冻结转为可提现） → 触发多方分账结算</div>' +
+                    '<div><span class="anno-tag commission">佣金</span>可提现 — 佣金已结算完成</div>' +
+                    '</div></div>' +
+                    '<div class="anno-status-item">' +
+                    '<span class="anno-status-dot abnormal" style="background:#EF4444;"></span>' +
+                    '<div class="anno-status-content">' +
+                    '<div class="anno-status-name">异常 (NEW)</div>' +
+                    '<div><span class="anno-tag trigger">触发</span>履约失败（所有重试均失败）或 供应商拒单后重新分配中</div>' +
+                    '<div><span class="anno-tag logic">平台逻辑</span>对应平台 fulfill_failed + reallocate_pending 状态。系统自动尝试切换备选供应商或人工介入</div>' +
+                    '<div><span class="anno-tag commission">佣金</span>冻结释放/已扣回 — 视异常原因而定</div>' +
+                    '</div></div>' +
+                    '<div class="anno-status-item">' +
+                    '<span class="anno-status-dot refunded" style="background:#9CA3AF;"></span>' +
+                    '<div class="anno-status-content">' +
+                    '<div class="anno-status-name">已退款</div>' +
+                    '<div><span class="anno-tag trigger">触发</span>退款流程完成</div>' +
+                    '<div><span class="anno-tag logic">平台逻辑</span>资金回退至客户 → 佣金扣回（若已冻结则释放并扣回）</div>' +
+                    '<div><span class="anno-tag commission">佣金</span>已扣回</div>' +
                     '</div></div>' +
                     '<div class="anno-status-item">' +
                     '<span class="anno-status-dot cancelled"></span>' +
                     '<div class="anno-status-content">' +
                     '<div class="anno-status-name">已取消</div>' +
                     '<div><span class="anno-tag trigger">触发</span>客户主动取消 / 平台异常处理取消</div>' +
-                    '<div><span class="anno-tag logic">平台逻辑</span>订单取消 → 资金回退至客户 → 佣金扣回（若已冻结则释放并扣回） → 生成取消记录</div>' +
-                    '<div><span class="anno-tag commission">佣金</span>已扣回 — 佣金已全部扣回或释放</div>' +
+                    '<div><span class="anno-tag logic">平台逻辑</span>订单取消 → 资金回退 → 佣金扣回</div>' +
+                    '<div><span class="anno-tag commission">佣金</span>已扣回</div>' +
                     '</div></div>';
             }
 
