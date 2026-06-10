@@ -7,4 +7,4 @@
 // ============================================
 // 加载 admin/common.js（同步方式）
 // ============================================
-document.write('<script src="admin/common.js"><\/script>');
+document.write('<script src="/admin/common.js"><\/script>');
