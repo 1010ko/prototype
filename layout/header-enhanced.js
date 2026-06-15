@@ -604,6 +604,161 @@
                 gap: 12px;
             }
 
+            /* 修改密码弹窗样式 */
+            .change-pwd-overlay {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10001;
+                opacity: 0;
+                visibility: hidden;
+                transition: all 0.25s ease;
+            }
+
+            .change-pwd-overlay.show {
+                opacity: 1;
+                visibility: visible;
+            }
+
+            .change-pwd-modal {
+                background: white;
+                border-radius: 16px;
+                width: 420px;
+                max-width: 90vw;
+                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+                animation: accountModalSlide 0.3s ease;
+            }
+
+            .change-pwd-header {
+                padding: 24px 28px 20px;
+                border-bottom: 1px solid #f0f0f0;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+            }
+
+            .change-pwd-header h3 {
+                font-size: 18px;
+                font-weight: 600;
+                color: #111827;
+                margin: 0;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+
+            .change-pwd-header h3 i {
+                color: #1890ff;
+            }
+
+            .change-pwd-close {
+                width: 32px;
+                height: 32px;
+                border: none;
+                background: #f3f4f6;
+                border-radius: 8px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 16px;
+                color: #6b7280;
+                transition: all 0.2s;
+            }
+
+            .change-pwd-close:hover {
+                background: #e5e7eb;
+                color: #111827;
+            }
+
+            .change-pwd-body {
+                padding: 24px 28px;
+            }
+
+            .change-pwd-field {
+                margin-bottom: 18px;
+            }
+
+            .change-pwd-field label {
+                display: block;
+                font-size: 13px;
+                font-weight: 500;
+                color: #374151;
+                margin-bottom: 6px;
+            }
+
+            .change-pwd-field input {
+                width: 100%;
+                padding: 10px 14px;
+                border: 1px solid #e5e7eb;
+                border-radius: 8px;
+                font-size: 14px;
+                color: #111827;
+                box-sizing: border-box;
+                transition: border-color 0.2s, box-shadow 0.2s;
+                outline: none;
+            }
+
+            .change-pwd-field input:focus {
+                border-color: #1890ff;
+                box-shadow: 0 0 0 3px rgba(24, 144, 255, 0.12);
+            }
+
+            .change-pwd-field input::placeholder {
+                color: #9ca3af;
+            }
+
+            .change-pwd-field .pwd-hint {
+                font-size: 12px;
+                color: #9ca3af;
+                margin-top: 4px;
+            }
+
+            .change-pwd-footer {
+                padding: 16px 28px 24px;
+                display: flex;
+                justify-content: flex-end;
+                gap: 12px;
+            }
+
+            .change-pwd-footer .btn-cancel {
+                padding: 9px 22px;
+                border: 1px solid #e5e7eb;
+                background: white;
+                border-radius: 8px;
+                font-size: 14px;
+                color: #374151;
+                cursor: pointer;
+                transition: all 0.2s;
+            }
+
+            .change-pwd-footer .btn-cancel:hover {
+                background: #f9fafb;
+                border-color: #d1d5db;
+            }
+
+            .change-pwd-footer .btn-confirm {
+                padding: 9px 22px;
+                border: none;
+                background: #1890ff;
+                border-radius: 8px;
+                font-size: 14px;
+                color: white;
+                cursor: pointer;
+                font-weight: 500;
+                transition: all 0.2s;
+            }
+
+            .change-pwd-footer .btn-confirm:hover {
+                background: #096dd9;
+            }
+
             /* 响应式优化 */
             @media (max-width: 768px) {
                 .dropdown-panel,
@@ -770,7 +925,7 @@
     }
 
     // 显示账号信息弹窗
-    function showAccountInfoModal() {
+    window.showAccountInfoModal = function() {
         const role = getCurrentRole();
         const userInfo = userRoles[role];
 
@@ -876,6 +1031,129 @@
         }
     };
 
+    // 显示修改密码弹窗
+    window.showChangePasswordModal = function() {
+        closeAllPanels();
+
+        let overlay = document.querySelector('.change-pwd-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.className = 'change-pwd-overlay';
+            document.body.appendChild(overlay);
+        }
+
+        overlay.innerHTML = `
+            <div class="change-pwd-modal">
+                <div class="change-pwd-header">
+                    <h3>
+                        <i class="fas fa-lock"></i>
+                        <span>修改密码</span>
+                    </h3>
+                    <button class="change-pwd-close" onclick="closeChangePasswordModal()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="change-pwd-body">
+                    <div class="change-pwd-field">
+                        <label>当前密码</label>
+                        <input type="password" id="currentPwd" placeholder="请输入当前密码" autocomplete="current-password">
+                    </div>
+                    <div class="change-pwd-field">
+                        <label>新密码</label>
+                        <input type="password" id="newPwd" placeholder="请输入新密码（至少6位）" autocomplete="new-password">
+                        <div class="pwd-hint">密码长度至少6位，建议包含字母和数字</div>
+                    </div>
+                    <div class="change-pwd-field">
+                        <label>确认新密码</label>
+                        <input type="password" id="confirmPwd" placeholder="请再次输入新密码" autocomplete="new-password">
+                    </div>
+                </div>
+                <div class="change-pwd-footer">
+                    <button class="btn-cancel" onclick="closeChangePasswordModal()">取消</button>
+                    <button class="btn-confirm" onclick="submitChangePassword()">确认修改</button>
+                </div>
+            </div>
+        `;
+
+        setTimeout(() => {
+            overlay.classList.add('show');
+        }, 10);
+
+        overlay.addEventListener('click', function(e) {
+            if (e.target === overlay) {
+                closeChangePasswordModal();
+            }
+        });
+
+        document.addEventListener('keydown', function escHandler(e) {
+            if (e.key === 'Escape' && overlay.classList.contains('show')) {
+                closeChangePasswordModal();
+                document.removeEventListener('keydown', escHandler);
+            }
+        });
+    }
+
+    // 关闭修改密码弹窗
+    window.closeChangePasswordModal = function() {
+        const overlay = document.querySelector('.change-pwd-overlay');
+        if (overlay) {
+            overlay.classList.remove('show');
+            setTimeout(() => {
+                if (overlay.parentNode) {
+                    overlay.parentNode.removeChild(overlay);
+                }
+            }, 250);
+        }
+    };
+
+    // 提交修改密码
+    window.submitChangePassword = function() {
+        const currentPwd = document.getElementById('currentPwd').value.trim();
+        const newPwd = document.getElementById('newPwd').value.trim();
+        const confirmPwd = document.getElementById('confirmPwd').value.trim();
+
+        if (!currentPwd) {
+            App.toast('请输入当前密码', 'error');
+            return;
+        }
+        if (!newPwd || newPwd.length < 6) {
+            App.toast('新密码长度至少6位', 'error');
+            return;
+        }
+        if (newPwd !== confirmPwd) {
+            App.toast('两次输入的新密码不一致', 'error');
+            return;
+        }
+        if (currentPwd === newPwd) {
+            App.toast('新密码不能与当前密码相同', 'error');
+            return;
+        }
+
+        if (typeof App !== 'undefined' && App.confirm && App.confirm.show) {
+            App.confirm.show({
+                title: '确认修改密码',
+                message: '密码修改后需要使用新密码重新登录，确认修改？',
+                confirmText: '确认修改',
+                cancelText: '取消',
+                onConfirm: function() {
+                    closeChangePasswordModal();
+                    App.toast('密码修改成功，请使用新密码重新登录', 'success');
+                    setTimeout(() => {
+                        window.location.href = '../index.html';
+                    }, 1500);
+                }
+            });
+        } else {
+            if (window.confirm('密码修改后需要使用新密码重新登录，确认修改？')) {
+                closeChangePasswordModal();
+                App.toast('密码修改成功', 'success');
+                setTimeout(() => {
+                    window.location.href = '../index.html';
+                }, 1500);
+            }
+        }
+    };
+
     // 初始化用户菜单
     function initUserMenu(avatarBtn) {
         const role = getCurrentRole();
@@ -892,16 +1170,16 @@
                 </div>
             </div>
             <div class="user-menu-divider"></div>
-            <a href="javascript:;" class="menu-item-link" onclick="showAccountInfoModal(); return false;">
+            <a href="javascript:;" class="menu-item-link" id="menuAccountInfo">
                 <i class="fas fa-id-card"></i>
                 <span>账号信息</span>
             </a>
-            <a href="#" class="menu-item-link">
+            <a href="javascript:;" class="menu-item-link" id="menuChangePwd">
                 <i class="fas fa-lock"></i>
                 <span>修改密码</span>
             </a>
             <div class="user-menu-divider"></div>
-            <a href="../login/${role}.html" class="menu-item-link danger" onclick="return handleLogout(event)">
+            <a href="../login/${role}.html" class="menu-item-link danger" id="menuLogout">
                 <i class="fas fa-sign-out-alt"></i>
                 <span>退出登录</span>
             </a>
@@ -910,6 +1188,28 @@
         avatarBtn.style.position = 'relative';
         avatarBtn.style.cursor = 'pointer';
         avatarBtn.parentNode.appendChild(panel);
+
+        // 绑定菜单项事件
+        panel.querySelector('#menuAccountInfo').addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAllPanels();
+            window.showAccountInfoModal();
+        });
+
+        panel.querySelector('#menuChangePwd').addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAllPanels();
+            window.showChangePasswordModal();
+        });
+
+        panel.querySelector('#menuLogout').addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAllPanels();
+            window.handleLogout(e);
+        });
 
         // 点击事件
         avatarBtn.addEventListener('click', function(e) {
@@ -1004,7 +1304,7 @@
 
         // 点击外部关闭面板
         document.addEventListener('click', function(e) {
-            if (!e.target.closest('.header-right') && !e.target.closest('.account-info-overlay')) {
+            if (!e.target.closest('.header-right') && !e.target.closest('.account-info-overlay') && !e.target.closest('.change-pwd-overlay')) {
                 closeAllPanels();
             }
         });

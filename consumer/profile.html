@@ -856,7 +856,7 @@
             outline-offset: 2px;
         }
 
-        /* ===== Recharge Modal ===== */
+        /* ===== Modal Overlay ===== */
         .modal-overlay {
             position: fixed;
             inset: 0;
@@ -1003,6 +1003,7 @@
             display: flex;
             gap: var(--space-sm);
             justify-content: flex-end;
+            background: var(--bg-card-dark);
         }
 
         .btn {
@@ -1595,6 +1596,41 @@
         </div>
     </div>
 
+    <!-- ========== 新增/编辑收货方式弹窗 ========== -->
+    <div class="modal-overlay" id="receivingFormModal" role="dialog" aria-modal="true">
+        <div class="modal-panel" style="max-width:400px;">
+            <div class="modal-head">
+                <h3 id="receivingFormTitle"><i class="fas fa-plus" aria-hidden="true"></i> 新增收货方式</h3>
+                <button class="modal-close" onclick="closeModal('receivingFormModal')" aria-label="关闭弹窗">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:var(--space-md);">
+                <div>
+                    <label style="font-size:var(--font-xs);color:var(--text-muted);margin-bottom:6px;display:block;">类型</label>
+                    <select id="receivingType" class="settings-select" style="width:100%;min-width:auto;" onchange="toggleReceivingInput()">
+                        <option value="email"> 邮箱</option>
+                        <option value="phone">📱 手机号</option>
+                    </select>
+                </div>
+                <div id="emailField">
+                    <label style="font-size:var(--font-xs);color:var(--text-muted);margin-bottom:6px;display:block;">邮箱地址</label>
+                    <input type="email" id="receivingEmail" class="custom-input" placeholder="请输入邮箱地址" style="margin-bottom:0;" autocomplete="email">
+                </div>
+                <div id="phoneField" style="display:none;">
+                    <label style="font-size:var(--font-xs);color:var(--text-muted);margin-bottom:6px;display:block;">手机号</label>
+                    <input type="tel" id="receivingPhone" class="custom-input" placeholder="请输入手机号" style="margin-bottom:0;" autocomplete="tel" maxlength="11" inputmode="numeric">
+                </div>
+            </div>
+            <div class="modal-footer" style="margin-top:var(--space-xl);">
+                <button class="btn btn-ghost" onclick="closeModal('receivingFormModal')">取消</button>
+                <button class="btn btn-gold" onclick="saveReceiving()">
+                    <i class="fas fa-check" aria-hidden="true"></i> <span id="receivingSaveBtn">确认添加</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- ========== Toast 容器 ========== -->
     <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
@@ -1779,18 +1815,111 @@
         }
 
         /* ===== 收货管理 ===== */
+        var receivingEditIdx = -1; // -1 表示新增，>=0 表示编辑的索引
+
         function goReceivingManagement() { openModal('receivingModal'); }
 
         function addReceiving() {
-            FY.confirm.show('新增收货方式', '请选择新增类型：\n\n1. 邮箱\n2. 手机号\n（原型演示）', function() {
-                showToast('收货方式已添加', 'success');
-            });
+            receivingEditIdx = -1;
+            document.getElementById('receivingFormTitle').innerHTML = '<i class="fas fa-plus" aria-hidden="true"></i> 新增收货方式';
+            document.getElementById('receivingSaveBtn').textContent = '确认添加';
+            document.getElementById('receivingType').value = 'email';
+            document.getElementById('receivingEmail').value = '';
+            document.getElementById('receivingPhone').value = '';
+            toggleReceivingInput();
+            openModal('receivingFormModal');
         }
 
         function editReceiving(idx) {
-            FY.confirm.show('编辑收货方式', '修改收货信息\n（原型演示，实际需表单输入）', function() {
+            receivingEditIdx = idx;
+            var items = document.querySelectorAll('.receiving-item');
+            var item = items[idx];
+            if (!item) return;
+            var typeEl = item.querySelector('[style*="font-weight:600"]');
+            var valEl = item.querySelector('[style*="font-size:var(--font-xs)"]');
+            var typeText = typeEl ? typeEl.textContent.trim() : '';
+            var valText = valEl ? valEl.textContent.trim() : '';
+
+            document.getElementById('receivingFormTitle').innerHTML = '<i class="fas fa-pen" aria-hidden="true"></i> 编辑收货方式';
+            document.getElementById('receivingSaveBtn').textContent = '保存修改';
+
+            if (typeText.indexOf('邮箱') >= 0) {
+                document.getElementById('receivingType').value = 'email';
+                document.getElementById('receivingEmail').value = valText;
+                document.getElementById('receivingPhone').value = '';
+            } else {
+                document.getElementById('receivingType').value = 'phone';
+                document.getElementById('receivingPhone').value = valText;
+                document.getElementById('receivingEmail').value = '';
+            }
+            toggleReceivingInput();
+            openModal('receivingFormModal');
+        }
+
+        function toggleReceivingInput() {
+            var type = document.getElementById('receivingType').value;
+            document.getElementById('emailField').style.display = type === 'email' ? 'block' : 'none';
+            document.getElementById('phoneField').style.display = type === 'phone' ? 'block' : 'none';
+        }
+
+        function saveReceiving() {
+            var type = document.getElementById('receivingType').value;
+            var email = document.getElementById('receivingEmail').value.trim();
+            var phone = document.getElementById('receivingPhone').value.trim();
+
+            if (type === 'email') {
+                if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    showToast('请输入有效的邮箱地址', 'error');
+                    return;
+                }
+            } else {
+                if (!phone || !/^1\d{10}$/.test(phone)) {
+                    showToast('请输入有效的手机号（11位）', 'error');
+                    return;
+                }
+            }
+
+            var icon = type === 'email' ? ' 邮箱' : '📱 手机号';
+            var value = type === 'email' ? email : maskPhone(phone);
+
+            if (receivingEditIdx >= 0) {
+                // 编辑模式
+                var items = document.querySelectorAll('.receiving-item');
+                var item = items[receivingEditIdx];
+                if (item) {
+                    var typeDiv = item.querySelector('[style*="font-weight:600"]');
+                    var valDiv = item.querySelector('[style*="font-size:var(--font-xs)"]');
+                    if (typeDiv) typeDiv.textContent = icon;
+                    if (valDiv) valDiv.textContent = value;
+                }
+                closeModal('receivingFormModal');
                 showToast('收货信息已更新', 'success');
-            });
+            } else {
+                // 新增模式
+                var list = document.getElementById('receivingList');
+                var emptyState = document.getElementById('receivingEmpty');
+                var idx = list.querySelectorAll('.receiving-item').length;
+                var newItem = document.createElement('div');
+                newItem.className = 'receiving-item';
+                newItem.setAttribute('data-idx', idx);
+                newItem.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+                    '<div><div style="font-size:var(--font-sm);font-weight:600;">' + icon + '</div>' +
+                    '<div style="font-size:var(--font-xs);color:var(--text-tertiary);">' + value + '</div></div>' +
+                    '<div style="display:flex;gap:8px;">' +
+                    '<button class="btn btn-ghost" onclick="editReceiving(' + idx + ')" style="padding:4px 12px;font-size:12px;min-height:32px;">编辑</button>' +
+                    '<button class="btn btn-ghost" onclick="deleteReceiving(' + idx + ')" style="padding:4px 12px;font-size:12px;min-height:32px;color:var(--accent-red);">删除</button>' +
+                    '</div></div>';
+                list.appendChild(newItem);
+                if (emptyState) emptyState.style.display = 'none';
+                list.style.display = 'block';
+                closeModal('receivingFormModal');
+                showToast('收货方式已添加', 'success');
+            }
+        }
+
+        function maskPhone(phone) {
+            if (phone.length < 7) return phone;
+            return phone.substring(0, 3) + '****' + phone.substring(7);
         }
 
         function deleteReceiving(idx) {
@@ -1802,12 +1931,18 @@
                     items[idx].style.transform = 'translateX(-20px)';
                     setTimeout(function() {
                         items[idx].remove();
-                        // 检查是否全部删除，显示空状态
                         var remaining = document.querySelectorAll('.receiving-item');
                         if (remaining.length === 0) {
                             document.getElementById('receivingList').style.display = 'none';
                             document.getElementById('receivingEmpty').style.display = 'block';
                         }
+                        // 重新编号
+                        document.querySelectorAll('.receiving-item').forEach(function(item, i) {
+                            item.setAttribute('data-idx', i);
+                            var btns = item.querySelectorAll('.btn-ghost');
+                            if (btns[0]) btns[0].setAttribute('onclick', 'editReceiving(' + i + ')');
+                            if (btns[1]) btns[1].setAttribute('onclick', 'deleteReceiving(' + i + ')');
+                        });
                     }, 300);
                 }
                 showToast('已删除', 'success');
