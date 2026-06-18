@@ -1,0 +1,2926 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 可视化创建模版</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* ===== 页面布局 ===== */
+        .wizard-page { padding: var(--spacing-5) 0; }
+
+        /* 顶部导航 */
+        .wizard-topbar {
+            display: flex; align-items: center; gap: var(--spacing-4);
+            padding: var(--spacing-4) var(--spacing-6);
+            background: var(--bg-primary);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border-primary);
+            box-shadow: var(--shadow-sm);
+            margin-bottom: var(--spacing-5);
+        }
+        .wizard-topbar .back-btn {
+            display: flex; align-items: center; gap: 6px;
+            padding: 8px 16px; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); background: var(--bg-primary);
+            color: var(--text-secondary); cursor: pointer; font-size: 13px;
+            font-weight: 500; transition: all var(--transition-fast);
+        }
+        .wizard-topbar .back-btn:hover { background: var(--neutral-50); color: var(--primary-500); border-color: var(--primary-500); }
+        .wizard-topbar .page-title-area { flex: 1; }
+        .wizard-topbar .page-title-area h2 { font-size: 18px; font-weight: 600; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: var(--spacing-2); }
+        .wizard-topbar .page-title-area .breadcrumb { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
+        .wizard-topbar .breadcrumb a { color: var(--primary-500); text-decoration: none; }
+        .wizard-topbar .breadcrumb a:hover { text-decoration: underline; }
+        .wizard-topbar .topbar-actions { display: flex; gap: var(--spacing-2); }
+
+        /* 6步步骤指示器 */
+        .step-indicator {
+            display: flex;
+            align-items: center;
+            padding: var(--spacing-4) var(--spacing-5);
+            background: var(--bg-primary);
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-lg);
+            margin-bottom: var(--spacing-5);
+            box-shadow: var(--shadow-sm);
+            overflow-x: auto;
+        }
+        .step-item {
+            display: flex; align-items: center; gap: 8px;
+            flex: 1; min-width: 0;
+            cursor: pointer;
+            padding: 8px 12px;
+            border-radius: var(--radius-md);
+            transition: all var(--transition-fast);
+            position: relative;
+        }
+        .step-item:hover { background: var(--neutral-50); }
+        .step-item.active { background: rgba(22,119,255,0.08); }
+        .step-item.completed .step-num { background: var(--success-main); color: #fff; border-color: var(--success-main); }
+        .step-item.active .step-num { background: var(--primary-500); color: #fff; border-color: var(--primary-500); }
+        .step-num {
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 600;
+            background: var(--bg-primary);
+            color: var(--text-tertiary);
+            border: 2px solid var(--border-primary);
+            flex-shrink: 0;
+            transition: all var(--transition-fast);
+        }
+        .step-text {
+            font-size: 12px; font-weight: 500;
+            color: var(--text-tertiary);
+            white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
+        }
+        .step-item.active .step-text { color: var(--primary-500); font-weight: 600; }
+        .step-item.completed .step-text { color: var(--success-main); }
+        .step-divider {
+            flex: 0 0 24px;
+            height: 2px;
+            background: var(--border-primary);
+            margin: 0 4px;
+        }
+        .step-item.completed + .step-divider { background: var(--success-main); }
+
+        /* 主体布局：左侧步骤内容 + 右侧实时预览 */
+        .wizard-body {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: var(--spacing-5);
+            align-items: flex-start;
+        }
+
+        /* 步骤内容卡片 */
+        .step-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+        .step-header {
+            padding: var(--spacing-5) var(--spacing-6);
+            border-bottom: 1px solid var(--border-primary);
+            background: linear-gradient(135deg, rgba(22,119,255,0.04), rgba(22,119,255,0.01));
+        }
+        .step-header h3 {
+            font-size: 16px; font-weight: 600;
+            color: var(--text-primary);
+            margin: 0 0 4px 0;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .step-header h3 .step-num-inline {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 24px; height: 24px; border-radius: 50%;
+            background: var(--primary-500); color: #fff;
+            font-size: 12px; font-weight: 600;
+        }
+        .step-header p { font-size: 12px; color: var(--text-tertiary); margin: 0; }
+        .step-body {
+            padding: var(--spacing-6);
+            min-height: 400px;
+        }
+        .step-footer {
+            padding: var(--spacing-4) var(--spacing-6);
+            border-top: 1px solid var(--border-primary);
+            background: var(--neutral-50);
+            display: flex; justify-content: space-between; gap: var(--spacing-3);
+        }
+        .step-footer .footer-right { display: flex; gap: var(--spacing-3); }
+
+        /* 步骤内容区 */
+        .step-content { display: none; }
+        .step-content.active { display: block; }
+
+        /* 产品形态选择 */
+        .product-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-4); }
+        .product-type-card {
+            border: 2px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            padding: var(--spacing-5);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            text-align: center;
+            position: relative;
+        }
+        .product-type-card:hover { border-color: var(--primary-300); transform: translateY(-2px); }
+        .product-type-card.selected-website { border-color: #2563EB; background: rgba(37,99,235,0.05); }
+        .product-type-card.selected-app { border-color: #7C3AED; background: rgba(124,58,237,0.05); }
+        .product-type-card-icon {
+            width: 60px; height: 60px;
+            border-radius: var(--radius-lg);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px; margin: 0 auto var(--spacing-3);
+        }
+        .product-type-card-icon.website-icon { background: rgba(37,99,235,0.1); color: #2563EB; }
+        .product-type-card-icon.app-icon { background: rgba(124,58,237,0.1); color: #7C3AED; }
+        .product-type-card-title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+        .product-type-card-desc { font-size: 12px; color: var(--text-tertiary); }
+        .product-type-card-features { margin-top: var(--spacing-3); padding-top: var(--spacing-3); border-top: 1px solid var(--border-primary); }
+        .product-type-card-features li {
+            font-size: 11px; color: var(--text-secondary);
+            text-align: left; line-height: 1.7; list-style: none;
+            padding-left: 16px; position: relative;
+        }
+        .product-type-card-features li::before {
+            content: '✓'; position: absolute; left: 0; top: 0;
+            color: var(--success-main); font-weight: 700;
+        }
+
+        /* 渠道选择 */
+        .channel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--spacing-3); }
+        .channel-card {
+            display: flex; align-items: center; gap: 12px;
+            padding: 14px 16px;
+            border: 2px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            position: relative;
+            overflow: visible;
+        }
+        .channel-card:hover { border-color: var(--primary-300); }
+        .channel-card.checked { border-color: var(--primary-500); background: rgba(22,119,255,0.05); }
+        .channel-card .check-mark {
+            position: absolute; top: -6px; right: -6px;
+            width: 20px; height: 20px; border-radius: 50%;
+            background: var(--primary-500); color: #fff; font-size: 10px;
+            display: none; align-items: center; justify-content: center;
+        }
+        .channel-card.checked .check-mark { display: flex; }
+        .channel-icon {
+            width: 36px; height: 36px; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; color: #fff; flex-shrink: 0;
+        }
+        .channel-info { flex: 1; min-width: 0; }
+        .channel-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .channel-desc { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+
+        .asa-warning {
+            display: none; align-items: center; gap: 8px;
+            padding: 10px 14px; background: #FEF2F2; border: 1px solid #FECACA;
+            border-radius: var(--radius-md); color: #DC2626; font-size: 12px;
+            margin-top: var(--spacing-3);
+        }
+        .asa-warning.visible { display: flex; }
+
+        /* 页面类型选择 */
+        .page-type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--spacing-3); }
+        .page-type-card {
+            border: 2px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            display: flex; align-items: center; gap: 12px;
+        }
+        .page-type-card:hover { border-color: var(--primary-300); }
+        .page-type-card.checked { border-color: var(--primary-500); background: rgba(22,119,255,0.05); }
+        .page-type-icon {
+            width: 36px; height: 36px; border-radius: 8px;
+            background: rgba(22,119,255,0.1); color: var(--primary-500);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; flex-shrink: 0;
+        }
+        .page-type-info { flex: 1; min-width: 0; }
+        .page-type-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .page-type-desc { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+
+        /* 表单 */
+        .form-row { display: flex; gap: var(--spacing-3); margin-bottom: var(--spacing-4); }
+        .form-row .form-group { flex: 1; margin-bottom: 0; }
+        .form-group { margin-bottom: var(--spacing-4); }
+        .form-label {
+            display: block; font-size: 13px; font-weight: 500;
+            color: var(--text-primary); margin-bottom: 6px;
+        }
+        .form-label .required { color: var(--error-main); margin-left: 2px; }
+        .form-input, .form-textarea, .form-select {
+            width: 100%;
+            padding: 8px 12px; font-size: 13px;
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            transition: all var(--transition-fast);
+            font-family: inherit;
+        }
+        .form-textarea { min-height: 80px; resize: vertical; line-height: 1.6; }
+        .form-input:focus, .form-textarea:focus, .form-select:focus {
+            outline: none; border-color: var(--primary-500);
+            box-shadow: 0 0 0 3px rgba(22,119,255,0.1);
+        }
+        .form-hint { font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
+        .form-hint code {
+            background: var(--neutral-100); padding: 1px 5px;
+            border-radius: 3px; font-size: 10px; color: var(--primary-600);
+            cursor: pointer;
+        }
+
+        /* 图片上传 */
+        .image-uploader {
+            border: 2px dashed var(--border-primary);
+            border-radius: var(--radius-md);
+            padding: var(--spacing-4);
+            text-align: center;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            background: var(--bg-primary);
+            position: relative;
+        }
+        .image-uploader:hover { border-color: var(--primary-500); background: rgba(22,119,255,0.02); }
+        .image-uploader.dragover { border-color: var(--primary-500); background: rgba(22,119,255,0.05); }
+        .image-uploader i.upload-icon {
+            font-size: 32px; color: var(--text-tertiary);
+            margin-bottom: 8px; display: block;
+        }
+        .image-uploader p { font-size: 12px; color: var(--text-tertiary); margin: 0; }
+        .image-uploader p.hint { font-size: 10px; color: var(--text-tertiary); margin-top: 4px; }
+        .image-uploader input[type="file"] { display: none; }
+        .image-preview-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: var(--spacing-2); margin-top: var(--spacing-2);
+        }
+        .image-preview-item {
+            position: relative;
+            width: 100%; padding-top: 100%;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            background: var(--neutral-100);
+            border: 1px solid var(--border-primary);
+        }
+        .image-preview-item img {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%; object-fit: cover;
+        }
+        .image-preview-item .remove-img {
+            position: absolute; top: 4px; right: 4px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: rgba(0,0,0,0.6); color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; cursor: pointer;
+            opacity: 0; transition: opacity var(--transition-fast);
+        }
+        .image-preview-item:hover .remove-img { opacity: 1; }
+
+        .single-image-preview {
+            margin-top: var(--spacing-2);
+            position: relative;
+            display: inline-block;
+            max-width: 200px;
+        }
+        .single-image-preview img {
+            max-width: 200px; max-height: 120px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-primary);
+        }
+        .single-image-preview .remove-img {
+            position: absolute; top: -6px; right: -6px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: rgba(0,0,0,0.7); color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; cursor: pointer;
+        }
+
+        /* 多语言Tab */
+        .lang-tabs {
+            display: flex; gap: 4px;
+            border-bottom: 1px solid var(--border-primary);
+            margin-bottom: var(--spacing-4);
+            flex-wrap: wrap;
+        }
+        .lang-tab {
+            padding: 8px 14px;
+            font-size: 12px; font-weight: 500;
+            color: var(--text-tertiary);
+            background: transparent;
+            border: 1px solid transparent;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .lang-tab:hover { color: var(--primary-500); }
+        .lang-tab.active {
+            color: var(--primary-500);
+            border-bottom-color: var(--primary-500);
+            background: rgba(22,119,255,0.04);
+        }
+        .lang-tab .flag { font-size: 14px; }
+        .lang-content { display: none; }
+        .lang-content.active { display: block; }
+
+        .add-lang-btn {
+            padding: 6px 10px;
+            font-size: 11px;
+            border: 1px dashed var(--border-primary);
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--primary-500);
+            cursor: pointer;
+            display: flex; align-items: center; gap: 4px;
+            margin-left: 8px;
+        }
+        .add-lang-btn:hover { border-color: var(--primary-500); background: rgba(22,119,255,0.05); }
+
+        .lang-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+        .lang-dropdown-menu {
+            position: absolute; top: 100%; left: 0;
+            margin-top: 4px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-md);
+            z-index: 100;
+            min-width: 200px;
+            display: none;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+        .lang-dropdown-menu.open { display: block; }
+        .lang-dropdown-item {
+            padding: 8px 12px;
+            font-size: 12px;
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .lang-dropdown-item:hover { background: var(--neutral-50); }
+        .lang-dropdown-item.disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* 关键词管理 */
+        .keyword-area {
+            display: flex; flex-wrap: wrap; gap: 6px;
+            padding: 8px; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); min-height: 40px;
+            cursor: text; background: var(--bg-primary);
+            align-items: center;
+        }
+        .keyword-area:focus-within { border-color: var(--primary-500); box-shadow: 0 0 0 2px rgba(22,119,255,0.1); }
+        .keyword-area input {
+            border: none; outline: none; flex: 1; min-width: 100px;
+            font-size: 13px; color: var(--text-primary); background: transparent;
+        }
+        .keyword-chip {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 8px; background: rgba(22,119,255,0.1); color: var(--primary-600);
+            border-radius: var(--radius-full); font-size: 11px; font-weight: 500;
+        }
+        .keyword-chip .remove-kw { cursor: pointer; font-size: 10px; opacity: 0.6; }
+        .keyword-chip .remove-kw:hover { opacity: 1; }
+
+        /* 预览面板 */
+        .preview-panel {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            position: sticky;
+            top: var(--spacing-5);
+            overflow: hidden;
+        }
+        .preview-panel-header {
+            padding: var(--spacing-3) var(--spacing-4);
+            border-bottom: 1px solid var(--border-primary);
+            background: var(--neutral-50);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .preview-panel-header h4 {
+            font-size: 13px; font-weight: 600;
+            color: var(--text-primary);
+            margin: 0;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .preview-panel-header .preview-lang-tag {
+            font-size: 11px; padding: 2px 8px;
+            background: rgba(22,119,255,0.1); color: var(--primary-600);
+            border-radius: var(--radius-full);
+        }
+        .preview-panel-body { padding: var(--spacing-4); }
+        .phone-frame {
+            width: 280px; margin: 0 auto;
+            border: 8px solid #1a1a1a;
+            border-radius: 36px;
+            overflow: hidden;
+            background: #fff;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        }
+        .phone-notch {
+            height: 22px; background: #1a1a1a;
+            display: flex; align-items: center; justify-content: center;
+            position: relative;
+        }
+        .phone-notch::after {
+            content: ''; width: 50px; height: 4px;
+            background: #333; border-radius: 2px;
+        }
+        .phone-screen {
+            padding: 14px; max-height: 460px; overflow-y: auto;
+            font-size: 12px; background: #fff;
+        }
+        .phone-screen::-webkit-scrollbar { width: 3px; }
+        .phone-screen::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
+
+        /* 预览内部组件 */
+        .pv-cover {
+            width: 100%; height: 120px; background: linear-gradient(135deg, #E8F0FE, #D2E3FC);
+            border-radius: 8px; display: flex; align-items: center; justify-content: center;
+            color: #4285F4; font-size: 28px; margin-bottom: 10px; overflow: hidden;
+        }
+        .pv-cover img { width: 100%; height: 100%; object-fit: cover; }
+        .pv-app-icon {
+            width: 52px; height: 52px; border-radius: 12px;
+            background: linear-gradient(135deg, #7C3AED, #A855F7);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 22px; margin: 0 auto 8px;
+            overflow: hidden;
+        }
+        .pv-app-icon img { width: 100%; height: 100%; object-fit: cover; }
+        .pv-title { font-size: 15px; font-weight: 700; color: #1a1a1a; margin-bottom: 4px; line-height: 1.3; }
+        .pv-subtitle { font-size: 11px; color: #999; margin-bottom: 6px; }
+        .pv-desc { font-size: 11px; color: #666; line-height: 1.5; margin-bottom: 8px; }
+        .pv-cta {
+            display: inline-block; padding: 7px 20px;
+            background: var(--primary-500); color: #fff;
+            border-radius: 20px; font-size: 12px; font-weight: 600; margin-bottom: 8px;
+        }
+        .pv-keywords { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 8px; }
+        .pv-keyword { padding: 2px 6px; background: #f0f0f0; color: #888; border-radius: 3px; font-size: 10px; }
+        .pv-screenshots { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; padding-bottom: 4px; }
+        .pv-screenshot {
+            width: 72px; height: 128px; background: #f5f5f5; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            color: #ccc; font-size: 10px; flex-shrink: 0; overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .pv-screenshot img { width: 100%; height: 100%; object-fit: cover; }
+        .pv-empty { padding: 40px 20px; text-align: center; color: #ccc; }
+        .pv-empty i { font-size: 40px; display: block; margin-bottom: 8px; opacity: 0.3; }
+        .pv-empty p { font-size: 11px; margin: 0; }
+        .pv-store-btn {
+            display: flex; align-items: center; gap: 6px;
+            padding: 8px 14px; background: #000; color: #fff;
+            border-radius: 8px; font-size: 11px; margin-top: 8px;
+        }
+        .pv-store-btn .store-icon { font-size: 16px; }
+        .pv-store-btn .store-info { line-height: 1.2; }
+        .pv-store-btn .store-info small { font-size: 8px; opacity: 0.8; display: block; }
+        .pv-store-btn .store-info strong { font-size: 11px; font-weight: 600; }
+
+        /* ===== iOS App Store 真实风格预览 ===== */
+        .pv-appstore-header {
+            display: flex; align-items: flex-start; gap: 12px;
+            padding: 12px 0 16px; border-bottom: 0.5px solid #e5e5ea;
+        }
+        .pv-appstore-icon {
+            width: 88px; height: 88px; border-radius: 18px;
+            background: linear-gradient(135deg, #7C3AED, #A855F7);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 36px; overflow: hidden;
+            flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .pv-appstore-icon img { width: 100%; height: 100%; object-fit: cover; }
+        .pv-appstore-info { flex: 1; min-width: 0; }
+        .pv-appstore-name { font-size: 17px; font-weight: 700; color: #000; line-height: 1.25; margin-bottom: 2px; }
+        .pv-appstore-subtitle { font-size: 12px; color: #8e8e93; line-height: 1.3; }
+        .pv-appstore-action { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+        .pv-appstore-get {
+            background: #007aff; color: #fff; font-size: 13px; font-weight: 700;
+            padding: 5px 16px; border-radius: 12px; border: none;
+        }
+        .pv-appstore-get-cloud { color: #007aff; font-size: 18px; }
+        .pv-appstore-meta-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 0; border-bottom: 0.5px solid #e5e5ea;
+        }
+        .pv-appstore-meta-item { text-align: center; flex: 1; }
+        .pv-appstore-meta-item:not(:last-child) { border-right: 0.5px solid #e5e5ea; }
+        .pv-appstore-meta-value { font-size: 15px; font-weight: 700; color: #8e8e93; }
+        .pv-appstore-meta-value.star { color: #8e8e93; }
+        .pv-appstore-meta-value.star i { color: #f59e0b; font-size: 11px; }
+        .pv-appstore-meta-label { font-size: 9px; color: #8e8e93; margin-top: 2px; }
+        .pv-appstore-section-title {
+            font-size: 15px; font-weight: 700; color: #000;
+            margin: 14px 0 8px;
+        }
+        .pv-appstore-screenshots { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+        .pv-appstore-screenshot {
+            width: 100px; height: 178px; border-radius: 12px; overflow: hidden;
+            background: #f2f2f7; flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .pv-appstore-screenshot img { width: 100%; height: 100%; object-fit: cover; }
+        .pv-appstore-desc {
+            font-size: 11px; color: #3a3a3c; line-height: 1.55;
+            max-height: 84px; overflow: hidden; position: relative;
+        }
+        .pv-appstore-desc::after {
+            content: ''; position: absolute; left: 0; bottom: 0;
+            width: 100%; height: 36px;
+            background: linear-gradient(transparent, #fff);
+        }
+        .pv-appstore-developer {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 0; border-top: 0.5px solid #e5e5ea;
+            margin-top: 8px;
+        }
+        .pv-appstore-dev-name { font-size: 11px; color: #000; font-weight: 600; }
+        .pv-appstore-dev-role { font-size: 10px; color: #8e8e93; }
+
+        /* ===== 电商商品详情真实风格 ===== */
+        .pv-product-gallery {
+            width: 100%; height: 140px; background: #f5f5f7;
+            border-radius: 8px; overflow: hidden; margin-bottom: 10px;
+            position: relative;
+        }
+        .pv-product-gallery img { width: 100%; height: 100%; object-fit: cover; }
+        .pv-product-gallery .pv-gallery-dots {
+            position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 4px;
+        }
+        .pv-product-gallery .pv-gallery-dot {
+            width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.6);
+        }
+        .pv-product-gallery .pv-gallery-dot.active { background: #fff; }
+        .pv-product-price-row {
+            display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px;
+        }
+        .pv-product-price { font-size: 22px; font-weight: 700; color: #ff4142; }
+        .pv-product-price::before { content: '¥'; font-size: 14px; margin-right: 1px; }
+        .pv-product-original { font-size: 11px; color: #999; text-decoration: line-through; }
+        .pv-product-tags { display: flex; gap: 5px; margin-bottom: 8px; }
+        .pv-product-tag {
+            font-size: 9px; color: #ff4142; background: rgba(255,65,66,0.08);
+            padding: 2px 5px; border-radius: 3px;
+        }
+        .pv-product-title { font-size: 14px; font-weight: 600; color: #1a1a1a; line-height: 1.4; margin-bottom: 6px; }
+        .pv-product-sales { font-size: 10px; color: #999; margin-bottom: 8px; }
+        .pv-product-actions {
+            display: flex; gap: 8px; margin-top: 12px;
+        }
+        .pv-product-btn {
+            flex: 1; padding: 9px 0; border-radius: 18px; font-size: 12px; font-weight: 600;
+            text-align: center;
+        }
+        .pv-product-btn.cart { background: #ff8f1f; color: #fff; }
+        .pv-product-btn.buy { background: linear-gradient(90deg, #ff4142, #ff6b6b); color: #fff; }
+        .pv-product-service {
+            display: flex; gap: 12px; padding: 8px 0; margin: 8px 0;
+            border-top: 0.5px solid #eee; border-bottom: 0.5px solid #eee;
+            font-size: 10px; color: #999;
+        }
+        .pv-product-service span { display: flex; align-items: center; gap: 3px; }
+
+        /* ===== 电商活动页真实风格 ===== */
+        .pv-campaign-topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 0; font-size: 10px; color: #999;
+        }
+        .pv-coupon-banner {
+            background: linear-gradient(135deg, #ff4142, #ff6b6b);
+            border-radius: 10px; padding: 12px;
+            color: #fff; margin-bottom: 10px;
+        }
+        .pv-coupon-title { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+        .pv-coupon-sub { font-size: 11px; opacity: 0.95; }
+        .pv-coupon-rule {
+            display: inline-block; margin-top: 8px; padding: 3px 8px;
+            background: rgba(255,255,255,0.2); border-radius: 10px;
+            font-size: 10px;
+        }
+        .pv-campaign-countdown {
+            display: flex; align-items: center; gap: 6px;
+            padding: 8px 10px; background: #fff5f5;
+            border-radius: 6px; margin: 10px 0;
+            font-size: 11px; color: #ff4142;
+        }
+        .pv-campaign-countdown .cd-box {
+            background: #ff4142; color: #fff; padding: 2px 4px;
+            border-radius: 3px; font-size: 11px; font-weight: 700;
+        }
+        .pv-campaign-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px;
+        }
+        .pv-campaign-grid-item {
+            background: #fff; border: 0.5px solid #eee; border-radius: 8px;
+            padding: 6px; text-align: center;
+        }
+        .pv-campaign-grid-item .price { font-size: 13px; color: #ff4142; font-weight: 700; }
+        .pv-campaign-grid-item .old { font-size: 9px; color: #999; text-decoration: line-through; }
+        .pv-campaign-grid-item .name { font-size: 9px; color: #333; margin-top: 3px; }
+        .pv-campaign-cta {
+            background: linear-gradient(90deg, #ff4142, #ff6b6b);
+            color: #fff; text-align: center; padding: 11px 0;
+            border-radius: 22px; font-size: 13px; font-weight: 700;
+            margin-top: 12px;
+        }
+
+        .preview-hint {
+            text-align: center; font-size: 11px; color: var(--text-tertiary);
+            margin-top: var(--spacing-3); padding: 0 var(--spacing-3);
+        }
+        .preview-summary {
+            margin-top: var(--spacing-3);
+            padding: var(--spacing-3);
+            background: var(--neutral-50);
+            border-radius: var(--radius-md);
+            font-size: 11px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+        .preview-summary .summary-item {
+            display: flex; justify-content: space-between;
+            padding: 2px 0;
+        }
+        .preview-summary .summary-item .label { color: var(--text-tertiary); }
+        .preview-summary .summary-item .value { color: var(--text-primary); font-weight: 500; }
+
+        /* 预览模式横幅 */
+        .preview-banner {
+            background: #EFF6FF; border: 1px solid #BFDBFE;
+            border-radius: var(--radius-md); padding: 10px 16px;
+            margin-bottom: var(--spacing-4);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .preview-banner i { color: #2563EB; font-size: 16px; }
+        .preview-banner span { font-size: 12px; color: #1E40AF; font-weight: 500; }
+
+        /* 响应式 */
+        @media (max-width: 1024px) {
+            .wizard-body { grid-template-columns: 1fr; }
+            .preview-panel { position: static; }
+        }
+        @media (max-width: 768px) {
+            .product-type-grid, .channel-grid, .page-type-grid { grid-template-columns: 1fr; }
+            .form-row { flex-direction: column; }
+            .form-row .form-group { margin-bottom: var(--spacing-4); }
+            .wizard-topbar { flex-direction: column; align-items: stretch; gap: var(--spacing-3); }
+            .wizard-topbar .page-title-area { text-align: center; }
+            .wizard-topbar .topbar-actions { justify-content: center; }
+            .step-indicator { padding: var(--spacing-3); gap: 4px; }
+            .step-item { padding: 6px 8px; gap: 4px; }
+            .step-text { display: none; }
+        }
+        @media (max-width: 480px) {
+            .wizard-body { padding: 0 var(--spacing-2); }
+            .step-card .step-body { padding: var(--spacing-4); }
+            .phone-frame { width: 240px; }
+        }
+
+        /* 禁用输入 */
+        .is-preview .form-input,
+        .is-preview .form-textarea,
+        .is-preview .form-select,
+        .is-preview .product-type-card,
+        .is-preview .channel-card,
+        .is-preview .page-type-card,
+        .is-preview .lang-tab,
+        .is-preview .image-uploader,
+        .is-preview .add-lang-btn,
+        .is-preview .keyword-area,
+        .is-preview .remove-img,
+        .is-preview .remove-kw { pointer-events: none; opacity: 0.7; }
+        .is-preview .topbar-actions .btn-primary { display: none !important; }
+
+        /* ===== UX 增强（v1.1） ===== */
+
+        /* 步骤指示器完成态强化 */
+        .step-item.completed .step-num::before {
+            content: '\f00c';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            font-size: 10px;
+        }
+        .step-item.completed .step-num { font-size: 0; }
+        .step-item.completed .step-num::before { font-size: 10px; }
+
+        /* 步骤指示器进度线动画 */
+        .step-divider {
+            position: relative; overflow: hidden;
+        }
+        .step-item.completed + .step-divider {
+            background: linear-gradient(90deg, var(--success-main), var(--success-light, #86EFAC));
+        }
+
+        /* 顶部面包屑导航优化 */
+        .wizard-topbar .breadcrumb {
+            display: flex; align-items: center; gap: 4px;
+        }
+        .wizard-topbar .breadcrumb i { font-size: 10px; opacity: 0.4; }
+
+        /* 步骤标题强化 */
+        .step-header {
+            display: flex; flex-direction: column; gap: 6px;
+            position: relative;
+        }
+        .step-header::after {
+            content: ''; position: absolute; left: 0; bottom: 0;
+            width: 32px; height: 2px; background: var(--primary-500);
+        }
+
+        /* 产品形态卡片选中态增强 */
+        .product-type-card.selected-website::before,
+        .product-type-card.selected-app::before {
+            content: '\f00c';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute; top: 12px; right: 12px;
+            width: 24px; height: 24px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 11px;
+        }
+        .product-type-card.selected-website::before { background: #2563EB; }
+        .product-type-card.selected-app::before { background: #7C3AED; }
+
+        /* 渠道卡片选中态强化 */
+        .channel-card.checked::after {
+            content: '已选'; position: absolute; bottom: -8px; right: -8px;
+            padding: 2px 6px; background: var(--primary-500); color: #fff;
+            font-size: 10px; border-radius: 3px; font-weight: 500;
+        }
+
+        /* 页面类型卡片选中态强化 */
+        .page-type-card.checked::before {
+            content: '\f00c';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute; top: 8px; right: 8px;
+            width: 18px; height: 18px; border-radius: 50%;
+            background: var(--primary-500); color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 9px;
+        }
+        .page-type-card { position: relative; }
+
+        /* 多语言 Tab 强化 */
+        .lang-tab .flag { font-size: 16px; line-height: 1; }
+        .lang-tab.active { background: rgba(22,119,255,0.06); }
+
+        /* 添加复制语言按钮 */
+        .copy-lang-btn {
+            margin-left: auto;
+            padding: 4px 10px; font-size: 11px;
+            background: var(--primary-500); color: #fff;
+            border: none; border-radius: var(--radius-sm);
+            cursor: pointer; display: flex; align-items: center; gap: 4px;
+            transition: all var(--transition-fast);
+        }
+        .copy-lang-btn:hover { background: var(--primary-600, #1D4ED8); }
+
+        /* 复制语言弹窗内样式 */
+        .copy-lang-item {
+            display: flex; align-items: center; gap: 6px;
+            padding: 8px; border: 1px solid var(--border-primary);
+            border-radius: 6px; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .copy-lang-item:hover { background: rgba(22,119,255,0.04); }
+        .copy-lang-item input[type="checkbox"] { cursor: pointer; }
+
+        .copy-lang-warning {
+            margin-top: 12px; padding: 10px;
+            background: #FEF3C7; border-radius: 6px;
+            font-size: 11px; color: #92400E;
+            display: flex; align-items: center; gap: 6px;
+        }
+
+        /* ===== 语言勾选面板（v1.1） ===== */
+        .lang-selector {
+            margin-bottom: 20px;
+            padding: 14px 16px;
+            background: linear-gradient(135deg, rgba(22,119,255,0.03), rgba(22,119,255,0.01));
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md);
+        }
+        .lang-selector-header {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            margin-bottom: 12px; gap: 12px;
+        }
+        .lang-selector-title {
+            font-size: 13px; font-weight: 600;
+            color: var(--text-primary);
+        }
+        .lang-selector-hint {
+            font-size: 11px; color: var(--text-tertiary);
+            margin-top: 2px;
+        }
+        .lang-selector-hint span { color: var(--primary-600); font-weight: 600; }
+        .lang-selector-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+        .lang-quick-btn {
+            padding: 4px 10px; font-size: 11px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-primary);
+            border-radius: var(--radius-sm);
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex; align-items: center; gap: 4px;
+            transition: all var(--transition-fast);
+        }
+        .lang-quick-btn:hover {
+            border-color: var(--primary-500);
+            color: var(--primary-500);
+            background: rgba(22,119,255,0.04);
+        }
+
+        .lang-selector-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 8px;
+        }
+
+        .lang-selector-item {
+            display: flex; align-items: center; gap: 8px;
+            padding: 10px 12px;
+            border: 1.5px solid var(--border-primary);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            background: var(--bg-primary);
+            transition: all var(--transition-fast);
+            position: relative;
+            user-select: none;
+        }
+        .lang-selector-item:hover {
+            border-color: var(--primary-300);
+            background: rgba(22,119,255,0.02);
+        }
+        .lang-selector-item.selected {
+            border-color: var(--primary-500);
+            background: rgba(22,119,255,0.06);
+            box-shadow: 0 0 0 2px rgba(22,119,255,0.08);
+        }
+        .lang-selector-item input[type="checkbox"] {
+            cursor: pointer;
+            margin: 0;
+            accent-color: var(--primary-500);
+            width: 14px; height: 14px;
+        }
+        .lang-selector-flag {
+            font-size: 18px; line-height: 1;
+            flex-shrink: 0;
+        }
+        .lang-selector-name {
+            font-size: 12px;
+            color: var(--text-primary);
+            flex: 1;
+            font-weight: 500;
+        }
+        .lang-selector-check {
+            color: var(--primary-500);
+            font-size: 12px;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all var(--transition-fast);
+            flex-shrink: 0;
+        }
+        .lang-selector-item.selected .lang-selector-check {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* 语言编辑面板（仅在有已选语言时显示） */
+        .lang-editor-panel {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px dashed var(--border-primary);
+        }
+        .lang-editor-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 12px;
+        }
+        .lang-editor-title {
+            font-size: 12px; font-weight: 600;
+            color: var(--text-secondary);
+            display: flex; align-items: center; gap: 6px;
+        }
+        .lang-editor-title i { color: var(--primary-500); }
+
+        /* APP参数分组标题强化 */
+        .step-body h4 {
+            font-size: 13px; font-weight: 600; color: var(--text-primary);
+            margin: 20px 0 12px; padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-primary);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .step-body h4 i { color: var(--primary-500); }
+        .step-body h4 .platform-tag {
+            margin-left: auto;
+            padding: 2px 8px; font-size: 10px;
+            background: var(--neutral-100); color: var(--text-secondary);
+            border-radius: 3px; font-weight: 500;
+        }
+        .step-body h4 .platform-tag.ios { background: rgba(0,0,0,0.06); color: #555; }
+        .step-body h4 .platform-tag.android { background: rgba(61,220,132,0.12); color: #16A34A; }
+
+        /* 预览面板头部增强 */
+        .preview-panel-header {
+            background: linear-gradient(135deg, var(--neutral-50), var(--bg-primary));
+        }
+
+        /* 加载动效 */
+        .step-content { animation: fadeInUp 0.3s ease; }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 必填项视觉强化 */
+        .form-label .required {
+            color: var(--error-main);
+            font-size: 14px; font-weight: 700;
+            margin-left: 2px;
+        }
+
+        /* 输入聚焦增强 */
+        .form-input:focus, .form-textarea:focus, .form-select:focus {
+            box-shadow: 0 0 0 3px rgba(22,119,255,0.12);
+        }
+
+        /* 拖拽上传状态强化 */
+        .image-uploader.dragover {
+            border-style: solid;
+            transform: scale(1.01);
+            box-shadow: 0 0 0 4px rgba(22,119,255,0.08);
+        }
+        .image-uploader.dragover .upload-icon {
+            color: var(--primary-500);
+            transform: scale(1.1);
+        }
+        .image-uploader .upload-icon {
+            transition: all var(--transition-fast);
+        }
+    </style>
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar avatar-blue">管</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <div class="wizard-page">
+            <!-- 顶部导航 -->
+            <div class="wizard-topbar">
+                <button class="back-btn" onclick="goBack()">
+                    <i class="fas fa-arrow-left"></i> 返回列表
+                </button>
+                <div class="page-title-area">
+                    <h2><i class="fas fa-magic" style="color:var(--primary-500);"></i> <span id="pageTitle">可视化创建模版</span></h2>
+                    <div class="breadcrumb">
+                        <a href="ads-templates.html">投放模版</a> / <span id="breadcrumbAction">可视化创建模版</span>
+                    </div>
+                </div>
+                <div class="topbar-actions">
+                    <button class="btn btn-default" onclick="goBack()"><i class="fas fa-times"></i> 取消</button>
+                    <button class="btn btn-primary" onclick="doSave()"><i class="fas fa-check"></i> 保存模版</button>
+                </div>
+            </div>
+
+            <!-- 预览模式横幅 -->
+            <div class="preview-banner" id="previewBanner" style="display:none;">
+                <i class="fas fa-eye"></i>
+                <span>预览模式 - 模版内容为只读状态，仅可查看</span>
+            </div>
+
+            <!-- 6步步骤指示器 -->
+            <div class="step-indicator" id="stepIndicator">
+                <div class="step-item active" data-step="1" onclick="goToStep(1)">
+                    <span class="step-num">1</span>
+                    <span class="step-text">选择产品形态</span>
+                </div>
+                <div class="step-divider"></div>
+                <div class="step-item" data-step="2" onclick="goToStep(2)">
+                    <span class="step-num">2</span>
+                    <span class="step-text">投放渠道</span>
+                </div>
+                <div class="step-divider"></div>
+                <div class="step-item" data-step="3" onclick="goToStep(3)">
+                    <span class="step-num">3</span>
+                    <span class="step-text">页面类型</span>
+                </div>
+                <div class="step-divider"></div>
+                <div class="step-item" data-step="4" onclick="goToStep(4)">
+                    <span class="step-num">4</span>
+                    <span class="step-text">基础信息</span>
+                </div>
+                <div class="step-divider"></div>
+                <div class="step-item" data-step="5" onclick="goToStep(5)">
+                    <span class="step-num">5</span>
+                    <span class="step-text">多语言 & 落地页</span>
+                </div>
+                <div class="step-divider"></div>
+                <div class="step-item" data-step="6" onclick="goToStep(6)">
+                    <span class="step-num">6</span>
+                    <span class="step-text">参数配置</span>
+                </div>
+            </div>
+
+            <!-- 主体：左侧步骤 + 右侧预览 -->
+            <div class="wizard-body">
+                <!-- 左侧：步骤内容 -->
+                <div class="step-card" id="stepCard">
+                    <!-- Step 1: 选择产品形态 -->
+                    <div class="step-content active" id="stepContent1">
+                        <div class="step-header">
+                            <h3><span class="step-num-inline">1</span> 选择产品形态</h3>
+                            <p>模版适用于网站落地页还是App推广？不同产品形态后续配置不同</p>
+                        </div>
+                        <div class="step-body">
+                            <div class="product-type-grid">
+                                <div class="product-type-card" id="ptWebsite" onclick="selectProductType('website')">
+                                    <div class="product-type-card-icon website-icon"><i class="fas fa-globe"></i></div>
+                                    <div class="product-type-card-title">网站 Website</div>
+                                    <div class="product-type-card-desc">推广目标为网站页面或H5落地页</div>
+                                    <ul class="product-type-card-features">
+                                        <li>适用 Facebook/Google Ads/TikTok</li>
+                                        <li>支持 SEO 标题/描述配置</li>
+                                        <li>支持 Facebook Pixel / Google Tag</li>
+                                    </ul>
+                                </div>
+                                <div class="product-type-card" id="ptApp" onclick="selectProductType('app')">
+                                    <div class="product-type-card-icon app-icon"><i class="fas fa-mobile-alt"></i></div>
+                                    <div class="product-type-card-title">APP</div>
+                                    <div class="product-type-card-desc">推广目标为App下载或App内页面</div>
+                                    <ul class="product-type-card-features">
+                                        <li>适用 Facebook/Google Ads/TikTok/Apple</li>
+                                        <li>支持 Deep Link / Universal Link</li>
+                                        <li>支持 AppsFlyer/Adjust 归因</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="step-footer">
+                            <div></div>
+                            <div class="footer-right">
+                                <button class="btn btn-primary" onclick="nextStep()">下一步 <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: 投放渠道 -->
+                    <div class="step-content" id="stepContent2">
+                        <div class="step-header">
+                            <h3><span class="step-num-inline">2</span> 选择投放渠道</h3>
+                            <p>支持多选，模版将适用于所选渠道的广告投放</p>
+                        </div>
+                        <div class="step-body">
+                            <div class="channel-grid" id="channelGrid"></div>
+                            <div class="asa-warning" id="asaWarning">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <span>Apple Search Ads 仅支持 APP 产品形态，请先返回上一步选择APP</span>
+                            </div>
+                        </div>
+                        <div class="step-footer">
+                            <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                            <div class="footer-right">
+                                <button class="btn btn-primary" onclick="nextStep()">下一步 <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: 页面类型模版 -->
+                    <div class="step-content" id="stepContent3">
+                        <div class="step-header">
+                            <h3><span class="step-num-inline">3</span> 选择页面类型模版</h3>
+                            <p id="pageTypeDesc">根据产品形态选择对应的落地页类型</p>
+                        </div>
+                        <div class="step-body">
+                            <div class="page-type-grid" id="pageTypeGrid"></div>
+                        </div>
+                        <div class="step-footer">
+                            <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                            <div class="footer-right">
+                                <button class="btn btn-primary" onclick="nextStep()">下一步 <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: 基础信息 -->
+                    <div class="step-content" id="stepContent4">
+                        <div class="step-header">
+                            <h3><span class="step-num-inline">4</span> 设置基础信息</h3>
+                            <p>填写模版的基础信息，方便后续在列表中识别和管理</p>
+                        </div>
+                        <div class="step-body">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">模版名称 <span class="required">*</span></label>
+                                    <input type="text" class="form-input" id="tplName" placeholder="如：Facebook-商品详情页模版" maxlength="50" oninput="updatePreview()">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">模版分组</label>
+                                    <select class="form-select" id="tplGroup" onchange="updatePreview()">
+                                        <option value="">不分组</option>
+                                        <option value="GRP001">商品推广</option>
+                                        <option value="GRP002">活动营销</option>
+                                        <option value="GRP003">品牌宣传</option>
+                                        <option value="GRP004">App下载</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">模版封面图</label>
+                                <div class="image-uploader" id="coverUploader" onclick="document.getElementById('coverFile').click()">
+                                    <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                                    <p>点击或拖拽图片到此处上传</p>
+                                    <p class="hint">支持 jpg/png/webp/svg，≤5MB</p>
+                                    <input type="file" id="coverFile" accept="image/*" onchange="handleImageUpload(event, 'cover')">
+                                </div>
+                                <div id="coverPreview"></div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">备注说明</label>
+                                <textarea class="form-textarea" id="tplRemark" placeholder="可选，描述此模版的用途或注意事项" maxlength="200" oninput="updatePreview()"></textarea>
+                            </div>
+                        </div>
+                        <div class="step-footer">
+                            <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                            <div class="footer-right">
+                                <button class="btn btn-primary" onclick="nextStep()">下一步 <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 5: 多语言 & 落地页配置（合并） -->
+                    <div class="step-content" id="stepContent5">
+                        <div class="step-header">
+                            <h3><span class="step-num-inline">5</span> 多语言 & 落地页配置</h3>
+                            <p>配置各语言版本的文案、封面图、跳转链接及页面类型专属字段，当前编辑：<span id="currentLangLabel">中文简体</span></p>
+                        </div>
+                        <div class="step-body" id="step5Body">
+                            <!-- 由 JS 动态渲染：语言选择 + 语言Tab + 文案编辑 + 封面图 + 跳转链接 + 扩展字段 -->
+                        </div>
+                        <div class="step-footer">
+                            <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                            <div class="footer-right">
+                                <button class="btn btn-primary" onclick="nextStep()">下一步 <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 6: 参数配置 -->
+                    <div class="step-content" id="stepContent6">
+                        <div class="step-header">
+                            <h3><span class="step-num-inline">6</span> 参数配置</h3>
+                            <p>配置追踪代码、URL参数等专业信息</p>
+                        </div>
+                        <div class="step-body" id="step6Body">
+                            <!-- 网站/APP参数由JS动态渲染 -->
+                        </div>
+                        <div class="step-footer">
+                            <button class="btn btn-default" onclick="prevStep()"><i class="fas fa-arrow-left"></i> 上一步</button>
+                            <div class="footer-right">
+                                <button class="btn btn-primary" onclick="doSave()"><i class="fas fa-check"></i> 保存模版</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：实时预览 -->
+                <div class="preview-panel">
+                    <div class="preview-panel-header">
+                        <h4><i class="fas fa-mobile-alt"></i> 实时预览</h4>
+                        <span class="preview-lang-tag" id="previewLangTag">中文</span>
+                    </div>
+                    <div class="preview-panel-body">
+                        <div class="phone-frame">
+                            <div class="phone-notch"></div>
+                            <div class="phone-screen" id="previewScreen">
+                                <div class="pv-empty">
+                                    <i class="fas fa-mobile-alt"></i>
+                                    <p>填写左侧表单<br>实时预览模版效果</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="preview-summary" id="previewSummary">
+                            <div class="summary-item"><span class="label">模版名称</span><span class="value" id="sumName">—</span></div>
+                            <div class="summary-item"><span class="label">产品形态</span><span class="value" id="sumType">—</span></div>
+                            <div class="summary-item"><span class="label">投放渠道</span><span class="value" id="sumChannels">—</span></div>
+                            <div class="summary-item"><span class="label">页面类型</span><span class="value" id="sumPageType">—</span></div>
+                            <div class="summary-item"><span class="label">语言种类</span><span class="value" id="sumLangs">—</span></div>
+                        </div>
+                        <div class="preview-hint">配置后此处实时更新</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script>
+        /* ========== 常量定义 ========== */
+        var CHANNELS = {
+            facebook: { name: 'Facebook', icon: 'fab fa-facebook-f', color: '#1877F2', desc: 'Meta广告平台' },
+            google_ads: { name: 'Google Ads', icon: 'fab fa-google', color: '#4285F4', desc: 'Google全域广告' },
+            tiktok: { name: 'TikTok', icon: 'fab fa-tiktok', color: '#000000', desc: '短视频广告' },
+            apple_search_ads: { name: 'Apple Search Ads', icon: 'fab fa-apple', color: '#555555', desc: 'App Store搜索推广' }
+        };
+
+        var PAGE_TYPE_MAP = {
+            /* ===== 网站类（4种） ===== */
+            product_detail: {
+                productType: 'website', label: '商品详情页', desc: '展示具体商品信息，引导购买',
+                icon: 'fa-box', previewLayout: 'product',
+                targetLinkLabel: '商品详情页 URL',
+                targetLinkPlaceholder: 'https://www.fulomax.com/product/100-phone',
+                targetLinkHint: '用户点击 CTA 后跳转的商品详情页',
+                targetLinkRequired: true,
+                extraFields: [
+                    { key: 'price', label: '售价', placeholder: '¥95.00', type: 'price' },
+                    { key: 'originalPrice', label: '原价（划线价）', placeholder: '¥100.00', type: 'price' },
+                    { key: 'salesCount', label: '已售数量', placeholder: '1.2万+', type: 'text' }
+                ]
+            },
+            campaign_page: {
+                productType: 'website', label: '活动页', desc: '促销活动落地页',
+                icon: 'fa-bullhorn', previewLayout: 'campaign',
+                targetLinkLabel: '活动落地页 URL',
+                targetLinkPlaceholder: 'https://www.fulomax.com/promo/2026-midyear',
+                targetLinkHint: '用户点击 CTA 后跳转的活动落地页',
+                targetLinkRequired: true,
+                extraFields: [
+                    { key: 'campaignTag', label: '活动标签', placeholder: '如：618大促 / 限时秒杀', type: 'text' },
+                    { key: 'startTime', label: '活动开始时间', type: 'datetime' },
+                    { key: 'endTime', label: '活动结束时间', type: 'datetime' },
+                    { key: 'discount', label: '优惠力度', placeholder: '满100减30 / 5折', type: 'text' }
+                ]
+            },
+            brand_page: {
+                productType: 'website', label: '品牌页', desc: '品牌形象展示',
+                icon: 'fa-award', previewLayout: 'brand',
+                targetLinkLabel: '品牌主页 URL',
+                targetLinkPlaceholder: 'https://www.fulomax.com/brand',
+                targetLinkHint: '用户点击 CTA 后跳转的品牌主页',
+                targetLinkRequired: true,
+                extraFields: []
+            },
+            custom_page: {
+                productType: 'website', label: '自定义H5', desc: '自定义H5页面',
+                icon: 'fa-puzzle-piece', previewLayout: 'custom',
+                targetLinkLabel: '自定义页 URL',
+                targetLinkPlaceholder: 'https://h5.fulomax.com/xxx',
+                targetLinkHint: '用户点击 CTA 后跳转的自定义H5页面',
+                targetLinkRequired: true,
+                extraFields: []
+            },
+            /* ===== APP类（3种） ===== */
+            app_download: {
+                productType: 'app', label: 'App下载页', desc: '引导下载App',
+                icon: 'fa-download', previewLayout: 'app-download',
+                targetLinkLabel: 'App 跳转链接',
+                targetLinkPlaceholder: '如未安装则跳转 App Store/Google Play',
+                targetLinkHint: '优先级：URL Scheme > Universal Link > App Store',
+                targetLinkRequired: false,
+                targetLinkReadonly: true,
+                extraFields: []
+            },
+            app_deeplink: {
+                productType: 'app', label: 'App唤醒页', desc: '唤起已安装App并直达指定页',
+                icon: 'fa-external-link-alt', previewLayout: 'app-deeplink',
+                targetLinkLabel: 'Deep Link',
+                targetLinkPlaceholder: 'myapp://product/123',
+                targetLinkHint: '唤起 App 后直达的页面链接',
+                targetLinkRequired: true,
+                extraFields: [
+                    { key: 'fallbackUrl', label: '降级URL（未安装时跳转）', placeholder: 'https://apps.apple.com/...', type: 'url' }
+                ]
+            },
+            app_h5: {
+                productType: 'app', label: 'App内嵌H5', desc: 'App内WebView承载的H5页面',
+                icon: 'fa-window-maximize', previewLayout: 'app-h5',
+                targetLinkLabel: 'H5 页面 URL',
+                targetLinkPlaceholder: 'https://h5.fulomax.com/inner/xxx',
+                targetLinkHint: '在 App 内 WebView 中加载的 H5 页面',
+                targetLinkRequired: true,
+                extraFields: []
+            }
+        };
+
+        var LANGUAGES = [
+            { code: 'zh-CN', name: '中文简体', flag: '🇨🇳' },
+            { code: 'zh-TW', name: '中文繁体', flag: '🇭🇰' },
+            { code: 'en-US', name: 'English', flag: '🇺🇸' },
+            { code: 'ja-JP', name: '日本語', flag: '🇯🇵' },
+            { code: 'ko-KR', name: '한국어', flag: '🇰🇷' },
+            { code: 'es-ES', name: 'Español', flag: '🇪🇸' },
+            { code: 'ar-SA', name: 'العربية', flag: '🇸🇦' },
+            { code: 'fr-FR', name: 'Français', flag: '🇫🇷' },
+            { code: 'de-DE', name: 'Deutsch', flag: '🇩🇪' },
+            { code: 'pt-BR', name: 'Português', flag: '🇧🇷' }
+        ];
+
+        var STATUS_MAP = { draft: '草稿', active: '启用', disabled: '停用' };
+
+        /* ========== 状态变量 ========== */
+        var editingId = null;
+        var isPreviewMode = false;
+        var currentStep = 1;
+        var maxReachedStep = 1;
+
+        // 表单数据
+        var formData = {
+            productType: '',
+            channels: [],
+            pageType: '',
+            name: '',
+            groupId: '',
+            remark: '',
+            coverImage: '',
+            // 多语言 - 每种语言独立配置
+            languages: {
+                'zh-CN': { title: '', subtitle: '', description: '', ctaText: '' }
+            },
+            // 网站配置
+            websiteConfig: {
+                title: '', subtitle: '', description: '',
+                coverImage: '', ctaText: '',
+                targetLink: '',         // 跳转链接（按页面类型不同）
+                extraFields: {},        // 扩展字段（如价格、活动时间等）
+                keywords: [], pixelCode: ''
+            },
+            // APP配置
+            appConfig: {
+                title: '', subtitle: '', description: '',
+                coverImage: '', iconUrl: '', screenshots: [],
+                appStoreUrl: '', googlePlayUrl: '', deepLink: '',
+                targetLink: '',         // 跳转链接（Deep Link / H5 URL）
+                fallbackUrl: '',        // 降级URL（未安装时）
+                extraFields: {},        // 扩展字段
+                urlScheme: '', universalLink: '', bundleId: '',
+                packageName: '', appScheme: '',
+                ctaText: '', keywords: [], pixelCode: ''
+            }
+        };
+
+        var currentLang = 'zh-CN';
+
+        /* ========== 初始化 ========== */
+        (function init() {
+            var params = new URLSearchParams(window.location.search);
+            editingId = params.get('id');
+            isPreviewMode = params.get('preview') === '1';
+
+            if (editingId) {
+                var titleEl = document.getElementById('pageTitle');
+                var breadcrumbEl = document.getElementById('breadcrumbAction');
+                if (isPreviewMode) {
+                    titleEl.textContent = '预览模版';
+                    breadcrumbEl.textContent = '预览模版';
+                    document.body.classList.add('is-preview');
+                    document.getElementById('previewBanner').style.display = 'flex';
+                } else {
+                    titleEl.textContent = '编辑模版';
+                    breadcrumbEl.textContent = '编辑模版';
+                }
+                loadTemplate(editingId);
+            }
+
+            renderChannels();
+            renderPageTypes();
+            renderLangDropdown();
+            renderStep5();
+            renderStep6();
+            updateAsaWarning();
+            updatePreview();
+            updateSummary();
+
+            // 编辑模式：允许进入所有步骤
+            if (editingId) {
+                maxReachedStep = 6;
+                document.querySelectorAll('.step-item').forEach(function(el) {
+                    el.classList.add('completed');
+                });
+                document.querySelector('.step-item[data-step="1"]').classList.remove('completed');
+                document.querySelector('.step-item[data-step="1"]').classList.add('active');
+            }
+
+            // 拖拽上传
+            setupDragDrop();
+
+            // 渲染语言勾选面板
+            renderLangSelector();
+            updateLangSelectorCount();
+        })();
+
+        /* ========== 加载模版数据 ========== */
+        function getTemplateData() {
+            var stored = localStorage.getItem('fuloma_template_data');
+            if (stored) { try { return JSON.parse(stored); } catch(e) {} }
+            return [];
+        }
+
+        function saveTemplateDataToLS(data) {
+            localStorage.setItem('fuloma_template_data', JSON.stringify(data));
+        }
+
+        function loadTemplate(id) {
+            var data = getTemplateData();
+            var t = data.find(function(item) { return item.id === id; });
+            if (!t) { FuloMax.toast.show('模版不存在', 'error'); return; }
+
+            formData.productType = t.productType || '';
+            formData.channels = (t.channels || []).slice();
+            formData.pageType = t.pageType || '';
+            formData.name = t.name || '';
+            formData.groupId = t.groupId || '';
+            formData.remark = t.remark || '';
+            formData.coverImage = t.coverImage || '';
+
+            // 多语言
+            if (t.languages && Object.keys(t.languages).length > 0) {
+                formData.languages = t.languages;
+            } else {
+                // 兼容旧数据
+                formData.languages = {
+                    'zh-CN': {
+                        title: t.title || '',
+                        subtitle: t.subtitle || '',
+                        description: t.description || '',
+                        ctaText: t.ctaText || ''
+                    }
+                };
+            }
+
+            // 网站配置
+            formData.websiteConfig = {
+                title: t.title || '',
+                subtitle: t.subtitle || '',
+                description: t.description || '',
+                coverImage: t.coverImage || '',
+                ctaText: t.ctaText || '',
+                targetLink: t.targetLink || '',
+                extraFields: t.extraFields || {},
+                keywords: (t.keywords || []).slice(),
+                pixelCode: t.pixelCode || '',
+                utmSource: t.utmSource || '',
+                utmMedium: t.utmMedium || '',
+                gaId: t.gaId || ''
+            };
+
+            // APP配置
+            formData.appConfig = {
+                title: t.title || '',
+                subtitle: t.subtitle || '',
+                description: t.description || '',
+                coverImage: t.coverImage || '',
+                iconUrl: t.iconUrl || '',
+                screenshots: (t.screenshots || []).slice(),
+                appStoreUrl: t.appStoreUrl || '',
+                googlePlayUrl: t.googlePlayUrl || '',
+                deepLink: t.deepLink || '',
+                targetLink: t.targetLink || t.deepLink || '',
+                fallbackUrl: t.fallbackUrl || '',
+                extraFields: t.extraFields || {},
+                urlScheme: t.urlScheme || '',
+                universalLink: t.universalLink || '',
+                bundleId: t.bundleId || '',
+                packageName: t.packageName || '',
+                appScheme: t.appScheme || '',
+                ctaText: t.ctaText || '',
+                keywords: (t.keywords || []).slice(),
+                pixelCode: t.pixelCode || '',
+                iosPriority: t.iosPriority || 'universal_link',
+                androidPriority: t.androidPriority || 'app_scheme'
+            };
+
+            // 同步到UI
+            syncDataToUI();
+        }
+
+        function syncDataToUI() {
+            // Step 1
+            if (formData.productType) selectProductType(formData.productType);
+            // Step 2
+            renderChannels();
+            // Step 3
+            renderPageTypes();
+            if (formData.pageType) document.getElementById('ptRadio_' + formData.pageType).checked = true;
+            // Step 4
+            document.getElementById('tplName').value = formData.name;
+            document.getElementById('tplGroup').value = formData.groupId;
+            document.getElementById('tplRemark').value = formData.remark;
+            if (formData.coverImage) renderCoverPreview(formData.coverImage);
+            // Step 5 (合并：多语言 + 落地页)
+            renderStep5();
+            // Step 6 (参数配置)
+            renderStep6();
+        }
+
+        /* ========== 步骤导航 ========== */
+        function goToStep(step) {
+            if (step > maxReachedStep && !isPreviewMode) return;
+            currentStep = step;
+
+            document.querySelectorAll('.step-content').forEach(function(el) { el.classList.remove('active'); });
+            document.getElementById('stepContent' + step).classList.add('active');
+
+            document.querySelectorAll('.step-item').forEach(function(el) {
+                var s = parseInt(el.getAttribute('data-step'));
+                el.classList.remove('active', 'completed');
+                if (s === step) el.classList.add('active');
+                else if (s < step || s <= maxReachedStep) el.classList.add('completed');
+            });
+
+            // 滚动到顶部
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function nextStep() {
+            if (isPreviewMode) return;
+            if (!validateCurrentStep()) return;
+            if (currentStep < maxReachedStep) {
+                goToStep(currentStep + 1);
+            } else {
+                maxReachedStep = Math.min(maxReachedStep + 1, 6);
+                goToStep(currentStep + 1);
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) goToStep(currentStep - 1);
+        }
+
+        function validateCurrentStep() {
+            if (currentStep === 1 && !formData.productType) {
+                FuloMax.toast.show('请选择产品形态', 'error');
+                return false;
+            }
+            if (currentStep === 2) {
+                if (formData.channels.length === 0) {
+                    FuloMax.toast.show('请至少选择一个投放渠道', 'error');
+                    return false;
+                }
+                if (formData.channels.indexOf('apple_search_ads') !== -1 && formData.productType === 'website') {
+                    FuloMax.toast.show('Apple Search Ads 仅支持 APP 产品形态', 'error');
+                    return false;
+                }
+            }
+            if (currentStep === 3 && !formData.pageType) {
+                FuloMax.toast.show('请选择页面类型', 'error');
+                return false;
+            }
+            if (currentStep === 4) {
+                if (!document.getElementById('tplName').value.trim()) {
+                    FuloMax.toast.show('请输入模版名称', 'error');
+                    return false;
+                }
+            }
+            if (currentStep === 5) {
+                if (Object.keys(formData.languages).length === 0) {
+                    FuloMax.toast.show('请至少选择一种语言', 'error');
+                    return false;
+                }
+                // 校验当前语言的必填文案
+                var curLang = formData.languages[currentLang];
+                if (curLang && !curLang.title && !curLang.description) {
+                    FuloMax.toast.show('请填写当前语言的标题或描述', 'warning');
+                    return false;
+                }
+                // 校验跳转链接（按页面类型）
+                var ptInfo = PAGE_TYPE_MAP[formData.pageType] || {};
+                if (ptInfo.targetLinkRequired) {
+                    var tl = formData.productType === 'website' ? formData.websiteConfig.targetLink : formData.appConfig.targetLink;
+                    if (!tl || !tl.trim()) {
+                        FuloMax.toast.show('请填写「' + (ptInfo.targetLinkLabel || '跳转链接') + '」', 'error');
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        /* ========== Step 1: 产品形态 ========== */
+        function selectProductType(type) {
+            formData.productType = type;
+            document.getElementById('ptWebsite').className = 'product-type-card' + (type === 'website' ? ' selected-website' : '');
+            document.getElementById('ptApp').className = 'product-type-card' + (type === 'app' ? ' selected-app' : '');
+
+            // 重置页面类型
+            formData.pageType = '';
+            renderPageTypes();
+
+            // 重置渠道（如果选择website且包含apple_search_ads）
+            if (type === 'website' && formData.channels.indexOf('apple_search_ads') !== -1) {
+                formData.channels = formData.channels.filter(function(c) { return c !== 'apple_search_ads'; });
+                renderChannels();
+            }
+            updateAsaWarning();
+            renderStep6();
+            renderStep6();
+            updatePreview();
+        }
+
+        /* ========== Step 2: 渠道 ========== */
+        function renderChannels() {
+            var container = document.getElementById('channelGrid');
+            var html = '';
+            var keys = Object.keys(CHANNELS);
+            for (var i = 0; i < keys.length; i++) {
+                var key = keys[i];
+                var ch = CHANNELS[key];
+                var checked = formData.channels.indexOf(key) !== -1;
+                html += '<div class="channel-card' + (checked ? ' checked' : '') + '" onclick="toggleChannel(\'' + key + '\')">';
+                html += '<span class="check-mark"><i class="fas fa-check"></i></span>';
+                html += '<div class="channel-icon" style="background:' + ch.color + ';"><i class="' + ch.icon + '"></i></div>';
+                html += '<div class="channel-info">';
+                html += '<div class="channel-name">' + ch.name + '</div>';
+                html += '<div class="channel-desc">' + ch.desc + '</div>';
+                html += '</div>';
+                html += '</div>';
+            }
+            container.innerHTML = html;
+        }
+
+        function toggleChannel(key) {
+            var idx = formData.channels.indexOf(key);
+            if (idx === -1) {
+                if (key === 'apple_search_ads' && formData.productType === 'website') {
+                    FuloMax.toast.show('Apple Search Ads 仅支持 APP 产品形态', 'error');
+                    return;
+                }
+                formData.channels.push(key);
+            } else {
+                formData.channels.splice(idx, 1);
+            }
+            renderChannels();
+            updateAsaWarning();
+            updatePreview();
+        }
+
+        function updateAsaWarning() {
+            var warning = document.getElementById('asaWarning');
+            if (formData.channels.indexOf('apple_search_ads') !== -1 && formData.productType === 'website') {
+                warning.classList.add('visible');
+            } else {
+                warning.classList.remove('visible');
+            }
+        }
+
+        /* ========== Step 3: 页面类型 ========== */
+        function renderPageTypes() {
+            var container = document.getElementById('pageTypeGrid');
+            var html = '';
+            var keys = Object.keys(PAGE_TYPE_MAP);
+            for (var i = 0; i < keys.length; i++) {
+                var key = keys[i];
+                var pt = PAGE_TYPE_MAP[key];
+                if (formData.productType && pt.productType !== formData.productType) continue;
+                var checked = formData.pageType === key;
+                html += '<label class="page-type-card' + (checked ? ' checked' : '') + '" onclick="selectPageType(\'' + key + '\')">';
+                html += '<input type="radio" name="pageType" value="' + key + '" id="ptRadio_' + key + '" style="display:none;"' + (checked ? ' checked' : '') + '>';
+                html += '<div class="page-type-icon"><i class="fas ' + pt.icon + '"></i></div>';
+                html += '<div class="page-type-info">';
+                html += '<div class="page-type-name">' + pt.label + '</div>';
+                html += '<div class="page-type-desc">' + pt.desc + '</div>';
+                html += '</div>';
+                html += '</label>';
+            }
+            container.innerHTML = html;
+        }
+
+        function selectPageType(key) {
+            formData.pageType = key;
+            renderPageTypes();
+            // 页面类型变化时，重新渲染 Step 5（合并后的多语言&落地页配置）
+            renderStep5();
+            updatePreview();
+            // 滚动预览面板到顶部
+            var screen = document.getElementById('previewScreen');
+            if (screen) screen.scrollTop = 0;
+        }
+
+        /* ========== Step 4: 基础信息 ========== */
+        function handleImageUpload(e, target) {
+            var file = e.target.files[0];
+            if (!file) return;
+            processImageFile(file, target);
+        }
+
+        function processImageFile(file, target) {
+            if (file.size > 5 * 1024 * 1024) {
+                FuloMax.toast.show('图片大小不能超过5MB', 'error');
+                return;
+            }
+            if (!file.type.startsWith('image/')) {
+                FuloMax.toast.show('请上传图片文件', 'error');
+                return;
+            }
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                var dataUrl = e.target.result;
+                if (target === 'cover') {
+                    formData.coverImage = dataUrl;
+                    renderCoverPreview(dataUrl);
+                } else if (target === 'appCover') {
+                    formData.appConfig.coverImage = dataUrl;
+                    renderAppCoverPreview(dataUrl);
+                } else if (target === 'appIcon') {
+                    formData.appConfig.iconUrl = dataUrl;
+                    renderAppIconPreview(dataUrl);
+                } else if (target === 'screenshots') {
+                    formData.appConfig.screenshots.push(dataUrl);
+                    renderScreenshotsPreview();
+                }
+                updatePreview();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function renderCoverPreview(dataUrl) {
+            document.getElementById('coverPreview').innerHTML =
+                '<div class="single-image-preview"><img src="' + dataUrl + '" alt="封面图"><span class="remove-img" onclick="removeCover()"><i class="fas fa-times"></i></span></div>';
+        }
+        function removeCover() {
+            formData.coverImage = '';
+            document.getElementById('coverPreview').innerHTML = '';
+            updatePreview();
+        }
+
+        function setupDragDrop() {
+            ['coverUploader', 'appCoverUploader', 'appIconUploader', 'screenshotsUploader'].forEach(function(id) {
+                var el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('dragover', function(e) { e.preventDefault(); el.classList.add('dragover'); });
+                el.addEventListener('dragleave', function() { el.classList.remove('dragover'); });
+                el.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    el.classList.remove('dragover');
+                    var file = e.dataTransfer.files[0];
+                    if (file) {
+                        if (id === 'coverUploader') processImageFile(file, 'cover');
+                        else if (id === 'appCoverUploader') processImageFile(file, 'appCover');
+                        else if (id === 'appIconUploader') processImageFile(file, 'appIcon');
+                        else if (id === 'screenshotsUploader') processImageFile(file, 'screenshots');
+                    }
+                });
+            });
+        }
+
+        /* ========== Step 5: 多语言 ========== */
+        function toggleLangDropdown(e) {
+            e.stopPropagation();
+            var menu = document.getElementById('langDropdownMenu');
+            menu.classList.toggle('open');
+        }
+
+        function renderLangDropdown() {
+            // 兼容：langDropdownMenu 元素可能已被新设计移除
+            var menu = document.getElementById('langDropdownMenu');
+            if (!menu) return;
+            var html = '';
+            for (var i = 0; i < LANGUAGES.length; i++) {
+                var lang = LANGUAGES[i];
+                var selected = formData.languages[lang.code];
+                html += '<div class="lang-dropdown-item' + (selected ? ' disabled' : '') + '" onclick="addLanguage(\'' + lang.code + '\')">';
+                html += '<span class="flag">' + lang.flag + '</span> ' + lang.name;
+                if (selected) html += ' <i class="fas fa-check" style="margin-left:auto;color:var(--success-main);"></i>';
+                html += '</div>';
+            }
+            menu.innerHTML = html;
+        }
+
+        function addLanguage(code) {
+            if (formData.languages[code]) return;
+            formData.languages[code] = { title: '', subtitle: '', description: '', ctaText: '' };
+            currentLang = code;
+            renderLangDropdown();
+            renderLangSelector();
+            updateLangSelectorCount();
+            renderStep5();
+            updatePreview();
+            // 兼容：旧下拉菜单可能已移除
+            var menu = document.getElementById('langDropdownMenu');
+            if (menu) menu.classList.remove('open');
+        }
+
+        function removeLanguage(code) {
+            if (Object.keys(formData.languages).length <= 1) {
+                FuloMax.toast.show('至少保留一种语言', 'warning');
+                return;
+            }
+            if (!confirm('确定删除此语言配置？')) return;
+            delete formData.languages[code];
+            if (currentLang === code) {
+                currentLang = Object.keys(formData.languages)[0];
+            }
+            renderLangDropdown();
+            renderLangSelector();
+            updateLangSelectorCount();
+            renderStep5();
+            updatePreview();
+        }
+
+        /* ========== 语言勾选面板（v1.1） ========== */
+        function renderLangSelector() {
+            var grid = document.getElementById('langSelectorGrid');
+            if (!grid) return;
+            var html = '';
+            for (var i = 0; i < LANGUAGES.length; i++) {
+                var lang = LANGUAGES[i];
+                var selected = !!formData.languages[lang.code];
+                html += '<label class="lang-selector-item ' + (selected ? 'selected' : '') + '" data-code="' + lang.code + '">';
+                html += '<input type="checkbox" value="' + lang.code + '" ' + (selected ? 'checked' : '') + ' onchange="toggleLangSelect(\'' + lang.code + '\', this.checked)">';
+                html += '<span class="lang-selector-flag">' + lang.flag + '</span>';
+                html += '<span class="lang-selector-name">' + lang.name + '</span>';
+                html += '<i class="fas fa-check lang-selector-check"></i>';
+                html += '</label>';
+            }
+            grid.innerHTML = html;
+        }
+
+        function toggleLangSelect(code, checked) {
+            if (checked) {
+                addLanguage(code);
+            } else {
+                if (Object.keys(formData.languages).length <= 1) {
+                    var cb = document.querySelector('.lang-selector-item[data-code="' + code + '"] input[type="checkbox"]');
+                    if (cb) cb.checked = true;
+                    FuloMax.toast.show('至少保留一种语言', 'warning');
+                    return;
+                }
+                delete formData.languages[code];
+                if (currentLang === code) {
+                    currentLang = Object.keys(formData.languages)[0];
+                }
+                renderLangDropdown();
+                renderLangSelector();
+                updateLangSelectorCount();
+                renderStep5();
+                updatePreview();
+            }
+        }
+
+        function updateLangSelectorCount() {
+            var count = Object.keys(formData.languages).length;
+            var el = document.getElementById('langSelectedCount');
+            if (el) el.textContent = count;
+            var total = document.getElementById('langTotalCount');
+            if (total) total.textContent = LANGUAGES.length;
+            var panel = document.getElementById('langEditorPanel');
+            if (panel) {
+                panel.style.display = count > 0 ? 'block' : 'none';
+            }
+        }
+
+        function selectAllLangs() {
+            for (var i = 0; i < LANGUAGES.length; i++) {
+                var code = LANGUAGES[i].code;
+                if (!formData.languages[code]) {
+                    formData.languages[code] = { title: '', subtitle: '', description: '', ctaText: '' };
+                }
+            }
+            renderLangSelector();
+            updateLangSelectorCount();
+            renderStep5();
+            updatePreview();
+            FuloMax.toast.show('已全选 ' + LANGUAGES.length + ' 种语言', 'success');
+        }
+
+        function selectCommonLangs() {
+            var common = ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'ko-KR'];
+            formData.languages = {};
+            currentLang = 'zh-CN';
+            for (var i = 0; i < common.length; i++) {
+                formData.languages[common[i]] = { title: '', subtitle: '', description: '', ctaText: '' };
+            }
+            renderLangSelector();
+            updateLangSelectorCount();
+            renderStep5();
+            updatePreview();
+            FuloMax.toast.show('已勾选 5 种常用语言', 'success');
+        }
+
+        function clearAllLangs() {
+            if (Object.keys(formData.languages).length <= 1) {
+                FuloMax.toast.show('至少保留一种语言', 'warning');
+                return;
+            }
+            if (!confirm('确定清空所有已选语言（保留中文简体）？')) return;
+            formData.languages = { 'zh-CN': { title: '', subtitle: '', description: '', ctaText: '' } };
+            currentLang = 'zh-CN';
+            renderLangSelector();
+            updateLangSelectorCount();
+            renderStep5();
+            updatePreview();
+            FuloMax.toast.show('已清空，仅保留中文简体', 'success');
+        }
+
+        function renderLangTabs() {
+            var container = document.getElementById('langTabs');
+            var html = '';
+            var keys = Object.keys(formData.languages);
+            for (var i = 0; i < keys.length; i++) {
+                var code = keys[i];
+                var lang = LANGUAGES.find(function(l) { return l.code === code; });
+                if (!lang) continue;
+                var active = code === currentLang ? ' active' : '';
+                html += '<div class="lang-tab' + active + '" onclick="switchLang(\'' + code + '\')">';
+                html += '<span class="flag">' + lang.flag + '</span> ' + lang.name;
+                if (keys.length > 1) {
+                    html += ' <i class="fas fa-times" style="margin-left:6px;opacity:0.5;font-size:10px;" onclick="event.stopPropagation();removeLanguage(\'' + code + '\')"></i>';
+                }
+                html += '</div>';
+            }
+            container.innerHTML = html;
+        }
+
+        function switchLang(code) {
+            currentLang = code;
+            renderLangTabs();
+            renderLangContentAndLanding();
+            updatePreviewLangTag();
+            updatePreview();
+        }
+
+        function updateLangField(code, field, value) {
+            formData.languages[code][field] = value;
+            if (code === currentLang) updatePreview();
+        }
+
+        function updatePreviewLangTag() {
+            var lang = LANGUAGES.find(function(l) { return l.code === currentLang; });
+            if (lang) document.getElementById('previewLangTag').textContent = lang.name;
+            var cur = document.getElementById('currentLangLabel');
+            if (cur && lang) cur.textContent = lang.name;
+        }
+
+        /* ========== 复制语言 ========== */
+        function showCopyLangModal() {
+            // 校验当前语言是否已填写
+            var currentLangData = formData.languages[currentLang];
+            if (!currentLangData || (!currentLangData.title && !currentLangData.description)) {
+                FuloMax.toast.show('当前语言版本未填写内容，无法复制', 'warning');
+                return;
+            }
+
+            // 构建目标语言复选框
+            var html = '<div style="padding:8px 0;">';
+            html += '<p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">将"<strong>' + (LANGUAGES.find(function(l) { return l.code === currentLang; }) || {}).name + '</strong>"的内容复制到以下语言：</p>';
+            html += '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">';
+            var keys = Object.keys(formData.languages);
+            for (var i = 0; i < keys.length; i++) {
+                var code = keys[i];
+                if (code === currentLang) continue;
+                var lang = LANGUAGES.find(function(l) { return l.code === code; });
+                if (!lang) continue;
+                html += '<label class="copy-lang-item">';
+                html += '<input type="checkbox" class="copy-lang-target" value="' + code + '" checked>';
+                html += '<span style="font-size:13px;">' + lang.flag + ' ' + lang.name + '</span>';
+                html += '</label>';
+            }
+            html += '</div>';
+            html += '<div class="copy-lang-warning">';
+            html += '<i class="fas fa-info-circle"></i> 复制操作会覆盖目标语言已有的内容，请谨慎操作';
+            html += '</div>';
+            html += '</div>';
+
+            // 自建模态框
+            var overlay = document.createElement('div');
+            overlay.className = 'modal-overlay';
+            overlay.id = 'copyLangModal';
+            overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:10000;';
+            overlay.onclick = function(e) {
+                if (e.target === overlay) document.body.removeChild(overlay);
+            };
+            overlay.innerHTML =
+                '<div class="modal" style="background:#fff;border-radius:8px;padding:24px;max-width:480px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.3);">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #e5e7eb;">' +
+                '<h3 style="margin:0;font-size:16px;font-weight:600;color:#1f2937;"><i class="fas fa-copy" style="color:#1677ff;margin-right:6px;"></i>复制语言配置</h3>' +
+                '<button onclick="document.body.removeChild(document.getElementById(\'copyLangModal\'))" style="background:none;border:none;font-size:20px;cursor:pointer;color:#6b7280;line-height:1;">&times;</button>' +
+                '</div>' +
+                '<div>' + html + '</div>' +
+                '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb;">' +
+                '<button class="btn btn-default" onclick="document.body.removeChild(document.getElementById(\'copyLangModal\'))" style="padding:6px 16px;border:1px solid #d1d5db;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;">取消</button>' +
+                '<button id="copyLangConfirmBtn" class="btn btn-primary" style="padding:6px 16px;border:none;border-radius:6px;background:#1677ff;color:#fff;cursor:pointer;font-size:13px;">确认复制</button>' +
+                '</div>' +
+                '</div>';
+            document.body.appendChild(overlay);
+
+            document.getElementById('copyLangConfirmBtn').onclick = function() {
+                var targets = overlay.querySelectorAll('.copy-lang-target:checked');
+                if (targets.length === 0) {
+                    FuloMax.toast.show('请至少选择一种目标语言', 'warning');
+                    return;
+                }
+                var count = 0;
+                var sourceData = formData.languages[currentLang];
+                for (var i = 0; i < targets.length; i++) {
+                    var code = targets[i].value;
+                    formData.languages[code] = {
+                        title: sourceData.title || '',
+                        subtitle: sourceData.subtitle || '',
+                        description: sourceData.description || '',
+                        ctaText: sourceData.ctaText || ''
+                    };
+                    count++;
+                }
+                renderLangContentAndLanding();
+                updatePreview();
+                FuloMax.toast.show('已复制到 ' + count + ' 种语言', 'success');
+                document.body.removeChild(overlay);
+            };
+        }
+
+        /* ========== Step 5: 多语言 & 落地页配置（合并） ========== */
+        function renderStep5() {
+            var container = document.getElementById('step5Body');
+            updatePreviewLangTag();
+            var html = '';
+
+            // ===== A区：语言选择面板 =====
+            html += '<div class="lang-selector">';
+            html += '<div class="lang-selector-header"><div>';
+            html += '<div class="lang-selector-title">选择语言 <span style="font-weight:400;color:var(--text-tertiary);font-size:11px;">（可多选，至少 1 种）</span></div>';
+            html += '<div class="lang-selector-hint">勾选需要的语言版本，已选 <span id="langSelectedCount">1</span> / <span id="langTotalCount">10</span> 种</div>';
+            html += '</div><div class="lang-selector-actions">';
+            html += '<button class="lang-quick-btn" onclick="selectAllLangs()" title="全选所有语言"><i class="fas fa-check-double"></i> 全选</button>';
+            html += '<button class="lang-quick-btn" onclick="selectCommonLangs()" title="勾选常用语言"><i class="fas fa-star"></i> 常用</button>';
+            html += '<button class="lang-quick-btn" onclick="clearAllLangs()" title="清空选择"><i class="fas fa-times"></i> 清空</button>';
+            html += '</div></div>';
+            html += '<div class="lang-selector-grid" id="langSelectorGrid"></div>';
+            html += '</div>';
+
+            // ===== B区：语言Tab + 编辑区 + 落地页字段 =====
+            html += '<div class="lang-editor-panel" style="display:block;">';
+            html += '<div class="lang-editor-header">';
+            html += '<span class="lang-editor-title"><i class="fas fa-pen"></i> 编辑语言内容 & 落地页配置</span>';
+            html += '<button class="copy-lang-btn" onclick="showCopyLangModal()" title="将当前语言内容复制到其他语言版本"><i class="fas fa-copy"></i> 复制当前语言</button>';
+            html += '</div>';
+
+            // 语言 Tab 切换
+            html += '<div class="lang-tabs" id="langTabs"></div>';
+
+            // 文案编辑区（每种语言的标题/副标题/描述/CTA）+ 落地页专属字段
+            html += '<div id="langContents"></div>';
+            html += '</div>';
+
+            container.innerHTML = html;
+
+            // 渲染子组件
+            renderLangSelector();
+            updateLangSelectorCount();
+            renderLangTabs();
+            renderLangContentAndLanding();  // 合并后的内容渲染
+
+            // 恢复已上传图片
+            if (formData.appConfig.coverImage) renderAppCoverPreview(formData.appConfig.coverImage);
+            if (formData.appConfig.iconUrl) renderAppIconPreview(formData.appConfig.iconUrl);
+            renderScreenshotsPreview();
+        }
+
+        /* 合并：渲染当前语言的文案编辑 + 落地页字段 */
+        function renderLangContentAndLanding() {
+            var container = document.getElementById('langContents');
+            if (!container) return;
+            var html = '';
+            var keys = Object.keys(formData.languages);
+
+            for (var i = 0; i < keys.length; i++) {
+                var code = keys[i];
+                var lang = LANGUAGES.find(function(l) { return l.code === code; });
+                if (!lang) continue;
+                var langData = formData.languages[code];
+                var active = code === currentLang ? ' active' : '';
+                html += '<div class="lang-content' + active + '" data-lang="' + code + '">';
+
+                // --- 文案编辑区 ---
+                html += '<div style="margin-bottom:20px;"><div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:10px;display:flex;align-items:center;gap:6px;"><i class="fas fa-font" style="color:var(--primary-500);"></i> ' + escapeHtml(lang.name) + ' · 文案内容</div>';
+                html += '<div class="form-group"><label class="form-label">标题 <span class="required">*</span></label>';
+                html += '<input type="text" class="form-input" placeholder="输入' + lang.name + '标题" maxlength="100" value="' + (langData.title || '').replace(/"/g, '&quot;') + '" oninput="updateLangField(\'' + code + '\', \'title\', this.value)"></div>';
+                html += '<div class="form-group"><label class="form-label">描述 <span class="required">*</span></label>';
+                html += '<textarea class="form-textarea" placeholder="输入' + lang.name + '描述" maxlength="500" oninput="updateLangField(\'' + code + '\', \'description\', this.value)">' + (langData.description || '') + '</textarea>';
+                html += '<div class="form-hint">支持变量：<code>{商品名}</code> <code>{品牌}</code> <code>{价格}</code> <code>{优惠}</code></div></div>';
+                html += '<div class="form-group"><label class="form-label">CTA文案</label>';
+                html += '<input type="text" class="form-input" placeholder="如：立即购买 / Buy Now" maxlength="30" value="' + (langData.ctaText || '').replace(/"/g, '&quot;') + '" oninput="updateLangField(\'' + code + '\', \'ctaText\', this.value)"></div>';
+                html += '</div>';
+
+                // --- 落地页配置区（仅当前激活语言显示，避免重复）---
+                if (code === currentLang) {
+                    var ptInfo = PAGE_TYPE_MAP[formData.pageType] || {};
+                    if (formData.productType === 'website') {
+                        html += renderWebsiteLandingFields(ptInfo);
+                    } else if (formData.productType === 'app') {
+                        html += renderAppLandingFields(ptInfo);
+                    }
+                }
+
+                html += '</div>';
+            }
+            container.innerHTML = html;
+        }
+
+        /* 网站类落地页字段 */
+        function renderWebsiteLandingFields(ptInfo) {
+            var config = formData.websiteConfig;
+            var html = '';
+            html += '<div style="margin-top:20px;padding-top:16px;border-top:1px dashed var(--border-primary);">';
+            html += '<div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:12px;display:flex;align-items:center;gap:6px;"><i class="fas fa-globe" style="color:var(--primary-500);"></i> 落地页配置 · ' + escapeHtml(ptInfo.label || '网站') + '</div>';
+
+            // 封面图
+            html += '<div class="form-group"><label class="form-label">落地页封面图</label>';
+            html += '<div class="image-uploader" onclick="document.getElementById(\'coverFile\').click()">';
+            html += '<i class="fas fa-cloud-upload-alt upload-icon"></i><p>点击或拖拽上传落地页封面图</p>';
+            html += '<p class="hint">建议尺寸 1200×630，≤5MB</p>';
+            html += '<input type="file" accept="image/*" onchange="handleImageUpload(event, \'cover\')"></div>';
+            html += '<div id="coverPreview"></div></div>';
+
+            // 跳转链接
+            html += renderTargetLinkField('website', ptInfo, config.targetLink);
+            // 扩展字段
+            html += renderExtraFields('website', ptInfo, config.extraFields);
+            html += '</div>';
+            return html;
+        }
+
+        /* APP类落地页字段 */
+        function renderAppLandingFields(ptInfo) {
+            var config = formData.appConfig;
+            var html = '';
+            html += '<div style="margin-top:20px;padding-top:16px;border-top:1px dashed var(--border-primary);">';
+            html += '<div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:12px;display:flex;align-items:center;gap:6px;"><i class="fas fa-mobile-alt" style="color:var(--primary-500);"></i> App 配置 · ' + escapeHtml(ptInfo.label || 'APP') + '</div>';
+
+            // App 图标
+            html += '<div class="form-row">';
+            html += '<div class="form-group"><label class="form-label">App图标 <span class="required">*</span></label>';
+            html += '<div class="image-uploader" id="appIconUploader" onclick="document.getElementById(\'appIconFile\').click()">';
+            html += '<i class="fas fa-cloud-upload-alt upload-icon"></i><p>点击或拖拽上传App图标</p>';
+            html += '<p class="hint">建议 512×512 圆角图标，≤5MB</p>';
+            html += '<input type="file" id="appIconFile" accept="image/*" onchange="handleImageUpload(event, \'appIcon\')"></div>';
+            html += '<div id="appIconPreview"></div></div>';
+            // App 封面图
+            html += '<div class="form-group"><label class="form-label">App封面图 <span class="required">*</span></label>';
+            html += '<div class="image-uploader" id="appCoverUploader" onclick="document.getElementById(\'appCoverFile\').click()">';
+            html += '<i class="fas fa-cloud-upload-alt upload-icon"></i><p>点击或拖拽上传App封面图</p>';
+            html += '<p class="hint">建议尺寸 1200×630，≤5MB</p>';
+            html += '<input type="file" id="appCoverFile" accept="image/*" onchange="handleImageUpload(event, \'appCover\')"></div>';
+            html += '<div id="appCoverPreview"></div></div>';
+            html += '</div>';
+
+            // 应用截图
+            html += '<div class="form-group"><label class="form-label">应用截图（最多5张）</label>';
+            html += '<div class="image-uploader" id="screenshotsUploader" onclick="document.getElementById(\'screenshotsFile\').click()">';
+            html += '<i class="fas fa-cloud-upload-alt upload-icon"></i><p>点击或拖拽上传应用截图</p>';
+            html += '<p class="hint">建议尺寸 1242×2208，≤5MB/张</p>';
+            html += '<input type="file" id="screenshotsFile" accept="image/*" multiple onchange="handleScreenshotsUpload(event)"></div>';
+            html += '<div class="image-preview-grid" id="screenshotsPreview"></div></div>';
+
+            // 跳转链接
+            html += renderTargetLinkField('app', ptInfo, config.targetLink);
+
+            // 降级 URL（仅 deeplink）
+            if (formData.pageType === 'app_deeplink') {
+                html += '<div class="form-group"><label class="form-label">降级URL（未安装时跳转）</label>';
+                html += '<input type="text" class="form-input" placeholder="https://apps.apple.com/..." value="' + (config.fallbackUrl || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.fallbackUrl=this.value">';
+                html += '<div class="form-hint">用户未安装 App 时跳转的下载页</div></div>';
+            }
+
+            // 扩展字段
+            html += renderExtraFields('app', ptInfo, config.extraFields);
+            html += '</div>';
+            return html;
+        }
+
+        /* ========== 跳转链接字段（按页面类型动态显示）========== */
+        function renderTargetLinkField(configType, ptInfo, currentValue) {
+            if (!ptInfo.targetLinkLabel) return '';
+            var readonly = ptInfo.targetLinkReadonly ? ' readonly' : '';
+            var readonlyStyle = ptInfo.targetLinkReadonly ? 'background:#F3F4F6;cursor:not-allowed;' : '';
+            var requiredMark = ptInfo.targetLinkRequired ? ' <span class="required">*</span>' : '';
+            var dataKey = configType === 'website' ? 'formData.websiteConfig.targetLink' : 'formData.appConfig.targetLink';
+
+            var html = '<div class="form-group target-link-field">';
+            html += '<label class="form-label"><i class="fas fa-link" style="color:var(--primary-500);margin-right:4px;"></i>' + escapeHtml(ptInfo.targetLinkLabel) + requiredMark + '</label>';
+
+            if (ptInfo.targetLinkReadonly) {
+                // 只读：显示智能提示
+                html += '<input type="text" class="form-input" placeholder="' + escapeHtml(ptInfo.targetLinkPlaceholder) + '" value="' + escapeHtml(currentValue || '根据优先级自动选择：URL Scheme → Universal Link → App Store') + '" style="' + readonlyStyle + '" readonly>';
+                html += '<div class="form-hint" style="display:flex;align-items:center;gap:6px;color:var(--primary-600);"><i class="fas fa-info-circle"></i> ' + escapeHtml(ptInfo.targetLinkHint) + '</div>';
+            } else {
+                html += '<input type="text" class="form-input" placeholder="' + escapeHtml(ptInfo.targetLinkPlaceholder) + '" value="' + (currentValue || '').replace(/"/g, '&quot;') + '" oninput="' + dataKey + '=this.value">';
+                html += '<div class="form-hint">' + escapeHtml(ptInfo.targetLinkHint) + '</div>';
+            }
+            html += '</div>';
+            return html;
+        }
+
+        /* ========== 扩展字段（按页面类型动态显示）========== */
+        function renderExtraFields(configType, ptInfo, extraData) {
+            if (!ptInfo.extraFields || ptInfo.extraFields.length === 0) return '';
+            var dataKey = configType === 'website' ? 'formData.websiteConfig.extraFields' : 'formData.appConfig.extraFields';
+            var html = '<div class="form-group extra-fields-section" style="margin-top:20px;padding-top:16px;border-top:1px dashed var(--border-primary);">';
+            html += '<div class="extra-fields-title" style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:12px;display:flex;align-items:center;gap:6px;">';
+            html += '<i class="fas fa-sliders-h" style="color:var(--primary-500);"></i> ' + escapeHtml(ptInfo.label) + ' · 专属配置</div>';
+
+            for (var i = 0; i < ptInfo.extraFields.length; i++) {
+                var f = ptInfo.extraFields[i];
+                var val = (extraData && extraData[f.key]) || '';
+                var fkey = f.key.replace(/'/g, '\\\'');
+                html += '<div class="form-group" style="margin-bottom:14px;">';
+                html += '<label class="form-label">' + escapeHtml(f.label) + '</label>';
+                if (f.type === 'textarea') {
+                    html += '<textarea class="form-textarea" placeholder="' + escapeHtml(f.placeholder || '') + '" oninput="' + dataKey + '[\'' + fkey + '\']=this.value" rows="3">' + escapeHtml(val) + '</textarea>';
+                } else if (f.type === 'datetime') {
+                    html += '<input type="datetime-local" class="form-input" value="' + escapeHtml(val) + '" onchange="' + dataKey + '[\'' + fkey + '\']=this.value">';
+                } else {
+                    html += '<input type="text" class="form-input" placeholder="' + escapeHtml(f.placeholder || '') + '" value="' + escapeHtml(val) + '" oninput="' + dataKey + '[\'' + fkey + '\']=this.value">';
+                }
+                html += '</div>';
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function handleScreenshotsUpload(e) {
+            var files = Array.from(e.target.files);
+            for (var i = 0; i < files.length; i++) {
+                if (formData.appConfig.screenshots.length >= 5) {
+                    FuloMax.toast.show('最多上传5张截图', 'warning');
+                    break;
+                }
+                processImageFile(files[i], 'screenshots');
+            }
+        }
+
+        function renderAppCoverPreview(dataUrl) {
+            document.getElementById('appCoverPreview').innerHTML =
+                '<div class="single-image-preview"><img src="' + dataUrl + '" alt="App封面"><span class="remove-img" onclick="removeAppCover()"><i class="fas fa-times"></i></span></div>';
+        }
+        function removeAppCover() {
+            formData.appConfig.coverImage = '';
+            document.getElementById('appCoverPreview').innerHTML = '';
+            updatePreview();
+        }
+
+        function renderAppIconPreview(dataUrl) {
+            document.getElementById('appIconPreview').innerHTML =
+                '<div class="single-image-preview" style="max-width:120px;"><img src="' + dataUrl + '" alt="App图标" style="width:80px;height:80px;"><span class="remove-img" onclick="removeAppIcon()"><i class="fas fa-times"></i></span></div>';
+        }
+        function removeAppIcon() {
+            formData.appConfig.iconUrl = '';
+            document.getElementById('appIconPreview').innerHTML = '';
+            updatePreview();
+        }
+
+        function renderScreenshotsPreview() {
+            var container = document.getElementById('screenshotsPreview');
+            if (!container) return;
+            var html = '';
+            for (var i = 0; i < formData.appConfig.screenshots.length; i++) {
+                html += '<div class="image-preview-item"><img src="' + formData.appConfig.screenshots[i] + '" alt="截图' + (i+1) + '"><span class="remove-img" onclick="removeScreenshot(' + i + ')"><i class="fas fa-times"></i></span></div>';
+            }
+            container.innerHTML = html;
+        }
+        function removeScreenshot(idx) {
+            formData.appConfig.screenshots.splice(idx, 1);
+            renderScreenshotsPreview();
+            updatePreview();
+        }
+
+        /* ========== Step 6: 参数配置 ========== */
+        function renderStep6() {
+            var container = document.getElementById('step6Body');
+            var html = '';
+            if (formData.productType === 'website') {
+                html += renderWebsiteStep7();
+            } else if (formData.productType === 'app') {
+                html += renderAppStep7();
+            } else {
+                html += '<div style="text-align:center;padding:60px 20px;color:var(--text-tertiary);"><i class="fas fa-arrow-left" style="font-size:32px;display:block;margin-bottom:12px;opacity:0.3;"></i><p>请先返回第1步选择产品形态</p></div>';
+            }
+            container.innerHTML = html;
+        }
+
+        function renderWebsiteStep7() {
+            var html = '<div class="form-group"><label class="form-label">SEO关键词</label>';
+            html += '<div class="keyword-area" onclick="document.getElementById(\'kwInput\').focus()">';
+            for (var i = 0; i < formData.websiteConfig.keywords.length; i++) {
+                html += '<span class="keyword-chip">' + formData.websiteConfig.keywords[i] + ' <span class="remove-kw" onclick="removeWebsiteKeyword(' + i + ')"><i class="fas fa-times"></i></span></span>';
+            }
+            html += '<input type="text" id="kwInput" placeholder="输入关键词后按回车添加" onkeydown="handleWebsiteKeywordKey(event)"></div></div>';
+            html += '<div class="form-group"><label class="form-label">Facebook Pixel / Google Tag 代码</label>';
+            html += '<textarea class="form-textarea" placeholder="粘贴 Facebook Pixel ID 或 Google Tag 代码片段" rows="3" oninput="formData.websiteConfig.pixelCode=this.value">' + (formData.websiteConfig.pixelCode || '') + '</textarea></div>';
+            html += '<div class="form-group"><label class="form-label">UTM默认参数</label>';
+            html += '<div class="form-row">';
+            html += '<div class="form-group"><input type="text" class="form-input" placeholder="utm_source 默认值" oninput="formData.websiteConfig.utmSource=this.value"></div>';
+            html += '<div class="form-group"><input type="text" class="form-input" placeholder="utm_medium 默认值" oninput="formData.websiteConfig.utmMedium=this.value"></div>';
+            html += '</div></div>';
+            html += '<div class="form-group"><label class="form-label">Google Analytics ID</label>';
+            html += '<input type="text" class="form-input" placeholder="G-XXXXXXXXXX" oninput="formData.websiteConfig.gaId=this.value"></div>';
+            return html;
+        }
+
+        function renderAppStep7() {
+            var html = '<div class="form-group"><label class="form-label">ASO关键词</label>';
+            html += '<div class="keyword-area" onclick="document.getElementById(\'appKwInput\').focus()">';
+            for (var i = 0; i < formData.appConfig.keywords.length; i++) {
+                html += '<span class="keyword-chip">' + formData.appConfig.keywords[i] + ' <span class="remove-kw" onclick="removeAppKeywordKw(' + i + ')"><i class="fas fa-times"></i></span></span>';
+            }
+            html += '<input type="text" id="appKwInput" placeholder="输入关键词后按回车添加" onkeydown="handleAppKeywordKwKey(event)"></div></div>';
+
+            // iOS 配置
+            html += '<h4><i class="fab fa-apple"></i>iOS 配置<span class="platform-tag ios">iOS</span></h4>';
+            html += '<div class="form-row">';
+            html += '<div class="form-group"><label class="form-label">Bundle ID</label>';
+            html += '<input type="text" class="form-input" placeholder="com.fulomax.app" value="' + (formData.appConfig.bundleId || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.bundleId=this.value"></div>';
+            html += '<div class="form-group"><label class="form-label">App Store URL</label>';
+            html += '<input type="text" class="form-input" placeholder="https://apps.apple.com/app/xxx" value="' + (formData.appConfig.appStoreUrl || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.appStoreUrl=this.value"></div>';
+            html += '</div>';
+            html += '<div class="form-group"><label class="form-label">URL Scheme <span style="font-weight:400;color:var(--text-tertiary);font-size:11px;">(iOS 9.0及以下唤起App)</span></label>';
+            html += '<input type="text" class="form-input" placeholder="myapp://path" value="' + (formData.appConfig.urlScheme || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.urlScheme=this.value"></div>';
+            html += '<div class="form-group"><label class="form-label">Universal Link <span style="font-weight:400;color:var(--text-tertiary);font-size:11px;">(iOS 9.0+ 唤起App)</span></label>';
+            html += '<input type="text" class="form-input" placeholder="https://app.fulomax.com/" value="' + (formData.appConfig.universalLink || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.universalLink=this.value"></div>';
+            html += '<div class="form-group"><label class="form-label">Deep Link</label>';
+            html += '<input type="text" class="form-input" placeholder="myapp://product/123" value="' + (formData.appConfig.deepLink || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.deepLink=this.value"></div>';
+
+            // Android 配置
+            html += '<h4><i class="fab fa-android" style="color:#3DDC84;"></i>Android 配置<span class="platform-tag android">Android</span></h4>';
+            html += '<div class="form-row">';
+            html += '<div class="form-group"><label class="form-label">Package Name</label>';
+            html += '<input type="text" class="form-input" placeholder="com.fulomax.app" value="' + (formData.appConfig.packageName || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.packageName=this.value"></div>';
+            html += '<div class="form-group"><label class="form-label">Google Play URL</label>';
+            html += '<input type="text" class="form-input" placeholder="https://play.google.com/store/apps/details?id=xxx" value="' + (formData.appConfig.googlePlayUrl || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.googlePlayUrl=this.value"></div>';
+            html += '</div>';
+            html += '<div class="form-group"><label class="form-label">App Scheme <span style="font-weight:400;color:var(--text-tertiary);font-size:11px;">(Android 自定义scheme)</span></label>';
+            html += '<input type="text" class="form-input" placeholder="myapp://product/123" value="' + (formData.appConfig.appScheme || '').replace(/"/g, '&quot;') + '" oninput="formData.appConfig.appScheme=this.value"></div>';
+
+            // 归因SDK
+            html += '<h4><i class="fas fa-chart-line"></i>归因追踪<span class="platform-tag">SDK</span></h4>';
+            html += '<div class="form-group"><label class="form-label">归因SDK代码</label>';
+            html += '<textarea class="form-textarea" placeholder="AppsFlyer / Adjust / Branch 初始化代码" rows="3" oninput="formData.appConfig.pixelCode=this.value">' + (formData.appConfig.pixelCode || '') + '</textarea></div>';
+
+            // 跳转行为配置
+            html += '<h4><i class="fas fa-route"></i>跳转行为<span class="platform-tag">行为</span></h4>';
+            html += '<div class="form-group"><label class="form-label">iOS 跳转优先级</label>';
+            html += '<select class="form-select" onchange="formData.appConfig.iosPriority=this.value">';
+            html += '<option value="universal_link" ' + (formData.appConfig.iosPriority === 'universal_link' ? 'selected' : '') + '>Universal Link > URL Scheme > App Store</option>';
+            html += '<option value="url_scheme" ' + (formData.appConfig.iosPriority === 'url_scheme' ? 'selected' : '') + '>URL Scheme > App Store</option>';
+            html += '<option value="appstore" ' + (formData.appConfig.iosPriority === 'appstore' ? 'selected' : '') + '>直接跳转 App Store</option>';
+            html += '</select></div>';
+            html += '<div class="form-group"><label class="form-label">Android 跳转优先级</label>';
+            html += '<select class="form-select" onchange="formData.appConfig.androidPriority=this.value">';
+            html += '<option value="app_scheme" ' + (formData.appConfig.androidPriority === 'app_scheme' ? 'selected' : '') + '>App Scheme > Google Play</option>';
+            html += '<option value="googleplay" ' + (formData.appConfig.androidPriority === 'googleplay' ? 'selected' : '') + '>直接跳转 Google Play</option>';
+            html += '</select></div>';
+            return html;
+        }
+
+        /* ========== 关键词管理 ========== */
+        function handleWebsiteKeywordKey(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var input = document.getElementById('kwInput');
+                var val = input.value.trim();
+                if (!val) return;
+                if (formData.websiteConfig.keywords.indexOf(val) !== -1) return;
+                formData.websiteConfig.keywords.push(val);
+                input.value = '';
+                renderStep6();
+            }
+        }
+        function removeWebsiteKeyword(idx) {
+            formData.websiteConfig.keywords.splice(idx, 1);
+            renderStep6();
+        }
+        function handleAppKeywordKwKey(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var input = document.getElementById('appKwInput');
+                var val = input.value.trim();
+                if (!val) return;
+                if (formData.appConfig.keywords.indexOf(val) !== -1) return;
+                formData.appConfig.keywords.push(val);
+                input.value = '';
+                renderStep6();
+            }
+        }
+        function removeAppKeywordKw(idx) {
+            formData.appConfig.keywords.splice(idx, 1);
+            renderStep6();
+        }
+
+        /* ========== 实时预览 ========== */
+        function updatePreview() {
+            var screen = document.getElementById('previewScreen');
+            if (!formData.productType) {
+                screen.innerHTML = '<div class="pv-empty"><i class="fas fa-mobile-alt"></i><p>请先选择产品形态<br>实时预览模版效果</p></div>';
+                return;
+            }
+            if (!formData.pageType) {
+                screen.innerHTML = '<div class="pv-empty"><i class="fas fa-th-large"></i><p>请先选择页面类型<br>实时预览对应布局</p></div>';
+                return;
+            }
+            var lang = formData.languages[currentLang] || {};
+            var ptInfo = PAGE_TYPE_MAP[formData.pageType] || {};
+            var layout = ptInfo.previewLayout || 'product';
+            var html = '';
+            if (formData.productType === 'website') {
+                html = renderWebsitePreviewByLayout(layout, lang);
+            } else {
+                html = renderAppPreviewByLayout(layout, lang);
+            }
+            screen.innerHTML = html;
+            updateSummary();
+        }
+
+        /* ========== 网站类预览 - 按页面类型 ========== */
+        function renderWebsitePreviewByLayout(layout, lang) {
+            switch (layout) {
+                case 'product':   return renderPreviewProduct(lang);
+                case 'campaign':  return renderPreviewCampaign(lang);
+                case 'brand':     return renderPreviewBrand(lang);
+                case 'custom':    return renderPreviewCustom(lang);
+                default:          return renderPreviewProduct(lang);
+            }
+        }
+
+        /* ========== APP类预览 - 按页面类型 ========== */
+        function renderAppPreviewByLayout(layout, lang) {
+            switch (layout) {
+                case 'app-download': return renderPreviewAppDownload(lang);
+                case 'app-deeplink': return renderPreviewAppDeeplink(lang);
+                case 'app-h5':       return renderPreviewAppH5(lang);
+                default:             return renderPreviewAppDownload(lang);
+            }
+        }
+
+        /* 1. 商品详情页预览 - 淘宝/京东风格 */
+        function renderPreviewProduct(lang) {
+            var title = (lang.title || '100元话费充值 - FuloMax限时优惠').replace(/\{商品名\}/g, '100元话费充值').replace(/\{品牌\}/g, 'FuloMax');
+            var subtitle = (lang.subtitle || '').replace(/\{分类\}/g, '话费充值');
+            var desc = (lang.description || '官方直充，秒到账，支持全国移动/联通/电信').replace(/\{价格\}/g, '95元').replace(/\{优惠\}/g, '9.5折');
+            var cta = lang.ctaText || '立即购买';
+            var cover = formData.coverImage || formData.websiteConfig.coverImage;
+            var ext = formData.websiteConfig.extraFields || {};
+            var price = ext.price || '95.00';
+            var originalPrice = ext.originalPrice || '100.00';
+            var salesCount = ext.salesCount || '1.2万+';
+
+            var html = '<div class="pv-product-gallery">';
+            if (cover) {
+                html += '<img src="' + cover + '" alt="商品主图">';
+            } else {
+                html += '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#f5f5f7;color:#999;"><i class="fas fa-image" style="font-size:32px;"></i></div>';
+            }
+            html += '<div class="pv-gallery-dots"><span class="pv-gallery-dot active"></span><span class="pv-gallery-dot"></span><span class="pv-gallery-dot"></span></div>';
+            html += '</div>';
+
+            html += '<div class="pv-product-price-row">';
+            html += '<span class="pv-product-price">' + escapeHtml(price) + '</span>';
+            html += '<span class="pv-product-original">¥' + escapeHtml(originalPrice) + '</span>';
+            html += '</div>';
+
+            html += '<div class="pv-product-tags">';
+            html += '<span class="pv-product-tag">满100减5</span>';
+            html += '<span class="pv-product-tag">官方直充</span>';
+            html += '<span class="pv-product-tag">极速到账</span>';
+            html += '</div>';
+
+            html += '<div class="pv-product-title">' + escapeHtml(title) + '</div>';
+            html += '<div class="pv-product-sales"><i class="fas fa-fire" style="color:#ff4142;"></i> 已售 ' + escapeHtml(salesCount) + ' · 好评率 99%</div>';
+
+            html += '<div class="pv-product-service">';
+            html += '<span><i class="fas fa-check-circle" style="color:#ff4142;"></i> 正品保障</span>';
+            html += '<span><i class="fas fa-check-circle" style="color:#ff4142;"></i> 极速退款</span>';
+            html += '<span><i class="fas fa-check-circle" style="color:#ff4142;"></i> 7天无忧</span>';
+            html += '</div>';
+
+            if (subtitle) html += '<div class="pv-subtitle">' + escapeHtml(subtitle) + '</div>';
+            html += '<div class="pv-desc">' + escapeHtml(desc) + '</div>';
+
+            html += '<div class="pv-product-actions">';
+            html += '<div class="pv-product-btn cart"><i class="fas fa-shopping-cart"></i> 加入购物车</div>';
+            html += '<div class="pv-product-btn buy">' + escapeHtml(cta) + '</div>';
+            html += '</div>';
+
+            if (formData.websiteConfig.targetLink) {
+                html += '<div class="pv-target-link"><i class="fas fa-link"></i> ' + escapeHtml(formData.websiteConfig.targetLink) + '</div>';
+            }
+            return html;
+        }
+
+        /* 2. 活动页预览 - 618/双11大促风格 */
+        function renderPreviewCampaign(lang) {
+            var title = (lang.title || '618年中盛典 话费5折起').replace(/\{优惠\}/g, '5折');
+            var subtitle = (lang.subtitle || '全场满100减30 · 上不封顶').replace(/\{分类\}/g, '话费充值');
+            var desc = lang.description || '限时24小时，充值立减，多充多送';
+            var cta = lang.ctaText || '立即抢购';
+            var ext = formData.websiteConfig.extraFields || {};
+            var campaignTag = ext.campaignTag || '618年中盛典';
+            var discount = ext.discount || '满100减30';
+            var endTime = ext.endTime || '2026-06-30T23:59';
+
+            var html = '<div class="pv-campaign-topbar">';
+            html += '<span><i class="fas fa-map-marker-alt"></i> 主会场</span>';
+            html += '<span><i class="fas fa-share-alt"></i> 分享</span>';
+            html += '</div>';
+
+            html += '<div class="pv-coupon-banner">';
+            html += '<div class="pv-coupon-title">' + escapeHtml(campaignTag) + '</div>';
+            html += '<div class="pv-coupon-sub">' + escapeHtml(discount) + ' · 充值话费专享</div>';
+            html += '<div class="pv-coupon-rule"><i class="fas fa-ticket-alt"></i> 先领券再下单</div>';
+            html += '</div>';
+
+            html += '<div class="pv-campaign-countdown">';
+            html += '<i class="fas fa-clock"></i> 距离结束还剩';
+            html += '<span class="cd-box">02</span>:<span class="cd-box">15</span>:<span class="cd-box">43</span>';
+            html += '</div>';
+
+            html += '<div class="pv-campaign-grid">';
+            html += '<div class="pv-campaign-grid-item"><div class="price">¥50</div><div class="old">¥100</div><div class="name">话费充值</div></div>';
+            html += '<div class="pv-campaign-grid-item"><div class="price">¥95</div><div class="old">¥100</div><div class="name">话费充值</div></div>';
+            html += '<div class="pv-campaign-grid-item"><div class="price">¥190</div><div class="old">¥200</div><div class="name">话费充值</div></div>';
+            html += '<div class="pv-campaign-grid-item"><div class="price">¥285</div><div class="old">¥300</div><div class="name">话费充值</div></div>';
+            html += '</div>';
+
+            html += '<div class="pv-title" style="margin-top:12px;">' + escapeHtml(title) + '</div>';
+            if (subtitle) html += '<div class="pv-subtitle pv-subtitle-promo">' + escapeHtml(subtitle) + '</div>';
+            html += '<div class="pv-desc">' + escapeHtml(desc) + '</div>';
+
+            html += '<div class="pv-campaign-cta"><i class="fas fa-bolt"></i> ' + escapeHtml(cta) + '</div>';
+            if (formData.websiteConfig.targetLink) {
+                html += '<div class="pv-target-link"><i class="fas fa-link"></i> ' + escapeHtml(formData.websiteConfig.targetLink) + '</div>';
+            }
+            return html;
+        }
+
+        /* 3. 品牌页预览 */
+        function renderPreviewBrand(lang) {
+            var title = lang.title || 'FuloMax 品牌故事';
+            var subtitle = lang.subtitle || '专注话费充值10年';
+            var desc = lang.description || '品牌介绍文案';
+            var cta = lang.ctaText || '了解品牌';
+            var ext = formData.websiteConfig.extraFields || {};
+            var brandStory = ext.brandStory || '品牌故事详情...';
+            var cover = formData.coverImage || formData.websiteConfig.coverImage;
+
+            var html = '';
+            if (cover) {
+                html += '<div class="pv-cover pv-cover-tall"><img src="' + cover + '" alt="品牌封面"></div>';
+            } else {
+                html += '<div class="pv-cover pv-cover-tall pv-cover-placeholder"><i class="fas fa-award"></i><span>品牌形象</span></div>';
+            }
+            html += '<div class="pv-title pv-title-center">' + escapeHtml(title) + '</div>';
+            html += '<div class="pv-brand-story">' + escapeHtml(brandStory) + '</div>';
+            html += '<div class="pv-divider"></div>';
+            html += '<div class="pv-desc">' + escapeHtml(desc) + '</div>';
+            html += '<div class="pv-cta pv-cta-brand"><i class="fas fa-star"></i> ' + escapeHtml(cta) + '</div>';
+            if (formData.websiteConfig.targetLink) {
+                html += '<div class="pv-target-link"><i class="fas fa-link"></i> ' + escapeHtml(formData.websiteConfig.targetLink) + '</div>';
+            }
+            return html;
+        }
+
+        /* 4. 自定义H5预览 */
+        function renderPreviewCustom(lang) {
+            var title = lang.title || '自定义H5页面';
+            var desc = lang.description || '页面内容';
+            var cta = lang.ctaText || '了解更多';
+            var cover = formData.coverImage || formData.websiteConfig.coverImage;
+
+            var html = '';
+            if (cover) {
+                html += '<div class="pv-cover"><img src="' + cover + '" alt="封面"></div>';
+            } else {
+                html += '<div class="pv-cover pv-cover-placeholder"><i class="fas fa-puzzle-piece"></i><span>自定义内容</span></div>';
+            }
+            html += '<div class="pv-title">' + escapeHtml(title) + '</div>';
+            if (lang.subtitle) html += '<div class="pv-subtitle">' + escapeHtml(lang.subtitle) + '</div>';
+            html += '<div class="pv-desc">' + escapeHtml(desc) + '</div>';
+            html += '<div class="pv-cta"><i class="fas fa-arrow-right"></i> ' + escapeHtml(cta) + '</div>';
+            if (formData.websiteConfig.targetLink) {
+                html += '<div class="pv-target-link"><i class="fas fa-link"></i> ' + escapeHtml(formData.websiteConfig.targetLink) + '</div>';
+            }
+            return html;
+        }
+
+        /* 5. App下载页预览 */
+        function renderPreviewAppDownload(lang) {
+            var title = lang.title || 'FuloMax';
+            var subtitle = lang.subtitle || '话费充值 · 官方直充';
+            var desc = lang.description || '极速到账、安全充值、支持全国运营商';
+            var cta = lang.ctaText || '获取';
+            var icon = formData.appConfig.iconUrl;
+            var screenshots = formData.appConfig.screenshots || [];
+
+            // iOS App Store 风格头部
+            var html = '<div class="pv-appstore-header">';
+            html += '<div class="pv-appstore-icon">';
+            if (icon) {
+                html += '<img src="' + icon + '" alt="App图标">';
+            } else {
+                html += '<i class="fas fa-mobile-alt"></i>';
+            }
+            html += '</div>';
+            html += '<div class="pv-appstore-info">';
+            html += '<div class="pv-appstore-name">' + escapeHtml(title) + '</div>';
+            html += '<div class="pv-appstore-subtitle">' + escapeHtml(subtitle) + '</div>';
+            html += '<div class="pv-appstore-action">';
+            html += '<button class="pv-appstore-get">' + escapeHtml(cta) + '</button>';
+            html += '<i class="fas fa-cloud-download-alt pv-appstore-get-cloud"></i>';
+            html += '</div>';
+            html += '</div>';
+            html += '</div>';
+
+            // App Store 风格评分/排行/年龄/语言
+            html += '<div class="pv-appstore-meta-row">';
+            html += '<div class="pv-appstore-meta-item">';
+            html += '<div class="pv-appstore-meta-value star"><i class="fas fa-star"></i> 4.8</div>';
+            html += '<div class="pv-appstore-meta-label">2.3万评分</div>';
+            html += '</div>';
+            html += '<div class="pv-appstore-meta-item">';
+            html += '<div class="pv-appstore-meta-value">#2</div>';
+            html += '<div class="pv-appstore-meta-label">工具类</div>';
+            html += '</div>';
+            html += '<div class="pv-appstore-meta-item">';
+            html += '<div class="pv-appstore-meta-value">4+</div>';
+            html += '<div class="pv-appstore-meta-label">年龄</div>';
+            html += '</div>';
+            html += '</div>';
+
+            // 预览截图
+            html += '<div class="pv-appstore-section-title">预览</div>';
+            if (screenshots.length > 0) {
+                html += '<div class="pv-appstore-screenshots">';
+                for (var i = 0; i < Math.min(screenshots.length, 5); i++) {
+                    html += '<div class="pv-appstore-screenshot"><img src="' + screenshots[i] + '" alt="截图' + (i+1) + '"></div>';
+                }
+                html += '</div>';
+            } else {
+                html += '<div class="pv-appstore-screenshots">';
+                html += '<div class="pv-appstore-screenshot" style="display:flex;align-items:center;justify-content:center;color:#ccc;"><i class="fas fa-image"></i></div>';
+                html += '<div class="pv-appstore-screenshot" style="display:flex;align-items:center;justify-content:center;color:#ccc;"><i class="fas fa-image"></i></div>';
+                html += '</div>';
+            }
+
+            // App 描述
+            html += '<div class="pv-appstore-section-title">描述</div>';
+            html += '<div class="pv-appstore-desc">' + escapeHtml(desc) + '</div>';
+
+            // 开发者信息
+            html += '<div class="pv-appstore-developer">';
+            html += '<div><div class="pv-appstore-dev-name">FuloMax Inc.</div><div class="pv-appstore-dev-role">开发者</div></div>';
+            html += '<i class="fas fa-chevron-right" style="color:#c7c7cc;"></i>';
+            html += '</div>';
+
+            return html;
+        }
+
+        /* 6. App唤醒页预览 */
+        function renderPreviewAppDeeplink(lang) {
+            var title = lang.title || '打开 App 看更多';
+            var subtitle = lang.subtitle || '已安装？直接打开';
+            var desc = lang.description || '唤起 App 后直达的商品/活动页';
+            var cta = lang.ctaText || '打开 App';
+            var icon = formData.appConfig.iconUrl;
+
+            var html = '<div class="pv-app-icon-large pv-app-icon-glow">';
+            if (icon) {
+                html += '<img src="' + icon + '" alt="App图标">';
+            } else {
+                html += '<i class="fas fa-mobile-alt"></i>';
+            }
+            html += '</div>';
+            html += '<div class="pv-title pv-title-center">' + escapeHtml(title) + '</div>';
+            if (subtitle) html += '<div class="pv-subtitle pv-subtitle-center">' + escapeHtml(subtitle) + '</div>';
+            html += '<div class="pv-desc">' + escapeHtml(desc) + '</div>';
+
+            // Deep Link 显示
+            if (formData.appConfig.targetLink) {
+                html += '<div class="pv-deeplink-box">';
+                html += '<div class="pv-deeplink-label"><i class="fas fa-link"></i> Deep Link</div>';
+                html += '<div class="pv-deeplink-url">' + escapeHtml(formData.appConfig.targetLink) + '</div>';
+                html += '</div>';
+            } else {
+                html += '<div class="pv-deeplink-box pv-deeplink-empty">';
+                html += '<i class="fas fa-link"></i> 请配置 Deep Link';
+                html += '</div>';
+            }
+
+            // 降级URL
+            if (formData.appConfig.fallbackUrl) {
+                html += '<div class="pv-deeplink-box" style="background:#FEF3C7;color:#92400E;">';
+                html += '<div class="pv-deeplink-label"><i class="fas fa-shield-alt"></i> 降级URL（未安装时）</div>';
+                html += '<div class="pv-deeplink-url">' + escapeHtml(formData.appConfig.fallbackUrl) + '</div>';
+                html += '</div>';
+            }
+
+            html += '<div class="pv-cta pv-cta-deeplink"><i class="fas fa-external-link-alt"></i> ' + escapeHtml(cta) + '</div>';
+            return html;
+        }
+
+        /* 7. App内嵌H5预览 */
+        function renderPreviewAppH5(lang) {
+            var title = lang.title || 'H5 页面标题';
+            var subtitle = lang.subtitle || '';
+            var desc = lang.description || 'H5 页面内容描述';
+            var cta = lang.ctaText || '查看详情';
+            var cover = formData.appConfig.coverImage;
+
+            var html = '<div class="pv-webview-bar">';
+            html += '<i class="fas fa-chevron-left"></i>';
+            html += '<span class="pv-webview-url">app://webview/' + (formData.appConfig.targetLink || 'h5-page') + '</span>';
+            html += '<i class="fas fa-ellipsis-h"></i>';
+            html += '</div>';
+            if (cover) {
+                html += '<div class="pv-cover"><img src="' + cover + '" alt="封面"></div>';
+            } else {
+                html += '<div class="pv-cover pv-cover-placeholder"><i class="fas fa-window-maximize"></i><span>H5 页面</span></div>';
+            }
+            html += '<div class="pv-title">' + escapeHtml(title) + '</div>';
+            if (subtitle) html += '<div class="pv-subtitle">' + escapeHtml(subtitle) + '</div>';
+            html += '<div class="pv-desc">' + escapeHtml(desc) + '</div>';
+            html += '<div class="pv-cta"><i class="fas fa-arrow-right"></i> ' + escapeHtml(cta) + '</div>';
+            if (formData.appConfig.targetLink) {
+                html += '<div class="pv-target-link"><i class="fas fa-link"></i> ' + escapeHtml(formData.appConfig.targetLink) + '</div>';
+            }
+            return html;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, function(m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
+        }
+
+        function updateSummary() {
+            document.getElementById('sumName').textContent = document.getElementById('tplName') ? document.getElementById('tplName').value || '—' : '—';
+            document.getElementById('sumType').textContent = formData.productType === 'website' ? '网站' : (formData.productType === 'app' ? 'APP' : '—');
+            var chNames = formData.channels.map(function(c) { return CHANNELS[c] ? CHANNELS[c].name : c; });
+            document.getElementById('sumChannels').textContent = chNames.length > 0 ? chNames.join(', ') : '—';
+            var ptInfo = PAGE_TYPE_MAP[formData.pageType];
+            document.getElementById('sumPageType').textContent = ptInfo ? ptInfo.label : '—';
+            document.getElementById('sumLangs').textContent = Object.keys(formData.languages).length + ' 种';
+        }
+
+        /* ========== 保存 ========== */
+        function doSave() {
+            if (isPreviewMode) { goBack(); return; }
+
+            // 收集基础信息
+            formData.name = document.getElementById('tplName').value.trim();
+            formData.groupId = document.getElementById('tplGroup').value;
+            formData.remark = document.getElementById('tplRemark').value.trim();
+
+            // 校验
+            if (!formData.name) { FuloMax.toast.show('请输入模版名称', 'error'); goToStep(4); return; }
+            if (!formData.productType) { FuloMax.toast.show('请选择产品形态', 'error'); goToStep(1); return; }
+            if (formData.channels.length === 0) { FuloMax.toast.show('请至少选择一个投放渠道', 'error'); goToStep(2); return; }
+            if (!formData.pageType) { FuloMax.toast.show('请选择页面类型', 'error'); goToStep(3); return; }
+            if (Object.keys(formData.languages).length === 0) { FuloMax.toast.show('请至少选择一种语言', 'error'); goToStep(5); return; }
+
+            // 校验每种语言必填项
+            var firstLang = formData.languages[Object.keys(formData.languages)[0]];
+            if (!firstLang.title || !firstLang.description) {
+                FuloMax.toast.show('请完整填写主要语言版本的标题和描述', 'error');
+                goToStep(6);
+                return;
+            }
+
+            // 构造数据
+            var tplObj = {
+                name: formData.name,
+                productType: formData.productType,
+                channels: formData.channels.slice(),
+                pageType: formData.pageType,
+                groupId: formData.groupId,
+                coverImage: formData.coverImage,
+                remark: formData.remark,
+                languages: formData.languages
+            };
+
+            if (formData.productType === 'website') {
+                tplObj.title = firstLang.title;
+                tplObj.subtitle = firstLang.subtitle;
+                tplObj.description = firstLang.description;
+                tplObj.ctaText = firstLang.ctaText;
+                tplObj.keywords = formData.websiteConfig.keywords;
+                tplObj.pixelCode = formData.websiteConfig.pixelCode;
+                tplObj.utmSource = formData.websiteConfig.utmSource;
+                tplObj.utmMedium = formData.websiteConfig.utmMedium;
+                tplObj.gaId = formData.websiteConfig.gaId;
+                tplObj.targetLink = formData.websiteConfig.targetLink;
+                tplObj.extraFields = Object.assign({}, formData.websiteConfig.extraFields);
+            } else {
+                tplObj.title = firstLang.title;
+                tplObj.subtitle = firstLang.subtitle;
+                tplObj.description = firstLang.description;
+                tplObj.ctaText = firstLang.ctaText;
+                tplObj.iconUrl = formData.appConfig.iconUrl;
+                tplObj.screenshots = formData.appConfig.screenshots;
+                tplObj.appStoreUrl = formData.appConfig.appStoreUrl;
+                tplObj.googlePlayUrl = formData.appConfig.googlePlayUrl;
+                tplObj.deepLink = formData.appConfig.deepLink;
+                tplObj.targetLink = formData.appConfig.targetLink || formData.appConfig.deepLink;
+                tplObj.fallbackUrl = formData.appConfig.fallbackUrl;
+                tplObj.extraFields = Object.assign({}, formData.appConfig.extraFields);
+                tplObj.urlScheme = formData.appConfig.urlScheme;
+                tplObj.universalLink = formData.appConfig.universalLink;
+                tplObj.bundleId = formData.appConfig.bundleId;
+                tplObj.packageName = formData.appConfig.packageName;
+                tplObj.appScheme = formData.appConfig.appScheme;
+                tplObj.keywords = formData.appConfig.keywords;
+                tplObj.pixelCode = formData.appConfig.pixelCode;
+                tplObj.iosPriority = formData.appConfig.iosPriority;
+                tplObj.androidPriority = formData.appConfig.androidPriority;
+            }
+
+            var data = getTemplateData();
+            if (editingId) {
+                var idx = data.findIndex(function(item) { return item.id === editingId; });
+                if (idx !== -1) {
+                    tplObj.id = editingId;
+                    tplObj.status = data[idx].status;
+                    tplObj.createTime = data[idx].createTime;
+                    tplObj.updateTime = new Date().toISOString().slice(0, 10);
+                    data[idx] = tplObj;
+                    FuloMax.toast.show('模版已更新', 'success');
+                } else {
+                    tplObj.id = editingId;
+                    tplObj.status = 'draft';
+                    tplObj.createTime = new Date().toISOString().slice(0, 10);
+                    data.push(tplObj);
+                    FuloMax.toast.show('模版已保存', 'success');
+                }
+            } else {
+                tplObj.id = 'TPL' + String(data.length + 1).padStart(3, '0');
+                tplObj.status = 'draft';
+                tplObj.createTime = new Date().toISOString().slice(0, 10);
+                tplObj.updateTime = tplObj.createTime;
+                data.push(tplObj);
+                FuloMax.toast.show('模版创建成功', 'success');
+            }
+
+            saveTemplateDataToLS(data);
+            setTimeout(function() { goBack(); }, 800);
+        }
+
+        function goBack() {
+            window.location.href = 'ads-templates.html';
+        }
+
+        // 点击外部关闭语言下拉
+        document.addEventListener('click', function() {
+            var menu = document.getElementById('langDropdownMenu');
+            if (menu) menu.classList.remove('open');
+        });
+    </script>
+</body>
+</html>

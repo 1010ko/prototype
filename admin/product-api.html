@@ -100,6 +100,7 @@
             <div class="api-main-tabs">
                 <button class="api-main-tab active" onclick="switchApiTab('products')"><i class="fas fa-plug"></i> API商品</button>
                 <button class="api-main-tab" onclick="switchApiTab('mapping')"><i class="fas fa-project-diagram"></i> SKU映射</button>
+                <button class="api-main-tab" onclick="switchApiTab('connect')"><i class="fas fa-building"></i> API供应商</button>
             </div>
 
             <!-- ========== Tab 1: API商品 ========== -->
@@ -224,15 +225,73 @@
                 </div>
             </div>
 
-            <!-- ========== Tab 3: 连接配置 ========== -->
+            <!-- ========== Tab 3: API供应商 ========== -->
             <div id="apiSection-connect" class="api-section" style="display:none;">
                 <div style="padding:var(--spacing-3) var(--spacing-4);background:#F0FDF4;border:1px solid #BBF7D0;border-radius:var(--radius-md);margin-bottom:var(--spacing-4);font-size:var(--font-size-sm);color:#166534;">
-                    <i class="fas fa-shield-alt"></i> 管理各API商品的连接参数、认证方式与回调配置，确保数据传输安全可靠
+                    <i class="fas fa-info-circle"></i> 管理API供应商，查看关联的API商品，配置连接参数，支持从供应商管理同步更新
                 </div>
-                <div class="connect-card-grid" id="connectCardGrid"></div>
+                <div style="display:flex;align-items:center;gap:var(--spacing-3);margin-bottom:var(--spacing-4);flex-wrap:wrap;">
+                    <button class="btn btn-primary btn-small" onclick="syncSuppliers()"><i class="fas fa-sync-alt"></i> 同步更新</button>
+                </div>
+                <div class="content-card">
+                    <div class="content-card-header">
+                        <div class="content-card-title">API供应商列表</div>
+                        <span style="font-size:12px;color:var(--text-tertiary);" id="supplierTableSummary">共 0 个供应商</span>
+                    </div>
+                    <div class="table-container">
+                        <table class="table" id="supplierTable">
+                            <thead>
+                                <tr>
+                                    <th>序号</th>
+                                    <th>供应商名称</th>
+                                    <th>供应商编码</th>
+                                    <th>关联API商品数</th>
+                                    <th>认证方式</th>
+                                    <th>API端点</th>
+                                    <th>连接状态</th>
+                                    <th>最后同步时间</th>
+                                    <th style="width:200px;">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="supplierTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
     </main>
+
+    <!-- ========== 供应商关联商品弹窗 ========== -->
+    <div class="modal-overlay" id="supplierProductModal" style="display:none;">
+        <div class="modal" style="max-width:800px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-link"></i> 关联API商品 - <span id="detailSupplierName">—</span></h3>
+                <button class="modal-close" onclick="closeModal('supplierProductModal')">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:500px;overflow-y:auto;padding:0;">
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th>API商品名称</th>
+                                <th>API码</th>
+                                <th>分类</th>
+                                <th>成本价</th>
+                                <th>库存</th>
+                                <th>API状态</th>
+                                <th>上架状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="supplierProductTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('supplierProductModal')">关闭</button>
+            </div>
+        </div>
+    </div>
 
     <!-- ========== 确认弹窗 ========== -->
     <div class="modal-overlay" id="confirmModal" style="display:none;">
@@ -461,18 +520,14 @@
             { id:'MAP006', apiProduct:'会员积分兑换 API', apiCode:'POINTS_EXCH', apiSupplier:'Spotify官方授权', platformSku:'SKU10007-001', costPrice:'¥0.10', priority:1, auditStatus:'rejected' }
         ];
 
-        /* ========== 连接配置数据 ========== */
-        var connectConfigData = [
-            { id:'API001', name:'短信验证码 API', code:'SMS_VERIFY', supplier:'中国移动官方旗舰店', endpoint:'https://api.10086.cn/sms/v1/verify', method:'POST', authType:'API Key', apiKey:'ak-3f8d****c2a1', apiSecret:'sk-****', callback:'https://fulomax.com/callback/sms', timeout:30, retry:'重试2次', connectStatus:'正常' },
-            { id:'API002', name:'语音通知 API', code:'VOICE_NOTIFY', supplier:'中国移动官方旗舰店', endpoint:'https://api.10086.cn/voice/v1/notify', method:'POST', authType:'API Key', apiKey:'ak-7b2e****d9f4', apiSecret:'sk-****', callback:'https://fulomax.com/callback/voice', timeout:30, retry:'重试1次', connectStatus:'正常' },
-            { id:'API003', name:'流量充值 API', code:'DATA_TOPUP', supplier:'中国移动官方旗舰店', endpoint:'https://api.10086.cn/data/v1/topup', method:'POST', authType:'OAuth2', apiKey:'ak-1a5c****e8b3', apiSecret:'sk-****', callback:'https://fulomax.com/callback/data', timeout:60, retry:'指数退避重试', connectStatus:'成功' },
-            { id:'API004', name:'视频会员直充 API', code:'VIDEO_VIP', supplier:'腾讯视频VIP代理', endpoint:'https://api.vip.tencent.com/v1/charge', method:'POST', authType:'自定义Header', apiKey:'ak-9d4f****a7c2', apiSecret:'sk-****', callback:'https://fulomax.com/callback/vip', timeout:30, retry:'重试3次', connectStatus:'测试' },
-            { id:'API005', name:'音乐会员订阅 API', code:'MUSIC_SUB', supplier:'Spotify官方授权', endpoint:'https://api.spotify.com/v1/subscribe', method:'POST', authType:'OAuth2', apiKey:'ak-2c6d****f1a5', apiSecret:'sk-****', callback:'https://fulomax.com/callback/music', timeout:30, retry:'重试1次', connectStatus:'失效' },
-            { id:'API006', name:'游戏点卡直充 API', code:'GAME_CARD', supplier:'网易游戏充值中心', endpoint:'https://api.163.com/game/v1/card', method:'POST', authType:'API Key', apiKey:'ak-5e8a****b3d7', apiSecret:'sk-****', callback:'https://fulomax.com/callback/game', timeout:45, retry:'重试2次', connectStatus:'正常' },
-            { id:'API007', name:'电商卡密 API', code:'ECARD_KEY', supplier:'京东E卡代理商', endpoint:'https://api.jd.com/ecard/v1/key', method:'GET', authType:'API Key', apiKey:'ak-4f7b****c6e9', apiSecret:'sk-****', callback:'https://fulomax.com/callback/ecard', timeout:30, retry:'重试1次', connectStatus:'待连接' },
-            { id:'API008', name:'话费直充 API', code:'PHONE_TOPUP', supplier:'中国移动官方旗舰店', endpoint:'https://api.10086.cn/phone/v1/topup', method:'POST', authType:'API Key', apiKey:'ak-6a9c****d2f8', apiSecret:'sk-****', callback:'https://fulomax.com/callback/phone', timeout:60, retry:'指数退避重试', connectStatus:'失败' },
-            { id:'API009', name:'加油卡充值 API', code:'FUEL_CARD', supplier:'中国石化加油卡中心', endpoint:'https://api.sinopec.com/fuel/v1/charge', method:'POST', authType:'OAuth2', apiKey:'ak-8b1d****e4a7', apiSecret:'sk-****', callback:'https://fulomax.com/callback/fuel', timeout:45, retry:'重试3次', connectStatus:'连接中' },
-            { id:'API010', name:'会员积分兑换 API', code:'POINTS_EXCH', supplier:'Spotify官方授权', endpoint:'https://api.spotify.com/v1/points/exchange', method:'POST', authType:'自定义Header', apiKey:'ak-3c5e****a9b1', apiSecret:'sk-****', callback:'https://fulomax.com/callback/points', timeout:30, retry:'重试2次', connectStatus:'正常' }
+        /* ========== API供应商数据 ========== */
+        var supplierData = [
+            { id:'SUP001', name:'中国移动官方旗舰店', code:'CMCC_OFFICIAL', productCount:4, authType:'API Key', endpoint:'https://api.10086.cn', connectStatus:'正常', lastSyncTime:'2026-06-15 14:30', apiKey:'ak-3f8d****c2a1', apiSecret:'sk-****', callback:'https://fulomax.com/callback/cmcc', timeout:30, retry:'重试2次' },
+            { id:'SUP002', name:'腾讯视频VIP代理', code:'TENCENT_VIP', productCount:1, authType:'自定义Header', endpoint:'https://api.vip.tencent.com', connectStatus:'测试', lastSyncTime:'2026-06-15 12:20', apiKey:'ak-9d4f****a7c2', apiSecret:'sk-****', callback:'https://fulomax.com/callback/tencent', timeout:30, retry:'重试3次' },
+            { id:'SUP003', name:'Spotify官方授权', code:'SPOTIFY_AUTH', productCount:2, authType:'OAuth2', endpoint:'https://api.spotify.com', connectStatus:'失效', lastSyncTime:'2026-06-14 18:45', apiKey:'ak-2c6d****f1a5', apiSecret:'sk-****', callback:'https://fulomax.com/callback/spotify', timeout:30, retry:'重试1次' },
+            { id:'SUP004', name:'网易游戏充值中心', code:'NETEASE_GAME', productCount:1, authType:'API Key', endpoint:'https://api.163.com/game', connectStatus:'正常', lastSyncTime:'2026-06-15 10:15', apiKey:'ak-5e8a****b3d7', apiSecret:'sk-****', callback:'https://fulomax.com/callback/netease', timeout:45, retry:'重试2次' },
+            { id:'SUP005', name:'京东E卡代理商', code:'JD_ECARD', productCount:1, authType:'API Key', endpoint:'https://api.jd.com/ecard', connectStatus:'待连接', lastSyncTime:'—', apiKey:'ak-4f7b****c6e9', apiSecret:'sk-****', callback:'https://fulomax.com/callback/jd', timeout:30, retry:'重试1次' },
+            { id:'SUP006', name:'中国石化加油卡中心', code:'SINOPEC_FUEL', productCount:1, authType:'OAuth2', endpoint:'https://api.sinopec.com/fuel', connectStatus:'连接中', lastSyncTime:'2026-06-15 09:00', apiKey:'ak-8b1d****e4a7', apiSecret:'sk-****', callback:'https://fulomax.com/callback/sinopec', timeout:45, retry:'重试3次' }
         ];
 
         /* ========== Tab切换 ========== */
@@ -657,6 +712,12 @@
         function renderMappingTable(data) {
             data = data || mappingData;
             var html = '';
+            if (data.length === 0) {
+                html = '<tr><td colspan="9" style="text-align:center;padding:60px 20px;color:var(--text-tertiary);"><div style="font-size:48px;margin-bottom:16px;opacity:0.3;">📋</div><div style="font-size:14px;margin-bottom:8px;color:var(--text-secondary);">暂无SKU映射</div><div style="font-size:12px;">请先创建API商品与平台SKU的映射关系</div></td></tr>';
+                document.getElementById('mappingTableBody').innerHTML = html;
+                document.getElementById('mappingTableSummary').textContent = '共 0 条记录';
+                return;
+            }
             for (var i = 0; i < data.length; i++) {
                 var m = data[i];
                 html += '<tr data-id="' + m.id + '">' +
@@ -768,100 +829,164 @@
             FuloMax.toast.show('映射已审核通过', 'success');
         }
 
-        /* ========== 连接配置功能 ========== */
-        function getConnectStatusTag(status) {
-            var apiStatusMap = { '待连接':'pending', '连接中':'connecting', '成功':'success', '失败':'failed', '测试':'testing', '正常':'normal', '失效':'invalid' };
-            var cls = apiStatusMap[status] || 'pending';
+        /* ========== API供应商管理功能 ========== */
+        function getSupplierStatusTag(status) {
+            var statusMap = { '待连接':'pending', '连接中':'connecting', '正常':'normal', '失效':'invalid', '测试':'testing' };
+            var cls = statusMap[status] || 'pending';
             return '<span class="api-status-tag ' + cls + '">' + status + '</span>';
         }
 
-        function renderConnectCards(data) {
-            data = data || connectConfigData;
+        function renderSupplierTable(data) {
+            data = data || supplierData;
             var html = '';
-            for (var i = 0; i < data.length; i++) {
-                var c = data[i];
-                html += '<div class="connect-card">' +
-                    '<div class="connect-card-header">' +
-                        '<div>' +
-                            '<p class="connect-card-name">' + c.name + '</p>' +
-                            '<span class="connect-card-code"><code>' + c.code + '</code></span>' +
-                        '</div>' +
-                        getConnectStatusTag(c.connectStatus) +
-                    '</div>' +
-                    '<div class="connect-card-body">' +
-                        '<div class="connect-card-field"><label>API端点</label><span style="font-size:11px;">' + c.endpoint + '</span></div>' +
-                        '<div class="connect-card-field"><label>认证方式</label><span>' + c.authType + '</span></div>' +
-                        '<div class="connect-card-field"><label>请求方式</label><span>' + c.method + '</span></div>' +
-                        '<div class="connect-card-field"><label>API Key</label><span style="font-size:11px;">' + c.apiKey + '</span></div>' +
-                        '<div class="connect-card-field"><label>超时时间</label><span>' + c.timeout + '秒</span></div>' +
-                        '<div class="connect-card-field"><label>重试策略</label><span>' + c.retry + '</span></div>' +
-                    '</div>' +
-                    '<div class="connect-card-actions">' +
-                        '<button class="btn btn-default btn-small" onclick="testConnectConfig(\'' + c.id + '\')"><i class="fas fa-vial"></i> 测试连接</button>' +
-                        '<button class="btn btn-primary btn-small" onclick="editConnectConfig(\'' + c.id + '\')"><i class="fas fa-edit"></i> 编辑配置</button>' +
-                    '</div>' +
-                '</div>';
+            if (data.length === 0) {
+                html = '<tr><td colspan="9" style="text-align:center;padding:60px 20px;color:var(--text-tertiary);"><div style="font-size:48px;margin-bottom:16px;opacity:0.3;">🏢</div><div style="font-size:14px;margin-bottom:8px;color:var(--text-secondary);">暂无API供应商</div><div style="font-size:12px;">请从供应商管理同步或创建API供应商</div></td></tr>';
+                document.getElementById('supplierTableBody').innerHTML = html;
+                document.getElementById('supplierTableSummary').textContent = '共 0 个供应商';
+                return;
             }
-            document.getElementById('connectCardGrid').innerHTML = html;
+            for (var i = 0; i < data.length; i++) {
+                var s = data[i];
+                html += '<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td><span style="font-weight:var(--font-weight-medium);">' + s.name + '</span></td>' +
+                    '<td><code>' + s.code + '</code></td>' +
+                    '<td><span class="status-tag active">' + s.productCount + ' 个</span></td>' +
+                    '<td>' + s.authType + '</td>' +
+                    '<td><span style="font-size:12px;">' + s.endpoint + '</span></td>' +
+                    '<td>' + getSupplierStatusTag(s.connectStatus) + '</td>' +
+                    '<td style="font-size:12px;color:var(--text-tertiary);">' + s.lastSyncTime + '</td>' +
+                    '<td>' +
+                        '<button class="btn btn-text btn-text-primary" onclick="viewSupplierProducts(\'' + s.id + '\')"><i class="fas fa-link"></i> 查看关联商品</button> ' +
+                        '<button class="btn btn-text btn-text-primary" onclick="editSupplierConfig(\'' + s.id + '\')"><i class="fas fa-edit"></i> 编辑配置</button> ' +
+                        '<button class="btn btn-text btn-text-primary" onclick="testSupplierConnect(\'' + s.id + '\')"><i class="fas fa-vial"></i> 测试</button>' +
+                    '</td>' +
+                '</tr>';
+            }
+            document.getElementById('supplierTableBody').innerHTML = html;
+            document.getElementById('supplierTableSummary').textContent = '共 ' + data.length + ' 个供应商';
         }
 
-        function testConnectConfig(id) {
-            var c = null;
-            for (var i = 0; i < connectConfigData.length; i++) { if (connectConfigData[i].id === id) { c = connectConfigData[i]; break; } }
-            if (!c) return;
-            c.connectStatus = '连接中';
-            renderConnectCards();
-            FuloMax.toast.show('正在测试 ' + c.name + ' 的连接...', 'info');
-            setTimeout(function() {
-                c.connectStatus = Math.random() > 0.3 ? '正常' : '失败';
-                renderConnectCards();
-                if (c.connectStatus === '正常') {
-                    FuloMax.toast.show(c.name + ' 连接测试成功', 'success');
-                } else {
-                    FuloMax.toast.show(c.name + ' 连接测试失败', 'error');
+        /* ========== 查看关联API商品 ========== */
+        function viewSupplierProducts(supplierId) {
+            var supplier = null;
+            for (var i = 0; i < supplierData.length; i++) { if (supplierData[i].id === supplierId) { supplier = supplierData[i]; break; } }
+            if (!supplier) { FuloMax.toast.show('未找到供应商信息', 'error'); return; }
+            document.getElementById('detailSupplierName').textContent = supplier.name;
+
+            // 筛选该供应商的API商品
+            var relatedProducts = [];
+            for (var j = 0; j < apiProductData.length; j++) {
+                if (apiProductData[j].supplier === supplier.name) {
+                    relatedProducts.push(apiProductData[j]);
                 }
-            }, 2000);
+            }
+
+            var html = '';
+            if (relatedProducts.length === 0) {
+                html = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text-tertiary);">暂无关联的API商品</td></tr>';
+            } else {
+                for (var k = 0; k < relatedProducts.length; k++) {
+                    var p = relatedProducts[k];
+                    var apiStatusMap = { '待连接':'pending', '连接中':'connecting', '成功':'success', '失败':'failed', '测试':'testing', '正常':'normal', '失效':'invalid' };
+                    var apiStatusClass = apiStatusMap[p.apiStatus || '待连接'] || 'pending';
+                    var statusClass = p.status === '已上架' ? 'active' : 'warning';
+                    html += '<tr>' +
+                        '<td>' + (k + 1) + '</td>' +
+                        '<td><span style="font-weight:var(--font-weight-medium);">' + p.name + '</span></td>' +
+                        '<td><code>' + p.code + '</code></td>' +
+                        '<td>' + p.category + '</td>' +
+                        '<td>¥' + p.cost + '</td>' +
+                        '<td>' + p.stock + '</td>' +
+                        '<td><span class="api-status-tag ' + apiStatusClass + '">' + (p.apiStatus || '待连接') + '</span></td>' +
+                        '<td><span class="status-tag ' + statusClass + '">' + p.status + '</span></td>' +
+                    '</tr>';
+                }
+            }
+            document.getElementById('supplierProductTableBody').innerHTML = html;
+            openModal('supplierProductModal');
         }
 
-        function editConnectConfig(id) {
-            var c = null;
-            for (var i = 0; i < connectConfigData.length; i++) { if (connectConfigData[i].id === id) { c = connectConfigData[i]; break; } }
-            if (!c) return;
-            window._editConnectId = id;
-            document.getElementById('connectConfigTitle').textContent = '编辑API连接配置 - ' + c.name;
-            document.getElementById('ccApiInfo').innerHTML = '<strong>' + c.name + '</strong> | API码: <code>' + c.code + '</code> | 供应商: ' + c.supplier;
-            document.getElementById('ccEndpoint').value = c.endpoint;
-            document.getElementById('ccMethod').value = c.method;
-            document.getElementById('ccAuthType').value = c.authType;
-            document.getElementById('ccApiKey').value = c.apiKey;
+        function closeSupplierDetail() {
+            closeModal('supplierProductModal');
+        }
+
+        /* ========== 编辑供应商连接配置 ========== */
+        function editSupplierConfig(id) {
+            var s = null;
+            for (var i = 0; i < supplierData.length; i++) { if (supplierData[i].id === id) { s = supplierData[i]; break; } }
+            if (!s) return;
+            window._editSupplierId = id;
+            document.getElementById('connectConfigTitle').textContent = '编辑API供应商配置 - ' + s.name;
+            document.getElementById('ccApiInfo').innerHTML = '<strong>' + s.name + '</strong> | 编码: <code>' + s.code + '</code> | 关联商品: <span class="status-tag active">' + s.productCount + ' 个</span>';
+            document.getElementById('ccEndpoint').value = s.endpoint;
+            document.getElementById('ccMethod').value = 'POST';
+            document.getElementById('ccAuthType').value = s.authType;
+            document.getElementById('ccApiKey').value = s.apiKey;
             document.getElementById('ccApiSecret').value = '';
-            document.getElementById('ccCallback').value = c.callback;
-            document.getElementById('ccTimeout').value = c.timeout;
-            document.getElementById('ccRetry').value = c.retry;
+            document.getElementById('ccCallback').value = s.callback;
+            document.getElementById('ccTimeout').value = s.timeout;
+            document.getElementById('ccRetry').value = s.retry;
             openModal('connectConfigModal');
         }
 
         function saveConnectConfig() {
-            var id = window._editConnectId;
+            var id = window._editSupplierId;
             if (!id) return;
-            var c = null;
-            for (var i = 0; i < connectConfigData.length; i++) { if (connectConfigData[i].id === id) { c = connectConfigData[i]; break; } }
-            if (!c) return;
+            var s = null;
+            for (var i = 0; i < supplierData.length; i++) { if (supplierData[i].id === id) { s = supplierData[i]; break; } }
+            if (!s) return;
             var endpoint = document.getElementById('ccEndpoint').value.trim();
             if (!endpoint) { FuloMax.toast.show('请输入API端点URL', 'error'); return; }
-            c.endpoint = endpoint;
-            c.method = document.getElementById('ccMethod').value;
-            c.authType = document.getElementById('ccAuthType').value;
+            if (!validateUrl(endpoint)) { FuloMax.toast.show('API端点URL必须以 http:// 或 https:// 开头', 'error'); return; }
+            var authType = document.getElementById('ccAuthType').value;
+            if (!authType) { FuloMax.toast.show('请选择认证方式', 'error'); return; }
+            s.endpoint = endpoint;
+            s.authType = authType;
             var apiKey = document.getElementById('ccApiKey').value.trim();
-            if (apiKey) c.apiKey = apiKey;
+            if (apiKey) s.apiKey = apiKey;
             var apiSecret = document.getElementById('ccApiSecret').value.trim();
-            if (apiSecret) c.apiSecret = 'sk-****';
-            c.callback = document.getElementById('ccCallback').value.trim();
-            c.timeout = parseInt(document.getElementById('ccTimeout').value) || 30;
-            c.retry = document.getElementById('ccRetry').value;
+            if (apiSecret) s.apiSecret = 'sk-****';
+            s.callback = document.getElementById('ccCallback').value.trim();
+            s.timeout = parseInt(document.getElementById('ccTimeout').value) || 30;
+            s.retry = document.getElementById('ccRetry').value;
             closeModal('connectConfigModal');
-            renderConnectCards();
-            FuloMax.toast.show(c.name + ' 连接配置已保存', 'success');
+            renderSupplierTable();
+            FuloMax.toast.show(s.name + ' 连接配置已保存', 'success');
+        }
+
+        /* ========== 测试供应商连接 ========== */
+        function testSupplierConnect(id) {
+            var s = null;
+            for (var i = 0; i < supplierData.length; i++) { if (supplierData[i].id === id) { s = supplierData[i]; break; } }
+            if (!s) return;
+            s.connectStatus = '连接中';
+            renderSupplierTable();
+            FuloMax.toast.show('正在测试 ' + s.name + ' 的API连接...', 'info');
+            setTimeout(function() {
+                s.connectStatus = Math.random() > 0.3 ? '正常' : '失效';
+                renderSupplierTable();
+                if (s.connectStatus === '正常') {
+                    FuloMax.toast.show(s.name + ' 连接测试成功', 'success');
+                } else {
+                    FuloMax.toast.show(s.name + ' 连接测试失败，请检查配置', 'error');
+                }
+            }, 2000);
+        }
+
+        /* ========== 同步更新（从供应商管理） ========== */
+        function syncSuppliers() {
+            FuloMax.toast.show('正在从供应商管理同步API供应商数据...', 'info');
+            setTimeout(function() {
+                // 模拟同步：更新最后同步时间
+                var now = new Date();
+                var timeStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+                for (var i = 0; i < supplierData.length; i++) {
+                    supplierData[i].lastSyncTime = timeStr;
+                }
+                renderSupplierTable();
+                FuloMax.toast.show('同步完成，共更新 ' + supplierData.length + ' 个供应商信息', 'success');
+            }, 1500);
         }
 
         /* ========== 通用确认弹窗 ========== */
@@ -882,8 +1007,8 @@
                 total: apiProductData.length
             });
             renderMappingTable();
-            renderConnectCards();
-            console.log('product-api.html 初始化完成（含SKU映射与连接配置）');
+            renderSupplierTable();
+            console.log('product-api.html 初始化完成（含SKU映射与API供应商管理）');
         });
     </script>  <script src="../annotation/annotation-engine.js"></script>
 </body>

@@ -296,13 +296,33 @@
 
     const auth = {
         getSession() {
+            // 严格按当前路径读取对应 role 的 session，禁止回退到统一 key
+            // 避免跨端登录时读到其他端的 session 导致跳转错乱
+            const role = this.roleFromPath();
+            if (role) {
+                return storage.get(`fy:session:${role}:v1`, null);
+            }
+            // 非业务页面（如首页、登录页）才读统一 key
             return storage.get(keys.session, null);
         },
         setSession(session) {
-            storage.set(keys.session, session);
+            // 严格按当前路径写入对应 role 的 session
+            // 不再写入统一 key，避免跨端污染
+            const role = this.roleFromPath();
+            if (role) {
+                storage.set(`fy:session:${role}:v1`, session);
+            } else {
+                storage.set(keys.session, session);
+            }
         },
         clearSession() {
-            storage.remove(keys.session);
+            // 严格按当前路径清除对应 role 的 session
+            const role = this.roleFromPath();
+            if (role) {
+                storage.remove(`fy:session:${role}:v1`);
+            } else {
+                storage.remove(keys.session);
+            }
         },
         roleFromPath() {
             const path = location.pathname;
@@ -366,8 +386,9 @@
                 location.href = url;
                 return;
             }
+            // 如果 session.role 和当前路径要求的 role 不匹配，跳转到 requiredRole 的登录页
             if (requiredRole && session.role !== requiredRole) {
-                const url = this.loginUrlForRole(session.role);
+                const url = this.loginUrlForRole(requiredRole);
                 if (url) location.href = url;
             }
         },

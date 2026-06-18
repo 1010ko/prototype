@@ -331,6 +331,7 @@
                 </div>
             </div>
             <div class="modal-ft">
+                <button type="button" class="btn btn-dan" onclick="deleteLevel()" style="margin-right:auto;"><i class="fas fa-trash-alt"></i> 删除</button>
                 <button type="button" class="btn btn-def" onclick="hideModal('mdlEdit')">取消</button>
                 <button type="button" class="btn btn-pri" onclick="saveLevel()"><i class="fas fa-save"></i> 保存</button>
             </div>
@@ -462,8 +463,86 @@
             if(conds.length===0){toast('\u8BF7\u81F3\u5C11\u6DFB\u52A0\u4E00\u6761\u5347\u7EA7\u6761\u4EF6','err');return;}
             var hasEmpty=conds.some(function(c){return !c.amount;});
             if(hasEmpty){toast('\u8BF7\u586B\u5199\u6240\u6709\u6761\u4EF6\u7684\u95E8\u69DB\u91D1\u989D','err');return;}
+
+            // 收集表单数据
+            var territory=document.getElementById('inTerritory').value;
+            var settleCycle=document.getElementById('inCycle').value;
+            var protection=document.getElementById('inProtection').value;
+            var status=document.getElementById('inStatus').value;
+            var color=document.getElementById('inColor').value;
+            var benefits=document.getElementById('inBenefit').value.trim();
+
+            // 更新内存数据
+            var data={name:name,rank:rank,territory:territory,conditions:conds,settleCycle:settleCycle,protection:protection,status:status,benefits:benefits,color:color};
+
+            // 区域覆盖映射
+            var territoryMap={district:{label:'\u53BF/\u533A\u7EA7',icon:'fa-map-pin',cls:'district'},city:{label:'\u5730\u7EA7\u5E02',icon:'fa-city',cls:'city'},province:{label:'\u7701/\u76F4\u8F96\u5E02',icon:'fa-map',cls:'province'},region:{label:'\u591A\u7701/\u5927\u533A',icon:'fa-globe-asia',cls:'province'}};
+            var tInfo=territoryMap[territory]||territoryMap.district;
+
+            // 构建升级条件HTML
+            var periodLabel={month:'\u6708\u9500',quarter:'\u5B63\u9500',year:'\u5E74\u9500'};
+            var condHtml='';
+            conds.forEach(function(c,i){
+                var amt=c.amount;
+                var colorStyle=i===0?'color:var(--c2);':'color:var(--c3);';
+                condHtml+='<div style="'+colorStyle+'">'+periodLabel[c.period]+' <b>\u00A5'+Number(amt).toLocaleString()+'</b></div>';
+            });
+
+            // 构建权益HTML
+            var benefitHtml='';
+            if(benefits){
+                benefits.split(',').forEach(function(b){
+                    b=b.trim();
+                    if(b) benefitHtml+='<span class="benefit"><i class="fas fa-check"></i>'+b+'</span>';
+                });
+            }
+
+            // 等级图标文字
+            var iconChar=name.charAt(0);
+
+            if(editId){
+                // 编辑模式：更新LEVEL_DATA和表格行
+                LEVEL_DATA[editId]=data;
+                var row=document.querySelector('tr[data-id="'+editId+'"]');
+                if(row){
+                    row.setAttribute('data-name',name);
+                    var badge=row.querySelector('.level-badge');
+                    if(badge){badge.style.background=color;badge.textContent=iconChar;}
+                    var nameCell=row.querySelectorAll('td')[2];
+                    if(nameCell) nameCell.innerHTML='<strong>'+name+'</strong>';
+                    row.querySelectorAll('td')[3].textContent=rank;
+                    row.querySelectorAll('td')[4].innerHTML='<span class="territory-tag '+tInfo.cls+'"><i class="fas '+tInfo.icon+'"></i> '+tInfo.label+'</span>';
+                    row.querySelectorAll('td')[5].innerHTML='<div style="font-size:12px;line-height:1.7;">'+condHtml+'</div>';
+                    row.querySelectorAll('td')[6].innerHTML=benefitHtml;
+                    var statusBadge=row.querySelector('.status-badge');
+                    if(statusBadge){statusBadge.className='status-badge '+(status==='on'?'on':'off');statusBadge.textContent=status==='on'?'\u542F\u7528':'\u505C\u7528';}
+                    var actionCell=row.querySelectorAll('td')[8];
+                    if(actionCell){
+                        var togAction=status==='on'?'off':'on';
+                        actionCell.innerHTML='<button type="button" class="btn btn-txt btn-txt-pri btn-sm" onclick="editLevel(\''+editId+'\',\''+name+'\',event)">\u7F16\u8F91</button><button type="button" class="btn btn-txt btn-txt-dan btn-sm" onclick="togStatus(\''+editId+'\',\''+name+'\',\''+togAction+'\')">'+(status==='on'?'\u505C\u7528':'\u542F\u7528')+'</button>';
+                    }
+                }
+            }else{
+                // 新增模式：生成新ID，添加LEVEL_DATA和表格行
+                var newId='AL'+(Object.keys(LEVEL_DATA).length+1);
+                LEVEL_DATA[newId]=data;
+                var togAction=status==='on'?'off':'on';
+                var newRowHtml='<tr data-id="'+newId+'" data-name="'+name+'">'
+                    +'<td><input type="checkbox" class="row-cb"></td>'
+                    +'<td><div class="level-badge" style="background:'+color+';">'+iconChar+'</div></td>'
+                    +'<td><strong>'+name+'</strong></td>'
+                    +'<td>'+rank+'</td>'
+                    +'<td><span class="territory-tag '+tInfo.cls+'"><i class="fas '+tInfo.icon+'"></i> '+tInfo.label+'</span></td>'
+                    +'<td style="font-size:12px;line-height:1.7;">'+condHtml+'</td>'
+                    +'<td>'+benefitHtml+'</td>'
+                    +'<td><span class="status-badge '+(status==='on'?'on':'off')+'">'+(status==='on'?'\u542F\u7528':'\u505C\u7528')+'</span></td>'
+                    +'<td><button type="button" class="btn btn-txt btn-txt-pri btn-sm" onclick="editLevel(\''+newId+'\',\''+name+'\',event)">\u7F16\u8F91</button><button type="button" class="btn btn-txt btn-txt-dan btn-sm" onclick="togStatus(\''+newId+'\',\''+name+'\',\''+togAction+'\')">'+(status==='on'?'\u505C\u7528':'\u542F\u7528')+'</button></td>'
+                    +'</tr>';
+                document.getElementById('tbBody').insertAdjacentHTML('beforeend',newRowHtml);
+            }
+
             hideModal('mdlEdit');
-            toast(editId?'\u533A\u57DF\u4EE3\u7B49\u7EA7\u300C'+name+'\u3001\u5DF2\u66F4\u65B0':'\u533A\u57DF\u4EE3\u7B49\u7EA7\u300C'+name+'\u3001\u5DF2\u521B\u5EFA','ok');
+            toast(editId?'\u533A\u57DF\u4EE3\u7B49\u7EA7\u300C'+name+'\u300D\u5DF2\u66F4\u65B0':'\u533A\u57DF\u4EE3\u7B49\u7EA7\u300C'+name+'\u300D\u5DF2\u521B\u5EFA','ok');
         }
         function togStatus(id,name,action){
             var row=document.querySelector('tr[data-id="'+id+'"]');if(!row)return;
@@ -478,6 +557,24 @@
             }
             toast('\u7B49\u7EA7\u300C'+name+'\u3001\u5DF2'+(action==='on'?'\u542F\u7528':'\u505C\u7528'),'ok');
         }
+
+        function deleteLevel(){
+            if(!editId){toast('新增模式下不可删除','warn');return;}
+            var name=document.getElementById('inName').value.trim()||LEVEL_DATA[editId].name;
+            // 删除保护：模拟检查该等级下是否有代理商
+            var agentCount={AL1:8,AL2:12,AL3:9,AL4:3}[editId]||0;
+            if(agentCount>0){
+                toast('该等级下有 '+agentCount+' 位代理商，无法删除。请先将代理商迁移至其他等级后再删除。','err');
+                return;
+            }
+            if(!confirm('确定要删除等级「'+name+'」吗？此操作不可撤销。'))return;
+            var row=document.querySelector('tr[data-id="'+editId+'"]');
+            if(row)row.remove();
+            delete LEVEL_DATA[editId];
+            hideModal('mdlEdit');
+            toast('等级「'+name+'」已删除','ok');
+        }
+
         function showRules(e){
             if(e){e.preventDefault();e.stopPropagation();}
             showModal('mdlRules');
@@ -572,7 +669,7 @@
         // 暴露到全局作用域（供HTML onclick调用）
         window.showModal=showModal; window.hideModal=hideModal;
         window.addLevel=addLevel; window.editLevel=editLevel; window.saveLevel=saveLevel;
-        window.togStatus=togStatus; window.showRules=showRules;
+        window.togStatus=togStatus; window.deleteLevel=deleteLevel; window.showRules=showRules;
         window.saveRules=saveRules; window.doExport=doExport;
         window.addCondRow=addCondRow; window.removeCondRow=removeCondRow;
     })();

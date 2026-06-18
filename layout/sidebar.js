@@ -49,8 +49,23 @@ const adminSidebarHTML = `
             <a href="mall-orders.html" class="menu-item" data-page="mall-orders"><i class="fas fa-file-invoice-dollar"></i><span>订单管理</span></a>
             <a href="user-management.html" class="menu-item" data-page="user-management"><i class="fas fa-users"></i><span>用户管理</span></a>
             <a href="mall-home-config.html" class="menu-item" data-page="mall-home-config"><i class="fas fa-home"></i><span>首页配置</span></a>
+            <a href="mall-decoration.html" class="menu-item" data-page="mall-decoration"><i class="fas fa-magic"></i><span>商城装修</span></a>
             <a href="mall-promotion.html" class="menu-item" data-page="mall-promotion"><i class="fas fa-ticket-alt"></i><span>优惠券</span></a>
-            <a href="mall-trend-overview.html" class="menu-item" data-page="mall-trend-overview"><i class="fas fa-chart-area"></i><span>整体趋势</span></a>
+            <a href="website-overview.html" class="menu-item" data-page="website-overview"><i class="fas fa-globe"></i><span>网站概况</span></a>
+        </div>
+    </div>
+
+    <!-- ========== 投放管理 ========== -->
+    <div class="menu-group">
+        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
+            <span>投放管理</span>
+            <i class="fas fa-chevron-down menu-group-arrow"></i>
+        </div>
+        <div class="menu-group-items">
+            <a href="promotion-campaigns.html" class="menu-item" data-page="promotion-campaigns"><i class="fas fa-bullhorn"></i><span>推广活动</span></a>
+            <a href="ads-domains.html" class="menu-item" data-page="ads-domains"><i class="fas fa-globe"></i><span>域名配置</span></a>
+            <a href="ads-templates.html" class="menu-item" data-page="ads-templates"><i class="fas fa-file-alt"></i><span>投放模版</span></a>
+            <a href="ads-tracking-links.html" class="menu-item" data-page="ads-tracking-links"><i class="fas fa-link"></i><span>投放链接</span></a>
         </div>
     </div>
 
@@ -163,6 +178,8 @@ const adminSidebarHTML = `
             <a href="notification.html" class="menu-item" data-page="notification"><i class="fas fa-bell"></i><span>通知管理</span></a>
             <a href="params.html" class="menu-item" data-page="params"><i class="fas fa-sliders-h"></i><span>参数管理</span></a>
             <a href="attribute-dictionary.html" class="menu-item" data-page="attribute-dictionary"><i class="fas fa-book"></i><span>属性字典</span></a>
+            <a href="tag-library.html" class="menu-item" data-page="tag-library"><i class="fas fa-tags"></i><span>标签库</span></a>
+            <a href="material-library.html" class="menu-item" data-page="material-library"><i class="fas fa-photo-film"></i><span>素材库</span></a>
             <a href="operation-log.html" class="menu-item" data-page="operation-log"><i class="fas fa-history"></i><span>操作日志</span></a>
         </div>
     </div>

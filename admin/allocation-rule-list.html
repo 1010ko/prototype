@@ -492,7 +492,7 @@
         </div>
     </div>
 
-    <script src="../common.js"></script>
+    <script src="common.js"></script>
     <script src="../layout/sidebar.js"></script>
     <script src="../layout/transition.js"></script>
     <script src="../layout/header-enhanced.js"></script>
@@ -583,6 +583,45 @@
             var method = document.getElementById('newRuleMethod').value;
             if (!name) { showToast('请输入规则名称', 'error'); return; }
             if (!method) { showToast('请选择分配方式', 'error'); return; }
+
+            // 生成新规则ID
+            var maxNum = 0;
+            Object.keys(ruleData).forEach(function(k) {
+                var n = parseInt(k.replace('R', ''), 10);
+                if (n > maxNum) maxNum = n;
+            });
+            var newId = 'R' + String(maxNum + 1).padStart(3, '0');
+            var priority = String(maxNum + 1);
+
+            // 更新内存数据
+            ruleData[newId] = {
+                name: name,
+                method: method,
+                priority: priority,
+                status: '已启用',
+                date: new Date().toISOString().slice(0, 10),
+                created: new Date().toISOString().slice(0, 10),
+                conditions: [{k: '默认条件', v: '待配置'}]
+            };
+
+            // 添加新行到表格
+            var tbody = document.querySelector('#ruleTable tbody');
+            var newRowHtml = '<tr data-id="' + newId + '" data-status="active">'
+                + '<td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>'
+                + '<td>' + name + '</td>'
+                + '<td><span class="tag tag-info">' + method + '</span></td>'
+                + '<td>' + priority + '</td>'
+                + '<td>—</td>'
+                + '<td><label class="toggle-switch"><input type="checkbox" checked onchange="toggleRule(\'' + newId + '\',this.checked)"><span class="toggle-slider"></span></label></td>'
+                + '<td>' + new Date().toISOString().slice(0, 10) + '</td>'
+                + '<td>'
+                + '<button class="btn btn-text btn-text-primary" onclick="viewRuleDetail(\'' + newId + '\')">查看</button>'
+                + '<button type="button" class="btn btn-text btn-text-primary" onclick="openEditRuleModal(\'' + newId + '\')">编辑</button>'
+                + '<a href="allocation-log.html?rule=' + encodeURIComponent(name) + '" class="btn btn-text btn-text-primary">查看分配日志</a>'
+                + '</td>'
+                + '</tr>';
+            tbody.insertAdjacentHTML('beforeend', newRowHtml);
+
             showToast('规则 "' + name + '" 创建成功', 'success');
             closeModal('addRuleModal');
         }
@@ -606,6 +645,35 @@
             var method = document.getElementById('editRuleMethod').value;
             if (!name) { showToast('请输入规则名称', 'error'); return; }
             if (!method) { showToast('请选择分配方式', 'error'); return; }
+
+            // 更新内存数据
+            var id = currentEditRuleId;
+            if (ruleData[id]) {
+                ruleData[id].name = name;
+                ruleData[id].method = method;
+                ruleData[id].priority = document.getElementById('editRulePriority').value.trim() || ruleData[id].priority;
+                ruleData[id].date = new Date().toISOString().slice(0, 10);
+            }
+
+            // 更新表格行DOM
+            var row = document.querySelector('tr[data-id="' + id + '"]');
+            if (row) {
+                var editStatus = document.getElementById('editRuleStatus').value;
+                row.setAttribute('data-status', editStatus);
+                var cells = row.querySelectorAll('td');
+                // 规则名称
+                cells[1].textContent = name;
+                // 分配方式
+                cells[2].innerHTML = '<span class="tag tag-info">' + method + '</span>';
+                // 优先级
+                cells[3].textContent = ruleData[id].priority;
+                // 最后更新
+                cells[6].textContent = new Date().toISOString().slice(0, 10);
+                // 开关状态
+                var toggle = cells[5].querySelector('input[type="checkbox"]');
+                if (toggle) toggle.checked = (editStatus === 'active');
+            }
+
             showToast('规则 "' + name + '" 修改成功', 'success');
             closeModal('editRuleModal');
         }
