@@ -8,8 +8,6 @@
  * - 详情页/子操作页不显示在侧边栏中（从列表点击进入）
  *
  * v2.0变更说明：
- * - 区域代理端从"管理者角色"重定位为"经营者角色"
- * - 移除分销管理、商品采购等管理类功能
  * - 聚焦数据查看和财务管理核心场景
  */
 
@@ -65,7 +63,6 @@ const adminSidebarHTML = `
             <a href="promotion-campaigns.html" class="menu-item" data-page="promotion-campaigns"><i class="fas fa-bullhorn"></i><span>推广活动</span></a>
             <a href="ads-domains.html" class="menu-item" data-page="ads-domains"><i class="fas fa-globe"></i><span>域名配置</span></a>
             <a href="ads-templates.html" class="menu-item" data-page="ads-templates"><i class="fas fa-file-alt"></i><span>投放模版</span></a>
-            <a href="ads-tracking-links.html" class="menu-item" data-page="ads-tracking-links"><i class="fas fa-link"></i><span>投放链接</span></a>
         </div>
     </div>
 
@@ -83,22 +80,20 @@ const adminSidebarHTML = `
         </div>
     </div>
 
-    <!-- ========== 经营方管理 ========== -->
+    <!-- ========== 分销商管理 ========== -->
     <div class="menu-group">
         <div class="menu-group-title" onclick="toggleMenuGroup(this)">
-            <span>经营方管理</span>
+            <span>分销商管理</span>
             <i class="fas fa-chevron-down menu-group-arrow"></i>
         </div>
         <div class="menu-group-items">
             <a href="product-auth-overview.html" class="menu-item" data-page="product-auth-overview"><i class="fas fa-check-circle"></i><span>商品授权</span></a>
-            <a href="agent-management.html" class="menu-item" data-page="agent-management"><i class="fas fa-globe"></i><span>区域代理管理</span></a>
-            <a href="distributor-management.html" class="menu-item" data-page="distributor-management"><i class="fas fa-store"></i><span>分销商管理</span></a>
+            <a href="distributor-management.html" class="menu-item" data-page="distributor-management"><i class="fas fa-store"></i><span>分销商列表</span></a>
             <a href="distributor-order-management.html" class="menu-item" data-page="distributor-order-management"><i class="fas fa-file-invoice-dollar"></i><span>分销订单管理</span></a>
             <a href="distributor-recharge.html" class="menu-item" data-page="distributor-recharge"><i class="fas fa-wallet"></i><span>分销商充值管理</span></a>
             <a href="distributor-purchase-orders.html" class="menu-item" data-page="distributor-purchase-orders"><i class="fas fa-shopping-cart"></i><span>分销商采购订单</span></a>
-            <a href="operator-settlements.html" class="menu-item" data-page="operator-settlements"><i class="fas fa-file-invoice-dollar"></i><span>经营方结算管理</span></a>
+            <a href="operator-settlements.html" class="menu-item" data-page="operator-settlements"><i class="fas fa-file-invoice-dollar"></i><span>分销商结算管理</span></a>
             <a href="distributor-levels.html" class="menu-item" data-page="distributor-levels"><i class="fas fa-layer-group"></i><span>分销商等级设置</span></a>
-            <a href="agent-levels.html" class="menu-item" data-page="agent-levels"><i class="fas fa-map-marked-alt"></i><span>区域代理等级设置</span></a>
             <a href="customer-management.html" class="menu-item" data-page="customer-management"><i class="fas fa-users"></i><span>客户管理</span></a>
             <a href="commission-management.html" class="menu-item" data-page="commission-management"><i class="fas fa-hand-holding-usd"></i><span>佣金管理</span></a>
         </div>
@@ -245,46 +240,6 @@ const supplierSidebarHTML = `
         <div class="menu-group-items">
             <a href="profile-settings.html" class="menu-item" data-page="profile-settings"><i class="fas fa-user-cog"></i><span>基本信息</span></a>
             <a href="operation-log.html" class="menu-item" data-page="operation-log"><i class="fas fa-history"></i><span>操作日志</span></a>
-        </div>
-    </div>
-</nav>`;
-
-// 区域代理端侧边栏 v2.0（经营者角色：数据查看 + 财务管理）
-const agentSidebarHTML = `
-<nav class="sidebar-menu">
-    <a href="dashboard.html" class="menu-item" data-page="dashboard"><i class="fas fa-tachometer-alt"></i><span>工作台</span></a>
-
-    <!-- 订单管理（只读模式） -->
-    <div class="menu-group">
-        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
-            <span>订单管理</span>
-            <i class="fas fa-chevron-down menu-group-arrow"></i>
-        </div>
-        <div class="menu-group-items">
-            <a href="orders.html" class="menu-item" data-page="orders"><i class="fas fa-file-invoice-dollar"></i><span>区域订单</span></a>
-            <a href="order-report.html" class="menu-item" data-page="order-report"><i class="fas fa-chart-bar"></i><span>数字报表</span></a>
-        </div>
-    </div>
-
-    <!-- 佣金与结算 -->
-    <div class="menu-group">
-        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
-            <span>佣金与结算</span>
-            <i class="fas fa-chevron-down menu-group-arrow"></i>
-        </div>
-        <div class="menu-group-items">
-            <a href="wallet.html" class="menu-item" data-page="wallet"><i class="fas fa-wallet"></i><span>我的钱包</span></a>
-        </div>
-    </div>
-
-    <!-- 账户设置 -->
-    <div class="menu-group">
-        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
-            <span>账户设置</span>
-            <i class="fas fa-chevron-down menu-group-arrow"></i>
-        </div>
-        <div class="menu-group-items">
-            <a href="account-settings.html" class="menu-item" data-page="account-settings"><i class="fas fa-user-cog"></i><span>账号信息</span></a>
         </div>
     </div>
 </nav>`;
@@ -450,7 +405,6 @@ function getCurrentRole() {
     if (path.includes('/admin/')) return 'admin';
     if (path.includes('/supplier/')) return 'supplier';
     if (path.includes('/distributor/')) return 'distributor';
-    if (path.includes('/agent/')) return 'agent';
     if (path.includes('/merchant/')) return 'merchant';
     return null;
 }
@@ -464,7 +418,6 @@ function initSidebar() {
         switch (role) {
             case 'admin': sidebarHTML = adminSidebarHTML; break;
             case 'supplier': sidebarHTML = supplierSidebarHTML; break;
-            case 'agent': sidebarHTML = agentSidebarHTML; break;
             case 'distributor': sidebarHTML = distributorSidebarHTML; break;
             case 'merchant': sidebarHTML = merchantSidebarHTML; break;
             default: sidebarHTML = adminSidebarHTML;

@@ -127,73 +127,6 @@
                 distributors: [
                     { id: 1, name: '分销商X', regionId: 1, level: 'A', status: 'active', createdAt: '2026-01-12' }
                 ],
-                agents: [
-                    { id: 1, name: '区域代理华东', regionId: 1, status: 'active', createdAt: '2026-01-20' }
-                ],
-                customers: [
-                    { id: 1, distributorId: 1, name: '客户1', phone: '13800000000', status: 'active', createdAt: '2026-03-05' }
-                ],
-                catalogItems: [
-                    { id: 1, distributorId: 1, productId: 1, salePrice: 7, status: 'online', createdAt: '2026-03-05', updatedAt: '2026-03-05' },
-                    { id: 2, distributorId: 1, productId: 2, salePrice: 11, status: 'online', createdAt: '2026-03-06', updatedAt: '2026-03-06' }
-                ],
-                orders: [
-                    { id: 10001, distributorId: 1, productId: 1, qty: 1, amount: 6, currency: 'CNY', channelId: 1, status: 'PAID', createdAt: '2026-03-10T09:12:00Z', updatedAt: '2026-03-10T09:12:00Z' },
-                    { id: 10002, distributorId: 1, productId: 2, qty: 1, amount: 10, currency: 'USD', channelId: 2, status: 'FULFILL_PENDING', createdAt: '2026-03-11T03:20:00Z', updatedAt: '2026-03-11T03:20:00Z' },
-                    { id: 10003, orderNo: 'ORD-20260407-0001', distributorId: 1, productId: 1, qty: 1, amount: 100, currency: 'CNY', channelId: 1, status: 'PAID', createdAt: '2026-04-07T09:25:33Z', updatedAt: '2026-04-07T09:25:33Z' },
-                    { id: 10004, orderNo: 'ORD-20260407-0002', distributorId: 1, productId: 2, qty: 1, amount: 500, currency: 'CNY', channelId: 2, status: 'PAID', createdAt: '2026-04-07T09:24:18Z', updatedAt: '2026-04-07T09:24:18Z' },
-                    { id: 10005, orderNo: 'ORD-20260407-0003', distributorId: 1, productId: 1, qty: 1, amount: 50, currency: 'CNY', channelId: 1, status: 'FULFILL_PENDING', createdAt: '2026-04-07T09:23:45Z', updatedAt: '2026-04-07T09:23:45Z' },
-                    { id: 10006, orderNo: 'ORD-20260407-0004', distributorId: 1, productId: 2, qty: 1, amount: 1000, currency: 'CNY', channelId: 2, status: 'PAYING', fulfillError: '支付失败：余额不足', createdAt: '2026-04-07T09:22:11Z', updatedAt: '2026-04-07T09:22:11Z' },
-                    { id: 10007, orderNo: 'ORD-20260407-0005', distributorId: 1, productId: 1, qty: 1, amount: 200, currency: 'CNY', channelId: 3, status: 'REFUNDED', refundStatus: 'DONE', createdAt: '2026-04-07T09:20:55Z', updatedAt: '2026-04-07T09:20:55Z' },
-                    { id: 10008, orderNo: 'ORD-20260407-0006', distributorId: 1, productId: 2, qty: 1, amount: 88, currency: 'CNY', channelId: 1, status: 'PAID', createdAt: '2026-04-07T09:18:30Z', updatedAt: '2026-04-07T09:18:30Z' },
-                    { id: 10009, orderNo: 'ORD-20260407-0007', distributorId: 1, productId: 1, qty: 1, amount: 299, currency: 'CNY', channelId: 2, status: 'PAID', createdAt: '2026-04-07T09:15:22Z', updatedAt: '2026-04-07T09:15:22Z' },
-                    { id: 10010, orderNo: 'ORD-20260407-0008', distributorId: 1, productId: 2, qty: 1, amount: 30, currency: 'CNY', channelId: 1, status: 'PAID', createdAt: '2026-04-07T09:12:08Z', updatedAt: '2026-04-07T09:12:08Z' }
-                ],
-                orderSplits: [
-                    { id: 1, orderId: 10001, type: 'platform', party: '平台', rate: 0.02, amount: 0.12, status: 'CREATED', createdAt: '2026-03-10T09:20:00Z' }
-                ],
-                transactions: [
-                    { id: 1, orderId: 10001, channelId: 1, amount: 6, currency: 'CNY', status: 'SUCCESS', createdAt: '2026-03-10T09:12:30Z' },
-                    { id: 2, orderId: 10003, channelId: 1, amount: 100, currency: 'CNY', status: 'SUCCESS', createdAt: '2026-04-07T09:25:33Z' },
-                    { id: 3, orderId: 10004, channelId: 2, amount: 500, currency: 'CNY', status: 'SUCCESS', createdAt: '2026-04-07T09:24:18Z' },
-                    { id: 4, orderId: 10005, channelId: 1, amount: 50, currency: 'CNY', status: 'PENDING', createdAt: '2026-04-07T09:23:45Z' },
-                    { id: 5, orderId: 10006, channelId: 2, amount: 1000, currency: 'CNY', status: 'FAILED', createdAt: '2026-04-07T09:22:11Z' },
-                    { id: 6, orderId: 10007, channelId: 3, amount: 200, currency: 'CNY', status: 'REFUNDED', createdAt: '2026-04-07T09:20:55Z' },
-                    { id: 7, orderId: 10008, channelId: 1, amount: 88, currency: 'CNY', status: 'SUCCESS', createdAt: '2026-04-07T09:18:30Z' },
-                    { id: 8, orderId: 10009, channelId: 2, amount: 299, currency: 'CNY', status: 'SUCCESS', createdAt: '2026-04-07T09:15:22Z' },
-                    { id: 9, orderId: 10010, channelId: 1, amount: 30, currency: 'CNY', status: 'SUCCESS', createdAt: '2026-04-07T09:12:08Z' }
-                ],
-                settlements: [
-                    { id: 1, cycle: '2026-03', partyType: 'supplier', partyId: 1, amount: 5.5, currency: 'CNY', status: 'GENERATED', createdAt: '2026-03-31T00:00:00Z' }
-                ],
-                reconciliations: [
-                    { id: 1, channelId: 1, day: '2026-03-10', matched: 120, mismatched: 2, status: 'DONE', createdAt: '2026-03-11T00:10:00Z' }
-                ],
-                promotions: [
-                    { id: 1, distributorId: 1, name: '新客立减', type: 'discount', value: 1, status: 'active', createdAt: '2026-03-01' }
-                ],
-                commissions: [
-                    { id: 1, agentId: 1, orderId: 10001, amount: 0.3, currency: 'CNY', status: 'PENDING', createdAt: '2026-03-10T09:30:00Z' }
-                ],
-                operators: [
-                    { id: 1, name: '经营方A', level: 'S', status: 'active', domains: ['op-a.example.com'], createdAt: '2026-02-01' }
-                ],
-                quotas: [
-                    { id: 1, partyType: 'operator', partyId: 1, metric: 'salesAmountMonthly', limit: 100000, used: 25000, currency: 'CNY', status: 'active', createdAt: '2026-03-01' }
-                ],
-                disputes: [
-                    { id: 1, orderId: 10002, type: 'reconciliation', amount: 10, currency: 'USD', reason: '渠道对账差异', status: 'OPEN', createdAt: '2026-03-12T02:00:00Z', updatedAt: '2026-03-12T02:00:00Z' }
-                ],
-                config: {
-                    threeDS: { enabled: true, challengeThreshold: 300, regions: ['US'] },
-                    reg: { enabled: true, dailyLimit: 200000, watchListEnabled: true }
-                },
-                notifications: [
-                    { id: 1, scope: 'admin', title: '系统初始化完成', content: '已生成演示数据，可直接进行业务模拟。', level: 'info', read: false, createdAt: seededAt }
-                ],
-                logs: [
-                    { id: 1, level: 'INFO', module: 'system', action: 'seed', operator: 'system', createdAt: seededAt, detail: 'seeded' }
-                ]
             };
             const initialSeq = {
                 categories: 8,
@@ -205,7 +138,6 @@
                 products: 3,
                 suppliers: 2,
                 distributors: 2,
-                agents: 2,
                 customers: 2,
                 catalogItems: 3,
                 orders: 10011,
@@ -329,7 +261,6 @@
             if (path.includes('/admin/')) return 'admin';
             if (path.includes('/supplier/')) return 'supplier';
             if (path.includes('/distributor/')) return 'distributor';
-            if (path.includes('/agent/')) return 'agent';
             return null;
         },
         isLoginPage() {
@@ -340,7 +271,7 @@
         },
         isPortal() {
             const file = location.pathname.split('/').pop() || '';
-            return file === 'index.html' && !location.pathname.includes('/admin/') && !location.pathname.includes('/supplier/') && !location.pathname.includes('/distributor/') && !location.pathname.includes('/agent/') && !location.pathname.includes('/consumer/') && !location.pathname.includes('/login/');
+            return file === 'index.html' && !location.pathname.includes('/admin/') && !location.pathname.includes('/supplier/') && !location.pathname.includes('/distributor/')  && !location.pathname.includes('/consumer/') && !location.pathname.includes('/login/');
         },
         login(role, username) {
             const session = {
@@ -374,7 +305,7 @@
         loginUrlForRole(role) {
             if (!role) return null;
             const currentDir = location.pathname.split('/').slice(0, -1).join('/');
-            const base = currentDir.replace(/\/(admin|supplier|distributor|agent)$/, '');
+            const base = currentDir.replace(/\/(admin|supplier|distributor)$/, '');
             return `${base}/login/${role}.html`;
         },
         guard() {
@@ -401,9 +332,6 @@
                     categories: ['view', 'edit', 'delete', 'create'],
                     suppliers: ['view', 'edit', 'delete', 'create'],
                     distributors: ['view', 'edit', 'delete', 'create'],
-                    agents: ['view', 'edit', 'delete', 'create'],
-                    payment: ['view', 'edit'],
-                    reports: ['view', 'export']
                 },
                 supplier: {
                     dashboard: ['view'],
@@ -417,15 +345,6 @@
                     products: ['view', 'create'],
                     reports: ['view', 'export']
                 },
-                agent: {
-                    dashboard: ['view'],
-                    orders: ['view'],
-                    distributors: ['view'],
-                    reports: ['view']
-                }
-            };
-            return permissions[role] || {};
-        },
         hasPermission(resource, action) {
             const session = this.getSession();
             if (!session || !session.permissions) return false;
@@ -522,7 +441,6 @@
                 'products': '商品',
                 'suppliers': '供应商',
                 'distributors': '分销商',
-                'agents': '区域代理',
                 'reports': '报表',
                 'logout': '退出登录',
                 'export': '导出',
@@ -667,7 +585,6 @@
                 'bronze': '青铜',
                 'rechargeNow': '立即充值',
                 'accountBalanceLow': '您的账户余额不足，当前余额为 $5,000，建议及时充值。',
-                'regionAgentDashboard': '区域代理看板',
                 'realtimeMonitoringRegion': '实时监控区域业务运行状态',
                 'platformSystem': 'Star Benefits Platform',
                 'notifications': '通知',
@@ -683,7 +600,6 @@
                 'products': 'Products',
                 'suppliers': 'Suppliers',
                 'distributors': 'Distributors',
-                'agents': 'Agents',
                 'reports': 'Reports',
                 'logout': 'Logout',
                 'export': 'Export',
@@ -828,7 +744,6 @@
                 'bronze': 'Bronze',
                 'rechargeNow': 'Recharge Now',
                 'accountBalanceLow': 'Your account balance is insufficient, current balance is $5,000, please recharge in time.',
-                'regionAgentDashboard': 'Regional Agent Dashboard',
                 'realtimeMonitoringRegion': 'Real-time monitoring of regional business operation status',
                 'platformSystem': 'Star Benefits Platform',
                 'notifications': 'Notifications',
@@ -921,9 +836,6 @@
             if (title) {
                 if (title.textContent.includes('平台端')) {
                     title.textContent = this.lang === 'zh' ? '平台端 - 运营中枢看板' : 'Platform - Operation Hub Dashboard';
-                } else if (title.textContent.includes('区域代理')) {
-                    title.textContent = this.lang === 'zh' ? '区域代理 - 仪表盘' : 'Regional Agent - Dashboard';
-                }
             }
             // 更新页面内容 - 注意：page-title和page-subtitle由各页面自行定义，不在此处统一覆盖
             // this.updateElementByClass('page-title', 'dashboardTitle');
@@ -982,7 +894,6 @@
             this.updateElementByText('黄金', 'gold');
             this.updateElementByText('白银', 'silver');
             this.updateElementByText('青铜', 'bronze');
-            this.updateElementByText('区域代理看板', 'regionAgentDashboard');
             this.updateElementByText('实时监控区域业务运行状态', 'realtimeMonitoringRegion');
             this.updateElementByText('权益服务系统', 'platformSystem');
         },
@@ -1736,7 +1647,6 @@
         if (role === 'distributor') location.href = `order-detail.html?orderNo=${encodeURIComponent(value)}`;
         if (role === 'supplier') location.href = `order-detail.html?purchaseNo=${encodeURIComponent(value)}`;
         if (role === 'admin') location.href = `order-detail.html?order=${encodeURIComponent(value)}`;
-        if (role === 'agent') location.href = `orders.html#detail`;
     };
 
     const setStatValueByLabel = (labelText, value) => {
@@ -3909,7 +3819,6 @@
                                 <select class="form-select" id="fyQuotaPartyType">
                                     <option value="operator">经营方</option>
                                     <option value="distributor">分销商</option>
-                                    <option value="agent">区域代理</option>
                                 </select>
                             </div>
                             <div class="form-group">
@@ -4833,7 +4742,7 @@
         const supplierId = 1;
         const buyerMap = {
             1: { name: '北京优选科技', type: '分销商', avatar: '北', avatarStyle: '' },
-            2: { name: '上海惠民商贸', type: '区域代理', avatar: '上', avatarStyle: 'background:linear-gradient(135deg,#11998e,#38ef7d);' },
+            2: { name: '上海惠民商贸', type: '分销商', avatar: '上', avatarStyle: 'background:linear-gradient(135deg,#11998e,#38ef7d);' },
             3: { name: '广州天河电商', type: '分销商', avatar: '广', avatarStyle: 'background:linear-gradient(135deg,#ff6b6b,#ee5a52);' },
             4: { name: '深圳南山科技', type: '分销商', avatar: '深', avatarStyle: 'background:linear-gradient(135deg,#4facfe,#00f2fe);' }
         };
@@ -5112,7 +5021,6 @@
             s.products = s.products || [];
             s.suppliers = s.suppliers || [];
             s.distributors = s.distributors || [];
-            s.agents = s.agents || [];
             s.customers = s.customers || [];
             s.catalogItems = s.catalogItems || [];
             s.orders = s.orders || [];
@@ -5144,7 +5052,6 @@
             ensureSeq('products', s.products);
             ensureSeq('suppliers', s.suppliers);
             ensureSeq('distributors', s.distributors);
-            ensureSeq('agents', s.agents);
             ensureSeq('customers', s.customers);
             ensureSeq('catalogItems', s.catalogItems);
             ensureSeq('orders', s.orders, 10001);

@@ -24,7 +24,6 @@ const FinanceDataModel = (() => {
         PLATFORM_FEE: 'platform_fee',
         SUPPLIER_PAYMENT: 'supplier_payment',
         DISTRIBUTOR_COMMISSION: 'distributor_commission',
-        AGENT_REBATE: 'agent_rebate',
         REFUND_ISSUED: 'refund_issued',
         REFUND_RECEIVED: 'refund_received',
         SYSTEM_ADJUSTMENT: 'system_adjustment'
@@ -34,7 +33,6 @@ const FinanceDataModel = (() => {
         PLATFORM: 'platform',
         SUPPLIER: 'supplier',
         DISTRIBUTOR: 'distributor',
-        AGENT: 'agent',
         CONSUMER: 'consumer'
     };
     
@@ -42,7 +40,6 @@ const FinanceDataModel = (() => {
         platform: { rate: 0.055, label: '平台技术服务费与利润' },
         supplier: { rate: 0.915, label: '供应商货款', settlementCycle: 'T+7' },
         distributor: { rate: 0.04, label: '分销商佣金(3-5%)', settlementCycle: '周结' },
-        agent: { rate: 0.004, label: '区域代理分成(10%×佣金)', settlementCycle: 'T+7' },
         reserve: { rate: 0.006, label: '支付渠道手续费' }
     };
     
@@ -221,7 +218,6 @@ const FinanceDataModel = (() => {
                 let targetPartyId = 'platform';
                 if (partyKey === 'supplier') targetPartyId = order.allocationInfo?.supplierId || 'supplier_default';
                 if (partyKey === 'distributor') targetPartyId = order.metadata?.distributorId || 'distributor_default';
-                if (partyKey === 'agent') targetPartyId = order.metadata?.agentId || 'agent_default';
                 
                 const shareRecord = {
                     party: partyKey,
@@ -517,7 +513,6 @@ const FinanceDataModel = (() => {
                     type: types[Math.floor(Math.random() * types.length)],
                     category: categories[Math.floor(Math.random() * categories.length)],
                     amount: parseFloat((Math.random() * 500 + 10).toFixed(2)),
-                    partyId: ['platform', 'supplier_001', 'distributor_001', 'agent_001'][Math.floor(Math.random() * 4)],
                     relatedOrderNo: `ORD-C20260414-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
                     remark: '示例交易数据',
                     metadata: { sampleData: true }

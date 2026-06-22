@@ -32,10 +32,10 @@
         {
           type: 'section',
           title: 'J3 — 分销系统 (Distribution System)',
-          html: '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">分销商 Distributor</span><span class="ann-tag ann-tag-role">区域代理 Agent</span><span class="ann-tag ann-tag-role">平台管理员 Admin</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">涉及模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">分销商管理</span><span class="ann-tag ann-tag-module">代理商管理</span><span class="ann-tag ann-tag-module">佣金管理</span><span class="ann-tag ann-tag-module">分配分发管理</span><span class="ann-tag ann-tag-module">M1 商品资源库</span><span class="ann-tag ann-tag-module">M2 分销资源库</span></span></div>'
+          html: '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">分销商 Distributor</span><span class="ann-tag ann-tag-role">平台管理员 Admin</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">涉及模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">分销商管理</span><span class="ann-tag ann-tag-module">佣金管理</span><span class="ann-tag ann-tag-module">分配分发管理</span><span class="ann-tag ann-tag-module">M1 商品资源库</span><span class="ann-tag ann-tag-module">M2 分销资源库</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">关键能力</span><span class="ann-kv-value">分销商准入审核、商品采购与定价、分销网络搭建、<span class="ann-highlight">营销活动矩阵</span>（秒杀/大转盘/九宫格/砸金蛋/盲盒）、佣金规则配置</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">佣金体系</span><span class="ann-kv-value">代理商阶梯佣金：<span class="ann-tag ann-tag-flow">10%</span>（月流水 &lt; ¥50万）/ <span class="ann-tag ann-tag-flow">15%</span>（¥50-200万）/ <span class="ann-tag ann-tag-flow">20%</span>（&gt; ¥200万）</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">佣金体系</span><span class="ann-kv-value">分销商佣金：按商品固定比例 / 按订单金额比例 / 按订单金额阶梯计算</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">数据流</span><span class="ann-kv-value">分销商采购 → 商品定价 → 营销活动投放 → 客户下单 → 订单回流平台 → 佣金计算</span></div>'
         },
         {
@@ -59,7 +59,7 @@
         {
           type: 'section',
           title: 'J6 — 结算系统 (Settlement System)',
-          html: '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">平台管理员 Admin</span><span class="ann-tag ann-tag-role">供应商 Supplier</span><span class="ann-tag ann-tag-role">分销商 Distributor</span><span class="ann-tag ann-tag-role">代理商 Agent</span></span></div>'
+          html: '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">平台管理员 Admin</span><span class="ann-tag ann-tag-role">供应商 Supplier</span><span class="ann-tag ann-tag-role">分销商 Distributor</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">涉及模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">结算管理</span><span class="ann-tag ann-tag-module">佣金管理</span><span class="ann-tag ann-tag-module">对账管理</span><span class="ann-tag ann-tag-module">M3 财务与结算</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">关键能力</span><span class="ann-kv-value">供应商结算（<span class="ann-highlight">T+0/T+7/T+15/T+30</span> 周期）、佣金计算与发放、对账差异处理、财务报表</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">结算状态机</span><span class="ann-kv-value"><span class="ann-dot ann-dot-orange"></span>待提交申请 → <span class="ann-dot ann-dot-blue"></span>已接收 → <span class="ann-dot ann-dot-purple"></span>财务审核中 → <span class="ann-dot ann-dot-orange"></span>待付款 → <span class="ann-dot ann-dot-green"></span>已付款</span></div>'
@@ -68,7 +68,7 @@
         {
           type: 'section',
           title: '全链路数据流',
-          html: '<div class="ann-flow-diagram">供应商 (J1)\n  │ 商品上架、库存同步\n  ▼\n平台管理中心 (J2/J4)\n  │ 审核 → 上架 → 定价\n  │\n  ├──▶ 自营商城 (J2) ──▶ 消费者下单 (J4)\n  │\n  └──▶ 分销网络 (J3)\n        │\n        ├──▶ 分销商采购 → 营销活动 → 终端用户下单 (J4)\n        │\n        └──▶ 代理商流量 → 终端用户下单 (J4)\n              │\n              ▼\n         订单分配 (J5)\n              │\n              ▼\n         供应商履约 (J5)\n              │\n              ▼\n         结算对账 (J6)\n              │\n              ├──▶ 供应商收款\n              ├──▶ 分销商佣金\n              └──▶ 代理商佣金</div>'
+          html: '<div class="ann-flow-diagram">供应商 (J1)\n  │ 商品上架、库存同步\n  ▼\n平台管理中心 (J2/J4)\n  │ 审核 → 上架 → 定价\n  │\n  ├──▶ 自营商城 (J2) ──▶ 消费者下单 (J4)\n  │\n  └──▶ 分销网络 (J3)\n        │\n        ├──▶ 分销商采购 → 营销活动 → 终端用户下单 (J4)\n        │\n        └──▶ 分销商营销推广 → 终端用户下单 (J4)\n              │\n              ▼\n         订单分配 (J5)\n              │\n              ▼\n         供应商履约 (J5)\n              │\n              ▼\n         结算对账 (J6)\n              │\n              ├──▶ 供应商收款\n              └──▶ 分销商佣金</div>'
         }
       ]
     },
@@ -432,7 +432,7 @@
           title: '业务逻辑',
           html: '<div class="ann-section-desc"><strong>📊 筛选与查询</strong></div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>搜索维度</strong>：商品名称/SPU编码 + 供应商名称 + 订单来源（分销商/区域代理/商城用户）+ 日期区间（开始~结束）</li>'
+            + '<li><strong>搜索维度</strong>：商品名称/SPU编码 + 供应商名称 + 订单来源（分销商/商城用户）+ 日期区间（开始~结束）</li>'
             + '<li><strong>查询</strong>：filterSalesTable() → 按多维度组合过滤 salesData 数组 → 重新渲染排行表格</li>'
             + '<li><strong>重置</strong>：resetSalesFilter() → 清空所有筛选条件 → 恢复全部排名数据</li>'
             + '</ul>'
@@ -454,7 +454,7 @@
             + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>商品名称/SPU</strong></td><td>文本搜索</td><td>模糊匹配商品名称或 SPU 编码，支持回车触发查询</td></tr>'
             + '<tr><td><strong>供应商名称</strong></td><td>文本搜索</td><td>按供应商过滤商品销售数据</td></tr>'
-            + '<tr><td><strong>订单来源</strong></td><td>下拉枚举</td><td>全部 / 经营方(分销商) / 经营方(区域代理) / 商城用户</td></tr>'
+            + '<tr><td><strong>订单来源</strong></td><td>下拉枚举</td><td>全部 / 经营方(分销商) / 商城用户</td></tr>'
             + '<tr><td><strong>日期区间</strong></td><td>日期选择</td><td>开始日期 ~ 结束日期</td></tr>'
             + '<tr><td><strong>查询/重置</strong></td><td>按钮</td><td>执行筛选 / 清空所有条件恢复全部排名</td></tr>'
             + '</tbody></table>'
@@ -946,7 +946,7 @@
             + '<li><strong>文本搜索</strong> — 订单号 / 商品名称 / 供应商（三输入框）</li>'
             + '<li><strong>订单状态</strong> — 下拉：全部 / 已完成 / 待完成 / 已发货 / 已分配 / 未分配</li>'
             + '<li><strong>分配状态</strong> — 下拉：全部 / 已分配 / 未分配</li>'
-            + '<li><strong>订单来源</strong> — 下拉：全部 / 商城用户 / 经营方（分销商） / 经营方（区域代理）</li>'
+            + '<li><strong>订单来源</strong> — 下拉：全部 / 商城用户 / 经营方（分销商）</li>'
             + '<li><strong>日期范围</strong> — 开始日期 ~ 结束日期</li>'
             + '<li><strong>操作按钮</strong> — 查询 / 重置</li>'
             + '</ul>'
@@ -959,7 +959,7 @@
             + '<tr><td>订单号</td><td>130px</td><td>唯一订单编号，如 ORD-20260501-001，code 标签展示</td></tr>'
             + '<tr><td>商品名称</td><td>150px</td><td>商品显示名，如"中国移动50元话费充值"</td></tr>'
             + '<tr><td>销售金额</td><td>110px（右对齐）</td><td>订单金额，加粗显示，如 ¥24,500.00</td></tr>'
-            + '<tr><td>订单来源</td><td>130px</td><td>分销商名称 / UID_xxxxx（商城用户） / 代理商名称</td></tr>'
+            + '<tr><td>订单来源</td><td>130px</td><td>分销商名称 / UID_xxxxx（商城用户）</td></tr>'
             + '<tr><td>分配状态</td><td>100px</td><td>已分配（蓝色）/ 未分配（灰色）标签</td></tr>'
             + '<tr><td>履约供应商</td><td>140px</td><td>已分配时显示供应商名称；未分配时显示"—"</td></tr>'
             + '<tr><td>订单状态</td><td>100px</td><td>颜色标签：已完成/待完成/已发货/已分配/未分配</td></tr>'
@@ -1132,104 +1132,18 @@
       ]
     },
 
-    'module-agent': {
-      id: 7,
-      title: '代理商管理',
-      moduleName: '代理商管理',
-      pages: 3,
-      jLoop: 'J3',
-      summary: '区域代理体系管理，代理区域订单流量并赚取阶梯佣金差',
-      content: [
-        {
-          type: 'section',
-          title: '功能概述',
-          html: '<div class="ann-section-desc">代理商管理是<strong>平台区域代理体系的管理中心</strong>。代理商与分销商的核心区别在于：代理商<strong>不做商品采购和定价</strong>，仅负责特定区域的订单流量引导，通过推广链路将终端用户订单导入平台，按区域流水赚取阶梯佣金。覆盖<strong>代理商信息管理、代理区域设置、订单查看、佣金比例配置</strong>三大核心能力。</div>'
-            + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J3 分销系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">3 个功能页面：agent-management.html（代理商列表）/ agent-form.html（新增/编辑）/ agent-orders.html（代理商订单）</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">代理商注册信息管理 → 代理区域分配 → 佣金比例设置 → 结算周期配置 → 订单流水查询</span></div>'
-        },
-        {
-          type: 'section',
-          title: '业务逻辑',
-          html: '<div class="ann-section-desc"><strong>🔀 代理商与分销商的本质区别</strong></div>'
-            + '<table class="ann-table"><thead><tr><th>维度</th><th>代理商</th><th>分销商</th></tr></thead><tbody>'
-            + '<tr><td><strong>核心角色</strong></td><td>流量引导者 — 推广区域订单</td><td>经营者 — 采购 + 定价 + 销售</td></tr>'
-            + '<tr><td><strong>商品定价</strong></td><td>不参与定价，使用平台统一定价</td><td>在供货价基础上自主加价</td></tr>'
-            + '<tr><td><strong>商品采购</strong></td><td>无采购行为</td><td>从采购中心选品下单采购</td></tr>'
-            + '<tr><td><strong>收入模型</strong></td><td>按区域流水赚取阶梯佣金</td><td>销售利润 + 商品佣金</td></tr>'
-            + '<tr><td><strong>管辖范围</strong></td><td>按区域划分（省/市/片区）</td><td>无区域限制</td></tr>'
-            + '<tr><td><strong>订单来源</strong></td><td>终端用户直接下单</td><td>分销商采购 + 分销工具订单</td></tr>'
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>💰 阶梯佣金规则</strong></div>'
-            + '<table class="ann-table"><thead><tr><th>阶梯</th><th>月流水范围</th><th>佣金比例</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>第一阶梯</strong></td><td>月流水 < ¥50 万</td><td><span class="ann-tag ann-tag-flow">10%</span></td><td>基础佣金比例，所有新代理商默认从此阶梯起步</td></tr>'
-            + '<tr><td><strong>第二阶梯</strong></td><td>月流水 ¥50 万 ~ ¥200 万</td><td><span class="ann-tag ann-tag-flow">15%</span></td><td>当月流水达到 ¥50 万门槛后，超出部分按 15% 计算（或全额按 15% 计算，取决于规则配置）</td></tr>'
-            + '<tr><td><strong>第三阶梯</strong></td><td>月流水 > ¥200 万</td><td><span class="ann-tag ann-tag-flow">20%</span></td><td>顶级代理商佣金比例，享受最高分成</td></tr>'
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📐 佣金计算方式说明</strong></div>'
-            + '<ul class="ann-md-ul">'
-            + '<li><strong>全额累进</strong>：当月流水达到某一阶梯 → 全部流水按该阶梯比例计算（如月流水 ¥60 万 → 全额按 15% = ¥9 万佣金）</li>'
-            + '<li><strong>超额累进</strong>：当月流水分段计算 → 前 ¥50 万按 10%、超出部分按下一阶梯比例（如月流水 ¥60 万 → ¥50万×10% + ¥10万×15% = ¥6.5 万佣金）</li>'
-            + '<li>默认采用 <span class="ann-highlight">超额累进</span>，可在佣金设置页（commission-settings.html）切换计算方式</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🗺️ 代理区域管理规则</strong></div>'
-            + '<ul class="ann-md-ul">'
-            + '<li><strong>区域划分</strong>：按省/市/片区粒度划分，一个区域同一时间只能有一个活跃代理商</li>'
-            + '<li><strong>区域变更</strong>：代理商区域变更需管理员审核 → 变更后原区域订单佣金归属不变 → 新区域订单按新代理商佣金规则计算</li>'
-            + '<li><strong>区域重叠检测</strong>：系统自动校验新设代理区域是否与已有代理商冲突 → 冲突时提示管理员调整</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📊 数据流转</strong></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">完整链路</span><span class="ann-kv-value">代理商推广 → 终端用户在代理商区域下单 → 平台统一履约（供应商分配/配送）→ 系统按当月流水阶梯计算佣金 → 佣金进入审核流程 → 审核通过后发放</span></div>'
-        },
-        {
-          type: 'section',
-          title: '字段概述',
-          html: '<div class="ann-section-desc"><strong>🔍 筛选条件</strong>（agent-management.html）</div>'
-            + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>名称/ID</strong></td><td>文本搜索</td><td>模糊匹配代理商名称或编号</td></tr>'
-            + '<tr><td><strong>代理区域</strong></td><td>下拉枚举</td><td>按省/市/片区筛选代理商</td></tr>'
-            + '<tr><td><strong>状态</strong></td><td>下拉枚举</td><td>正常 / 暂停 / 终止</td></tr>'
-            + '<tr><td><strong>操作按钮</strong></td><td>按钮组</td><td>新增代理商 / 批量导出 / 查询 / 重置</td></tr>'
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 表格列</strong>（代理商列表）</div>'
-            + '<table class="ann-table"><thead><tr><th>列名</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>代理商编号</strong></td><td>唯一标识，如 AGT-20260501，code 标签展示</td></tr>'
-            + '<tr><td><strong>名称</strong></td><td>代理商企业/个人名称，加粗显示</td></tr>'
-            + '<tr><td><strong>代理区域</strong></td><td>管辖区域，如「广东省」「华东片区」</td></tr>'
-            + '<tr><td><strong>联系人</strong></td><td>主要对接人姓名</td></tr>'
-            + '<tr><td><strong>电话</strong></td><td>联系电话</td></tr>'
-            + '<tr><td><strong>当月流水</strong></td><td>当前月份订单流水总额（¥），加粗右对齐</td></tr>'
-            + '<tr><td><strong>当前佣金比例</strong></td><td>当前生效的阶梯佣金比例（10%/15%/20%）</td></tr>'
-            + '<tr><td><strong>状态</strong></td><td><span class="ann-dot ann-dot-green"></span>正常 / <span class="ann-dot ann-dot-orange"></span>暂停 / <span class="ann-dot ann-dot-red"></span>终止</td></tr>'
-            + '<tr><td><strong>操作</strong></td><td>查看详情 / 编辑 / 查看订单 / 暂停/恢复</td></tr>'
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📝 代理商表单字段</strong>（agent-form.html — 新增/编辑）</div>'
-            + '<table class="ann-table"><thead><tr><th>字段</th><th>必填</th><th>类型</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>代理商名称</strong></td><td>✅ 必填</td><td>文本</td><td>企业/个人名称</td></tr>'
-            + '<tr><td><strong>代理区域</strong></td><td>✅ 必填</td><td>下拉/级联选择</td><td>省 → 市 → 片区（支持多选）</td></tr>'
-            + '<tr><td><strong>联系人</strong></td><td>✅ 必填</td><td>文本</td><td>主要对接人</td></tr>'
-            + '<tr><td><strong>联系电话</strong></td><td>✅ 必填</td><td>文本</td><td>手机或座机</td></tr>'
-            + '<tr><td><strong>邮箱</strong></td><td>选填</td><td>文本</td><td>联系邮箱</td></tr>'
-            + '<tr><td><strong>佣金比例</strong></td><td>✅ 必填</td><td>下拉枚举</td><td>阶梯比例自动计算 / 也可手动指定固定比例</td></tr>'
-            + '<tr><td><strong>结算周期</strong></td><td>✅ 必填</td><td>下拉枚举</td><td>T+0 / T+7 / T+15 / T+30</td></tr>'
-            + '<tr><td><strong>备注</strong></td><td>选填</td><td>文本域</td><td>补充说明</td></tr>'
-            + '</tbody></table>'
-        }
-      ]
-    },
-
     'module-commission': {
       id: 8,
       title: '佣金管理',
       moduleName: '佣金管理',
       pages: 5,
       jLoop: 'J3/J6',
-      summary: '佣金规则配置、审核、发放与日志追踪，覆盖分销商与代理商佣金体系',
+      summary: '佣金规则配置、审核、发放与日志追踪，覆盖分销商佣金体系',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">佣金管理是<strong>平台分润体系的核心</strong>，覆盖<strong>分销商佣金</strong>和<strong>代理商佣金</strong>两套并行的分润体系。通过 5 个页面实现「规则配置 → 自动计算 → 审核 → 发放 → 全链路日志追溯」的完整闭环。佣金规则支持多维度灵活配置，按产品分类/分销商等级/交易金额阶梯/区域等维度差异化设定佣金比例。</div>'
+          html: '<div class="ann-section-desc">佣金管理是<strong>平台分润体系的核心</strong>，覆盖<strong>分销商佣金</strong>分润体系。通过 5 个页面实现「规则配置 → 自动计算 → 审核 → 发放 → 全链路日志追溯」的完整闭环。佣金规则支持多维度灵活配置，按产品分类/分销商等级/交易金额阶梯/区域等维度差异化设定佣金比例。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J3 分销系统</span><span class="ann-tag ann-tag-flow">J6 结算系统</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">5 个功能页面：commission-management.html（佣金列表）/ commission-rules.html（佣金规则）/ commission-audit.html（佣金审核）/ commission-log.html（佣金日志）/ commission-settings.html（佣金设置）</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">佣金规则配置 → 佣金自动计算 → 审核流程 → 佣金发放 → 操作日志追溯 → 全局参数设置</span></div>'
@@ -1240,7 +1154,7 @@
           html: '<div class="ann-section-desc"><strong>📊 佣金类型体系</strong></div>'
             + '<table class="ann-table"><thead><tr><th>类型</th><th>适用对象</th><th>计算方式</th><th>结算周期</th></tr></thead><tbody>'
             + '<tr><td><strong>分销佣金</strong></td><td>分销商</td><td>按商品固定比例 / 按订单金额比例 / 按订单固定金额</td><td>跟随分销商结算周期</td></tr>'
-            + '<tr><td><strong>代理佣金</strong></td><td>区域代理商</td><td>按区域月流水阶梯比例（10%/15%/20%）</td><td>跟随代理商结算周期</td></tr>'
+
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔄 佣金状态机（全生命周期）</strong></div>'
             + '<table class="ann-table"><thead><tr><th>状态</th><th>颜色</th><th>说明</th><th>触发条件</th></tr></thead><tbody>'
@@ -1250,7 +1164,7 @@
             + '<tr><td><strong>审核通过</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>审核通过，进入待发放队列</td><td>管理员审核通过操作</td></tr>'
             + '<tr><td><strong>审核驳回</strong></td><td><span class="ann-dot" style="background:#DC2626"></span>红色</td><td>审核不通过，需重新计算或修正</td><td>管理员驳回（需填写驳回原因）</td></tr>'
             + '<tr><td><strong>待发放</strong></td><td><span class="ann-dot" style="background:#8B5CF6"></span>紫色</td><td>已通过审核，等待财务执行发放</td><td>审核通过后自动进入</td></tr>'
-            + '<tr><td><strong>已发放</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>佣金已发放至分销商/代理商账户</td><td>财务确认发放后</td></tr>'
+            + '<tr><td><strong>已发放</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>佣金已发放至分销商账户</td><td>财务确认发放后</td></tr>'
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📐 佣金规则配置</strong>(commission-rules.html)</div>'
             + '<ul class="ann-md-ul">'
@@ -1263,12 +1177,12 @@
             + '<ul class="ann-md-ul">'
             + '<li><strong>单条审核</strong>：行内「通过」/「驳回」按钮 → 驳回必须填写原因 → 驳回后佣金状态回退至「待计算」→ 修正后重新进入审核队列</li>'
             + '<li><strong>批量审核</strong>：勾选待审核行 → 「批量通过」/「批量驳回」→ 确认弹窗 → 批量变更状态</li>'
-            + '<li><strong>审核信息展示</strong>：佣金单号、关联订单号、分销商/代理商名称、佣金金额、计算方式（附计算公式明细）、创建时间</li>'
+            + '<li><strong>审核信息展示</strong>：佣金单号、关联订单号、分销商名称、佣金金额、计算方式（附计算公式明细）、创建时间</li>'
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📝 佣金日志追溯</strong>(commission-log.html)</div>'
             + '<ul class="ann-md-ul">'
             + '<li><strong>记录内容</strong>：每一笔佣金从计算到发放的全链路操作日志 → 操作人、操作时间、操作类型（计算/审核/驳回/发放）、操作前后状态变化</li>'
-            + '<li><strong>查询维度</strong>：按佣金单号 / 分销商/代理商 / 日期范围 / 操作类型 / 状态变化 多维度筛选</li>'
+            + '<li><strong>查询维度</strong>：按佣金单号 / 分销商 / 日期范围 / 操作类型 / 状态变化 多维度筛选</li>'
             + '<li><strong>审计要求</strong>：所有佣金变更操作不可删除、不可篡改 → 支持按周期/按对象完整追溯 → 满足财务审计合规</li>'
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>⚙️ 全局佣金设置</strong>(commission-settings.html)</div>'
@@ -1286,8 +1200,8 @@
             + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>佣金单号</strong></td><td>文本搜索</td><td>精确或模糊匹配佣金单号</td></tr>'
             + '<tr><td><strong>关联订单</strong></td><td>文本搜索</td><td>按订单号反查佣金记录</td></tr>'
-            + '<tr><td><strong>分销商/代理商</strong></td><td>文本搜索</td><td>按对象名称/ID 筛选</td></tr>'
-            + '<tr><td><strong>佣金类型</strong></td><td>下拉枚举</td><td>分销佣金 / 代理佣金</td></tr>'
+            + '<tr><td><strong>分销商</strong></td><td>文本搜索</td><td>按对象名称/ID 筛选</td></tr>'
+            + '<tr><td><strong>佣金类型</strong></td><td>下拉枚举</td><td>分销佣金</td></tr>'
             + '<tr><td><strong>状态</strong></td><td>下拉枚举</td><td>待计算 / 已计算 / 待审核 / 审核通过 / 审核驳回 / 待发放 / 已发放</td></tr>'
             + '<tr><td><strong>日期范围</strong></td><td>日期区间</td><td>开始日期 ~ 结束日期</td></tr>'
             + '<tr><td><strong>操作按钮</strong></td><td>按钮组</td><td>查询 / 重置 / 批量审核 / 导出</td></tr>'
@@ -1296,7 +1210,7 @@
             + '<table class="ann-table"><thead><tr><th>列名</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>佣金单号</strong></td><td>唯一标识，如 COM-20260501-001，code 标签展示</td></tr>'
             + '<tr><td><strong>关联订单</strong></td><td>关联的订单编号，可点击跳转订单详情</td></tr>'
-            + '<tr><td><strong>分销商/代理商</strong></td><td>佣金归属对象名称</td></tr>'
+            + '<tr><td><strong>分销商</strong></td><td>佣金归属对象名称</td></tr>'
             + '<tr><td><strong>佣金金额</strong></td><td>计算结果（¥），加粗右对齐</td></tr>'
             + '<tr><td><strong>计算方式</strong></td><td>固定比例 / 阶梯比例 / 固定金额，hover 显示计算明细</td></tr>'
             + '<tr><td><strong>状态</strong></td><td><span class="ann-dot" style="background:#6B7280"></span>待计算 / <span class="ann-dot" style="background:#3B82F6"></span>已计算 / <span class="ann-dot" style="background:#F59E0B"></span>待审核 / <span class="ann-dot" style="background:#059669"></span>审核通过 / <span class="ann-dot" style="background:#DC2626"></span>审核驳回 / <span class="ann-dot" style="background:#8B5CF6"></span>待发放 / <span class="ann-dot" style="background:#059669"></span>已发放</td></tr>'
@@ -1306,7 +1220,7 @@
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📝 佣金规则配置字段</strong>（commission-rules.html）</div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>必填</th><th>类型</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>规则名称</strong></td><td>✅</td><td>文本</td><td>佣金规则的可读名称，如「视频会员分销佣金规则」</td></tr>'
-            + '<tr><td><strong>适用对象</strong></td><td>✅</td><td>下拉</td><td>分销商 / 代理商</td></tr>'
+            + '<tr><td><strong>适用对象</strong></td><td>✅</td><td>下拉</td><td>分销商</td></tr>'
             + '<tr><td><strong>产品分类</strong></td><td>✅</td><td>多选下拉</td><td>适用该规则的品类，可多选</td></tr>'
             + '<tr><td><strong>分销商等级</strong></td><td>选填</td><td>多选</td><td>仅适用指定等级的规则（不选则全部等级适用）</td></tr>'
             + '<tr><td><strong>计算方式</strong></td><td>✅</td><td>下拉</td><td>固定比例 / 阶梯比例 / 固定金额</td></tr>'
@@ -1440,11 +1354,11 @@
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">结算管理是<strong>平台财务流闭环的核心模块</strong>，统一管理平台与<strong>供应商</strong>、<strong>分销商</strong>和<strong>代理商</strong>三方之间的资金结算。覆盖 <strong>「对账 → 生成结算单 → 审核 → 执行付款/发放 → 回单上传/确认」</strong> 的完整财务闭环。结算中心（settlement-center.html）提供统一的结算概览仪表盘和操作入口。</div>'
+          html: '<div class="ann-section-desc">结算管理是<strong>平台财务流闭环的核心模块</strong>，统一管理平台与<strong>供应商</strong>、<strong>分销商</strong>双方之间的资金结算。覆盖 <strong>「对账 → 生成结算单 → 审核 → 执行付款/发放 → 回单上传/确认」</strong> 的完整财务闭环。结算中心（settlement-center.html）提供统一的结算概览仪表盘和操作入口。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J6 结算系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">5 个功能页面：settlement-center.html（结算中心/概览）/ settlement-supplier.html（供应商结算）/ settlement-vendor.html（分销商结算）/ settlement-agent.html（代理商结算）/ settlement-operation.html（结算操作）</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">4 个功能页面：settlement-center.html（结算中心/概览）/ settlement-supplier.html（供应商结算）/ settlement-vendor.html（分销商结算）/ settlement-operation.html（结算操作）</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">多维度对账数据汇总 → 结算单生成 → 结算单审核 → 付款/发放执行 → 回单确认 → 结算历史查询与导出</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">结算对象</span><span class="ann-kv-value">供应商（按供货订单结算货款）/ 分销商（按销售额/佣金结算）/ 代理商（按月流水阶梯佣金结算）</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">结算对象</span><span class="ann-kv-value">供应商（按供货订单结算货款）/ 分销商（按销售额/佣金结算）</span></div>'
         },
         {
           type: 'section',
@@ -1453,7 +1367,7 @@
             + '<table class="ann-table"><thead><tr><th>结算对象</th><th>结算依据</th><th>结算周期</th><th>发起方</th><th>对应页面</th></tr></thead><tbody>'
             + '<tr><td><strong>供应商</strong></td><td>已完成的供货订单金额 - 退货退款 + 赔付/扣款</td><td>T+7 / T+15 / T+30</td><td>平台主动结算</td><td>settlement-supplier.html</td></tr>'
             + '<tr><td><strong>分销商</strong></td><td>销售金额（终端售价 - 供货价）+ 佣金 - 服务费</td><td>T+7 / T+15 / T+30</td><td>平台主动结算</td><td>settlement-vendor.html</td></tr>'
-            + '<tr><td><strong>代理商</strong></td><td>所在区域月流水 × 阶梯佣金比例（10%/15%/20%）</td><td>按月 / 按配置</td><td>平台主动结算</td><td>settlement-agent.html</td></tr>'
+
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔄 结算单状态机</strong></div>'
             + '<table class="ann-table"><thead><tr><th>状态</th><th>颜色</th><th>说明</th><th>触发条件</th></tr></thead><tbody>'
@@ -1463,18 +1377,18 @@
             + '<tr><td><strong>待审核</strong></td><td><span class="ann-dot" style="background:#F59E0B"></span>橙色</td><td>结算单已生成，等待财务/管理员审核</td><td>对账完成 → 生成结算单</td></tr>'
             + '<tr><td><strong>审核通过</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>结算单审核通过，财务待执行付款</td><td>管理员审核通过</td></tr>'
             + '<tr><td><strong>审核驳回</strong></td><td><span class="ann-dot" style="background:#DC2626"></span>红色</td><td>结算单审核不通过，需修正后重新提交</td><td>管理员驳回（需填写原因）</td></tr>'
-            + '<tr><td><strong>已付款</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>款项已支付（供应商）/ 已发放（分销商/代理商）</td><td>财务执行付款/发放后</td></tr>'
+            + '<tr><td><strong>已付款</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>款项已支付（供应商）/ 已发放（分销商）</td><td>财务执行付款/发放后</td></tr>'
             + '<tr><td><strong>已回单</strong></td><td><span class="ann-dot" style="background:#6B7280"></span>灰色</td><td>结算对象确认收到款项，上传回单</td><td>结算对象上传回单确认</td></tr>'
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📐 结算金额计算公式</strong></div>'
             + '<table class="ann-table"><thead><tr><th>结算对象</th><th>公式</th></tr></thead><tbody>'
             + '<tr><td><strong>供应商</strong></td><td>结算金额 = Σ（已完成供货订单金额）- Σ（退货退款金额） + 赔偿/扣款/服务费调整</td></tr>'
             + '<tr><td><strong>分销商</strong></td><td>结算金额 = Σ（终端销售金额 - 采购成本）+ Σ（商品佣金） - 渠道服务费 = 净利润 + 佣金 - 服务费</td></tr>'
-            + '<tr><td><strong>代理商</strong></td><td>结算金额 = 所属区域月流水 × 当前阶梯佣金比例（超额累进分段计算）</td></tr>'
+
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>✅ 结算审核流程</strong>(settlement-operation.html)</div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>审核入口</strong>：settlement-operation.html 统一结算操作页 → 按结算类型 Tab（供应商/分销商/代理商）展示待审核结算单</li>'
+            + '<li><strong>审核入口</strong>：settlement-operation.html 统一结算操作页 → 按结算类型 Tab（供应商/分销商）展示待审核结算单</li>'
             + '<li><strong>审核详情</strong>：点击结算单 → 展示结算明细 — 关联订单列表（含订单金额、退款金额、佣金明细、服务费明细）→ 结算汇总金额 → 结算对象信息</li>'
             + '<li><strong>审核操作</strong>：单条审核 + 批量审核 → 通过（进入付款队列）/ 驳回（填写原因，还原对账状态）</li>'
             + '<li><strong>付款执行</strong>：审核通过后 → 出纳/财务在「已审核」Tab 中确认执行付款 → 付款方式（银行转账/第三方支付）→ 上传付款凭证 → 状态变更为「已付款」</li>'
@@ -1492,9 +1406,9 @@
           title: '字段概述',
           html: '<div class="ann-section-desc"><strong>🔍 筛选条件</strong>（settlement-center.html — 结算中心概览）</div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>结算类型</strong></td><td>Tab 切换</td><td>供应商结算 / 分销商结算 / 代理商结算</td></tr>'
+            + '<tr><td><strong>结算类型</strong></td><td>Tab 切换</td><td>供应商结算 / 分销商结算</td></tr>'
             + '<tr><td><strong>结算单号</strong></td><td>文本搜索</td><td>精确或模糊匹配结算单号</td></tr>'
-            + '<tr><td><strong>结算对象</strong></td><td>文本搜索</td><td>按供应商/分销商/代理商名称/ID 搜索</td></tr>'
+            + '<tr><td><strong>结算对象</strong></td><td>文本搜索</td><td>按供应商/分销商名称/ID 搜索</td></tr>'
             + '<tr><td><strong>状态</strong></td><td>下拉枚举</td><td>待对账 / 对账中 / 对账完成 / 待审核 / 审核通过 / 审核驳回 / 已付款 / 已回单</td></tr>'
             + '<tr><td><strong>日期范围</strong></td><td>日期区间</td><td>结算周期起止日期筛选</td></tr>'
             + '<tr><td><strong>操作按钮</strong></td><td>按钮组</td><td>生成结算单 / 查询 / 重置 / 导出</td></tr>'
@@ -1509,7 +1423,7 @@
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 表格列</strong>（结算列表 — 各结算子页通用）</div>'
             + '<table class="ann-table"><thead><tr><th>列名</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>结算单号</strong></td><td>唯一标识，如 STL-20260501-001，code 标签展示</td></tr>'
-            + '<tr><td><strong>结算对象</strong></td><td>供应商/分销商/代理商名称 + 编号</td></tr>'
+            + '<tr><td><strong>结算对象</strong></td><td>供应商/分销商名称 + 编号</td></tr>'
             + '<tr><td><strong>结算周期</strong></td><td>结算的时间范围（起止日期）</td></tr>'
             + '<tr><td><strong>结算金额</strong></td><td>最终确认的结算金额（¥），加粗右对齐</td></tr>'
             + '<tr><td><strong>关联订单数</strong></td><td>该结算单包含的订单数量</td></tr>'
@@ -2878,7 +2792,7 @@
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔗 对账管理</strong>（reconciliation.html）</div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>对账对象</strong>：供应商对账 / 分销商对账 / 代理商对账 / 商户对账</li>'
+            + '<li><strong>对账对象</strong>：供应商对账 / 分销商对账 / 商户对账</li>'
             + '<li><strong>对账周期</strong>：按日/周/月自动生成对账单，汇总周期内交易数据</li>'
             + '<li><strong>差异处理规则</strong>：平台金额 ≠ 对方金额 → 标记为「差异」→ 人工核查 → 确认后调整 → 锁定对账单</li>'
             + '<li><strong>对账状态流</strong>：<span class="ann-dot ann-dot-orange"></span>待生成 → <span class="ann-dot ann-dot-blue"></span>已生成 → <span class="ann-dot ann-dot-orange"></span>对账中 → <span class="ann-dot ann-dot-green"></span>已确认 / <span class="ann-dot ann-dot-red"></span>有差异</li>'
@@ -3049,14 +2963,14 @@
         {
           type: 'section',
           title: '7 角色总览',
-          html: '<div class="ann-flow-diagram">┌──────────────────────────────────────────────────────────────┐\n│                    平台端(Admin) 7 角色                        │\n│                                                              │\n│ ┌─────────────────┐  ┌─────────────────┐  ┌───────────────┐ │\n│ │   商务管理员     │  │  商城运营管理员   │  │ 供应商务管理员 │ │\n│ │                 │  │                 │  │               │ │\n│ │·商户入驻审核     │─▶│·商品上架         │  │·供应商入驻    │ │\n│ │·商品授权         │  │·活动创建         │  │·履约监控      │ │\n│ │·分销商开发 ──────│─▶│·首页配置         │  │·渠道商接入    │ │\n│ │·区域合作         │  │                 │  │·分配策略      │ │\n│ │·销售追踪         │◀─│                 │◀─│·供给管理      │ │\n│ └─────────────────┘  └─────────────────┘  └───────────────┘ │\n│                                                              │\n│ ┌─────────────────┐                      ┌───────────────┐  │\n│ │   财务管理员     │◀────────────────────▶│  风控管理员    │  │\n│ │                 │                      │               │  │\n│ │·结算审计         │                      │·风控规则配置   │  │\n│ │·佣金审计         │                      │·实时监控      │  │\n│ │·交易审计         │                      │·异常交易处置   │  │\n│ │·财务报表         │                      │·熔断策略      │  │\n│ │·对账核验         │                      │·风控报表      │  │\n│ └─────────────────┘                      └───────────────┘  │\n│                                                              │\n│ ┌──────────────────────────────────────────────────────────┐ │\n│ │                   支付渠道管理员                          │ │\n│ │                                                          │ │\n│ │  ·支付渠道接入 ──▶ 路由总台  ·支付路由配置  ·费率管理    │ │\n│ │  ·支付监控                                                │ │\n│ └──────────────────────────────────────────────────────────┘ │\n│                                                              │\n│                         ↓ 跨端输出                            │\n│ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐        │\n│ │ 分销商端  │ │ 区域代理  │ │ 供应商端  │ │  消费端   │        │\n│ └──────────┘ └──────────┘ └──────────┘ └──────────┘        │\n└──────────────────────────────────────────────────────────────┘</div>'
+          html: '<div class="ann-flow-diagram">┌──────────────────────────────────────────────────────────────┐\n│                    平台端(Admin) 7 角色                        │\n│                                                              │\n│ ┌─────────────────┐  ┌─────────────────┐  ┌───────────────┐ │\n│ │   商务管理员     │  │  商城运营管理员   │  │ 供应商务管理员 │ │\n│ │                 │  │                 │  │               │ │\n│ │·商户入驻审核     │─▶│·商品上架         │  │·供应商入驻    │ │\n│ │·商品授权         │  │·活动创建         │  │·履约监控      │ │\n│ │·分销商开发 ──────│─▶│·首页配置         │  │·渠道商接入    │ │\n│ │·区域合作         │  │                 │  │·分配策略      │ │\n│ │·销售追踪         │◀─│                 │◀─│·供给管理      │ │\n│ └─────────────────┘  └─────────────────┘  └───────────────┘ │\n│                                                              │\n│ ┌─────────────────┐                      ┌───────────────┐  │\n│ │   财务管理员     │◀────────────────────▶│  风控管理员    │  │\n│ │                 │                      │               │  │\n│ │·结算审计         │                      │·风控规则配置   │  │\n│ │·佣金审计         │                      │·实时监控      │  │\n│ │·交易审计         │                      │·异常交易处置   │  │\n│ │·财务报表         │                      │·熔断策略      │  │\n│ │·对账核验         │                      │·风控报表      │  │\n│ └─────────────────┘                      └───────────────┘  │\n│                                                              │\n│ ┌──────────────────────────────────────────────────────────┐ │\n│ │                   支付渠道管理员                          │ │\n│ │                                                          │ │\n│ │  ·支付渠道接入 ──▶ 路由总台  ·支付路由配置  ·费率管理    │ │\n│ │  ·支付监控                                                │ │\n│ └──────────────────────────────────────────────────────────┘ │\n│                                                              │\n│                         ↓ 跨端输出                            │\n│ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐        │\n│ │ 分销商端  │ │          │ │ 供应商端  │ │  消费端   │        │\n│ └──────────┘ └──────────┘ └──────────┘ └──────────┘        │\n└──────────────────────────────────────────────────────────────┘</div>'
         },
         {
           type: 'section',
           title: '关键协作链路',
           html: '<table class="ann-table"><thead><tr><th>协作对</th><th>协作内容</th><th>数据流向</th></tr></thead><tbody>'
             + '<tr><td>商务管理员 → 分销商端</td><td>分销商入驻审核/授权/等级配置</td><td>平台下发权限</td></tr>'
-            + '<tr><td>商务管理员 → 区域代理</td><td>区域代理合作/区域授权</td><td>平台下发区域</td></tr>'
+            + ''
             + '<tr><td>供应商务管理员 → 供应商</td><td>供应商入驻/API对接/评级</td><td>平台下发订单</td></tr>'
             + '<tr><td>供应商务管理员 → 商城运营</td><td>商品供给状态共享</td><td>双向同步</td></tr>'
             + '<tr><td>商城运营管理员 → 消费端</td><td>商城配置/活动/商品展示</td><td>平台→消费者</td></tr>'
@@ -3878,7 +3792,7 @@
           + '<div class="ann-section-desc" style="margin-top:10px;"><strong>分配策略索引</strong></div>'
           + '<table class="ann-table"><thead><tr><th>策略类型</th><th>说明</th><th style="width:45px">优先级</th><th>原型规则</th></tr></thead><tbody>'
           + '<tr><td><span class="ann-dot" style="background:#EF4444"></span>主供应商优先</td><td>默认匹配主供应商</td><td>1</td><td>R001 区域就近分配</td></tr>'
-          + '<tr><td><span class="ann-dot" style="background:#F59E0B"></span>备用供应商兜底</td><td>主供应商不可用时切换</td><td>2</td><td>R002 代理商权重分配</td></tr>'
+          + '<tr><td><span class="ann-dot" style="background:#F59E0B"></span>备用供应商兜底</td><td>主供应商不可用时切换</td><td>2</td><td>R002 备用供应商权重分配</td></tr>'
           + '<tr><td><span class="ann-dot" style="background:#3B82F6"></span>负载均衡</td><td>高并发场景分散压力</td><td>3</td><td>R003 库存充足优先</td></tr>'
           + '<tr><td><span class="ann-dot" style="background:#8B5CF6"></span>地域就近</td><td>跨境交付优化延迟</td><td>4</td><td>R004 商户优先级分配</td></tr>'
           + '<tr><td><span class="ann-dot" style="background:#6B7280"></span>价格最优</td><td>成本优先场景</td><td>5</td><td>R005 轮询平均分配(已禁用)</td></tr>'
@@ -4043,127 +3957,6 @@
           + '</ul>'
       }
     ]
-  },
-
-  'module-operator-settlements': {
-    id: 61,
-    title: '经营方结算管理（页面级）',
-    moduleName: '经营方管理',
-    pages: 1,
-    jLoop: 'J6',
-    summary: '区域代理与分销商佣金结算全流程管理——结算单审核、付款跟踪、状态流转',
-    content: [
-      {
-        type: 'section',
-        title: '功能概述',
-        html: '<div class="ann-section-desc"><strong>📌 页面定位</strong>：本页面为<strong>平台端经营方结算管理中心</strong>，统一管理<strong>区域代理(Agent)</strong>和<strong>分销商(Distributor)</strong>两类经营方的佣金结算申请、审核流程及付款跟踪。与供应商结算(settlements.html)并行，共同构成 J6 结算系统的核心模块。</div>'
-          + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J6 结算系统</span></span></div>'
-          + '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">平台管理员 Admin</span><span class="ann-tag ann-tag-role">财务人员 Finance</span></span></div>'
-          + '<div class="ann-kv-row"><span class="ann-kv-label">服务对象</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">区域代理 Agent</span>（4家）/ <span class="ann-tag ann-tag-module">分销商 Distributor</span>（142家）</span></div>'
-          + '<div class="ann-kv-row"><span class="ann-kv-label">业务边界</span><span class="ann-kv-value">本页仅处理<strong>经营方佣金结算</strong>；供应商货款结算请前往 <code>settlements.html</code></span></div>'
-      },
-      {
-        type: 'section',
-        title: '统计卡片（6列）',
-        html: '<table class="ann-table"><thead><tr><th style="width:100px">卡片</th><th>图标色</th><th>指标</th><th>说明</th></tr></thead><tbody>'
-          + '<tr><td><span class="ann-dot ann-dot-blue"></span>待审核申请</td><td>蓝色</td><td>8 笔</td><td>经营方已提交结算申请，等待管理员初审</td></tr>'
-          + '<tr><td><span class="ann-dot ann-dot-orange"></span>审核中</td><td>橙色</td><td>5 笔</td><td>已进入财务审核流程，待审批人操作</td></tr>'
-          + '<tr><td><span class="ann-dot ann-dot-purple"></span>待付款</td><td>紫色</td><td>12 笔</td><td>审核通过，等待财务发起付款</td></tr>'
-          + '<tr><td><span class="ann-dot ann-dot-green"></span>已到账</td><td>绿色</td><td>156 笔</td><td>已完成付款，资金已到账经营方账户</td></tr>'
-          + '<tr><td><span class="ann-dot ann-dot-red"></span>已驳回</td><td>红色</td><td>3 笔</td><td>审核驳回，需经营方修正后重新提交</td></tr>'
-          + '<tr><td><span class="ann-dot" style="background:#0891b2"></span>佣金总额</td><td>青色</td><td>¥1,196,000.00</td><td>本季度累计佣金结算总额</td></tr>'
-          + '</tbody></table>'
-      },
-      {
-        type: 'section',
-        title: 'Tab 切换逻辑',
-        html: '<div class="ann-section-desc"><strong>三 Tab 分类视图</strong>：按经营方类型快速筛选结算单</div>'
-          + '<table class="ann-table"><thead><tr><th>Tab</th><th>筛选条件</th><th>数量</th><th>说明</th></tr></thead><tbody>'
-          + '<tr><td><strong>全部</strong></td><td>data-tab="all"</td><td><span class="ann-badge" style="background:rgb(255,173,20);color:white;">184</span></td><td>展示所有类型结算单（默认视图）</td></tr>'
-          + '<tr><td><strong>区域代理</strong></td><td>data-tab="agent"</td><td><span class="ann-badge" style="background:rgb(255,173,20);color:white;">42</span></td><td>仅展示区域代理的月度佣金/季度奖金结算单</td></tr>'
-          + '<tr><td><strong>分销商</strong></td><td>data-tab="distributor"</td><td><span class="ann-badge" style="background:rgb(255,173,20);color:white;">142</span></td><td>仅展示分销商的销售佣金/推广奖励结算单</td></tr>'
-          + '</tbody></table>'
-      },
-      {
-        type: 'section',
-        title: '筛选栏聚合',
-        html: '<div class="ann-section-desc"><strong>5 维度组合筛选</strong>：支持多条件联合查询</div>'
-          + '<ul class="ann-md-ul">'
-          + '<li><strong>搜索框</strong>：支持模糊搜索<strong>结算单号</strong>(OP-STL-xxxxx) 或 <strong>经营方名称</strong></li>'
-          + '<li><strong>经营方下拉</strong>：分组展示 — 区域代理组(4家) / 分销商组(5家常用+更多)</li>'
-          + '<li><strong>状态下拉</strong>：待审核 / 审核中 / 待付款 / 已到账 / 已驳回（5种状态）</li>'
-          + '<li><strong>日期范围</strong>：开始日期 ~ 结束日期（双 date input）</li>'
-          + '<li><strong>操作按钮</strong>：<button class="btn btn-default btn-small" style="font-size:11px;padding:2px 8px;">重置</button> 清空所有筛选条件 / <button class="btn btn-primary btn-small" style="font-size:11px;padding:2px 8px;">查询</button> 执行筛选</li>'
-          + '</ul>'
-      },
-      {
-        type: 'section',
-        title: '结算列表表格',
-        html: '<div class="ann-section-desc"><strong>9 列数据展示</strong>：</div>'
-          + '<table class="ann-table"><thead><tr><th>列名</th><th>字段</th><th>特殊样式</th></tr></thead><tbody>'
-          + '<tr><td>结算单号</td><td><code>OP-STL-YYYYMMDDNNN</code></td><td>等宽字体(code标签)</td></tr>'
-          + '<tr><td>经营方类型</td><td>agent / distributor</td><td><span class="operator-type-tag agent">区域代理</span> / <span class="operator-type-tag distributor">分销商</span></td></tr>'
-          + '<tr><td>经营方名称</td><td>name</td><td>加粗显示</td></tr>'
-          + '<tr><td>结算金额</td><td>amount</td><td>绿色加粗，¥前缀，右对齐语义</td></tr>'
-          + '<tr><td>佣金类型</td><td>commissionType</td><td>月度佣金/季度奖金/销售佣金/推广奖励</td></tr>'
-          + '<tr><td>申请时间</td><td>applyTime</td><td>YYYY-MM-DD HH:mm:ss</td></tr>'
-          + '<tr><td>收款账户</td><td>account</td><td>脱敏显示(****8888)</td></tr>'
-          + '<tr><td>状态</td><td>status</td><td>彩色Badge + 图标</td></tr>'
-          + '<tr><td>操作</td><td>actions</td><td>根据状态动态显示按钮组</td></tr>'
-          + '</tbody></table>'
-          + '<div class="ann-section-desc" style="margin-top:10px;"><strong>操作按钮动态规则</strong>：</div>'
-          + '<table class="ann-table"><thead><tr><th>当前状态</th><th>可用操作</th></tr></thead><tbody>'
-          + '<tr><td><span class="status-badge pending">待审核</span></td><td>[开始审核] [详情]</td></tr>'
-          + '<tr><td><span class="status-badge reviewing">审核中</span></td><td>[审核通过] [驳回] [详情]</td></tr>'
-          + '<tr><td><span class="status-badge paid">已到账</span></td><td>[详情]</td></tr>'
-          + '<tr><td><span class="status-badge rejected">已驳回</span></td><td>[详情] [重新提交]</td></tr>'
-          + '</tbody></table>'
-      },
-      {
-        type: 'section',
-        title: '结算状态机',
-        html: '<div class="ann-flow-diagram">┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐\n│  待审核(pending) │───▶│ 审核中(reviewing)│───▶│ 待付款(wait_pay) │───▶│ 已到账(paid)   │\n│              │    │               │    │               │    │              │\n│ 经营方提交     │    │ 管理员开始审核  │    │ 审核通过       │    │ 付款完成       │\n└─────────────┘    └──────┬──────┘    └─────────────┘    └─────────────┘\n                           │                                   \n                           ▼                                   \n                    ┌─────────────┐                           \n                    │ 已驳回(rejected)│                           \n                    │               │                           \n                    │ 填写驳回原因   │                           \n                    └──────┬──────┘                           \n                           │                                   \n                           ▼                                   \n                    （可重新提交→回到待审核）                       </div>'
-          + '<div class="ann-section-desc" style="margin-top:8px;"><strong>状态说明</strong>：</div>'
-          + '<ul class="ann-md-ul">'
-          + '<li><span class="ann-dot ann-dot-blue"></span><strong>待审核(pending)</strong>：经营方提交结算申请后的初始状态，等待管理员处理</li>'
-          + '<li><span class="ann-dot ann-dot-orange"></span><strong>审核中(reviewing)</strong>：管理员已点击「开始审核」，进入审核流程</li>'
-          + '<li><span class="ann-dot ann-dot-purple"></span><strong>待付款(wait_pay)</strong>：审核通过，等待财务人员发起付款操作</li>'
-          + '<li><span class="ann-dot ann-dot-green"></span><strong>已到账(paid)</strong>：付款完成，资金已到达经营方收款账户</li>'
-          + '<li><span class="ann-dot ann-dot-red"></span><strong>已驳回(rejected)</strong>：审核不通过，需经营方修改后重新提交</li>'
-          + '</ul>'
-      },
-      {
-        type: 'section',
-        title: '业务规则与约束',
-        html: '<div class="ann-section-desc"><strong>💰 佣金计算规则</strong>（参考 2.8 佣金管理模块）：</div>'
-          + '<ul class="ann-md-ul">'
-          + '<li><strong>区域代理佣金</strong>：按代理区域订单流水阶梯计算<br>'
-          + '&nbsp;&nbsp;- 月流水 &lt; ¥50万 → 佣金率 <span class="ann-highlight">10%</span><br>'
-          + '&nbsp;&nbsp;- ¥50-200万 → 佣金率 <span class="ann-highlight">15%</span><br>'
-          + '&nbsp;&nbsp;- &gt; ¥200万 → 佣金率 <span class="ann-highlight">20%</span></li>'
-          + '<li><strong>分销商佣金</strong>：按采购订单金额 × 商品佣金比例计算</li>'
-          + '<li><strong>结算周期</strong>：默认 T+7（每周一汇总上周结算单），可配置为 T+0/T+15/T+30</li>'
-          + '<li><strong>最低结算金额</strong>：¥500.00（未达到则累计至下一周期）</li>'
-          + '</ul>'
-          + '<div class="ann-section-desc" style="margin-top:10px;"><strong>⚠️ 权限控制</strong>：</div>'
-          + '<ul class="ann-md-ul">'
-          + '<li><strong>普通管理员</strong>：查看列表、查看详情、开始审核</li>'
-          + '<li><strong>财务审核员</strong>：审核通过/驳回操作权限</li>'
-          + '<li><strong>财务主管</strong>：确认付款操作权限</li>'
-          + '<li><strong>超级管理员</strong>：全部操作 + 结算规则配置</li>'
-          + '</ul>'
-          + '<div class="ann-section-desc" style="margin-top:10px;"><strong>📎 关联页面</strong>：</div>'
-          + '<ul class="ann-md-ul">'
-          + '<li><strong>结算规则</strong>：<code>settlement-rules.html</code> — 配置结算周期/方式/最低金额</li>'
-          + '<li><strong>佣金设置</strong>：<code>commission-settings.html</code> — 全局佣金参数配置</li>'
-          + '<li><strong>分销商充值</strong>：<code>distributor-recharge.html</code> — 分销商钱包充值记录</li>'
-          + '<li><strong>代理商管理</strong>：<code>agent-management.html</code> — 区域代理信息维护</li>'
-          + '<li><strong>分销商管理</strong>：<code>distributor-management.html</code> — 分销商信息维护</li>'
-          + '</ul>'
-      }
-    ]
-  }
-
 };
 
 var PAGE_TO_MODULE = {
@@ -4199,9 +3992,6 @@ var PAGE_TO_MODULE = {
     'distributor-audit.html': 'module-distributor',
     'distributor-orders.html': 'module-distributor',
 
-    'agent-management.html': 'module-agent',
-    'agent-form.html': 'module-agent',
-    'agent-orders.html': 'module-agent',
 
     'commission-management.html': 'module-commission',
     'commission-rules.html': 'module-commission',
@@ -4240,7 +4030,6 @@ var PAGE_TO_MODULE = {
     'merchant-product-auth.html': 'module-merchant',
 
     'distributor-recharge.html': 'module-distributor-recharge',
-    'operator-settlements.html': 'module-operator-settlements',
 
     'member-list.html': 'module-member',
     'member-levels.html': 'module-member',
@@ -4481,7 +4270,7 @@ var PAGE_TO_MODULE = {
     var path = window.location.pathname;
     var parts = path.split('/');
     var pageName = parts[parts.length - 1] || '';
-    if (parts.length >= 2 && (parts[parts.length - 2] === 'supplier' || parts[parts.length - 2] === 'distributor' || parts[parts.length - 2] === 'agent')) {
+    if (parts.length >= 2 && (parts[parts.length - 2] === 'supplier' || parts[parts.length - 2] === 'distributor')) {
       return parts[parts.length - 2] + '/' + pageName;
     }
     return pageName;

@@ -43,17 +43,6 @@
             createTime: '2025-02-10',
             lastLogin: '2026-04-13 11:20:00',
             color: 'linear-gradient(135deg, #f59e0b, #d97706)'
-        },
-        agent: {
-            name: '代理',
-            avatar: '代',
-            role: '区域代理',
-            email: 'agent@fulomax.com',
-            phone: '+86 136****7777',
-            userId: 'AGT004',
-            createTime: '2025-04-05',
-            lastLogin: '2026-04-13 08:55:00',
-            color: 'linear-gradient(135deg, #3b82f6, #2563eb)'
         }
     };
 
@@ -63,7 +52,6 @@
         if (path.includes('/admin/')) return 'admin';
         if (path.includes('/distributor/')) return 'distributor';
         if (path.includes('/supplier/')) return 'supplier';
-        if (path.includes('/agent/')) return 'agent';
         return 'admin';
     }
 

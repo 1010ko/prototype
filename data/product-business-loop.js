@@ -284,9 +284,6 @@ const FuloMaxProductData = {
         { id: 'DIST001', name: '张三数码店', level: 'gold', commissionRate: 15, authorizedProducts: ['SPU001', 'SPU002'], status: 'active', regions: ['cn'], type: 'distributor' },
         { id: 'DIST002', name: '李四游戏代充', level: 'silver', commissionRate: 12, authorizedProducts: ['SPU003'], status: 'active', regions: ['cn', 'sea'], type: 'distributor' },
         { id: 'DIST003', name: '王五全球购', level: 'bronze', commissionRate: 8, authorizedProducts: [], status: 'pending', regions: ['global'], type: 'distributor' },
-        { id: 'DIST004', name: '东南亚区域代理', level: 'gold', commissionRate: 18, authorizedProducts: [], status: 'active', regions: ['sea'], type: 'regional_agent' },
-        { id: 'DIST005', name: '北美区域代理', level: 'silver', commissionRate: 14, authorizedProducts: [], status: 'active', regions: ['na'], type: 'regional_agent' },
-        { id: 'DIST006', name: '欧洲区域代理', level: 'gold', commissionRate: 20, authorizedProducts: [], status: 'active', regions: ['eu'], type: 'regional_agent' },
         { id: 'DIST007', name: '海外专营店', level: 'bronze', commissionRate: 10, authorizedProducts: ['SPU001'], status: 'active', regions: ['sea', 'na'], type: 'distributor' },
         { id: 'DIST008', name: '跨境电商联盟', level: 'silver', commissionRate: 13, authorizedProducts: [], status: 'active', regions: ['global'], type: 'distributor' }
     ],
@@ -666,7 +663,7 @@ function getDistributionAuthList(spuCode) {
             id: distributor.id,
             name: distributor.name,
             type: distributor.type,
-            typeLabel: distributor.type === 'regional_agent' ? '区域代理' : '分销商',
+            typeLabel: '分销商',
             level: distributor.level,
             levelLabel: { gold: '金牌', silver: '银牌', bronze: '铜牌' }[distributor.level] || distributor.level,
             commissionRate: distributor.commissionRate,
@@ -703,7 +700,7 @@ function getAvailableDistributors(spuCode) {
             id: d.id,
             name: d.name,
             type: d.type,
-            typeLabel: d.type === 'regional_agent' ? '区域代理' : '分销商',
+            typeLabel: '分销商',
             level: d.level,
             levelLabel: { gold: '金牌', silver: '银牌', bronze: '铜牌' }[d.level] || d.level,
             commissionRate: d.commissionRate,
@@ -742,7 +739,7 @@ function authorizeDistributor(spuCode, distributorId) {
     product.distributionAuth.push(distributorId);
     distributor.authorizedProducts.push(spuCode);
     
-    const typeLabel = distributor.type === 'regional_agent' ? '区域代理' : '分销商';
+    const typeLabel = '分销商';
     console.log(`✅ 分销授权: ${spuCode} → ${distributor.name} (${typeLabel}, 佣金率: ${distributor.commissionRate}%)`);
     showToast(`🤝 已授权 ${distributor.name} (${typeLabel}) 分销此商品 (佣金${distributor.commissionRate}%)`, 'success');
     
@@ -769,7 +766,7 @@ function revokeDistributionAuth(spuCode, distributorId) {
     product.distributionAuth = product.distributionAuth.filter(id => id !== distributorId);
     distributor.authorizedProducts = distributor.authorizedProducts.filter(code => code !== spuCode);
     
-    const typeLabel = distributor.type === 'regional_agent' ? '区域代理' : '分销商';
+    const typeLabel = '分销商';
     showToast(`❌ 已取消 ${distributor.name} (${typeLabel}) 的分销授权`, 'info');
     return true;
 }
