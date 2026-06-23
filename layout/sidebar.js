@@ -47,7 +47,7 @@ const adminSidebarHTML = `
             <a href="mall-orders.html" class="menu-item" data-page="mall-orders"><i class="fas fa-file-invoice-dollar"></i><span>订单管理</span></a>
             <a href="user-management.html" class="menu-item" data-page="user-management"><i class="fas fa-users"></i><span>用户管理</span></a>
             <a href="mall-home-config.html" class="menu-item" data-page="mall-home-config"><i class="fas fa-home"></i><span>首页配置</span></a>
-            <a href="mall-decoration.html" class="menu-item" data-page="mall-decoration"><i class="fas fa-magic"></i><span>商城装修</span></a>
+            <a href="mall-list.html" class="menu-item" data-page="mall-list"><i class="fas fa-magic"></i><span>商城装修</span></a>
             <a href="mall-promotion.html" class="menu-item" data-page="mall-promotion"><i class="fas fa-ticket-alt"></i><span>优惠券</span></a>
             <a href="website-overview.html" class="menu-item" data-page="website-overview"><i class="fas fa-globe"></i><span>网站概况</span></a>
         </div>
@@ -60,9 +60,10 @@ const adminSidebarHTML = `
             <i class="fas fa-chevron-down menu-group-arrow"></i>
         </div>
         <div class="menu-group-items">
-            <a href="promotion-campaigns.html" class="menu-item" data-page="promotion-campaigns"><i class="fas fa-bullhorn"></i><span>推广活动</span></a>
+            <a href="ads-overview-new.html" class="menu-item" data-page="ads-overview-new"><i class="fas fa-chart-line"></i><span>投放概览</span></a>
+            <a href="ads-channels-new.html" class="menu-item" data-page="ads-channels-new"><i class="fas fa-project-diagram"></i><span>渠道管理</span></a>
             <a href="ads-domains.html" class="menu-item" data-page="ads-domains"><i class="fas fa-globe"></i><span>域名配置</span></a>
-            <a href="ads-templates.html" class="menu-item" data-page="ads-templates"><i class="fas fa-file-alt"></i><span>投放模版</span></a>
+            <a href="ads-tracking-links-new.html" class="menu-item" data-page="ads-tracking-links-new"><i class="fas fa-link"></i><span>投放链接</span></a>
         </div>
     </div>
 

@@ -1170,7 +1170,7 @@
             + '<tr><td><span class="ann-dot ann-dot-orange"></span> 优惠券</td><td>source-coupon(橙)</td><td>通过单品优惠券产生</td></tr>'
             + '<tr><td><span class="ann-dot ann-dot-red"></span> 限时抢购</td><td>source-flash(红)</td><td>通过限时秒杀活动产生</td></tr>'
             + '</tbody></table>'
-            + '<blockquote class="ann-blockquote">区域代理没有给下游代下单的功能，因此订单来源不包含"区域代理"。</blockquote>'
+            + '<blockquote class="ann-blockquote">订单来源仅包含"商城用户"和"经营方（分销商）"两种类型。</blockquote>'
         },
         {
           type: 'section',
