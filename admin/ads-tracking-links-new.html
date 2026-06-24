@@ -38,14 +38,6 @@
         .filter-bar .form-input { width: 220px !important; min-width: 160px !important; max-width: 280px !important; height: 36px !important; padding: 0 12px !important; font-size: 13px !important; }
         .filter-bar .filter-label { font-size: var(--font-size-xs); color: var(--text-tertiary); font-weight: 500; }
 
-        /* ===== 趋势图卡片 ===== */
-        .trend-card { background: var(--bg-primary); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); overflow: hidden; margin-bottom: var(--spacing-5); }
-        .trend-card-header { padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; background: var(--neutral-50); }
-        .trend-card-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
-        .trend-card-title i { color: var(--primary-500); }
-        .trend-card-meta { font-size: var(--font-size-xs); color: var(--text-tertiary); }
-        .trend-card-body { padding: var(--spacing-4) var(--spacing-5); height: 220px; position: relative; }
-
         /* ===== 表格区域 ===== */
         .table-card { background: var(--bg-primary); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); overflow: hidden; }
         .table-card-header { padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; background: var(--neutral-50); }
@@ -305,17 +297,6 @@
             <input type="text" class="form-input" id="filterSearch" placeholder="按链接名称搜索..." oninput="filterLinks()">
         </div>
 
-        <!-- 趋势图卡片 -->
-        <div class="trend-card">
-            <div class="trend-card-header">
-                <div class="trend-card-title"><i class="fas fa-chart-line"></i> 点击趋势（近7天）</div>
-                <div class="trend-card-meta">数据更新于 2026-06-23 10:00</div>
-            </div>
-            <div class="trend-card-body">
-                <canvas id="trendChart"></canvas>
-            </div>
-        </div>
-
         <!-- 链接列表表格 -->
         <div class="table-card">
             <div class="table-card-header">
@@ -471,7 +452,13 @@
                     <div class="form-group">
                         <label class="form-label">完整URL预览（实时生成）</label>
                         <div class="utm-preview" id="utmPreview"><span class="utm-preview-empty">请填写原始URL和UTM参数以生成预览</span></div>
-                        <small style="color:var(--text-tertiary);font-size:var(--font-size-xs);margin-top:4px;display:block;">此URL可直接复制粘贴到对应广告平台的广告投放设置中</small>
+                        <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:6px;padding:8px 12px;margin-top:8px;font-size:11px;color:#15803D;line-height:1.7;">
+                            <strong style="display:block;margin-bottom:2px;"><i class="fas fa-check-circle"></i> 平台兼容性验证</strong>
+                            <span>✅ Facebook 追加 <code>fbclid</code> · Google 追加 <code>gclid</code> · TikTok 追加 <code>ttclid</code> —均为独立参数，不与UTM冲突</span><br>
+                            <span>✅ Apple Search Ads 不追加参数，使用Apple原生归因 — UTM仅供FuloMax追踪</span><br>
+                            <span>✅ Unity/AppLovin 使用SDK归因 — UTM参数无冲突</span><br>
+                            <span>⚠️ 此URL可直接粘贴到对应广告平台的投放设置中作为落地页URL</span>
+                        </div>
                     </div>
                     <div style="display:flex;justify-content:space-between;margin-top:var(--spacing-4);">
                         <button class="btn btn-default" onclick="goToStep(2)"><i class="fas fa-arrow-left"></i> 上一步</button>
@@ -572,66 +559,11 @@
     <script src="../layout/transition.js"></script>
     <script src="../layout/header-enhanced.js"></script>
     <script src="../layout/shared-components.js"></script>
+    <script src="ads-data.js"></script>
     <script>
-        /* ========== 渠道数据结构（含像素、广告类型、应用类型限制） ========== */
-        var CHANNELS = {
-            facebook: {
-                name: 'Facebook',
-                icon: 'fab fa-facebook-f',
-                color: '#1877F2',
-                source: 'facebook',
-                pixel: 'Facebook Pixel',
-                adTypes: ['信息流广告', '快拍广告', '视频广告', '轮播广告'],
-                appTypes: ['website', 'app']
-            },
-            google_ads: {
-                name: 'Google Ads',
-                icon: 'fab fa-google',
-                color: '#4285F4',
-                source: 'google_ads',
-                pixel: 'Google Tag (gtag.js)',
-                adTypes: ['搜索广告', '展示广告', '购物广告', '视频广告', 'App广告'],
-                appTypes: ['website', 'app']
-            },
-            tiktok: {
-                name: 'TikTok',
-                icon: 'fab fa-tiktok',
-                color: '#000000',
-                source: 'tiktok',
-                pixel: 'TikTok Pixel',
-                adTypes: ['信息流广告', '品牌开屏', 'TopView', '挑战赛'],
-                appTypes: ['website', 'app']
-            },
-            apple_search_ads: {
-                name: 'Apple Search Ads',
-                icon: 'fab fa-apple',
-                color: '#555555',
-                source: 'apple_search_ads',
-                pixel: '无（使用Apple原生归因）',
-                adTypes: ['搜索广告', '搜索标签'],
-                appTypes: ['app']  // APP ONLY
-            },
-            unity_ads: {
-                name: 'Unity Ads',
-                icon: 'fas fa-cube',
-                color: '#E44E2E',
-                source: 'unity_ads',
-                pixel: 'Unity SDK',
-                adTypes: ['激励视频', '插屏广告'],
-                appTypes: ['app']
-            },
-            applovin: {
-                name: 'AppLovin',
-                icon: 'fas fa-bolt',
-                color: '#FFD700',
-                source: 'applovin',
-                pixel: 'AppLovin SDK',
-                adTypes: ['激励视频', '原生广告'],
-                appTypes: ['app']
-            }
-        };
-
-        /* ========== 状态映射 ========== */
+        /* ========== 渠道数据结构（从共享数据层动态派生） ========== */
+        var CHANNELS = ADS.deriveChannelLookup();
+        /* ========== 状态/类型映射 ========== */
         var STATUS_MAP = {
             active: { text: '活跃', cls: 'active', icon: 'fa-circle' },
             paused: { text: '暂停', cls: 'paused', icon: 'fa-pause' },
@@ -645,6 +577,8 @@
         };
 
         /* ========== 辅助函数：从UTM对象组装完整URL ========== */
+        /* 处理3种URL结构：纯路径 / 已有query / 含hash fragment */
+        /* 平台追加的click ID (fbclid/gclid/ttclid) 不会与UTM冲突——它们是独立的query参数 */
         function assembleFullUrl(originalUrl, utm) {
             if (!originalUrl) return '';
             var params = [];
@@ -654,161 +588,35 @@
             if (utm.content) params.push('utm_content=' + encodeURIComponent(utm.content));
             if (utm.term) params.push('utm_term=' + encodeURIComponent(utm.term));
             if (params.length === 0) return originalUrl;
-            return originalUrl + (originalUrl.indexOf('?') !== -1 ? '&' : '?') + params.join('&');
+
+            /* 将hash fragment分离出来，UTM参数必须插入在hash之前 */
+            var hashFragment = '';
+            var hashIdx = originalUrl.indexOf('#');
+            if (hashIdx !== -1) {
+                hashFragment = originalUrl.substring(hashIdx);
+                originalUrl = originalUrl.substring(0, hashIdx);
+            }
+
+            /* 检查原URL是否已有重复的UTM参数，避免双key */
+            var existingLower = originalUrl.toLowerCase();
+            var filtered = params.filter(function(p) {
+                var key = p.split('=')[0].toLowerCase();
+                return existingLower.indexOf(key + '=') === -1;
+            });
+            if (filtered.length === 0) return originalUrl + hashFragment;
+
+            var queryString = filtered.join('&');
+            var separator = originalUrl.indexOf('?') !== -1 ? '&' : '?';
+            return originalUrl + separator + queryString + hashFragment;
         }
 
         /* ========== 链接数据（新数据模型：fullUrl 替代 shortUrl） ========== */
-        var linkData = [
-            {
-                id: 'LNK001',
-                name: '618大促-首页',
-                channel: 'facebook',
-                appType: 'website',
-                adType: '信息流广告',
-                originalUrl: 'https://www.fulomax.com/products/618-sale',
-                fullUrl: 'https://www.fulomax.com/products/618-sale?utm_source=facebook&utm_medium=cpc&utm_campaign=618_sale_2026',
-                utm: { source: 'facebook', medium: 'cpc', campaign: '618_sale_2026', content: '', term: '' },
-                pixelInherited: 'Facebook Pixel',
-                customParams: [],
-                startDate: '2026-06-01',
-                endDate: '2026-07-01',
-                clickCount: 12450,
-                convertCount: 589,
-                status: 'active',
-                createTime: '2026-06-01 10:00'
-            },
-            {
-                id: 'LNK002',
-                name: '暑期App推广',
-                channel: 'google_ads',
-                appType: 'app',
-                adType: '搜索广告',
-                originalUrl: 'https://www.fulomax.com/app/download',
-                fullUrl: 'https://www.fulomax.com/app/download?utm_source=google_ads&utm_medium=cpa&utm_campaign=summer_app&utm_content=banner_top&utm_term=app_download',
-                utm: { source: 'google_ads', medium: 'cpa', campaign: 'summer_app', content: 'banner_top', term: 'app_download' },
-                pixelInherited: 'Google Tag (gtag.js)',
-                customParams: [{ key: 'adgroup', value: 'summer_app_group1' }],
-                startDate: '2026-06-15',
-                endDate: '2026-08-15',
-                clickCount: 18920,
-                convertCount: 834,
-                status: 'active',
-                createTime: '2026-06-15 14:30'
-            },
-            {
-                id: 'LNK003',
-                name: '品牌曝光-TikTok',
-                channel: 'tiktok',
-                appType: 'website',
-                adType: '品牌开屏',
-                originalUrl: 'https://www.fulomax.com/brand',
-                fullUrl: 'https://www.fulomax.com/brand?utm_source=tiktok&utm_medium=cpm&utm_campaign=brand_awareness',
-                utm: { source: 'tiktok', medium: 'cpm', campaign: 'brand_awareness', content: '', term: '' },
-                pixelInherited: 'TikTok Pixel',
-                customParams: [],
-                startDate: '2026-06-10',
-                endDate: '2026-06-30',
-                clickCount: 3456,
-                convertCount: 166,
-                status: 'paused',
-                createTime: '2026-06-10 09:00'
-            },
-            {
-                id: 'LNK004',
-                name: 'ASA-关键词包1',
-                channel: 'apple_search_ads',
-                appType: 'app',
-                adType: '搜索广告',
-                originalUrl: 'https://www.fulomax.com/app/download',
-                fullUrl: 'https://www.fulomax.com/app/download?utm_source=apple_search_ads&utm_medium=cpa&utm_campaign=aso_keywords&utm_term=%E5%85%85%E5%80%BC',
-                utm: { source: 'apple_search_ads', medium: 'cpa', campaign: 'aso_keywords', content: '', term: '充值' },
-                pixelInherited: '无（使用Apple原生归因）',
-                customParams: [{ key: 'keyword_pack', value: 'pack_1' }],
-                startDate: '2026-06-01',
-                endDate: '2026-09-01',
-                clickCount: 5123,
-                convertCount: 289,
-                status: 'active',
-                createTime: '2026-06-01 08:00'
-            },
-            {
-                id: 'LNK005',
-                name: '新品上市-FB',
-                channel: 'facebook',
-                appType: 'website',
-                adType: '视频广告',
-                originalUrl: 'https://www.fulomax.com/products/new-launch',
-                fullUrl: 'https://www.fulomax.com/products/new-launch?utm_source=facebook&utm_medium=cpc&utm_campaign=new_product&utm_content=variant_a',
-                utm: { source: 'facebook', medium: 'cpc', campaign: 'new_product', content: 'variant_a', term: '' },
-                pixelInherited: 'Facebook Pixel',
-                customParams: [],
-                startDate: '2026-06-20',
-                endDate: '2026-07-20',
-                clickCount: 14560,
-                convertCount: 674,
-                status: 'active',
-                createTime: '2026-06-20 16:00'
-            },
-            {
-                id: 'LNK006',
-                name: '老链接-已过期',
-                channel: 'google_ads',
-                appType: 'app',
-                adType: '展示广告',
-                originalUrl: 'https://www.fulomax.com/old-promo',
-                fullUrl: 'https://www.fulomax.com/old-promo?utm_source=google_ads&utm_medium=cpc&utm_campaign=old_test',
-                utm: { source: 'google_ads', medium: 'cpc', campaign: 'old_test', content: '', term: '' },
-                pixelInherited: 'Google Tag (gtag.js)',
-                customParams: [],
-                startDate: '2026-05-01',
-                endDate: '2026-06-01',
-                clickCount: 0,
-                convertCount: 0,
-                status: 'expired',
-                createTime: '2026-05-01 10:00'
-            },
-            {
-                id: 'LNK007',
-                name: 'Unity激励视频',
-                channel: 'unity_ads',
-                appType: 'app',
-                adType: '激励视频',
-                originalUrl: 'https://www.fulomax.com/app/download',
-                fullUrl: 'https://www.fulomax.com/app/download?utm_source=unity_ads&utm_medium=cpv&utm_campaign=unity_test',
-                utm: { source: 'unity_ads', medium: 'cpv', campaign: 'unity_test', content: '', term: '' },
-                pixelInherited: 'Unity SDK',
-                customParams: [],
-                startDate: '2026-06-18',
-                endDate: '2026-07-18',
-                clickCount: 2340,
-                convertCount: 98,
-                status: 'active',
-                createTime: '2026-06-18 11:00'
-            },
-            {
-                id: 'LNK008',
-                name: 'AppLovin测试',
-                channel: 'applovin',
-                appType: 'app',
-                adType: '原生广告',
-                originalUrl: 'https://www.fulomax.com/app/download',
-                fullUrl: 'https://www.fulomax.com/app/download?utm_source=applovin&utm_medium=cpm&utm_campaign=applovin_test',
-                utm: { source: 'applovin', medium: 'cpm', campaign: 'applovin_test', content: '', term: '' },
-                pixelInherited: 'AppLovin SDK',
-                customParams: [],
-                startDate: '2026-06-22',
-                endDate: '2026-07-22',
-                clickCount: 890,
-                convertCount: 23,
-                status: 'active',
-                createTime: '2026-06-22 09:30'
-            }
-        ];
+        var linkData = ADS.links();
 
         var editingLinkId = null;
         var currentStep = 1;
         var renewingLinkId = null;
-        var trendChart = null;
+
 
         /* ========== 更新概览卡片 ========== */
         function updateStats() {
@@ -1326,6 +1134,7 @@
                     linkData[idx] = linkObj;
                 }
                 FuloMax.toast.show('链接已更新', 'success');
+                ADS.saveLinks(linkData);
             } else {
                 // 新建模式
                 var maxNum = 0;
@@ -1346,6 +1155,7 @@
                     String(now.getMinutes()).padStart(2, '0');
                 linkData.push(linkObj);
                 FuloMax.toast.show('链接已创建', 'success');
+                ADS.saveLinks(linkData);
             }
 
             closeModal('linkFormModal');
@@ -1524,6 +1334,7 @@
                 updateStats();
                 renderLinks();
                 FuloMax.toast.show('链接已' + action, 'success');
+                    ADS.saveLinks(linkData);
             });
         }
 
@@ -1559,6 +1370,7 @@
             updateStats();
             renderLinks();
             FuloMax.toast.show('链接已续期并恢复活跃', 'success');
+            ADS.saveLinks(linkData);
         }
 
         /* ========== 复制链接（复制完整UTM URL） ========== */
@@ -1599,6 +1411,7 @@
                 updateStats();
                 renderLinks();
                 FuloMax.toast.show('链接已删除', 'success');
+                ADS.saveLinks(linkData);
             });
         }
 
@@ -1613,89 +1426,10 @@
             openModal('confirmModal');
         }
 
-        /* ========== 渲染趋势图 ========== */
-        function renderTrendChart() {
-            var ctx = document.getElementById('trendChart');
-            if (!ctx) return;
-            if (trendChart) {
-                trendChart.destroy();
-            }
-            // 生成近7天数据
-            var labels = [];
-            var data = [];
-            var now = new Date('2026-06-23');
-            for (var i = 6; i >= 0; i--) {
-                var d = new Date(now);
-                d.setDate(d.getDate() - i);
-                labels.push((d.getMonth() + 1) + '/' + d.getDate());
-                // 模拟数据
-                var baseClicks = 800 + Math.floor(Math.random() * 600);
-                data.push(baseClicks);
-            }
-
-            trendChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: '点击量',
-                        data: data,
-                        borderColor: '#1677FF',
-                        backgroundColor: 'rgba(22, 119, 255, 0.1)',
-                        borderWidth: 2,
-                        fill: true,
-                        tension: 0.4,
-                        pointBackgroundColor: '#1677FF',
-                        pointBorderColor: '#fff',
-                        pointBorderWidth: 2,
-                        pointRadius: 4,
-                        pointHoverRadius: 6
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: 'rgba(17, 24, 39, 0.9)',
-                            padding: 12,
-                            titleFont: { size: 12 },
-                            bodyFont: { size: 12 },
-                            callbacks: {
-                                label: function(context) {
-                                    return '点击量: ' + context.parsed.y.toLocaleString();
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            grid: { display: false },
-                            ticks: { color: '#6b7280', font: { size: 11 } }
-                        },
-                        y: {
-                            beginAtZero: true,
-                            grid: { color: 'rgba(229, 231, 235, 0.6)', borderDash: [4, 4] },
-                            ticks: {
-                                color: '#6b7280',
-                                font: { size: 11 },
-                                callback: function(value) {
-                                    if (value >= 1000) return (value / 1000) + 'k';
-                                    return value;
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-        }
-
         /* ========== 初始化 ========== */
         window.addEventListener('DOMContentLoaded', function() {
             updateStats();
             renderLinks();
-            renderTrendChart();
             console.log('ads-tracking-links-new.html (UTM Parameter Management Tool) 初始化完成');
         });
     </script>
