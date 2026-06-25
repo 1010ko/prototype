@@ -43,6 +43,17 @@
             createTime: '2025-02-10',
             lastLogin: '2026-04-13 11:20:00',
             color: 'linear-gradient(135deg, #f59e0b, #d97706)'
+        },
+        merchant: {
+            name: '商户',
+            avatar: '商',
+            role: '商户',
+            email: 'merchant@fulomax.com',
+            phone: '+86 136****7777',
+            userId: 'MER004',
+            createTime: '2025-04-05',
+            lastLogin: '2026-04-13 08:10:00',
+            color: 'linear-gradient(135deg, #3b82f6, #1d4ed8)'
         }
     };
 
@@ -52,6 +63,7 @@
         if (path.includes('/admin/')) return 'admin';
         if (path.includes('/distributor/')) return 'distributor';
         if (path.includes('/supplier/')) return 'supplier';
+        if (path.includes('/merchant/')) return 'merchant';
         return 'admin';
     }
 
@@ -1127,7 +1139,8 @@
                     closeChangePasswordModal();
                     App.toast('密码修改成功，请使用新密码重新登录', 'success');
                     setTimeout(() => {
-                        window.location.href = '../index.html';
+                        var role = getCurrentRole();
+                        window.location.href = '../' + role + '/login.html';
                     }, 1500);
                 }
             });
@@ -1136,7 +1149,8 @@
                 closeChangePasswordModal();
                 App.toast('密码修改成功', 'success');
                 setTimeout(() => {
-                    window.location.href = '../index.html';
+                    var role = getCurrentRole();
+                    window.location.href = '../' + role + '/login.html';
                 }, 1500);
             }
         }
@@ -1167,7 +1181,7 @@
                 <span>修改密码</span>
             </a>
             <div class="user-menu-divider"></div>
-            <a href="../login/${role}.html" class="menu-item-link danger" id="menuLogout">
+            <a href="../${role}/login.html" class="menu-item-link danger" id="menuLogout">
                 <i class="fas fa-sign-out-alt"></i>
                 <span>退出登录</span>
             </a>
@@ -1253,13 +1267,14 @@
     // 处理登出
     window.handleLogout = function(e) {
         e.preventDefault();
-        
+
         const confirmLogout = () => {
             if (typeof App !== 'undefined' && App.toast) {
                 App.toast('正在退出...', 'info');
             }
             setTimeout(() => {
-                window.location.href = '../index.html';
+                var role = getCurrentRole();
+                window.location.href = '../' + role + '/login.html';
             }, 800);
         };
 

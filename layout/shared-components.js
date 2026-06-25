@@ -987,7 +987,7 @@ const Navigation = {
         if (window.history.length > 1) {
             window.history.back();
         } else {
-            this.goTo('../index.html');
+            this.goTo('../website/index.html');
         }
     },
     

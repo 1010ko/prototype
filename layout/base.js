@@ -261,6 +261,7 @@
             if (path.includes('/admin/')) return 'admin';
             if (path.includes('/supplier/')) return 'supplier';
             if (path.includes('/distributor/')) return 'distributor';
+            if (path.includes('/merchant/')) return 'merchant';
             return null;
         },
         isLoginPage() {
@@ -305,10 +306,12 @@
         loginUrlForRole(role) {
             if (!role) return null;
             const currentDir = location.pathname.split('/').slice(0, -1).join('/');
-            const base = currentDir.replace(/\/(admin|supplier|distributor)$/, '');
+            const base = currentDir.replace(/\/(admin|supplier|distributor|merchant)$/, '');
             return `${base}/${role}/login.html`;
         },
         guard() {
+            // 原型演示：file:// 协议跳过登录校验
+            if (location.protocol === 'file:') return;
             if (this.isConsumer() || this.isPortal() || this.isLoginPage()) return;
             const requiredRole = this.roleFromPath();
             const session = this.getSession();
@@ -953,7 +956,7 @@
                 if (confirm(i18n.t('logoutConfirm'))) {
                     auth.logout();
                     const role = auth.roleFromPath();
-                    const url = auth.loginUrlForRole(role) || '../index.html';
+                    const url = auth.loginUrlForRole(role) || '../website/index.html';
                     location.href = url;
                 }
             });
