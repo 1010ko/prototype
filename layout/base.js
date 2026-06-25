@@ -264,14 +264,14 @@
             return null;
         },
         isLoginPage() {
-            return location.pathname.includes('/login/');
+            return location.pathname.includes('/login.html');
         },
         isConsumer() {
             return location.pathname.includes('/consumer/');
         },
         isPortal() {
             const file = location.pathname.split('/').pop() || '';
-            return file === 'index.html' && !location.pathname.includes('/admin/') && !location.pathname.includes('/supplier/') && !location.pathname.includes('/distributor/')  && !location.pathname.includes('/consumer/') && !location.pathname.includes('/login/');
+            return file === 'index.html' && !location.pathname.includes('/admin/') && !location.pathname.includes('/supplier/') && !location.pathname.includes('/distributor/')  && !location.pathname.includes('/consumer/') && !location.pathname.includes('/login.html');
         },
         login(role, username) {
             const session = {
@@ -306,14 +306,14 @@
             if (!role) return null;
             const currentDir = location.pathname.split('/').slice(0, -1).join('/');
             const base = currentDir.replace(/\/(admin|supplier|distributor)$/, '');
-            return `${base}/login/${role}.html`;
+            return `${base}/${role}/login.html`;
         },
         guard() {
             if (this.isConsumer() || this.isPortal() || this.isLoginPage()) return;
             const requiredRole = this.roleFromPath();
             const session = this.getSession();
             if (!session || !session.role) {
-                const url = this.loginUrlForRole(requiredRole) || '../login/admin.html';
+                const url = this.loginUrlForRole(requiredRole) || '../admin/login.html';
                 location.href = url;
                 return;
             }
