@@ -46,7 +46,6 @@ const adminSidebarHTML = `
             <a href="mall-products.html" class="menu-item" data-page="mall-products"><i class="fas fa-shopping-bag"></i><span>商品管理</span></a>
             <a href="mall-orders.html" class="menu-item" data-page="mall-orders"><i class="fas fa-file-invoice-dollar"></i><span>订单管理</span></a>
             <a href="user-management.html" class="menu-item" data-page="user-management"><i class="fas fa-users"></i><span>用户管理</span></a>
-            <a href="mall-home-config.html" class="menu-item" data-page="mall-home-config"><i class="fas fa-home"></i><span>首页配置</span></a>
             <a href="mall-list.html" class="menu-item" data-page="mall-list"><i class="fas fa-magic"></i><span>商城装修</span></a>
             <a href="mall-promotion.html" class="menu-item" data-page="mall-promotion"><i class="fas fa-ticket-alt"></i><span>优惠券</span></a>
             <a href="website-overview.html" class="menu-item" data-page="website-overview"><i class="fas fa-globe"></i><span>网站概况</span></a>
@@ -146,7 +145,6 @@ const adminSidebarHTML = `
             <a href="reconciliation.html" class="menu-item" data-page="reconciliation"><i class="fas fa-balance-scale"></i><span>对账管理</span></a>
             <a href="settlements.html" class="menu-item" data-page="settlements"><i class="fas fa-file-invoice-dollar"></i><span>结算管理</span></a>
             <a href="settlement-rules.html" class="menu-item" data-page="settlement-rules"><i class="fas fa-file-invoice"></i><span>结算规则</span></a>
-            <a href="financial-reports.html" class="menu-item" data-page="financial-reports"><i class="fas fa-file-invoice"></i><span>财务报表</span></a>
             <a href="digital-report.html" class="menu-item" data-page="digital-report"><i class="fas fa-chart-bar"></i><span>数字报表</span></a>
         </div>
     </div>
@@ -198,6 +196,17 @@ const supplierSidebarHTML = `
         </div>
     </div>
 
+    <!-- J2: 订单管理 -->
+    <div class="menu-group">
+        <div class="menu-group-title" onclick="toggleMenuGroup(this)">
+            <span>订单管理</span>
+            <i class="fas fa-chevron-down menu-group-arrow"></i>
+        </div>
+        <div class="menu-group-items">
+            <a href="orders.html" class="menu-item" data-page="orders"><i class="fas fa-file-invoice"></i><span>订单管理</span></a>
+        </div>
+    </div>
+
     <!-- J3: 履约管理 -->
     <div class="menu-group">
         <div class="menu-group-title" onclick="toggleMenuGroup(this)">
@@ -206,6 +215,7 @@ const supplierSidebarHTML = `
         </div>
         <div class="menu-group-items">
             <a href="fulfillment.html" class="menu-item" data-page="fulfillment"><i class="fas fa-tasks"></i><span>履约管理</span></a>
+            <a href="circuit-breaker.html" class="menu-item" data-page="circuit-breaker"><i class="fas fa-bolt"></i><span>熔断状态</span></a>
         </div>
     </div>
 
@@ -217,6 +227,7 @@ const supplierSidebarHTML = `
         </div>
         <div class="menu-group-items">
             <a href="wallet.html" class="menu-item" data-page="wallet"><i class="fas fa-wallet"></i><span>我的钱包</span></a>
+            <a href="settlements.html" class="menu-item" data-page="settlements"><i class="fas fa-file-invoice-dollar"></i><span>结算管理</span></a>
         </div>
     </div>
 
@@ -240,6 +251,7 @@ const supplierSidebarHTML = `
         </div>
         <div class="menu-group-items">
             <a href="profile-settings.html" class="menu-item" data-page="profile-settings"><i class="fas fa-user-cog"></i><span>基本信息</span></a>
+            <a href="notification.html" class="menu-item" data-page="notification"><i class="fas fa-bell"></i><span>通知管理</span></a>
             <a href="operation-log.html" class="menu-item" data-page="operation-log"><i class="fas fa-history"></i><span>操作日志</span></a>
         </div>
     </div>

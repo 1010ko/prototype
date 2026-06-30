@@ -505,6 +505,12 @@
                 <button class="btn btn-primary" onclick="openRechargeModal()">
                     <i class="fas fa-plus-circle"></i> 手动充值
                 </button>
+                <button class="btn btn-success" onclick="batchApproveRecharge()">
+                    <i class="fas fa-check-circle"></i> 批量审核
+                </button>
+                <button class="btn btn-danger" onclick="batchRejectRecharge()">
+                    <i class="fas fa-times-circle"></i> 批量拒绝
+                </button>
                 <button class="btn btn-outline" onclick="exportRechargeData()">
                     <i class="fas fa-file-export"></i> 导出Excel
                 </button>
@@ -518,6 +524,7 @@
                 <table class="table" id="rechargeTable" aria-label="充值记录列表">
                     <thead>
                         <tr>
+                            <th style="width:40px;text-align:center;"><input type="checkbox" id="rechargeSelectAll" onclick="toggleRechargeSelectAll(this)" aria-label="全选"></th>
                             <th style="width:160px;">充值单号</th>
                             <th style="width:140px;">商户名称</th>
                             <th style="width:120px;text-align:right;">充值金额</th>
@@ -788,7 +795,7 @@
             var tbody = document.getElementById('rechargeTableBody');
 
             if (data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:var(--spacing-6);color:var(--text-tertiary);">' +
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:var(--spacing-6);color:var(--text-tertiary);">' +
                     '<i class="fas fa-inbox" style="font-size:24px;display:block;margin-bottom:var(--spacing-2);"></i>' +
                     '暂无符合条件的充值记录</td></tr>';
                 return;
@@ -797,13 +804,16 @@
             var statusClassMap = {
                 '成功': 'tag-success',
                 '失败': 'tag-danger',
-                '处理中': 'tag-warning'
+                '处理中': 'tag-warning',
+                '待审核': 'tag-warning'
             };
 
             var html = '';
             data.forEach(function(record) {
                 var sc = statusClassMap[record.status] || 'tag-default';
-                html += '<tr>' +
+                var canReview = (record.status === '待审核' || record.status === '处理中');
+                html += '<tr data-id="' + record.id + '" data-status="' + record.status + '">' +
+                    '<td style="text-align:center;"><input type="checkbox" class="recharge-row-checkbox" value="' + record.id + '"' + (canReview ? '' : ' disabled') + ' aria-label="选择"></td>' +
                     '<td><strong>' + record.id + '</strong></td>' +
                     '<td>' +
                         '<span style="font-weight:var(--font-weight-medium);">' + record.merchantName + '</span><br>' +
@@ -832,6 +842,80 @@
             updateMerchantRanking(data);
         }
 
+        // ========== 批量操作 ==========
+        function toggleRechargeSelectAll(el) {
+            var checked = el.checked;
+            document.querySelectorAll('.recharge-row-checkbox').forEach(function(cb) {
+                if (!cb.disabled) cb.checked = checked;
+            });
+        }
+
+        function getCheckedRechargeIds() {
+            var ids = [];
+            document.querySelectorAll('.recharge-row-checkbox:checked').forEach(function(cb) {
+                ids.push(cb.value);
+            });
+            return ids;
+        }
+
+        function batchApproveRecharge() {
+            var ids = getCheckedRechargeIds();
+            if (ids.length === 0) {
+                FuloMax.toast.show('请先勾选待审核的充值记录', 'warning');
+                return;
+            }
+            if (!window.FuloMax || !FuloMax.confirm) {
+                FuloMax.toast.show('已批量审核 ' + ids.length + ' 条充值记录', 'success');
+                return;
+            }
+            FuloMax.confirm.show(
+                '批量审核确认',
+                '确定要批量审核通过 ' + ids.length + ' 条充值记录吗？',
+                function() {
+                    ids.forEach(function(id) {
+                        var row = document.querySelector('#rechargeTableBody tr[data-id="' + id + '"]');
+                        if (row) {
+                            row.setAttribute('data-status', '成功');
+                            var tag = row.querySelector('.tag');
+                            if (tag) { tag.className = 'tag tag-success'; tag.textContent = '成功'; }
+                            var cb = row.querySelector('.recharge-row-checkbox');
+                            if (cb) cb.disabled = true; cb.checked = false;
+                        }
+                    });
+                    FuloMax.toast.show('已批量审核通过 ' + ids.length + ' 条充值记录', 'success');
+                }
+            );
+        }
+
+        function batchRejectRecharge() {
+            var ids = getCheckedRechargeIds();
+            if (ids.length === 0) {
+                FuloMax.toast.show('请先勾选待审核的充值记录', 'warning');
+                return;
+            }
+            if (!window.FuloMax || !FuloMax.confirm) {
+                FuloMax.toast.show('已批量拒绝 ' + ids.length + ' 条充值记录', 'error');
+                return;
+            }
+            FuloMax.confirm.show(
+                '批量拒绝确认',
+                '确定要批量拒绝 ' + ids.length + ' 条充值记录吗？此操作不可撤销。',
+                function() {
+                    ids.forEach(function(id) {
+                        var row = document.querySelector('#rechargeTableBody tr[data-id="' + id + '"]');
+                        if (row) {
+                            row.setAttribute('data-status', '失败');
+                            var tag = row.querySelector('.tag');
+                            if (tag) { tag.className = 'tag tag-danger'; tag.textContent = '失败'; }
+                            var cb = row.querySelector('.recharge-row-checkbox');
+                            if (cb) cb.disabled = true; cb.checked = false;
+                        }
+                    });
+                    FuloMax.toast.show('已批量拒绝 ' + ids.length + ' 条充值记录', 'error');
+                }
+            );
+        }
+
         // ========== 导出数据 ==========
         function exportRechargeData() {
             var rows = document.querySelectorAll('#rechargeTableBody tr');
@@ -842,14 +926,14 @@
 
                 var cells = row.querySelectorAll('td');
                 data.push({
-                    '充值单号': cells[0].textContent.trim(),
-                    '商户名称': cells[1].querySelector('span:first-child')?.textContent?.trim() || cells[1].textContent.split('\n')[0],
-                    '充值金额': cells[2].textContent.trim(),
-                    '充值方式': cells[3].textContent.trim(),
-                    '充值时间': cells[4].textContent.trim(),
-                    '操作人': cells[5].textContent.trim(),
-                    '状态': cells[6].textContent.trim(),
-                    '备注': cells[7].textContent.trim() === '-' ? '' : cells[7].getAttribute('title') || cells[7].textContent.trim()
+                    '充值单号': cells[1].textContent.trim(),
+                    '商户名称': cells[2].querySelector('span:first-child')?.textContent?.trim() || cells[2].textContent.split('\n')[0],
+                    '充值金额': cells[3].textContent.trim(),
+                    '充值方式': cells[4].textContent.trim(),
+                    '充值时间': cells[5].textContent.trim(),
+                    '操作人': cells[6].textContent.trim(),
+                    '状态': cells[7].textContent.trim(),
+                    '备注': cells[8].textContent.trim() === '-' ? '' : cells[8].getAttribute('title') || cells[8].textContent.trim()
                 });
             });
 
