@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - SKU映射列表</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .page-header { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5) var(--spacing-6); margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
+        .page-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: var(--spacing-2); }
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-4); }
+        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); flex: 1; align-items: center; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); align-items: center; }
+        .filter-bar .form-input, .filter-bar .form-select { height: 40px; }
+        .filter-bar .form-input { flex: 1; max-width: 220px; }
+        .filter-bar .form-select { min-width: 140px; }
+        .content-card { background: var(--bg-primary); border-radius: var(--radius-md); border: 1px solid var(--border-primary); overflow: hidden; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); background: var(--neutral-50); }
+        .content-card-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 1px solid var(--border-primary); }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); letter-spacing: 0.05em; }
+        .table td { font-size: var(--font-size-sm); color: var(--text-primary); vertical-align: middle; }
+        .table tr:hover td { background: var(--neutral-50); }
+        .col-check { width: 40px; }
+        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .status-tag.active { background: var(--success-light); color: var(--success-dark); }
+        .status-tag.pending { background: #F1F5F9; color: #64748B; }
+        .status-tag.error { background: #FEF2F2; color: #EF4444; }
+        .status-tag.warning { background: var(--warning-light); color: var(--warning-dark); }
+        .btn-group { display: flex; gap: var(--spacing-2); margin-bottom: var(--spacing-4); flex-wrap: wrap; }
+        @media (max-width: 768px) { .filter-bar { flex-direction: column; align-items: stretch; } .filter-bar-left { flex-direction: column; } }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">商</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title"><i class="fas fa-project-diagram"></i> SKU映射列表</h1>
+                <p class="page-subtitle">管理上游商品与平台SKU的N:1映射关系，分配引擎据此路由订单</p>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- 信息提示横幅 -->
+            <div style="padding:var(--spacing-3) var(--spacing-4);background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius-md);margin-bottom:var(--spacing-4);font-size:var(--font-size-sm);color:#1E40AF;">
+                <i class="fas fa-info-circle"></i> 上游商品与平台SKU的N:1映射关系，分配引擎据此将订单路由到对应上游供应商
+            </div>
+
+            <!-- 筛选查询区 -->
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" id="mappingSearchKeyword" placeholder="搜索上游商品名称...">
+                    <input type="text" class="form-input" id="mappingSearchCode" placeholder="搜索API码...">
+                    <select class="form-select" id="mappingSearchSupplier">
+                        <option value="">全部供应商</option>
+                        <option value="中国移动官方旗舰店">中国移动官方旗舰店</option>
+                        <option value="腾讯视频VIP代理">腾讯视频VIP代理</option>
+                        <option value="Spotify官方授权">Spotify官方授权</option>
+                        <option value="网易游戏充值中心">网易游戏充值中心</option>
+                        <option value="京东E卡代理商">京东E卡代理商</option>
+                        <option value="中国石化加油卡中心">中国石化加油卡中心</option>
+                    </select>
+                    <select class="form-select" id="mappingSearchStatus">
+                        <option value="">全部</option>
+                        <option value="active">已生效</option>
+                        <option value="pending">待审核</option>
+                        <option value="rejected">已驳回</option>
+                    </select>
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-primary btn-small" onclick="searchMapping()"><i class="fas fa-search"></i> 查询</button>
+                    <button class="btn btn-default btn-small" onclick="resetMappingFilter()"><i class="fas fa-undo"></i> 重置</button>
+                </div>
+            </div>
+
+            <!-- 操作按钮组 -->
+            <div class="btn-group">
+                <button class="btn btn-primary btn-small" onclick="openAddMappingModal()"><i class="fas fa-plus"></i> 新建映射</button>
+                <button class="btn btn-default btn-small" onclick="downloadMappingTemplate()"><i class="fas fa-download"></i> 模版下载</button>
+                <button class="btn btn-default btn-small" onclick="importMapping()"><i class="fas fa-upload"></i> 映射导入</button>
+                <button class="btn btn-default btn-small" onclick="batchDeleteMapping()"><i class="fas fa-trash"></i> 批量删除</button>
+            </div>
+
+            <!-- 映射列表 -->
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title"><i class="fas fa-list"></i> SKU映射列表</div>
+                    <span style="font-size:12px;color:var(--text-tertiary);" id="mappingTableSummary">共 6 条记录</span>
+                </div>
+                <div class="table-container">
+                    <table class="table" id="mappingTable">
+                        <thead>
+                            <tr>
+                                <th class="col-check"><input type="checkbox" onclick="toggleAllMapping(this)" aria-label="全选"></th>
+                                <th>上游商品</th>
+                                <th>API码</th>
+                                <th>上游供应商</th>
+                                <th>映射平台SKU</th>
+                                <th>成本价</th>
+                                <th>优先级</th>
+                                <th>审核状态</th>
+                                <th style="width:160px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mappingTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 分页 -->
+            <div id="pg-sku-mapping" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div>
+        </div>
+    </main>
+
+    <!-- ========== 新建映射弹窗 ========== -->
+    <div class="modal-overlay" id="mappingFormModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="mappingFormTitle">新建上游商品映射</h3>
+                <button class="modal-close" onclick="closeModal('mappingFormModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="mappingForm">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--spacing-4);">
+                        <div class="form-group">
+                            <label class="form-label">上游商品 <span class="required">*</span></label>
+                            <select class="form-select" id="mfApiProduct" style="width:100%;">
+                                <option value="">请选择上游商品</option>
+                                <option value="API001" data-supplier="中国移动官方旗舰店">短信验证码 API (SMS_VERIFY) — 中国移动</option>
+                                <option value="API002" data-supplier="中国移动官方旗舰店">语音通知 API (VOICE_NOTIFY) — 中国移动</option>
+                                <option value="API003" data-supplier="中国移动官方旗舰店">流量充值 API (DATA_TOPUP) — 中国移动</option>
+                                <option value="API004" data-supplier="腾讯视频VIP代理">视频会员直充 API (VIDEO_VIP) — 腾讯视频</option>
+                                <option value="API005" data-supplier="Spotify官方授权">音乐会员订阅 API (MUSIC_SUB) — Spotify</option>
+                                <option value="API006" data-supplier="网易游戏充值中心">游戏点卡直充 API (GAME_CARD) — 网易</option>
+                                <option value="API007" data-supplier="京东E卡代理商">电商卡密 API (ECARD_KEY) — 京东</option>
+                                <option value="API008" data-supplier="中国移动官方旗舰店">话费直充 API (PHONE_TOPUP) — 中国移动</option>
+                                <option value="API009" data-supplier="中国石化加油卡中心">加油卡充值 API (FUEL_CARD) — 中石化</option>
+                                <option value="API010" data-supplier="Spotify官方授权">会员积分兑换 API (POINTS_EXCH) — Spotify</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">映射平台SKU <span class="required">*</span></label>
+                            <select class="form-select" id="mfPlatformSku" style="width:100%;">
+                                <option value="">请选择平台SKU</option>
+                                <option>SKU10001-001</option>
+                                <option>SKU10002-001</option>
+                                <option>SKU10003-001</option>
+                                <option>SKU10005-001</option>
+                                <option>SKU10007-001</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">成本价 <span class="required">*</span></label>
+                            <input type="text" class="form-input" id="mfCostPrice" placeholder="如 9.50" style="width:100%;">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">优先级（数字越小越优先）</label>
+                            <input type="number" class="form-input" id="mfPriority" value="0" min="0" style="width:100%;">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">日最大接单量</label>
+                            <input type="number" class="form-input" id="mfDailyLimit" value="0" min="0" placeholder="0=不限" style="width:100%;">
+                        </div>
+                    </div>
+                    <div style="margin-top:var(--spacing-4);padding:var(--spacing-3);background:#fff7ed;border:1px solid #fed7aa;border-radius:var(--radius-md);font-size:12px;color:#9a3412;">
+                        <i class="fas fa-info-circle"></i> 新建映射需审核通过后生效，请确保成本价和优先级信息准确
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('mappingFormModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveMappingForm()">提交审核</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 查看详情弹窗 ========== -->
+    <div class="modal-overlay" id="mappingDetailModal" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title" id="mappingDetailTitle">映射详情</h3>
+                <button class="modal-close" onclick="closeModal('mappingDetailModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--spacing-3);padding:var(--spacing-4);background:var(--neutral-50);border-radius:var(--radius-md);">
+                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">上游商品</label><span id="mdApiProduct" style="font-weight:var(--font-weight-medium);">—</span></div>
+                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">上游供应商</label><span id="mdApiSupplier" style="font-weight:var(--font-weight-medium);">—</span></div>
+                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">API码</label><span id="mdApiCode" style="font-weight:var(--font-weight-medium);">—</span></div>
+                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">映射平台SKU</label><span id="mdPlatformSku" style="font-weight:var(--font-weight-medium);">—</span></div>
+                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">成本价</label><span id="mdCostPrice" style="font-weight:var(--font-weight-medium);">—</span></div>
+                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">优先级</label><span id="mdPriority" style="font-weight:var(--font-weight-medium);">—</span></div>
+                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">日限量</label><span id="mdDailyLimit" style="font-weight:var(--font-weight-medium);">—</span></div>
+                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">审核状态</label><span id="mdAuditStatus" style="font-weight:var(--font-weight-medium);">—</span></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('mappingDetailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 确认弹窗 ========== -->
+    <div class="modal-overlay" id="confirmModal" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title" id="confirmTitle">确认操作</h3>
+                <button class="modal-close" onclick="closeModal('confirmModal')">&times;</button>
+            </div>
+            <div class="modal-body"><p id="confirmMessage">确定要执行此操作吗？</p></div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('confirmModal')">取消</button>
+                <button class="btn btn-primary" id="confirmBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        /* ========== SKU映射数据 ========== */
+        var mappingData = [
+            { id:'MAP001', apiProduct:'短信验证码 API', apiCode:'SMS_VERIFY', apiSupplier:'中国移动官方旗舰店', platformSku:'SKU10001-001', costPrice:'¥0.035', priority:1, auditStatus:'active' },
+            { id:'MAP002', apiProduct:'流量充值 API', apiCode:'DATA_TOPUP', apiSupplier:'中国移动官方旗舰店', platformSku:'SKU10001-001', costPrice:'¥0.50', priority:2, auditStatus:'active' },
+            { id:'MAP003', apiProduct:'视频会员直充 API', apiCode:'VIDEO_VIP', apiSupplier:'腾讯视频VIP代理', platformSku:'SKU10002-001', costPrice:'¥12.00', priority:1, auditStatus:'active' },
+            { id:'MAP004', apiProduct:'游戏点卡直充 API', apiCode:'GAME_CARD', apiSupplier:'网易游戏充值中心', platformSku:'SKU10003-001', costPrice:'¥92.00', priority:1, auditStatus:'pending' },
+            { id:'MAP005', apiProduct:'电商卡密 API', apiCode:'ECARD_KEY', apiSupplier:'京东E卡代理商', platformSku:'SKU10005-001', costPrice:'¥45.00', priority:2, auditStatus:'pending' },
+            { id:'MAP006', apiProduct:'会员积分兑换 API', apiCode:'POINTS_EXCH', apiSupplier:'Spotify官方授权', platformSku:'SKU10007-001', costPrice:'¥0.10', priority:1, auditStatus:'rejected' }
+        ];
+
+        /* ========== 审核状态标签 ========== */
+        function getMappingStatusTag(status) {
+            var map = { active:'<span class="status-tag active">已生效</span>', pending:'<span class="status-tag pending">待审核</span>', rejected:'<span class="status-tag error">已驳回</span>', inactive:'<span class="status-tag warning">已失效</span>' };
+            return map[status] || '<span class="status-tag">未知</span>';
+        }
+
+        /* ========== 渲染映射列表表格 ========== */
+        function renderMappingTable(data) {
+            data = data || mappingData;
+            var html = '';
+            if (data.length === 0) {
+                html = '<tr><td colspan="9" style="text-align:center;padding:60px 20px;color:var(--text-tertiary);"><div style="font-size:48px;margin-bottom:16px;opacity:0.3;">📋</div><div style="font-size:14px;margin-bottom:8px;color:var(--text-secondary);">暂无SKU映射</div><div style="font-size:12px;">请先创建上游商品与平台SKU的映射关系</div></td></tr>';
+                document.getElementById('mappingTableBody').innerHTML = html;
+                document.getElementById('mappingTableSummary').textContent = '共 0 条记录';
+                return;
+            }
+            for (var i = 0; i < data.length; i++) {
+                var m = data[i];
+                html += '<tr data-id="' + m.id + '">' +
+                    '<td><input type="checkbox" class="map-row-check" value="' + m.id + '" aria-label="选择"></td>' +
+                    '<td><span style="font-weight:var(--font-weight-medium);">' + m.apiProduct + '</span><br><span style="font-size:11px;color:var(--text-tertiary);">' + m.id + '</span></td>' +
+                    '<td><code>' + m.apiCode + '</code></td>' +
+                    '<td>' + m.apiSupplier + '</td>' +
+                    '<td><code>' + m.platformSku + '</code></td>' +
+                    '<td>' + m.costPrice + '</td>' +
+                    '<td>' + m.priority + '</td>' +
+                    '<td>' + getMappingStatusTag(m.auditStatus) + '</td>' +
+                    '<td>' +
+                        '<button class="btn btn-text btn-text-primary" onclick="viewMappingDetail(\'' + m.id + '\')">查看详情</button>' +
+                        (m.auditStatus === 'pending' ? '<button class="btn btn-text btn-text-primary" onclick="quickApproveMapping(\'' + m.id + '\')">通过</button>' : '') +
+                        '<button class="btn btn-text btn-text-danger" onclick="deleteMapping(\'' + m.id + '\')">删除</button>' +
+                    '</td></tr>';
+            }
+            document.getElementById('mappingTableBody').innerHTML = html;
+            document.getElementById('mappingTableSummary').textContent = '共 ' + data.length + ' 条记录';
+        }
+
+        /* ========== 筛选查询 ========== */
+        function searchMapping() {
+            var keyword = document.getElementById('mappingSearchKeyword').value.trim().toLowerCase();
+            var code = document.getElementById('mappingSearchCode').value.trim().toLowerCase();
+            var supplier = document.getElementById('mappingSearchSupplier').value;
+            var status = document.getElementById('mappingSearchStatus').value;
+            var filtered = [];
+            for (var i = 0; i < mappingData.length; i++) {
+                var item = mappingData[i];
+                if (keyword && item.apiProduct.toLowerCase().indexOf(keyword) === -1) continue;
+                if (code && item.apiCode.toLowerCase().indexOf(code) === -1) continue;
+                if (supplier && item.apiSupplier !== supplier) continue;
+                if (status && item.auditStatus !== status) continue;
+                filtered.push(item);
+            }
+            renderMappingTable(filtered);
+            if (filtered.length === 0) FuloMax.toast.show('未找到匹配的SKU映射', 'info');
+        }
+
+        function resetMappingFilter() {
+            document.getElementById('mappingSearchKeyword').value = '';
+            document.getElementById('mappingSearchCode').value = '';
+            document.getElementById('mappingSearchSupplier').value = '';
+            document.getElementById('mappingSearchStatus').value = '';
+            renderMappingTable();
+            FuloMax.toast.show('已重置筛选条件', 'info');
+        }
+
+        /* ========== 全选/反选 ========== */
+        function toggleAllMapping(cb) {
+            document.querySelectorAll('#mappingTable .map-row-check').forEach(function(c) { c.checked = cb.checked; });
+        }
+
+        /* ========== 新建映射 ========== */
+        function openAddMappingModal() {
+            document.getElementById('mappingFormTitle').textContent = '新建上游商品映射';
+            document.getElementById('mfApiProduct').value = '';
+            document.getElementById('mfPlatformSku').value = '';
+            document.getElementById('mfCostPrice').value = '';
+            document.getElementById('mfPriority').value = '0';
+            document.getElementById('mfDailyLimit').value = '0';
+            openModal('mappingFormModal');
+        }
+
+        function saveMappingForm() {
+            var apiProduct = document.getElementById('mfApiProduct').value;
+            var platformSku = document.getElementById('mfPlatformSku').value;
+            var costPrice = document.getElementById('mfCostPrice').value.trim();
+            if (!apiProduct) { FuloMax.toast.show('请选择上游商品', 'error'); return; }
+            if (!platformSku) { FuloMax.toast.show('请选择映射平台SKU', 'error'); return; }
+            if (!costPrice) { FuloMax.toast.show('请输入成本价', 'error'); return; }
+            var apiProductName = document.querySelector('#mfApiProduct option[value="' + apiProduct + '"]').text.split(' (')[0];
+            var apiSupplier = document.querySelector('#mfApiProduct option[value="' + apiProduct + '"]').getAttribute('data-supplier') || '—';
+            var apiCode = document.querySelector('#mfApiProduct option[value="' + apiProduct + '"]').text.match(/\(([^)]+)\)/);
+            var code = apiCode ? apiCode[1] : '—';
+            var priority = document.getElementById('mfPriority').value || '0';
+            var dailyLimit = document.getElementById('mfDailyLimit').value || '0';
+            var nextId = 'MAP' + String(mappingData.length + 1).padStart(3, '0');
+            mappingData.push({
+                id: nextId, apiProduct: apiProductName, apiCode: code, apiSupplier: apiSupplier,
+                platformSku: platformSku, costPrice: '¥' + costPrice, priority: parseInt(priority),
+                auditStatus: 'pending'
+            });
+            closeModal('mappingFormModal');
+            renderMappingTable();
+            FuloMax.toast.show('映射已提交审核（' + nextId + '）', 'success');
+        }
+
+        /* ========== 查看详情 ========== */
+        function viewMappingDetail(id) {
+            var m = null;
+            for (var i = 0; i < mappingData.length; i++) { if (mappingData[i].id === id) { m = mappingData[i]; break; } }
+            if (!m) { FuloMax.toast.show('未找到映射记录', 'error'); return; }
+            document.getElementById('mappingDetailTitle').textContent = '映射详情 - ' + m.apiProduct;
+            document.getElementById('mdApiProduct').textContent = m.apiProduct;
+            document.getElementById('mdApiSupplier').textContent = m.apiSupplier;
+            document.getElementById('mdApiCode').textContent = m.apiCode;
+            document.getElementById('mdPlatformSku').textContent = m.platformSku;
+            document.getElementById('mdCostPrice').textContent = m.costPrice;
+            document.getElementById('mdPriority').textContent = m.priority;
+            document.getElementById('mdDailyLimit').textContent = '—';
+            document.getElementById('mdAuditStatus').innerHTML = getMappingStatusTag(m.auditStatus);
+            openModal('mappingDetailModal');
+        }
+
+        /* ========== 删除映射 ========== */
+        function deleteMapping(id) {
+            showConfirm('删除映射', '确定要删除此上游商品映射记录吗？', function() {
+                for (var i = 0; i < mappingData.length; i++) { if (mappingData[i].id === id) { mappingData.splice(i, 1); break; } }
+                renderMappingTable();
+                FuloMax.toast.show('映射已删除', 'success');
+            });
+        }
+
+        /* ========== 模版下载与导入 ========== */
+        function downloadMappingTemplate() {
+            FuloMax.toast.show('商品映射模版下载中...', 'success');
+        }
+
+        function importMapping() {
+            FuloMax.toast.show('请选择要导入的商品映射文件', 'info');
+        }
+
+        /* ========== 批量删除 ========== */
+        function batchDeleteMapping() {
+            var checked = document.querySelectorAll('#mappingTable .map-row-check:checked');
+            if (checked.length === 0) { FuloMax.toast.show('请先勾选要删除的映射', 'error'); return; }
+            showConfirm('批量删除', '确定要删除选中的 ' + checked.length + ' 条映射记录吗？', function() {
+                for (var i = 0; i < checked.length; i++) {
+                    var id = checked[i].value;
+                    for (var j = 0; j < mappingData.length; j++) { if (mappingData[j].id === id) { mappingData.splice(j, 1); break; } }
+                }
+                renderMappingTable();
+                FuloMax.toast.show('已删除 ' + checked.length + ' 条映射', 'success');
+            });
+        }
+
+        /* ========== 快速审核通过 ========== */
+        function quickApproveMapping(id) {
+            for (var i = 0; i < mappingData.length; i++) { if (mappingData[i].id === id) { mappingData[i].auditStatus = 'active'; break; } }
+            renderMappingTable();
+            FuloMax.toast.show('映射已审核通过', 'success');
+        }
+
+        /* ========== 通用确认弹窗 ========== */
+        function showConfirm(title, msg, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = msg;
+            document.getElementById('confirmBtn').onclick = function() { closeModal('confirmModal'); if (typeof onConfirm === 'function') onConfirm(); };
+            openModal('confirmModal');
+        }
+
+        /* ========== 初始化 ========== */
+        window.addEventListener('DOMContentLoaded', function() {
+            renderMappingTable();
+            /* 数据渲染后重新初始化分页（autoInit 在表格填充前执行） */
+            if (window.Pagination && Pagination.instances['pg-sku-mapping']) {
+                delete Pagination.instances['pg-sku-mapping'];
+            }
+            if (window.Pagination) {
+                Pagination.init({ containerId: 'pg-sku-mapping', tableSelector: '.table', pageSize: 10 });
+            }
+            console.log('sku-mapping.html 初始化完成（SKU映射列表）');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

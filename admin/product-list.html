@@ -37,6 +37,23 @@
         .col-check { width: 40px; }
         .col-img { width: 60px; }
         .product-img { width: 48px; height: 48px; border-radius: var(--radius-sm); background: var(--neutral-100); display: flex; align-items: center; justify-content: center; color: var(--text-quaternary); font-size: 20px; border: 1px solid var(--border-primary); }
+        /* ===== SPU/SKU 层级展开样式 ===== */
+        .col-expand { width: 40px; text-align: center; }
+        .spu-toggle-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-tertiary); cursor: pointer; font-size: 12px; transition: all var(--transition-fast); }
+        .spu-toggle-btn:hover { border-color: var(--primary-500); color: var(--primary-500); background: var(--primary-50); }
+        .spu-toggle-btn.expanded { background: var(--primary-500); color: #fff; border-color: var(--primary-500); }
+        .spu-toggle-btn.no-sku { border: none; background: none; cursor: default; color: var(--text-quaternary); }
+        .spu-row { background: var(--bg-primary); }
+        .spu-row:hover td { background: var(--neutral-50); }
+        .sku-row { background: var(--neutral-50); }
+        .sku-row:hover td { background: var(--neutral-100); }
+        .sku-row td { font-size: var(--font-size-xs); color: var(--text-secondary); padding: var(--spacing-2) var(--spacing-4); border-bottom: 1px solid var(--border-primary); }
+        .sku-row .sku-indent { padding-left: 24px; }
+        .sku-row .sku-label { display: inline-block; padding: 2px 8px; background: var(--primary-50); color: var(--primary-600); border-radius: var(--radius-sm); font-size: 11px; font-weight: 500; margin-right: 6px; }
+        .sku-img { width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--neutral-100); display: flex; align-items: center; justify-content: center; color: var(--text-quaternary); font-size: 14px; border: 1px solid var(--border-primary); }
+        .spu-name { font-weight: var(--font-weight-medium); color: var(--text-primary); }
+        .spu-subname { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .spu-spu-code { font-size: 11px; color: var(--text-quaternary); font-family: monospace; }
         .page-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-tertiary); font-size: var(--font-size-sm); cursor: pointer; transition: all var(--transition-fast); }
         .page-btn:hover:not(:disabled) { border-color: var(--primary-500); color: var(--primary-500); background: var(--primary-50); }
         .page-btn.active { background: var(--primary-500); color: var(--bg-primary); border-color: var(--primary-500); }
@@ -162,16 +179,19 @@
                     <table class="table" id="productTable">
                         <thead>
                             <tr>
-                                <th class="col-check sortable"><input type="checkbox" onclick="toggleAllProduct(this)" aria-label="全选"></th>
-                                <th class="col-img sortable">图片</th>
-                                <th class="sortable">商品信息</th>
-                                <th class="sortable">分类</th>
-                                <th class="sortable">成本价</th>
-                                <th class="sortable">商城售价</th>
-                                <th class="sortable">渠道价</th>
-                                <th class="sortable">库存</th>
-                                <th class="sortable">状态</th>
-                                <th class="sortable" style="width:120px;">操作</th>
+                                <th class="col-check"><input type="checkbox" onclick="toggleAllProduct(this)" aria-label="全选"></th>
+                                <th class="col-expand"></th>
+                                <th class="col-img">图片</th>
+                                <th>SPU商品信息</th>
+                                <th>SKU名称</th>
+                                <th>分类</th>
+                                <th>国家/地区</th>
+                                <th>成本价</th>
+                                <th>商城售价</th>
+                                <th>渠道价</th>
+                                <th>库存数</th>
+                                <th>状态</th>
+                                <th style="width:120px;">操作</th>
                             </tr>
                         </thead>
                         <tbody id="productListBody"></tbody>
@@ -396,31 +416,73 @@
             data = data || productListData;
             var html = '';
             if (data.length === 0) {
-                html = '<tr><td colspan="10" style="text-align:center;padding:60px 20px;color:var(--text-tertiary);"><div style="font-size:48px;margin-bottom:16px;opacity:0.3;">📋</div><div style="font-size:14px;margin-bottom:8px;color:var(--text-secondary);">暂无商品数据</div><div style="font-size:12px;">请先添加商品或调整筛选条件</div></td></tr>';
+                html = '<tr><td colspan="13" style="text-align:center;padding:60px 20px;color:var(--text-tertiary);"><div style="font-size:48px;margin-bottom:16px;opacity:0.3;">📋</div><div style="font-size:14px;margin-bottom:8px;color:var(--text-secondary);">暂无商品数据</div><div style="font-size:12px;">请先添加商品或调整筛选条件</div></td></tr>';
                 document.getElementById('productListBody').innerHTML = html;
                 return;
             }
             for (var i = 0; i < data.length; i++) {
                 var p = data[i];
-                html += '<tr><td><input type="checkbox" class="row-check" value="' + p.id + '" aria-label="选择商品"></td>' +
+                var skus = productSkuData[p.id] || [];
+                var hasSku = skus.length > 0;
+                var firstSku = hasSku ? skus[0] : null;
+                
+                // SPU主行
+                html += '<tr class="spu-row" data-spu-id="' + p.id + '">' +
+                    '<td><input type="checkbox" class="row-check" value="' + p.id + '" aria-label="选择商品"></td>' +
+                    '<td class="col-expand">' +
+                        (hasSku ? '<button class="spu-toggle-btn" onclick="toggleSpuExpand(\'' + p.id + '\')" id="toggle-btn-' + p.id + '"><i class="fas fa-plus"></i></button>' : '<span class="spu-toggle-btn no-sku">—</span>') +
+                    '</td>' +
                     '<td><div class="product-img"><i class="fas fa-cube"></i></div></td>' +
-                    '<td><span style="font-weight:var(--font-weight-medium);">' + p.name + '</span><br><span style="font-size:var(--font-size-xs);color:var(--text-tertiary);">' + p.subName + '</span></td>' +
+                    '<td>' +
+                        '<div class="spu-name">' + p.name + '</div>' +
+                        '<div class="spu-subname">' + p.subName + '</div>' +
+                        '<div class="spu-spu-code">' + p.id + '</div>' +
+                    '</td>' +
+                    '<td>' + (firstSku ? '<span class="sku-label">SKU</span>' + firstSku.spec : '—') + '</td>' +
                     '<td>' + p.category + '</td>' +
+                    '<td>' + (firstSku ? firstSku.market : (p.markets && p.markets.length > 0 ? p.markets.join(', ') : '—')) + '</td>' +
                     '<td style="color:var(--error-main);">¥' + p.costPrice + '</td>' +
-                    '<td style="color:var(--text-primary);">¥' + p.standardPrice + '</td>' +
-                    '<td style="color:var(--primary-600);font-weight:500;">¥' + p.channelPrice + '</td>' +
+                    '<td style="color:var(--text-primary);font-weight:500;">¥' + p.mallPrice + '</td>' +
+                    '<td style="color:var(--primary-600);">¥' + p.channelPrice + '</td>' +
                     '<td>' + p.stock + '</td>' +
                     '<td>' + getProductStatusTag(p.status) + '</td>' +
                     '<td>' +
-                    '<button class="btn btn-text btn-text-primary" onclick="toggleShelf(\'' + p.id + '\',\'' + (p.status === '已上架' ? 'off' : 'on') + '\')">' + (p.status === '已上架' ? '下架' : '上架') + '</button>' +
-                    '<button class="btn btn-text btn-text-primary" onclick="viewProduct(\'' + p.id + '\')">查看</button>' +
-                    '<button class="btn btn-text btn-text-primary" onclick="editProduct(\'' + p.id + '\')">编辑</button></td></tr>';
+                        '<button class="btn btn-text btn-text-primary" onclick="toggleShelf(\'' + p.id + '\',\'' + (p.status === '已上架' ? 'off' : 'on') + '\')">' + (p.status === '已上架' ? '下架' : '上架') + '</button>' +
+                        '<button class="btn btn-text btn-text-primary" onclick="viewProduct(\'' + p.id + '\')">查看</button>' +
+                        '<button class="btn btn-text btn-text-primary" onclick="editProduct(\'' + p.id + '\')">编辑</button>' +
+                    '</td>' +
+                '</tr>';
+                
+                // SKU子行（默认隐藏）
+                if (hasSku) {
+                    for (var j = 0; j < skus.length; j++) {
+                        var sku = skus[j];
+                        html += '<tr class="sku-row" data-parent-spu="' + p.id + '" id="sku-row-' + p.id + '-' + j + '" style="display:none;">' +
+                            '<td></td>' +
+                            '<td></td>' +
+                            '<td><div class="sku-img"><i class="fas fa-barcode"></i></div></td>' +
+                            '<td class="sku-indent">' +
+                                '<span class="sku-label">' + sku.sku + '</span>' +
+                                '<span style="font-size:11px;color:var(--text-tertiary);">' + sku.spec + '</span>' +
+                            '</td>' +
+                            '<td>' + sku.spec + '</td>' +
+                            '<td>—</td>' +
+                            '<td>' + sku.market + '</td>' +
+                            '<td style="color:var(--error-main);">¥' + sku.cost + '</td>' +
+                            '<td style="font-weight:500;">¥' + sku.mallPrice + '</td>' +
+                            '<td style="color:var(--primary-600);">¥' + sku.channelPrice + '</td>' +
+                            '<td>' + sku.stock + '</td>' +
+                            '<td>' + getProductStatusTag(sku.status) + '</td>' +
+                            '<td>—</td>' +
+                        '</tr>';
+                    }
+                }
             }
             document.getElementById('productListBody').innerHTML = html;
             document.getElementById('productTotalCount').textContent = data.length.toLocaleString();
             // 更新分页
             if (Pagination.instances['pg-products']) {
-                Pagination.instances['pg-products'].rows = Array.from(document.querySelectorAll('#productListBody tr'));
+                Pagination.instances['pg-products'].rows = Array.from(document.querySelectorAll('#productListBody tr.spu-row'));
                 Pagination.instances['pg-products'].totalItems = data.length;
                 Pagination.instances['pg-products'].totalPages = Math.max(1, Math.ceil(data.length / Pagination.instances['pg-products'].pageSize));
                 Pagination._updateView('pg-products');
@@ -428,6 +490,24 @@
             }
             // 更新统计卡片
             updateStatsCards();
+        }
+
+        function toggleSpuExpand(spuId) {
+            var btn = document.getElementById('toggle-btn-' + spuId);
+            if (!btn) return;
+            var isExpanded = btn.classList.contains('expanded');
+            var skuRows = document.querySelectorAll('tr.sku-row[data-parent-spu="' + spuId + '"]');
+            if (isExpanded) {
+                // 收缩
+                btn.classList.remove('expanded');
+                btn.innerHTML = '<i class="fas fa-plus"></i>';
+                skuRows.forEach(function(row) { row.style.display = 'none'; });
+            } else {
+                // 展开
+                btn.classList.add('expanded');
+                btn.innerHTML = '<i class="fas fa-minus"></i>';
+                skuRows.forEach(function(row) { row.style.display = ''; });
+            }
         }
 
         function updateStatsCards() {

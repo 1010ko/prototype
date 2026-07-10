@@ -17,7 +17,6 @@
     const models = [
         { name: 'OrderDataModel', file: 'order-data-model.js', loaded: false },
         { name: 'FinanceDataModel', file: 'finance-data-model.js', loaded: false },
-        { name: 'CommissionDataModel', file: 'commission-data-model.js', loaded: false },
         { name: 'InventoryDataModel', file: 'inventory-data-model.js', loaded: false },
         { name: 'NotificationSystem', file: 'notification-system.js', loaded: false }
     ];
@@ -35,13 +34,11 @@
             console.log('可用的全局对象:');
             console.log('  📦 OrderDataModel      - 订单管理');
             console.log('  💰 FinanceDataModel    - 财务管理');
-            console.log('  💵 CommissionDataModel - 佣金管理(双账户)');
             console.log('  📊 InventoryDataModel  - 库存管理');
             console.log('  🔔 NotificationSystem  - 通知系统');
             console.log('\n使用示例:');
             console.log('  OrderDataModel.createOrder({...})');
             console.log('  FinanceDataModel.recordTransaction({...})');
-            console.log('  CommissionDataModel.createCommission({...})');
             console.log('  InventoryDataModel.reserveStockForOrder(...)');
             console.log('  NotificationSystem.send({...})');
             console.log('\n调试命令:');

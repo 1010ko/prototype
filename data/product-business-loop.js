@@ -279,13 +279,13 @@ const FuloMaxProductData = {
         'SPU012': 'P012'   // 中国电信
     },
 
-    // 分销商列表
+    // 企业用户列表
     distributors: [
-        { id: 'DIST001', name: '张三数码店', level: 'gold', commissionRate: 15, authorizedProducts: ['SPU001', 'SPU002'], status: 'active', regions: ['cn'], type: 'distributor' },
-        { id: 'DIST002', name: '李四游戏代充', level: 'silver', commissionRate: 12, authorizedProducts: ['SPU003'], status: 'active', regions: ['cn', 'sea'], type: 'distributor' },
-        { id: 'DIST003', name: '王五全球购', level: 'bronze', commissionRate: 8, authorizedProducts: [], status: 'pending', regions: ['global'], type: 'distributor' },
-        { id: 'DIST007', name: '海外专营店', level: 'bronze', commissionRate: 10, authorizedProducts: ['SPU001'], status: 'active', regions: ['sea', 'na'], type: 'distributor' },
-        { id: 'DIST008', name: '跨境电商联盟', level: 'silver', commissionRate: 13, authorizedProducts: [], status: 'active', regions: ['global'], type: 'distributor' }
+        { id: 'DIST001', name: '张三数码店', authorizedProducts: ['SPU001', 'SPU002'], status: 'active', regions: ['cn'], type: 'enterprise' },
+        { id: 'DIST002', name: '李四游戏代充', authorizedProducts: ['SPU003'], status: 'active', regions: ['cn', 'sea'], type: 'enterprise' },
+        { id: 'DIST003', name: '王五全球购', authorizedProducts: [], status: 'pending', regions: ['global'], type: 'enterprise' },
+        { id: 'DIST007', name: '海外专营店', authorizedProducts: ['SPU001'], status: 'active', regions: ['sea', 'na'], type: 'enterprise' },
+        { id: 'DIST008', name: '跨境电商联盟', authorizedProducts: [], status: 'active', regions: ['global'], type: 'enterprise' }
     ],
 
     // 供应商列表
@@ -396,13 +396,6 @@ var SettlementStatusMachine = createStateMachine('结算审核', {
     VOIDED:           { value: 'voided',            label: '已作废',     color: '#F43F5E', next: [],                            terminal: true    },
     DISPUTED:         { value: 'disputed',          label: '争议中',     color: '#EF4444', next: ['paid', 'voided']                              },
     PAYMENT_FAILED:   { value: 'payment_failed',    label: '支付失败',   color: '#EF4444', next: ['pending_payment', 'voided']                   }
-});
-
-var CommissionStatusMachine = createStateMachine('佣金状态', {
-    WAITING:   { value: 'waiting',   label: '待发放', color: '#3B82F6', next: ['released', 'frozen'],          initial: true },
-    RELEASED:  { value: 'released',  label: '已发放', color: '#10B981', next: ['adjusted'],       terminal: true    },
-    FROZEN:    { value: 'frozen',    label: '已冻结', color: '#9CA3AF', next: ['waiting', 'released']                         },
-    ADJUSTED:  { value: 'adjusted',  label: '已调整', color: '#F59E0B', next: ['waiting', 'released']                         }
 });
 
 var WithdrawalStatusMachine = createStateMachine('提现状态', {

@@ -23,7 +23,6 @@ const FinanceDataModel = (() => {
         ORDER_PAYMENT: 'order_payment',
         PLATFORM_FEE: 'platform_fee',
         SUPPLIER_PAYMENT: 'supplier_payment',
-        DISTRIBUTOR_COMMISSION: 'distributor_commission',
         REFUND_ISSUED: 'refund_issued',
         REFUND_RECEIVED: 'refund_received',
         SYSTEM_ADJUSTMENT: 'system_adjustment'
@@ -39,7 +38,6 @@ const FinanceDataModel = (() => {
     const DEFAULT_SHARING_RULES = {
         platform: { rate: 0.055, label: '平台技术服务费与利润' },
         supplier: { rate: 0.915, label: '供应商货款', settlementCycle: 'T+7' },
-        distributor: { rate: 0.04, label: '分销商佣金(3-5%)', settlementCycle: '周结' },
         reserve: { rate: 0.006, label: '支付渠道手续费' }
     };
     
@@ -217,7 +215,6 @@ const FinanceDataModel = (() => {
                 
                 let targetPartyId = 'platform';
                 if (partyKey === 'supplier') targetPartyId = order.allocationInfo?.supplierId || 'supplier_default';
-                if (partyKey === 'distributor') targetPartyId = order.metadata?.distributorId || 'distributor_default';
                 
                 const shareRecord = {
                     party: partyKey,

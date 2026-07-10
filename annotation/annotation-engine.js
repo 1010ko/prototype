@@ -32,11 +32,10 @@
         {
           type: 'section',
           title: 'J3 — 分销系统 (Distribution System)',
-          html: '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">分销商 Distributor</span><span class="ann-tag ann-tag-role">平台管理员 Admin</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">涉及模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">分销商管理</span><span class="ann-tag ann-tag-module">佣金管理</span><span class="ann-tag ann-tag-module">分配分发管理</span><span class="ann-tag ann-tag-module">M1 商品资源库</span><span class="ann-tag ann-tag-module">M2 分销资源库</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">关键能力</span><span class="ann-kv-value">分销商准入审核、商品采购与定价、分销网络搭建、<span class="ann-highlight">营销活动矩阵</span>（秒杀/大转盘/九宫格/砸金蛋/盲盒）、佣金规则配置</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">佣金体系</span><span class="ann-kv-value">分销商佣金：按商品固定比例 / 按订单金额比例 / 按订单金额阶梯计算</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">数据流</span><span class="ann-kv-value">分销商采购 → 商品定价 → 营销活动投放 → 客户下单 → 订单回流平台 → 佣金计算</span></div>'
+          html: '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">企业用户 Distributor</span><span class="ann-tag ann-tag-role">平台管理员 Admin</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">涉及模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">企业用户管理</span><span class="ann-tag ann-tag-module">分配分发管理</span><span class="ann-tag ann-tag-module">M1 商品资源库</span><span class="ann-tag ann-tag-module">M2 分销资源库</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">关键能力</span><span class="ann-kv-value">企业用户准入审核、商品采购与定价、分销网络搭建、<span class="ann-highlight">营销活动矩阵</span>（秒杀/大转盘/九宫格/砸金蛋/盲盒）</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">数据流</span><span class="ann-kv-value">企业用户采购 → 商品定价 → 营销活动投放 → 客户下单 → 订单回流平台</span></div>'
         },
         {
           type: 'section',
@@ -59,16 +58,16 @@
         {
           type: 'section',
           title: 'J6 — 结算系统 (Settlement System)',
-          html: '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">平台管理员 Admin</span><span class="ann-tag ann-tag-role">供应商 Supplier</span><span class="ann-tag ann-tag-role">分销商 Distributor</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">涉及模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">结算管理</span><span class="ann-tag ann-tag-module">佣金管理</span><span class="ann-tag ann-tag-module">对账管理</span><span class="ann-tag ann-tag-module">M3 财务与结算</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">关键能力</span><span class="ann-kv-value">供应商结算（<span class="ann-highlight">T+0/T+7/T+15/T+30</span> 周期）、佣金计算与发放、对账差异处理、财务报表</span></div>'
+          html: '<div class="ann-kv-row"><span class="ann-kv-label">核心角色</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">平台管理员 Admin</span><span class="ann-tag ann-tag-role">供应商 Supplier</span><span class="ann-tag ann-tag-role">企业用户 Distributor</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">涉及模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">结算管理</span><span class="ann-tag ann-tag-module">对账管理</span><span class="ann-tag ann-tag-module">M3 财务与结算</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">关键能力</span><span class="ann-kv-value">供应商结算（<span class="ann-highlight">T+0/T+7/T+15/T+30</span> 周期）、对账差异处理、财务报表</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">结算状态机</span><span class="ann-kv-value"><span class="ann-dot ann-dot-orange"></span>待提交申请 → <span class="ann-dot ann-dot-blue"></span>已接收 → <span class="ann-dot ann-dot-purple"></span>财务审核中 → <span class="ann-dot ann-dot-orange"></span>待付款 → <span class="ann-dot ann-dot-green"></span>已付款</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">数据流</span><span class="ann-kv-value">交易数据汇总 → 结算单生成 → 审核流程 → 付款 → <span class="ann-highlight">闭环</span></span></div>'
         },
         {
           type: 'section',
           title: '全链路数据流',
-          html: '<div class="ann-flow-diagram">供应商 (J1)\n  │ 商品上架、库存同步\n  ▼\n平台管理中心 (J2/J4)\n  │ 审核 → 上架 → 定价\n  │\n  ├──▶ 自营商城 (J2) ──▶ 消费者下单 (J4)\n  │\n  └──▶ 分销网络 (J3)\n        │\n        ├──▶ 分销商采购 → 营销活动 → 终端用户下单 (J4)\n        │\n        └──▶ 分销商营销推广 → 终端用户下单 (J4)\n              │\n              ▼\n         订单分配 (J5)\n              │\n              ▼\n         供应商履约 (J5)\n              │\n              ▼\n         结算对账 (J6)\n              │\n              ├──▶ 供应商收款\n              └──▶ 分销商佣金</div>'
+          html: '<div class="ann-flow-diagram">供应商 (J1)\n  │ 商品上架、库存同步\n  ▼\n平台管理中心 (J2/J4)\n  │ 审核 → 上架 → 定价\n  │\n  ├──▶ 自营商城 (J2) ──▶ 消费者下单 (J4)\n  │\n  └──▶ 分销网络 (J3)\n        │\n        ├──▶ 企业用户采购 → 营销活动 → 终端用户下单 (J4)\n        │\n        └──▶ 企业用户营销推广 → 终端用户下单 (J4)\n              │\n              ▼\n         订单分配 (J5)\n              │\n              ▼\n         供应商履约 (J5)\n              │\n              ▼\n         结算对账 (J6)\n              │\n              └──▶ 供应商收款</div>'
         }
       ]
     },
@@ -432,7 +431,7 @@
           title: '业务逻辑',
           html: '<div class="ann-section-desc"><strong>📊 筛选与查询</strong></div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>搜索维度</strong>：商品名称/SPU编码 + 供应商名称 + 订单来源（分销商/商城用户）+ 日期区间（开始~结束）</li>'
+            + '<li><strong>搜索维度</strong>：商品名称/SPU编码 + 供应商名称 + 订单来源（企业用户/商城用户）+ 日期区间（开始~结束）</li>'
             + '<li><strong>查询</strong>：filterSalesTable() → 按多维度组合过滤 salesData 数组 → 重新渲染排行表格</li>'
             + '<li><strong>重置</strong>：resetSalesFilter() → 清空所有筛选条件 → 恢复全部排名数据</li>'
             + '</ul>'
@@ -454,7 +453,7 @@
             + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>商品名称/SPU</strong></td><td>文本搜索</td><td>模糊匹配商品名称或 SPU 编码，支持回车触发查询</td></tr>'
             + '<tr><td><strong>供应商名称</strong></td><td>文本搜索</td><td>按供应商过滤商品销售数据</td></tr>'
-            + '<tr><td><strong>订单来源</strong></td><td>下拉枚举</td><td>全部 / 经营方(分销商) / 商城用户</td></tr>'
+            + '<tr><td><strong>订单来源</strong></td><td>下拉枚举</td><td>全部 / 经营方(企业用户) / 商城用户</td></tr>'
             + '<tr><td><strong>日期区间</strong></td><td>日期选择</td><td>开始日期 ~ 结束日期</td></tr>'
             + '<tr><td><strong>查询/重置</strong></td><td>按钮</td><td>执行筛选 / 清空所有条件恢复全部排名</td></tr>'
             + '</tbody></table>'
@@ -542,15 +541,15 @@
       moduleName: '商品授权总览',
       pages: 1,
       jLoop: 'J2/J3',
-      summary: '管理商品对分销商/渠道的授权状态——新增授权、批量授权、到期管理、启用/禁用开关',
+      summary: '管理商品对渠道的授权状态——新增授权、批量授权、到期管理、启用/禁用开关',
       content: [
         {
           type: 'section',
           title: '商品授权总览概述',
-          html: '<div class="ann-section-desc">商品授权总览管理<strong>商品 SPU 对下游分销商/渠道的售卖授权</strong>。每个商品可授权给多个分销商，设定授权价格、有效期，并通过开关独立控制每个授权关系的启用/禁用。</div>'
+          html: '<div class="ann-section-desc">商品授权总览管理<strong>商品 SPU 对渠道的售卖授权</strong>。每个商品可授权给多个渠道，设定授权价格、有效期，并通过开关独立控制每个授权关系的启用/禁用。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J2 商城运营</span><span class="ann-tag ann-tag-flow">J3 分销系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">统计卡片</span><span class="ann-kv-value">4 个指标：商品总数(12) / 已授权(10) / 未授权(2) / 合作分销商(8)</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">核心概念</span><span class="ann-kv-value"><strong>授权价格</strong>：分销商拿货价（批发价）；<strong>有效期</strong>：授权时间段，过期自动失效；<strong>开关</strong>：运营手动控制授权启用/禁用</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">统计卡片</span><span class="ann-kv-value">4 个指标：商品总数(12) / 已授权(10) / 未授权(2) / 合作渠道(8)</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">核心概念</span><span class="ann-kv-value"><strong>授权价格</strong>：渠道拿货价（批发价）；<strong>有效期</strong>：授权时间段，过期自动失效；<strong>开关</strong>：运营手动控制授权启用/禁用</span></div>'
         },
         {
           type: 'section',
@@ -595,9 +594,9 @@
             + '<tr><td><strong>SKU</strong></td><td>商品 SKU 编码</td></tr>'
             + '<tr><td><strong>分类</strong></td><td>商品所属分类</td></tr>'
             + '<tr><td><strong>市场价</strong></td><td>商品市场底价（¥）</td></tr>'
-            + '<tr><td><strong>售价（批发价）</strong></td><td>分销商拿货价格（¥）</td></tr>'
+            + '<tr><td><strong>售价（批发价）</strong></td><td>渠道拿货价格（¥）</td></tr>'
             + '<tr><td><strong>授权状态</strong></td><td><span class="ann-dot ann-dot-green"></span>生效中 / <span class="ann-dot ann-dot-orange"></span>即将到期 / <span class="ann-dot ann-dot-red"></span>已过期</td></tr>'
-            + '<tr><td><strong>授权分销商数</strong></td><td>当前商品已授权的分销商总数</td></tr>'
+            + '<tr><td><strong>授权渠道数</strong></td><td>当前商品已授权的渠道总数</td></tr>'
             + '<tr><td><strong>启用/禁用</strong></td><td>.toggle-switch 开关控件（过期状态下为灰色禁用）</td></tr>'
             + '<tr><td><strong>操作</strong></td><td>详情（#authDetailModal：完整授权信息 + SKU定价表）</td></tr>'
             + '</tbody></table>'
@@ -724,7 +723,7 @@
             + '<tr><td><strong>商品名称+子名称</strong></td><td>文本</td><td>主名称加粗 + 子名称灰色小字</td></tr>'
             + '<tr><td><strong>分类</strong></td><td>标签</td><td>商品所属分类标签</td></tr>'
             + '<tr><td><strong>成本价</strong></td><td>金额</td><td>平台采购成本（内部字段）</td></tr>'
-            + '<tr><td><strong>批发价</strong></td><td>金额</td><td>面向分销商/商户的批量采购价格</td></tr>'
+            + '<tr><td><strong>批发价</strong></td><td>金额</td><td>面向企业用户/商户的批量采购价格</td></tr>'
             + '<tr><td><strong>销售价</strong></td><td>金额</td><td>面向终端消费者的零售价格</td></tr>'
             + '<tr><td><strong>库存</strong></td><td>整数</td><td>各 SKU 库存汇总数</td></tr>'
             + '<tr><td><strong>状态</strong></td><td>枚举(4种)</td><td><span class="ann-dot ann-dot-green"></span>已上架 / <span class="ann-dot ann-dot-orange"></span>待审核 / <span class="ann-dot ann-dot-orange"></span>待上架 / <span class="ann-dot ann-dot-red"></span>已下架</td></tr>'
@@ -814,7 +813,7 @@
             + '<tr><td><strong>数据来源</strong></td><td>供应商 API 实时推送</td><td>运营手动录入/编辑</td></tr>'
             + '<tr><td><strong>价格波动</strong></td><td>稳定，供应商定价</td><td>波动大，需每日维护</td></tr>'
             + '<tr><td><strong>库存同步</strong></td><td>API 实时拉取</td><td>供应商手动更新</td></tr>'
-            + '<tr><td><strong>适用对象</strong></td><td>有 API 接入能力的 B 端商户</td><td>平台自营 + 分销商采购</td></tr>'
+            + '<tr><td><strong>适用对象</strong></td><td>有 API 接入能力的 B 端商户</td><td>平台自营 + 企业用户采购</td></tr>'
             + '<tr><td><strong>管理方式</strong></td><td>独立模块维护</td><td>产品中心统一管理</td></tr>'
             + '</tbody></table>'
         },
@@ -870,15 +869,15 @@
       moduleName: '订单管理',
       pages: 3,
       jLoop: 'J4/J5',
-      summary: '全平台订单统一管理中心——关联供应商/分销商，覆盖订单查询、分配调度、履约追踪与实时监控大盘',
+      summary: '全平台订单统一管理中心——关联供应商/企业用户，覆盖订单查询、分配调度、履约追踪与实时监控大盘',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">订单管理是<strong>全平台订单统一管理中心</strong>，覆盖从订单查询、供应商分配调度、履约进度追踪到实时监控大盘的全链路能力。关联<strong>供应商、分销商</strong>等多方角色，支撑 J4 风控与交易、J5 履约系统双环路协同。</div>'
+          html: '<div class="ann-section-desc">订单管理是<strong>全平台订单统一管理中心</strong>，覆盖从订单查询、供应商分配调度、履约进度追踪到实时监控大盘的全链路能力。关联<strong>供应商、企业用户</strong>等多方角色，支撑 J4 风控与交易、J5 履约系统双环路协同。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J4 风控与交易</span><span class="ann-tag ann-tag-flow">J5 履约系统</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">3 个功能页面</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">定位</span><span class="ann-kv-value"><span class="ann-highlight">全平台订单管理 · 关联供应商/分销商 · 分配与分销状态追踪</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">定位</span><span class="ann-kv-value"><span class="ann-highlight">全平台订单管理 · 关联供应商/企业用户 · 分配与分销状态追踪</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">订单查询 → 供应商分配 → 履约进度追踪 → 实时监控大盘 → 异常告警</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">关联页面</span><span class="ann-kv-value">order-management.html（订单列表+分配）/ order-detail.html（详情弹窗）/ order-monitor.html（监控大盘）</span></div>'
         },
@@ -895,8 +894,8 @@
           type: 'section',
           title: '订单来源类型',
           html: '<table class="ann-table"><thead><tr><th>来源</th><th>标识</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td>经营方（分销商）</td><td>分销商名称</td><td>分销商从采购中心选品后下单采购</td></tr>'
-            + '<tr><td>经营方（分销商-分销工具）</td><td>分销商名称</td><td>分销商通过秒杀/抽奖/优惠券等营销工具产生的终端用户订单</td></tr>'
+            + '<tr><td>经营方（企业用户）</td><td>企业用户名称</td><td>企业用户从采购中心选品后下单采购</td></tr>'
+            + '<tr><td>经营方（企业用户-分销工具）</td><td>企业用户名称</td><td>企业用户通过秒杀/抽奖/优惠券等营销工具产生的终端用户订单</td></tr>'
             + '<tr><td>商城用户</td><td>UID_xxxxx</td><td>C端消费者在自营商城直接购买</td></tr>'
             + '</tbody></table>'
         },
@@ -946,7 +945,7 @@
             + '<li><strong>文本搜索</strong> — 订单号 / 商品名称 / 供应商（三输入框）</li>'
             + '<li><strong>订单状态</strong> — 下拉：全部 / 已完成 / 待完成 / 已发货 / 已分配 / 未分配</li>'
             + '<li><strong>分配状态</strong> — 下拉：全部 / 已分配 / 未分配</li>'
-            + '<li><strong>订单来源</strong> — 下拉：全部 / 商城用户 / 经营方（分销商）</li>'
+            + '<li><strong>订单来源</strong> — 下拉：全部 / 商城用户 / 经营方（企业用户）</li>'
             + '<li><strong>日期范围</strong> — 开始日期 ~ 结束日期</li>'
             + '<li><strong>操作按钮</strong> — 查询 / 重置</li>'
             + '</ul>'
@@ -988,7 +987,7 @@
             + '<li><strong>订单号搜索</strong> — 文本输入，支持回车搜索</li>'
             + '<li><strong>订单状态</strong> — 下拉：全部 / 待支付 / 已支付 / 已分配 / 履约中 / 已完成 / 已取消 / 退款中</li>'
             + '<li><strong>关联供应商</strong> — 下拉：全部 / 中国移动 / 腾讯视频 / 网易游戏 / 爱奇艺 / Spotify / 哔哩哔哩</li>'
-            + '<li><strong>关联分销商</strong> — 下拉：全部分销商</li>'
+            + '<li><strong>关联企业用户</strong> — 下拉：全部企业用户</li>'
             + '</ul>'
         },
         {
@@ -1019,7 +1018,7 @@
             + '<tr><td><strong>订单号</strong></td><td>130px</td><td>唯一编号，如 ORD-20260501-001，code 标签展示</td></tr>'
             + '<tr><td><strong>商品名称</strong></td><td>150px</td><td>商品显示名，如"中国移动50元话费充值"</td></tr>'
             + '<tr><td><strong>销售金额</strong></td><td>110px（右对齐）</td><td>订单金额加粗显示，如 ¥24,500.00</td></tr>'
-            + '<tr><td><strong>订单来源</strong></td><td>130px</td><td>分销商名称 / UID_xxxxx（商城用户）</td></tr>'
+            + '<tr><td><strong>订单来源</strong></td><td>130px</td><td>企业用户名称 / UID_xxxxx（商城用户）</td></tr>'
             + '<tr><td><strong>分配状态</strong></td><td>100px</td><td><span class="ann-tag" style="background:#2563EB;color:#fff">已分配</span> / <span class="ann-tag" style="background:#6B7280;color:#fff">未分配</span></td></tr>'
             + '<tr><td><strong>履约供应商</strong></td><td>140px</td><td>已分配时显示供应商名；未分配时显示"—"</td></tr>'
             + '<tr><td><strong>订单状态</strong></td><td>100px</td><td>颜色标签：已完成(绿)/待完成(橙)/已发货(紫)/已分配(蓝)/未分配(灰)</td></tr>'
@@ -3139,7 +3138,7 @@
             + '<tr><td><strong>分类</strong></td><td>枚举</td><td>话费充值/流量包/视频会员/音乐会员/游戏点卡/电商卡券</td></tr>'
             + '<tr><td><strong>成本价</strong></td><td>金额</td><td>平台采购成本（内部字段，不对外展示）</td></tr>'
             + '<tr><td><strong>库存</strong></td><td>整数</td><td>实时从供应商 API 同步的可售库存数量</td></tr>'
-            + '<tr><td><strong>批发价</strong></td><td>金额</td><td>面向分销商/商户的批量采购价格</td></tr>'
+            + '<tr><td><strong>批发价</strong></td><td>金额</td><td>面向企业用户/商户的批量采购价格</td></tr>'
             + '<tr><td><strong>销售价</strong></td><td>金额</td><td>面向终端消费者的零售价格</td></tr>'
             + '<tr><td><strong>目标市场</strong></td><td>文本</td><td>中国大陆/全球 等投放区域</td></tr>'
             + '<tr><td><strong>API状态</strong></td><td>枚举(7种)</td><td><span class="ann-dot ann-dot-orange"></span>待连接 → <span class="ann-dot ann-dot-blue"></span>连接中 → <span class="ann-dot ann-dot-green"></span>成功/正常 → <span class="ann-dot ann-dot-orange"></span>测试 → <span class="ann-dot ann-dot-red"></span>失败/失效</td></tr>'
