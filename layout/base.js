@@ -125,7 +125,7 @@
                     { id: 1, name: '上游供应商A', contact: 'supplier-a@example.com', status: 'active', createdAt: '2026-01-10' }
                 ],
                 distributors: [
-                    { id: 1, name: '分销商X', regionId: 1, level: 'A', status: 'active', createdAt: '2026-01-12' }
+                    { id: 1, name: '企业用户X', regionId: 1, level: 'A', status: 'active', createdAt: '2026-01-12' }
                 ],
             };
             const initialSeq = {
@@ -146,7 +146,6 @@
                 settlements: 2,
                 reconciliations: 2,
                 promotions: 2,
-                commissions: 2,
                 operators: 2,
                 quotas: 2,
                 disputes: 2,
@@ -443,7 +442,7 @@
                 'orders': '订单',
                 'products': '商品',
                 'suppliers': '供应商',
-                'distributors': '分销商',
+                'distributors': '企业用户',
                 'reports': '报表',
                 'logout': '退出登录',
                 'export': '导出',
@@ -486,7 +485,6 @@
                 'settlement': '结算',
                 'reconciliation': '对账',
                 'promotion': '促销',
-                'commission': '佣金',
                 'operator': '操作人',
                 'risk': '风险',
                 'config': '配置',
@@ -570,14 +568,14 @@
                 'accountBalance': '账户可用余额',
                 'todaySales': '今日成交总额',
                 'marketShare': '区域市场份额',
-                'distributorCount': '下级分销商数量',
+                'distributorCount': '下级企业用户数量',
                 'salesAnalysis': '销售分析',
                 'regionSales': '区域销售额统计',
-                'distributorRanking': '分销商贡献排行',
+                'distributorRanking': '企业用户贡献排行',
                 'exceptionWarning': '异常单预警',
                 'exceptionType': '异常类型',
-                'distributorActivity': '下级分销商动态',
-                'distributorName': '分销商名称',
+                'distributorActivity': '下级企业用户动态',
+                'distributorName': '企业用户名称',
                 'level': '等级',
                 'todaySalesAmount': '今日销售额',
                 'active': '活跃',
@@ -645,7 +643,6 @@
                 'settlement': 'Settlement',
                 'reconciliation': 'Reconciliation',
                 'promotion': 'Promotion',
-                'commission': 'Commission',
                 'operator': 'Operator',
                 'risk': 'Risk',
                 'config': 'Config',
@@ -881,14 +878,14 @@
             this.updateElementByText('账户可用余额', 'accountBalance');
             this.updateElementByText('今日成交总额', 'todaySales');
             this.updateElementByText('区域市场份额', 'marketShare');
-            this.updateElementByText('下级分销商数量', 'distributorCount');
+            this.updateElementByText('下级企业用户数量', 'distributorCount');
             this.updateElementByText('销售分析', 'salesAnalysis');
             this.updateElementByText('区域销售额统计', 'regionSales');
-            this.updateElementByText('分销商贡献排行', 'distributorRanking');
+            this.updateElementByText('企业用户贡献排行', 'distributorRanking');
             this.updateElementByText('异常单预警', 'exceptionWarning');
             this.updateElementByText('异常类型', 'exceptionType');
-            this.updateElementByText('下级分销商动态', 'distributorActivity');
-            this.updateElementByText('分销商名称', 'distributorName');
+            this.updateElementByText('下级企业用户动态', 'distributorActivity');
+            this.updateElementByText('企业用户名称', 'distributorName');
             this.updateElementByText('等级', 'level');
             this.updateElementByText('今日销售额', 'todaySalesAmount');
             this.updateElementByText('活跃', 'active');
@@ -1356,7 +1353,7 @@
                     <div><strong>商品：</strong>${order.productName}</div>
                     <div><strong>数量：</strong>${order.qty}</div>
                     <div><strong>金额：</strong>${order.currency} ${Number(order.amount || 0).toFixed(2)}</div>
-                    <div><strong>分销商ID：</strong>${order.distributorId || '-'}</div>
+                    <div><strong>企业用户ID：</strong>${order.distributorId || '-'}</div>
                     <div><strong>渠道ID：</strong>${order.channelId || '-'}</div>
                 </div></div>
             </div>
@@ -3821,7 +3818,7 @@
                                 <label class="form-label">主体类型</label>
                                 <select class="form-select" id="fyQuotaPartyType">
                                     <option value="operator">经营方</option>
-                                    <option value="distributor">分销商</option>
+                                    <option value="distributor">企业用户</option>
                                 </select>
                             </div>
                             <div class="form-group">
@@ -4744,10 +4741,10 @@
 
         const supplierId = 1;
         const buyerMap = {
-            1: { name: '北京优选科技', type: '分销商', avatar: '北', avatarStyle: '' },
-            2: { name: '上海惠民商贸', type: '分销商', avatar: '上', avatarStyle: 'background:linear-gradient(135deg,#11998e,#38ef7d);' },
-            3: { name: '广州天河电商', type: '分销商', avatar: '广', avatarStyle: 'background:linear-gradient(135deg,#ff6b6b,#ee5a52);' },
-            4: { name: '深圳南山科技', type: '分销商', avatar: '深', avatarStyle: 'background:linear-gradient(135deg,#4facfe,#00f2fe);' }
+            1: { name: '北京优选科技', type: '企业用户', avatar: '北', avatarStyle: '' },
+            2: { name: '上海惠民商贸', type: '企业用户', avatar: '上', avatarStyle: 'background:linear-gradient(135deg,#11998e,#38ef7d);' },
+            3: { name: '广州天河电商', type: '企业用户', avatar: '广', avatarStyle: 'background:linear-gradient(135deg,#ff6b6b,#ee5a52);' },
+            4: { name: '深圳南山科技', type: '企业用户', avatar: '深', avatarStyle: 'background:linear-gradient(135deg,#4facfe,#00f2fe);' }
         };
 
         const normalizeOrder = (order, state) => {
@@ -5032,7 +5029,6 @@
             s.settlements = s.settlements || [];
             s.reconciliations = s.reconciliations || [];
             s.promotions = s.promotions || [];
-            s.commissions = s.commissions || [];
             s.operators = s.operators || [];
             s.quotas = s.quotas || [];
             s.disputes = s.disputes || [];
@@ -5063,7 +5059,6 @@
             ensureSeq('settlements', s.settlements);
             ensureSeq('reconciliations', s.reconciliations);
             ensureSeq('promotions', s.promotions);
-            ensureSeq('commissions', s.commissions);
             ensureSeq('operators', s.operators);
             ensureSeq('quotas', s.quotas);
             ensureSeq('disputes', s.disputes);

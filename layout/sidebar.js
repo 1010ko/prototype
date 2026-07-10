@@ -243,7 +243,7 @@ const supplierSidebarHTML = `
 </nav>`;
 
 // 企业端侧边栏（7模块）
-const distributorSidebarHTML = `
+const enterpriseSidebarHTML = `
 <nav class="sidebar-menu">
     <!-- 采购管理 -->
     <div class="menu-group">
@@ -393,7 +393,7 @@ function initSidebar() {
         switch (role) {
             case 'admin': sidebarHTML = adminSidebarHTML; break;
             case 'supplier': sidebarHTML = supplierSidebarHTML; break;
-            case 'distributor': sidebarHTML = distributorSidebarHTML; break;
+            case 'distributor': sidebarHTML = enterpriseSidebarHTML; break;
             case 'merchant': sidebarHTML = merchantSidebarHTML; break;
             default: sidebarHTML = adminSidebarHTML;
         }

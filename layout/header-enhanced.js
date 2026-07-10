@@ -23,10 +23,10 @@
             color: 'linear-gradient(135deg, #667eea, #764ba2)'
         },
         distributor: {
-            name: '分销商',
-            avatar: '分',
-            role: '分销商',
-            email: 'distributor@fulomax.com',
+            name: '企业用户',
+            avatar: '企',
+            role: '企业用户',
+            email: 'enterprise@fulomax.com',
             phone: '+86 139****6666',
             userId: 'DIS002',
             createTime: '2025-03-20',
@@ -73,7 +73,7 @@
         { id: 2, title: '系统公告', content: '系统将于今晚22:00进行维护', time: '1小时前', read: false, icon: 'fa-bullhorn', type: 'system' },
         { id: 3, title: '结算提醒', content: '您的结算申请已通过', time: '2小时前', read: true, icon: 'fa-check-circle', type: 'finance' },
         { id: 4, title: '库存预警', content: '商品"iPhone 15 Pro"库存不足', time: '3小时前', read: true, icon: 'fa-exclamation-triangle', type: 'warning' },
-        { id: 5, title: '佣金到账', content: '本月佣金$5,000已到账', time: '昨天', read: true, icon: 'fa-dollar-sign', type: 'finance' }
+        { id: 5, title: '采购订单更新', content: '本月采购订单已更新', time: '昨天', read: true, icon: 'fa-file-invoice', type: 'finance' }
     ];
 
     // 创建下拉面板样式

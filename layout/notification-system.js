@@ -42,7 +42,7 @@ const NotificationSystem = (() => {
     const ROLE_CONFIG = {
         admin: { label: '平台管理员', icon: '🛡️', color: '#e74c3c' },
         supplier: { label: '供应商', icon: '🏭', color: '#3498db' },
-        distributor: { label: '分销商', icon: '🏪', color: '#2ecc71' },
+        distributor: { label: '企业用户', icon: '🏪', color: '#2ecc71' },
         agent: { label: '代理', icon: '👤', color: '#9b59b6' },
         consumer: { label: '消费者', icon: '🛒', color: '#f39c12' }
     };

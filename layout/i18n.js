@@ -213,7 +213,7 @@ class I18n {
                 'allocationConfig.customerType': '客户类型',
                 'allocationConfig.allCustomers': '全部客户',
                 'allocationConfig.onlyConsumers': '仅消费者',
-                'allocationConfig.onlyDistributors': '仅分销商',
+                'allocationConfig.onlyDistributors': '仅企业用户',
                 'allocationConfig.vipCustomers': 'VIP客户',
                 'allocationConfig.conditionRuleConfig': '条件规则配置 (IF-THEN逻辑)',
                 'allocationConfig.ruleGroup': '规则组 1 (AND关系)',

@@ -428,69 +428,69 @@ function cancelOrder(id) {
     });
 }
 
-// ----- 分销商管理 -----
+// ----- 企业用户管理 -----
 
 /**
- * 查看分销商详情
- * @param {string} id - 分销商ID
+ * 查看企业用户详情
+ * @param {string} id - 企业用户ID
  */
 function viewDistributor(id) {
     window.location.href = 'distributor-detail.html?id=' + id;
 }
 
 /**
- * 编辑分销商
- * @param {string} id - 分销商ID
+ * 编辑企业用户
+ * @param {string} id - 企业用户ID
  */
 function editDistributor(id) {
     window.location.href = 'distributor-form.html?id=' + id + '&mode=edit';
 }
 
 /**
- * 禁用分销商
- * @param {string} id - 分销商ID
+ * 禁用企业用户
+ * @param {string} id - 企业用户ID
  */
 function disableDistributor(id) {
-    showConfirmModal('禁用分销商', '确定要禁用该分销商吗？此操作不可撤销。', function() {
+    showConfirmModal('禁用企业用户', '确定要禁用该企业用户吗？此操作不可撤销。', function() {
         showToast('正在处理...', 'info');
         setTimeout(function() {
-            showToast('分销商已禁用', 'success');
+            showToast('企业用户已禁用', 'success');
             location.reload();
         }, 1000);
     });
 }
 
 /**
- * 启用分销商
- * @param {string} id - 分销商ID
+ * 启用企业用户
+ * @param {string} id - 企业用户ID
  */
 function enableDistributor(id) {
-    showConfirmModal('启用分销商', '确定要启用该分销商吗？', function() {
+    showConfirmModal('启用企业用户', '确定要启用该企业用户吗？', function() {
         showToast('正在处理...', 'info');
         setTimeout(function() {
-            showToast('分销商已启用', 'success');
+            showToast('企业用户已启用', 'success');
             location.reload();
         }, 1000);
     });
 }
 
 /**
- * 删除分销商
- * @param {string} id - 分销商ID
+ * 删除企业用户
+ * @param {string} id - 企业用户ID
  */
 function deleteDistributor(id) {
-    showConfirmModal('删除分销商', '确定要删除该分销商吗？此操作不可恢复！', function() {
+    showConfirmModal('删除企业用户', '确定要删除该企业用户吗？此操作不可恢复！', function() {
         showToast('正在处理...', 'info');
         setTimeout(function() {
-            showToast('分销商已删除', 'success');
+            showToast('企业用户已删除', 'success');
             location.reload();
         }, 1000);
     });
 }
 
 /**
- * 审核通过分销商
- * @param {string} id - 分销商ID
+ * 审核通过企业用户
+ * @param {string} id - 企业用户ID
  */
 function approveDistributor(id) {
     showToast('正在处理...', 'info');
@@ -501,8 +501,8 @@ function approveDistributor(id) {
 }
 
 /**
- * 驳回分销商申请
- * @param {string} id - 分销商ID
+ * 驳回企业用户申请
+ * @param {string} id - 企业用户ID
  */
 function rejectDistributor(id) {
     showInputModal('驳回申请', '请输入驳回原因：', function(reason) {
@@ -704,7 +704,7 @@ function exportData(tableSelector, filename) {
 }
 
 function exportDistributors() {
-    exportData('#distributorsTable, #distTable, .data-table', '分销商数据_' + new Date().toISOString().slice(0, 10) + '.csv');
+    exportData('#distributorsTable, #distTable, .data-table', '企业用户数据_' + new Date().toISOString().slice(0, 10) + '.csv');
 }
 
 function exportExcel(tableSelector, filename) {
@@ -1489,14 +1489,6 @@ function handleDataActionEdit(target, id) {
             if (typeof editDistributor === 'function') editDistributor(id);
             else showEditModal('distributorModal', id);
             break;
-        case 'commission-rule':
-            if (typeof editCommissionRule === 'function') editCommissionRule(id);
-            else showEditModal('commissionRuleModal', id);
-            break;
-        case 'commission':
-            if (typeof editCommission === 'function') editCommission(id);
-            else showToast('编辑佣金: ' + id, 'info');
-            break;
         case 'settlement':
             if (typeof editSettlement === 'function') editSettlement(id);
             else showToast('编辑结算: ' + id, 'info');
@@ -1544,11 +1536,6 @@ function handleDataActionView(target, id) {
         case 'log':
             if (typeof viewLog === 'function') viewLog(id);
             else showToast('查看日志: ' + id, 'info');
-            break;
-        case 'commission':
-            if (typeof viewCommission === 'function') viewCommission(id);
-            else if (document.getElementById('detailModal')) openModal('detailModal');
-            else showToast('查看佣金详情: ' + id, 'info');
             break;
         case 'settlement':
             if (typeof viewSettlement === 'function') viewSettlement(id);
@@ -1751,7 +1738,6 @@ function handleDataActionCreate(target) {
         'operator': 'operatorModal',
         'distributor': 'distributorModal',
         'rule': 'ruleModal',
-        'commission-rule': 'commissionRuleModal',
         'level': 'levelModal'
     };
     
@@ -1804,11 +1790,7 @@ function handleDataActionAudit(id, target) {
     }
     
     // 尝试打开审核弹窗
-    var modalMap = {
-        'commission': 'auditModal'
-    };
-    
-    var modalId = modalMap[target] || 'auditModal';
+    var modalId = 'auditModal';
     if (document.getElementById(modalId)) {
         // 如果存在页面特定的 openAuditModal 函数则调用
         if (typeof openAuditModal === 'function') {
@@ -1997,9 +1979,7 @@ function getTargetDisplayName(target) {
         'param': '参数',
         'contract': '合同',
         'rule': '规则',
-        'distributor': '分销商',
-        'commission-rule': '佣金规则',
-        'commission': '佣金',
+        'distributor': '企业用户',
         'settlement': '结算',
         'sign': '合同',
         'rating': '等级',
@@ -2338,8 +2318,6 @@ function handleDataActionDisable(target, id, name) {
             var disableFuncName = 'disable' + target.charAt(0).toUpperCase() + target.slice(1);
             if (typeof window[disableFuncName] === 'function') {
                 window[disableFuncName](id);
-            } else if (typeof batchDisable === 'function' && target === 'distributor') {
-                disableDistributor(id);
             }
         }
     );

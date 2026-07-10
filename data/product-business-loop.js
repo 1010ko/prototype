@@ -677,7 +677,7 @@ function getRegionLabels(regions) {
 }
 
 /**
- * 获取可授权的分销商列表（排除已授权的）
+ * 获取可授权的企业用户列表（排除已授权的）
  */
 function getAvailableDistributors(spuCode) {
     const product = FuloMaxProductData.platformProducts.find(p => p.spuCode === spuCode);

@@ -115,7 +115,7 @@ var FuloMaxDict = (function() {
             code: "settlement_type",
             items: [
                 {code:"SUPPLIER", label:"供应商结算", value:"supplier"},
-                {code:"DISTRIBUTOR", label:"分销商结算", value:"distributor"},
+                {code:"DISTRIBUTOR", label:"企业用户结算", value:"distributor"},
                 {code:"AGENT", label:"代理结算", value:"agent"},
                 {code:"PLATFORM", label:"平台收入", value:"platform"}
             ]

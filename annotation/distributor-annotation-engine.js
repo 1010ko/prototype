@@ -8,12 +8,12 @@
       moduleName: '工作台',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销商登录后的首页与数据驾驶舱，聚合核心经营指标、销售趋势分析、待办事项提醒及常用操作入口',
+      summary: '企业用户登录后的首页与数据驾驶舱，聚合核心经营指标、销售趋势分析、待办事项提醒及常用操作入口',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销商登录后的<strong>首页与数据驾驶舱</strong>，聚合核心经营指标、销售趋势分析、待办事项提醒及常用操作入口，是分销商日常运营的决策中枢。</div>'
+          html: '<div class="ann-section-desc">企业用户登录后的<strong>首页与数据驾驶舱</strong>，聚合核心经营指标、销售趋势分析、待办事项提醒及常用操作入口，是企业用户日常运营的决策中枢。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J3 分销系统</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">实时展示核心经营KPI + 环比变化趋势 / 销售趋势多周期可视化折线图（Chart.js）/ 商品销量Top10排行 / 待办提醒（付款订单/审核结算/发放任务/库存预警）/ 快速操作入口一键跳转</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">关联页面</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">采购中心</span><span class="ann-tag ann-tag-module">发放平台</span><span class="ann-tag ann-tag-module">客户管理</span><span class="ann-tag ann-tag-module">钱包充值</span></span></div>'
@@ -66,12 +66,12 @@
       moduleName: '采购中心',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销商的商品选品与采购入口，提供分类导航、多维度筛选、价格排序及购物车式采购体验',
+      summary: '企业用户的商品选品与采购入口，提供分类导航、多维度筛选、价格排序及购物车式采购体验',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销商的<strong>商品选品与采购入口</strong>，提供分类导航、多维度筛选、价格排序及购物车式采购体验。左侧220px分类侧边栏 + 右侧商品网格布局。</div>'
+          html: '<div class="ann-section-desc">企业用户的<strong>商品选品与采购入口</strong>，提供分类导航、多维度筛选、价格排序及购物车式采购体验。左侧220px分类侧边栏 + 右侧商品网格布局。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M1 商品资源库</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">展示可采购商品（含实时库存与利润率）/ 分类侧边栏品类快速定位 / 搜索+排序+价格区间多维度筛选 / 采购车临时存储 → 批量结算下单</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">关联页面</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">采购订单</span>（去结算跳转目标）</span></div>'
@@ -107,7 +107,7 @@
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>商品卡片字段</strong></div>'
             + '<table class="ann-table"><thead><tr><th>字段名</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>productName / sku</strong></td><td>商品名称+SKU编码</td></tr>'
-            + '<tr><td><strong>salePrice</strong></td><td>平台供货价（分销商采购价）</td></tr>'
+            + '<tr><td><strong>salePrice</strong></td><td>平台供货价（企业用户采购价）</td></tr>'
             + '<tr><td><strong>marketPrice</strong></td><td>建议市场价（可编辑）</td></tr>'
             + '<tr><td><strong>profitRate</strong></td><td>利润率 (marketPrice-salePrice)/salePrice×100%</td></tr>'
             + '<tr><td><strong>stock</strong></td><td>当前库存，in_stock / low_stock / out_of_stock</td></tr>'
@@ -122,12 +122,12 @@
       moduleName: '采购订单',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销商采购订单的全生命周期管理页面，支持订单筛选、批量操作及支付流程',
+      summary: '企业用户采购订单的全生命周期管理页面，支持订单筛选、批量操作及支付流程',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销商<strong>采购订单的全生命周期管理</strong>，支持订单筛选、批量操作及支付流程。注意与分销订单(orders.html)区分：采购订单是分销商向平台采购商品，分销订单是客户通过分销工具产生的订单。</div>'
+          html: '<div class="ann-section-desc">企业用户<strong>采购订单的全生命周期管理</strong>，支持订单筛选、批量操作及支付流程。注意与分销订单(orders.html)区分：采购订单是企业用户向平台采购商品，分销订单是客户通过分销工具产生的订单。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M1 商品资源库</span></span></div>'
         },
         {
@@ -182,12 +182,12 @@
       moduleName: '商品中心',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销商查看与管理已获授权商品的核心页面，是分销商经营选品与定价的决策面板',
+      summary: '企业用户查看与管理已获授权商品的核心页面，是企业用户经营选品与定价的决策面板',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销商<strong>查看与管理已获授权商品的核心页面</strong>，支持按授权状态和库存状态双重筛选、批量/单个市场价编辑、库存预警与授权到期提醒。</div>'
+          html: '<div class="ann-section-desc">企业用户<strong>查看与管理已获授权商品的核心页面</strong>，支持按授权状态和库存状态双重筛选、批量/单个市场价编辑、库存预警与授权到期提醒。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M1 商品资源库</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">授权商品查看 / 授权状态筛选(all/active/expiring/expired) / 库存状态筛选(in_stock/low_stock/out_of_stock) / 单个/批量编辑市场价 / [同步商品]拉取最新授权数据</span></div>'
         },
@@ -239,12 +239,12 @@
       moduleName: '发放平台',
       pages: 1,
       jLoop: 'J3',
-      summary: '一站式权益发放入口，聚合7种发放工具供分销商选择',
+      summary: '一站式权益发放入口，聚合7种发放工具供企业用户选择',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc"><strong>一站式权益发放入口</strong>，聚合7种发放工具供分销商根据业务场景选择最优方案。每个工具卡片展示使用统计（累计人数、成功率）。</div>'
+          html: '<div class="ann-section-desc"><strong>一站式权益发放入口</strong>，聚合7种发放工具供企业用户根据业务场景选择最优方案。每个工具卡片展示使用统计（累计人数、成功率）。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M1 商品资源库</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">关联页面</span><span class="ann-kv-value">7个工具配置页 + 权益管理（发放结果追踪）</span></div>'
         },
@@ -332,12 +332,12 @@
       moduleName: '客户管理',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销商的客户关系管理中枢，支持客户全生命周期管理与精细化运营',
+      summary: '企业用户的客户关系管理中枢，支持客户全生命周期管理与精细化运营',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销商的<strong>客户关系管理中枢</strong>，维护客户基本信息档案（姓名/手机号/邮箱），通过标签云实现客户分群（VIP/新客户/活跃/不活跃），手机号掩码保护隐私。</div>'
+          html: '<div class="ann-section-desc">企业用户的<strong>客户关系管理中枢</strong>，维护客户基本信息档案（姓名/手机号/邮箱），通过标签云实现客户分群（VIP/新客户/活跃/不活跃），手机号掩码保护隐私。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M1 商品资源库</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">关联页面</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">批量导入客户</span>（customer-import.html）</span></div>'
         },
@@ -600,7 +600,7 @@
             + '<ol class="ann-md-ol">'
             + '<li>设置活动名称与时间窗口（开始→结束）</li>'
             + '<li>选择参与商品（从授权商品中挑选）</li>'
-            + '<li>设定秒杀价格（低于市场价，价差由分销商承担）</li>'
+            + '<li>设定秒杀价格（低于市场价，价差由企业用户承担）</li>'
             + '<li>设置库存上限（每商品限售数量）</li>'
             + '<li>发布活动 → 状态变为 scheduled → 到时间自动变为 running</li>'
             + '</ol>'
@@ -938,9 +938,9 @@
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc"><strong>钱包总览页面</strong>，展示账户余额/累计佣金/冻结金额三大资金指标，提供充值入口与结算申请功能，是分销商的资金管理中枢。</div>'
+          html: '<div class="ann-section-desc"><strong>钱包总览页面</strong>，展示账户余额，提供充值入口与结算申请功能，是企业用户的资金管理中枢。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M3 财务与结算</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">关联页面</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">佣金明细</span><span class="ann-tag ann-tag-module">钱包充值</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">关联页面</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">钱包充值</span></span></div>'
         },
         {
           type: 'section',
@@ -950,7 +950,7 @@
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>结算申请规则</strong></div>'
             + '<table class="ann-table"><thead><tr><th>规则</th><th>值</th></tr></thead><tbody>'
             + '<tr><td>最低结算额</td><td>¥100起步</td></tr>'
-            + '<tr><td>最高限额</td><td>不超过"可结算佣金"余额</td></tr>'
+            + '<tr><td>最高限额</td><td>不超过账户可用余额</td></tr>'
             + '<tr><td>到账周期</td><td>T+7 工作日</td></tr>'
             + '<tr><td>收款账户</td><td>需提前绑定银行卡/微信/支付宝</td></tr>'
             + '</tbody></table>'
@@ -961,54 +961,12 @@
           html: '<div class="ann-section-desc"><strong>钱包概览</strong></div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>balance</strong></td><td>账户余额(¥)（可用于支付）</td></tr>'
-            + '<tr><td><strong>totalCommission</strong></td><td>累计佣金(¥)（历史总和）</td></tr>'
-            + '<tr><td><strong>frozenAmount</strong></td><td>冻结金额(¥)（T+7期内佣金）</td></tr>'
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>结算列表</strong></div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>settleNo</strong></td><td>结算单号</td></tr>'
             + '<tr><td><strong>applyAmount</strong></td><td>申请金额(¥)</td></tr>'
             + '<tr><td><strong>auditStatus</strong></td><td>pending/completed/rejected</td></tr>'
-            + '</tbody></table>'
-        }
-      ]
-    },
-
-    'dist-commission-details': {
-      id: 64,
-      title: 'M3 佣金明细',
-      moduleName: '佣金明细',
-      pages: 1,
-      jLoop: 'J3',
-      summary: '按订单维度追踪每笔佣金的完整生命周期：冻结→待发→结算→退款',
-      content: [
-        {
-          type: 'section',
-          title: '功能概述',
-          html: '<div class="ann-section-desc">按<strong>订单维度追踪每笔佣金的完整生命周期</strong>，支持按结算状态筛选与导出。佣金状态含冻结中/待发放/已结算/已退款。</div>'
-            + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M3 财务与结算</span></span></div>'
-        },
-        {
-          type: 'section',
-          title: '业务逻辑',
-          html: '<div class="ann-section-desc"><strong>佣金生命周期</strong></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">状态机</span><span class="ann-kv-value">分销订单完成 → <span class="ann-dot ann-dot-blue"></span>冻结中(frozen) T+7→ <span class="ann-dot ann-dot-orange"></span>待发放(pending) → 申请结算 → <span class="ann-dot ann-dot-green"></span>已结算(settled) / 订单退款 → <span class="ann-dot ann-dot-red"></span>已退款(refunded)</span></div>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>T+7冻结规则</strong></div>'
-            + '<ul class="ann-md-ul">'
-            + '<li>订单完成后佣金冻结7个自然日，计入"冻结金额"</li>'
-            + '<li>7天内若订单退款 → 佣金自动扣回 → 状态变为"已退款"</li>'
-            + '<li>7天后佣金转为"待发放"，计入"可结算佣金"</li>'
-            + '</ul>'
-        },
-        {
-          type: 'section',
-          title: '字段概述',
-          html: '<table class="ann-table"><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>orderNo</strong></td><td>关联订单号</td></tr>'
-            + '<tr><td><strong>productName</strong></td><td>商品名称</td></tr>'
-            + '<tr><td><strong>commissionRate</strong></td><td>佣金比例(%)</td></tr>'
-            + '<tr><td><strong>commissionAmount</strong></td><td>佣金金额(¥)（可排序）</td></tr>'
-            + '<tr><td><strong>settleStatus</strong></td><td>frozen / pending / settled / refunded</td></tr>'
             + '</tbody></table>'
         }
       ]
@@ -1058,12 +1016,12 @@
       moduleName: '通知管理',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销商的消息中心，聚合系统通知、业务通知与资金通知',
+      summary: '企业用户的消息中心，聚合系统通知、业务通知与资金通知',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销商的<strong>消息中心</strong>，聚合三种通知类型：系统通知（平台变更公告）、业务通知（订单/结算/授权状态）、资金通知（充值/结算/退款）。支持已读未读状态管理与单条/批量删除。</div>'
+          html: '<div class="ann-section-desc">企业用户的<strong>消息中心</strong>，聚合三种通知类型：系统通知（平台变更公告）、业务通知（订单/结算/授权状态）、资金通知（充值/结算/退款）。支持已读未读状态管理与单条/批量删除。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M4 通知管理</span></span></div>'
         },
         {
@@ -1072,7 +1030,7 @@
           html: '<div class="ann-section-desc"><strong>通知类型</strong></div>'
             + '<table class="ann-table"><thead><tr><th>类型</th><th>触发场景</th><th>示例</th></tr></thead><tbody>'
             + '<tr><td><span class="ann-dot ann-dot-blue"></span> 系统通知</td><td>平台规则变更、维护公告</td><td>"平台将于5月30日系统升级"</td></tr>'
-            + '<tr><td><span class="ann-dot ann-dot-orange"></span> 业务通知</td><td>订单状态变更、结算审核、授权到期</td><td>"订单ORD001已完成，佣金¥14.95已冻结"</td></tr>'
+            + '<tr><td><span class="ann-dot ann-dot-orange"></span> 业务通知</td><td>订单状态变更、结算审核、授权到期</td><td>"订单ORD001已完成"</td></tr>'
             + '<tr><td><span class="ann-dot ann-dot-green"></span> 资金通知</td><td>充值到账、结算到账、退款</td><td>"账户充值¥1,000已到账"</td></tr>'
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>已读/未读状态</strong></div>'
@@ -1102,12 +1060,12 @@
       moduleName: '企业信息',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销商企业资质与联系信息的管理维护页面，含资质认证状态管理',
+      summary: '企业用户企业资质与联系信息的管理维护页面，含资质认证状态管理',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销商<strong>企业资质与联系信息的管理维护页面</strong>，维护企业基本信息（名称/信用代码/营业执照等）、联系信息、分销资质认证。</div>'
+          html: '<div class="ann-section-desc">企业用户<strong>企业资质与联系信息的管理维护页面</strong>，维护企业基本信息（名称/信用代码/营业执照等）、联系信息、分销资质认证。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">M5 账户管理</span></span></div>'
         },
         {
@@ -1141,34 +1099,34 @@
       moduleName: '分销订单管理',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销端核心订单管理中心，展示分销工具产生的全部客户订单及佣金状态',
+      summary: '分销端核心订单管理中心，展示分销工具产生的全部客户订单',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销端<strong>核心订单管理中心</strong>，展示分销工具产生的全部客户订单及其履约、佣金状态。注意：这是客户通过分销商工具产生的订单，非采购订单。</div>'
+          html: '<div class="ann-section-desc">分销端<strong>核心订单管理中心</strong>，展示分销工具产生的全部客户订单及其履约状态。注意：这是客户通过企业用户工具产生的订单，非采购订单。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">订单管理</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">关联页面</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">订单详情</span>（order-detail.html）</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">区别</span><span class="ann-kv-value">采购订单（purchase-order.html）= 分销商→平台采购 / 分销订单（orders.html）= 客户→分销工具→平台履约</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">区别</span><span class="ann-kv-value">采购订单（purchase-order.html）= 企业用户→平台采购 / 分销订单（orders.html）= 客户→分销工具→平台履约</span></div>'
         },
         {
           type: 'section',
           title: '业务逻辑',
           html: '<div class="ann-section-desc"><strong>分销订单状态机</strong></div>'
-            + '<table class="ann-table"><thead><tr><th>状态</th><th>颜色</th><th>底层逻辑</th><th>佣金</th></tr></thead><tbody>'
-            + '<tr><td><span class="ann-dot ann-dot-blue"></span> 处理中</td><td>蓝色</td><td>平台匹配供应商，库存校验，锁定订单归属</td><td>待冻结</td></tr>'
-            + '<tr><td><span class="ann-dot ann-dot-orange"></span> 发货中</td><td>橙色</td><td>供应商执行履约，平台监控进度与超时</td><td>冻结中</td></tr>'
-            + '<tr><td><span class="ann-dot ann-dot-green"></span> 已完成</td><td>绿色</td><td>履约交付完成 → 触发佣金结算</td><td>可提现</td></tr>'
-            + '<tr><td><span class="ann-dot" style="background:#9CA3AF"></span> 已取消</td><td>灰色</td><td>客户取消/异常取消 → 资金退回 → 佣金扣回</td><td>已扣回</td></tr>'
+            + '<table class="ann-table"><thead><tr><th>状态</th><th>颜色</th><th>底层逻辑</th></tr></thead><tbody>'
+            + '<tr><td><span class="ann-dot ann-dot-blue"></span> 处理中</td><td>蓝色</td><td>平台匹配供应商，库存校验，锁定订单归属</td></tr>'
+            + '<tr><td><span class="ann-dot ann-dot-orange"></span> 发货中</td><td>橙色</td><td>供应商执行履约，平台监控进度与超时</td></tr>'
+            + '<tr><td><span class="ann-dot ann-dot-green"></span> 已完成</td><td>绿色</td><td>履约交付完成</td></tr>'
+            + '<tr><td><span class="ann-dot" style="background:#9CA3AF"></span> 已取消</td><td>灰色</td><td>客户取消/异常取消 → 资金退回</td></tr>'
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>订单来源</strong></div>'
             + '<table class="ann-table"><thead><tr><th>来源</th><th>CSS类</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><span class="ann-dot ann-dot-blue"></span> 直接购买</td><td>source-direct(蓝)</td><td>客户通过分销商链接直接购买</td></tr>'
+            + '<tr><td><span class="ann-dot ann-dot-blue"></span> 直接购买</td><td>source-direct(蓝)</td><td>客户通过企业用户链接直接购买</td></tr>'
             + '<tr><td><span class="ann-dot" style="background:#A855F7"></span> 优惠券礼包</td><td>source-coupon-pack(紫)</td><td>通过优惠券礼包活动产生</td></tr>'
             + '<tr><td><span class="ann-dot ann-dot-orange"></span> 优惠券</td><td>source-coupon(橙)</td><td>通过单品优惠券产生</td></tr>'
             + '<tr><td><span class="ann-dot ann-dot-red"></span> 限时抢购</td><td>source-flash(红)</td><td>通过限时秒杀活动产生</td></tr>'
             + '</tbody></table>'
-            + '<blockquote class="ann-blockquote">订单来源仅包含"商城用户"和"经营方（分销商）"两种类型。</blockquote>'
+            + '<blockquote class="ann-blockquote">订单来源仅包含"商城用户"和"经营方（企业用户）"两种类型。</blockquote>'
         },
         {
           type: 'section',
@@ -1193,7 +1151,6 @@
             + '<tr><td><strong>orderNo</strong></td><td>订单号（ORD开头）</td></tr>'
             + '<tr><td><strong>source</strong></td><td>direct/coupon-pack/coupon/flash 含彩色标签</td></tr>'
             + '<tr><td><strong>status</strong></td><td>processing/shipping/completed/cancelled 含副标题</td></tr>'
-            + '<tr><td><strong>commission</strong></td><td>佣金金额(¥) + 佣金状态(待冻结/冻结中/可提现/已扣回)</td></tr>'
             + '<tr><td><strong>campaign</strong></td><td>关联活动名称</td></tr>'
             + '</tbody></table>'
         }
@@ -1206,12 +1163,12 @@
       moduleName: '订单详情',
       pages: 1,
       jLoop: 'J3',
-      summary: '分销订单详情页，展示订单完整信息、履约进度时间线与佣金明细',
+      summary: '分销订单详情页，展示订单完整信息、履约进度时间线',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc"><strong>分销订单详情页</strong>，展示订单完整信息（买家/商品/金额/来源）、履约进度时间线（Step-by-Step）、佣金明细（比例+金额+状态）。</div>'
+          html: '<div class="ann-section-desc"><strong>分销订单详情页</strong>，展示订单完整信息（买家/商品/金额/来源）、履约进度时间线（Step-by-Step）。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属模块</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">订单管理</span></span></div>'
         },
         {
@@ -1221,13 +1178,7 @@
             + '<div class="ann-kv-row"><span class="ann-kv-label">Step 1</span><span class="ann-kv-value">客户下单 → 平台接收到订单</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">Step 2</span><span class="ann-kv-value">平台匹配供应商 → 库存校验 → 订单状态→processing</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">Step 3</span><span class="ann-kv-value">供应商接单 → 发货 → 订单状态→shipping</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">Step 4</span><span class="ann-kv-value">客户签收 → 订单状态→completed → 佣金触发结算</span></div>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>佣金与订单关联规则</strong></div>'
-            + '<ul class="ann-md-ul">'
-            + '<li>订单完成 → 按分销商佣金比例自动计算佣金 → 进入T+7冻结期</li>'
-            + '<li>T+7期满 → 佣金从"冻结中"→"待发放"→ 可申请提现</li>'
-            + '<li>若订单退款 → 佣金按比例扣回 → 状态标记为"已退款"</li>'
-            + '</ul>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">Step 4</span><span class="ann-kv-value">客户签收 → 订单状态→completed</span></div>'
         },
         {
           type: 'section',
@@ -1236,7 +1187,6 @@
             + '<tr><td><strong>订单信息</strong></td><td>订单号/状态/来源/金额/下单时间</td></tr>'
             + '<tr><td><strong>买家信息</strong></td><td>姓名/手机号（掩码）</td></tr>'
             + '<tr><td><strong>商品信息</strong></td><td>商品名称/数量/单价</td></tr>'
-            + '<tr><td><strong>佣金模块</strong></td><td>佣金比例/佣金金额/佣金状态</td></tr>'
             + '<tr><td><strong>时间线</strong></td><td>Step-by-Step 履约进度节点</td></tr>'
             + '</tbody></table>'
         }
@@ -1268,10 +1218,10 @@
             + '│               │ 采购完成时触发               │\n'
             + '│               │ "库存转移"                   │\n'
             + '│               ▼                             │\n'
-            + '│  Level 2: 分销商已采购库存池 ★核心           │\n'
+            + '│  Level 2: 企业用户已采购库存池 ★核心           │\n'
             + '│  ┌───────────────────────────┐             │\n'
             + '│  │ 表: distributor_stock    │             │\n'
-            + '│  │ 所有者: 分销商            │             │\n'
+            + '│  │ 所有者: 企业用户            │             │\n'
             + '│  │ 状态: available/locked/   │             │\n'
             + '│  │       consumed/expired    │             │\n'
             + '│  └────────────┬──────────────┘             │\n'
@@ -1304,12 +1254,12 @@
         },
         {
           type: 'section',
-          title: 'Level 2：分销商已采购库存池 ★ 核心关注',
+          title: 'Level 2：企业用户已采购库存池 ★ 核心关注',
           html: '<div class="ann-kv-row"><span class="ann-kv-label">数据表</span><span class="ann-kv-value"><code>distributor_stock</code> <span class="ann-highlight">(新增)</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">所有者</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">分销商 Distributor</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">所有者</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">企业用户 Distributor</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">写入时机</span><span class="ann-kv-value">采购订单状态变为 <strong>"已完成"</strong> 时自动入库</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">加密方式</span><span class="ann-kv-value">继承 AES-256-GCM</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">可见范围</span><span class="ann-kv-value">分销商见<span class="ann-highlight">数量</span>，不见内容</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">可见范围</span><span class="ann-kv-value">企业用户见<span class="ann-highlight">数量</span>，不见内容</span></div>'
             + '<div class="ann-section-desc" style="margin-top:10px;"><strong>🔄 状态流转</strong></div>'
             + '<table class="ann-table"><thead><tr><th>状态</th><th>颜色</th><th>说明</th><th>触发条件</th></tr></thead><tbody>'
             + '<tr><td><strong>available</strong></td><td><span class="ann-dot ann-dot-green"></span>绿色</td><td>可用，可被发放工具调用</td><td>采购订单完成时自动入库</td></tr>'
@@ -1346,7 +1296,7 @@
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📊 库存同步机制</strong></div>'
             + '<ul class="ann-md-ul">'
             + '<li><strong>实时同步</strong>：采购订单完成 → 触发库存转移脚本 → distributor_stock 表新增记录</li>'
-            + '<li><strong>数量校验</strong>：分销商看到的库存数量 = SUM(distributor_stock WHERE status=available)</li>'
+            + '<li><strong>数量校验</strong>：企业用户看到的库存数量 = SUM(distributor_stock WHERE status=available)</li>'
             + '<li><strong>锁定机制</strong>：发放工具调用时先 locked 再 consumed，防止超发</li>'
             + '<li><strong>过期清理</strong>：定时任务扫描 expired 状态记录，归档至历史表</li>'
             + '</ul>'
@@ -1378,7 +1328,6 @@
     'balance-gift.html': 'dist-balance-gift',
     'benefit-pack.html': 'dist-benefit-pack',
     'settlements.html': 'dist-settlements',
-    'commission-details.html': 'dist-commission-details',
     'wallet-recharge.html': 'dist-wallet-recharge',
     'notification.html': 'dist-notification',
     'profile.html': 'dist-profile',

@@ -433,7 +433,7 @@ const InventoryDataModel = (() => {
         },
         
         syncToDistributorView(distributorId, filters = {}) {
-            console.log(`[InventoryDataModel] 同步库存到分销商视图: ${distributorId}`);
+            console.log(`[InventoryDataModel] 同步库存到企业用户视图: ${distributorId}`);
             
             const allInventory = getFromStorage(INVENTORY_KEY);
             let distributorView = allInventory.map(item => ({

@@ -1,13 +1,12 @@
 /**
  * FuloMax 全局财务数据模型
  * 版本: v2026.04.14
- * 用途: 管理交易流水、余额、分润计算
+ * 用途: 管理交易流水、余额、结算
  */
 
 const FinanceDataModel = (() => {
     const TRANSACTIONS_KEY = 'fulomax_transactions';
     const BALANCES_KEY = 'fulomax_balances';
-    const PROFIT_RECORDS_KEY = 'fulomax_profit_records';
     const SETTLEMENTS_KEY = 'fulomax_settlements';
     
     const TRANSACTION_TYPE = {
@@ -33,12 +32,6 @@ const FinanceDataModel = (() => {
         SUPPLIER: 'supplier',
         DISTRIBUTOR: 'distributor',
         CONSUMER: 'consumer'
-    };
-    
-    const DEFAULT_SHARING_RULES = {
-        platform: { rate: 0.055, label: '平台技术服务费与利润' },
-        supplier: { rate: 0.915, label: '供应商货款', settlementCycle: 'T+7' },
-        reserve: { rate: 0.006, label: '支付渠道手续费' }
     };
     
     let eventListeners = [];
@@ -99,8 +92,7 @@ const FinanceDataModel = (() => {
         TRANSACTION_TYPE,
         TRANSACTION_CATEGORY,
         PARTY_TYPES,
-        DEFAULT_SHARING_RULES,
-        
+
         recordTransaction(txData) {
             console.log('[FinanceDataModel] 📝 记录交易流水...', txData);
             
@@ -179,80 +171,7 @@ const FinanceDataModel = (() => {
         getAllBalances() {
             return getFromStorage(BALANCES_KEY);
         },
-        
-        triggerProfitSharing(orderNo) {
-            console.log(`[FinanceDataModel] 🎯 触发分润计算: ${orderNo}`);
-            
-            if (!window.OrderDataModel) {
-                console.error('[FinanceDataModel] ❌ OrderDataModel 未加载');
-                return null;
-            }
-            
-            const order = OrderDataModel.getOrder(orderNo);
-            if (!order) {
-                console.error(`[FinanceDataModel] ❌ 订单不存在: ${orderNo}`);
-                return null;
-            }
-            
-            const netAmount = order.totalAmount - (order.discount || 0);
-            
-            const sharingCalculation = {
-                orderId: orderNo,
-                grossAmount: order.totalAmount,
-                discount: order.discount || 0,
-                netAmount: netAmount,
-                currency: order.currency,
-                
-                breakdown: [],
-                
-                calculatedAt: new Date().toISOString(),
-                status: 'pending_settlement'
-            };
-            
-            Object.keys(DEFAULT_SHARING_RULES).forEach(partyKey => {
-                const rule = DEFAULT_SHARING_RULES[partyKey];
-                const shareAmount = parseFloat((netAmount * rule.rate).toFixed(2));
-                
-                let targetPartyId = 'platform';
-                if (partyKey === 'supplier') targetPartyId = order.allocationInfo?.supplierId || 'supplier_default';
-                
-                const shareRecord = {
-                    party: partyKey,
-                    partyId: targetPartyId,
-                    rate: rule.rate,
-                    label: rule.label,
-                    amount: shareAmount,
-                    percentage: ((shareAmount / netAmount) * 100).toFixed(2) + '%',
-                    settlementCycle: rule.settlementCycle || null,
-                    status: 'pending_settlement',
-                    settledAt: null
-                };
-                
-                sharingCalculation.breakdown.push(shareRecord);
-                
-                this.recordTransaction({
-                    type: TRANSACTION_TYPE.EXPENSE,
-                    category: `profit_share_${partyKey}`,
-                    amount: shareAmount,
-                    partyId: 'platform',
-                    partyType: PARTY_TYPES.PLATFORM,
-                    relatedOrderNo: orderNo,
-                    remark: `${rule.label}: ${rule.rate * 100}%`,
-                    metadata: { profitSharing: true, party: partyKey }
-                });
-            });
-            
-            const profitRecords = getFromStorage(PROFIT_RECORDS_KEY);
-            profitRecords.unshift(sharingCalculation);
-            saveToStorage(PROFIT_RECORDS_KEY, profitRecords);
-            
-            emitEvent('profit.calculated', sharingCalculation);
-            
-            console.log('[FinanceDataModel] ✅ 分润计算完成:', sharingCalculation.breakdown);
-            
-            return sharingCalculation;
-        },
-        
+
         getTransactions(filters = {}) {
             let transactions = getFromStorage(TRANSACTIONS_KEY);
             
@@ -310,25 +229,7 @@ const FinanceDataModel = (() => {
             
             return transactions;
         },
-        
-        getProfitRecords(filters = {}) {
-            let records = getFromStorage(PROFIT_RECORDS_KEY);
-            
-            if (filters.orderId) {
-                records = records.filter(r => r.orderId === filters.orderId);
-            }
-            
-            if (filters.status) {
-                records = records.filter(r => r.status === filters.status);
-            }
-            
-            if (filters.dateFrom) {
-                records = records.filter(r => r.calculatedAt >= filters.dateFrom);
-            }
-            
-            return records;
-        },
-        
+
         getSettlements(filters = {}) {
             let settlements = getFromStorage(SETTLEMENTS_KEY);
             
@@ -523,7 +424,6 @@ const FinanceDataModel = (() => {
             console.warn('[FinanceDataModel] ⚠️ 清空所有财务数据！');
             localStorage.removeItem(TRANSACTIONS_KEY);
             localStorage.removeItem(BALANCES_KEY);
-            localStorage.removeItem(PROFIT_RECORDS_KEY);
             localStorage.removeItem(SETTLEMENTS_KEY);
         },
         
@@ -533,7 +433,6 @@ const FinanceDataModel = (() => {
                 version: 'v2026.04.14',
                 transactions: getFromStorage(TRANSACTIONS_KEY),
                 balances: getFromStorage(BALANCES_KEY),
-                profitRecords: getFromStorage(PROFIT_RECORDS_KEY),
                 settlements: getFromStorage(SETTLEMENTS_KEY)
             };
         },
@@ -541,12 +440,10 @@ const FinanceDataModel = (() => {
         debugInfo() {
             const transactions = getFromStorage(TRANSACTIONS_KEY);
             const balances = getFromStorage(BALANCES_KEY);
-            const profitRecords = getFromStorage(PROFIT_RECORDS_KEY);
-            
+
             console.log('\n========== FinanceDataModel 调试信息 ==========');
             console.log(`💰 总交易数: ${transactions.length}`);
             console.log(`🏦 余额账户数: ${balances.length}`);
-            console.log(`📊 分润记录数: ${profitRecords.length}`);
             
             if (transactions.length > 0) {
                 const income = transactions
@@ -567,7 +464,6 @@ const FinanceDataModel = (() => {
             return {
                 totalTransactions: transactions.length,
                 totalBalances: balances.length,
-                totalProfitRecords: profitRecords.length,
                 financialSummary: this.getFinancialSummary('all')
             };
         }
