@@ -1,7 +1,7 @@
 /**
  * FuloMax 商品业务闭环数据模型
  * 版本: v1.0
- * 描述: 统一管理平台端-消费端-分销商的商品数据流转
+ * 描述: 统一管理平台端-消费端-企业用户的商品数据流转
  */
 
 // ==================== 全局商品数据存储 ====================
@@ -26,7 +26,7 @@ const FuloMaxProductData = {
                 { skuCode: 'SKU-SPU001-003', nameZh: '50元话费', nameEn: 'CNY 50 Top-Up', price: 50, cost: 49, stock: 500, region: 'cn', status: 'active' },
                 { skuCode: 'SKU-SPU001-004', nameZh: '100元话费', nameEn: 'CNY 100 Top-Up', price: 100, cost: 98, stock: 300, region: 'cn', status: 'active' }
             ],
-            distributionAuth: [],  // 已授权的分销商列表
+            distributionAuth: [],  // 已授权的企业用户列表
             salesCount: 1286,
             createdAt: '2026-04-20 14:32',
             updatedAt: '2026-04-20 14:32'
@@ -656,10 +656,7 @@ function getDistributionAuthList(spuCode) {
             id: distributor.id,
             name: distributor.name,
             type: distributor.type,
-            typeLabel: '分销商',
-            level: distributor.level,
-            levelLabel: { gold: '金牌', silver: '银牌', bronze: '铜牌' }[distributor.level] || distributor.level,
-            commissionRate: distributor.commissionRate,
+            typeLabel: '企业用户',
             regions: distributor.regions,
             regionLabels: getRegionLabels(distributor.regions),
             status: distributor.status
@@ -693,10 +690,7 @@ function getAvailableDistributors(spuCode) {
             id: d.id,
             name: d.name,
             type: d.type,
-            typeLabel: '分销商',
-            level: d.level,
-            levelLabel: { gold: '金牌', silver: '银牌', bronze: '铜牌' }[d.level] || d.level,
-            commissionRate: d.commissionRate,
+            typeLabel: '企业用户',
             regions: d.regions,
             regionLabels: getRegionLabels(d.regions)
         }));
@@ -710,7 +704,7 @@ function authorizeDistributor(spuCode, distributorId) {
     const distributor = FuloMaxProductData.distributors.find(d => d.id === distributorId);
     
     if (!product || !distributor) {
-        showToast('❌ 商品或分销商不存在', 'error');
+        showToast('❌ 商品或企业用户不存在', 'error');
         return false;
     }
 
@@ -720,22 +714,21 @@ function authorizeDistributor(spuCode, distributorId) {
     }
 
     if (distributor.status !== 'active') {
-        showToast('⚠️ 只能授权状态为活跃的分销商', 'warning');
+        showToast('⚠️ 只能授权状态为活跃的企业用户', 'warning');
         return false;
     }
 
     if (product.distributionAuth.includes(distributorId)) {
-        showToast('⚠️ 该分销商已被授权', 'warning');
+        showToast('⚠️ 该企业用户已被授权', 'warning');
         return false;
     }
 
     product.distributionAuth.push(distributorId);
     distributor.authorizedProducts.push(spuCode);
-    
-    const typeLabel = '分销商';
-    console.log(`✅ 分销授权: ${spuCode} → ${distributor.name} (${typeLabel}, 佣金率: ${distributor.commissionRate}%)`);
-    showToast(`🤝 已授权 ${distributor.name} (${typeLabel}) 分销此商品 (佣金${distributor.commissionRate}%)`, 'success');
-    
+
+    const typeLabel = '企业用户';
+    console.log(`✅ 分销授权: ${spuCode} → ${distributor.name} (${typeLabel})`);
+
     return true;
 }
 
@@ -747,19 +740,19 @@ function revokeDistributionAuth(spuCode, distributorId) {
     const distributor = FuloMaxProductData.distributors.find(d => d.id === distributorId);
     
     if (!product || !distributor) {
-        showToast('❌ 商品或分销商不存在', 'error');
+        showToast('❌ 商品或企业用户不存在', 'error');
         return false;
     }
 
     if (!product.distributionAuth.includes(distributorId)) {
-        showToast('⚠️ 该分销商未被授权', 'warning');
+        showToast('⚠️ 该企业用户未被授权', 'warning');
         return false;
     }
 
     product.distributionAuth = product.distributionAuth.filter(id => id !== distributorId);
     distributor.authorizedProducts = distributor.authorizedProducts.filter(code => code !== spuCode);
-    
-    const typeLabel = '分销商';
+
+    const typeLabel = '企业用户';
     showToast(`❌ 已取消 ${distributor.name} (${typeLabel}) 的分销授权`, 'info');
     return true;
 }
@@ -813,7 +806,6 @@ function consumerPurchase(skuCode, quantity = 1) {
         unitPrice: sku.price,
         totalPrice: totalPrice,
         currency: product.targetMarket === 'global' ? '$' : '¥',
-        distributorCommission: totalPrice * 0.12,  // 假设12%佣金
         timestamp: new Date().toISOString()
     };
 
@@ -837,7 +829,7 @@ function getConsumerProducts() {
 }
 
 /**
- * 获取分销商可分销的商品列表
+ * 获取企业用户可分销的商品列表
  */
 function getDistributorProducts(distributorId) {
     const distributor = FuloMaxProductData.distributors.find(d => d.id === distributorId);
@@ -850,7 +842,6 @@ function getDistributorProducts(distributorId) {
         )
         .map(product => ({
             ...product,
-            commissionRate: distributor.commissionRate,
             authorizedAt: product.updatedAt
         }));
 }
@@ -905,7 +896,6 @@ window.FuloMaxProductData = FuloMaxProductData;
 window.ProductStatusMachine = ProductStatusMachine;
 window.OrderFulfillStatusMachine = OrderFulfillStatusMachine;
 window.SettlementStatusMachine = SettlementStatusMachine;
-window.CommissionStatusMachine = CommissionStatusMachine;
 window.WithdrawalStatusMachine = WithdrawalStatusMachine;
 window.ReconciliationStatusMachine = ReconciliationStatusMachine;
 window.createStateMachine = createStateMachine;
@@ -925,36 +915,33 @@ window.getDistributorProducts = getDistributorProducts;
 window.showToast = showToast;
 
 // ============================================================
-// 🔗 分销商业务状态管理中心（跨页面数据联动）
+// 🔗 企业用户业务状态管理中心（跨页面数据联动）
 // ============================================================
 const DistributorBusinessState = {
-    // 当前登录的分销商ID
+    // 当前登录的企业用户ID
     currentDistributorId: 'DIST001',
-    
-    // 分销商本地库存（采购入库后的商品）
+
+    // 企业用户本地库存（采购入库后的商品）
     inventory: {},
-    
-    // 分销商定价记录 { pCode: salePrice }
+
+    // 企业用户定价记录 { pCode: salePrice }
     pricing: {},
-    
-    // 分销商上架状态 { pCode: 'on_sale'|'off_sale' }
+
+    // 企业用户上架状态 { pCode: 'on_sale'|'off_sale' }
     shelfStatus: {},
-    
+
     // 订单数据
     orders: [],
-    
-    // 结算/佣金数据
+
+    // 结算数据
     settlements: {
-        totalCommission: 0,
         settledAmount: 0,
-        pendingAmount: 0,
-        withdrawable: 0,
         history: []
     },
-    
+
     // 推广链接追踪
     promotionLinks: [],
-    
+
     // 销售统计
     salesStats: {
         totalOrders: 0,
@@ -1093,34 +1080,27 @@ function createDistributorOrder(orderData) {
         customerPhone: orderData.customerPhone || '—',
         status: 'pending',
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        commissionRate: orderData.commissionRate || 0.15,
-        commission: (orderData.profit || 0) * (orderData.commissionRate || 0.15)
+        updatedAt: new Date().toISOString()
     };
-    
+
     DistributorBusinessState.orders.push(order);
-    
+
     // 扣减库存
     const invItem = DistributorBusinessState.inventory[orderData.pCode];
     if (invItem && invItem.skus[orderData.skuCode]) {
         invItem.skus[orderData.skuCode].stock -= orderData.quantity;
         invItem.totalStock -= orderData.quantity;
     }
-    
+
     // 更新销售统计
     DistributorBusinessState.salesStats.totalOrders++;
     DistributorBusinessState.salesStats.totalRevenue += orderData.totalPrice;
     DistributorBusinessState.salesStats.totalProfit += (orderData.profit || 0);
     DistributorBusinessState.salesStats.todayOrders++;
     DistributorBusinessState.salesStats.todayRevenue += orderData.totalPrice;
-    
-    // 累加待结算佣金
-    DistributorBusinessState.settlements.pendingAmount += order.commission;
-    DistributorBusinessState.settlements.withdrawable += order.commission;
-    DistributorBusinessState.settlements.totalCommission += order.commission;
-    
+
     console.log(`✅ [订单创建] ${orderId} - ${order.productName} x${order.quantity}`);
-    
+
     return { success: true, order: order };
 }
 
@@ -1167,39 +1147,21 @@ function updateOrderStatus(orderId, newStatus) {
             invItem.skus[order.skuCode].stock += order.quantity;
             invItem.totalStock += order.quantity;
         }
-
-        DistributorBusinessState.settlements.pendingAmount -= order.commission;
-        DistributorBusinessState.settlements.withdrawable =
-            Math.max(0, DistributorBusinessState.settlements.withdrawable - order.commission);
     }
 
     return { success: true, order: order };
 }
 
-// ===== 5. 结算/佣金管理 =====
+// ===== 5. 结算管理 =====
 function calculateSettlement() {
-    const pendingOrders = DistributorBusinessState.orders.filter(
-        function(o) { return OrderFulfillStatusMachine.isTerminal(o.status) && o.status !== 'cancelled' && o.status !== 'refunded'; }
-    );
-    
-    const totalPending = pendingOrders.reduce((sum, o) => sum + o.commission, 0);
-    
-    DistributorBusinessState.settlements = {
-        ...DistributorBusinessState.settlements,
-        pendingAmount: totalPending,
-        totalCommission: DistributorBusinessState.orders.reduce((s, o) => s + o.commission, 0),
-        settledAmount: DistributorBusinessState.settlements.history.reduce((s, h) => s + h.amount, 0),
-        withdrawable: totalPending - DistributorBusinessState.settlements.history.reduce((s, h) => s + h.amount, 0)
-    };
-    
+    DistributorBusinessState.settlements.settledAmount =
+        DistributorBusinessState.settlements.history.reduce((s, h) => s + h.amount, 0);
+
     return DistributorBusinessState.settlements;
 }
 
 function requestWithdrawal(amount, idempotencyKey) {
     if (amount <= 0) return { success: false, message: '提现金额必须大于0' };
-    if (amount > DistributorBusinessState.settlements.withdrawable) {
-        return { success: false, message: '可提现余额不足，当前可提现: ¥' + DistributorBusinessState.settlements.withdrawable.toFixed(2) };
-    }
 
     if (idempotencyKey) {
         var existing = DistributorBusinessState.settlements.history.find(function(h) {
@@ -1226,7 +1188,6 @@ function requestWithdrawal(amount, idempotencyKey) {
         createdAt: new Date().toISOString()
     };
 
-    DistributorBusinessState.settlements.withdrawable -= amount;
     DistributorBusinessState.settlements.history.push(withdrawalRecord);
 
     return { success: true, record: withdrawalRecord };
@@ -1252,10 +1213,6 @@ function processWithdrawal(withdrawalId, newStatus) {
 
     record.status = newStatus;
 
-    if (newStatus === 'rejected') {
-        DistributorBusinessState.settlements.withdrawable += record.amount;
-    }
-
     return { success: true, record: record };
 }
 
@@ -1275,7 +1232,6 @@ function createPromotionLink(linkData) {
         targetUrl: linkData.targetUrl || `https://fulomax.shop/p/${linkData.targetPCode}?ref=${linkId}`,
         clickCount: 0,
         conversionCount: 0,
-        commissionEarned: 0,
         status: 'active',
         createdAt: new Date().toISOString()
     };
@@ -1296,11 +1252,10 @@ function trackPromotionClick(linkId) {
     return { success: false };
 }
 
-function trackPromotionConversion(linkId, orderId, commission) {
+function trackPromotionConversion(linkId, orderId) {
     const link = DistributorBusinessState.promotionLinks.find(l => l.id === linkId);
     if (link) {
         link.conversionCount++;
-        link.commissionEarned += commission;
         return { success: true };
     }
     return { success: false };
@@ -1310,7 +1265,7 @@ function getPromotionLinks() {
     return DistributorBusinessState.promotionLinks;
 }
 
-// ===== 7. 获取分销商完整商品视图 =====
+// ===== 7. 获取企业用户完整商品视图 =====
 function getDistributorFullProducts() {
     const distributor = FuloMaxProductData.distributors.find(d => d.id === DistributorBusinessState.currentDistributorId);
     if (!distributor) return [];
@@ -1397,7 +1352,7 @@ window.getPromotionLinks = getPromotionLinks;
 window.getDistributorFullProducts = getDistributorFullProducts;
 window.getDistributorDashboardStats = getDistributorDashboardStats;
 
-console.log('🔗 分销商业务状态管理中心加载完成！');
+console.log('🔗 企业用户业务状态管理中心加载完成！');
 console.log(`   库存商品数: ${Object.keys(DistributorBusinessState.inventory).length}`);
 console.log(`   已定价商品数: ${Object.keys(DistributorBusinessState.pricing).length}`);
 console.log(`   已上架商品数: ${Object.values(DistributorBusinessState.shelfStatus).filter(s => s === 'on_sale').length}`);
@@ -1405,5 +1360,5 @@ console.log(`   订单总数: ${DistributorBusinessState.orders.length}`);
 
 console.log('🚀 FuloMax 商品业务闭环数据模型加载完成！');
 console.log(`📦 平台商品数: ${FuloMaxProductData.platformProducts.length}`);
-console.log(`🤝 分销商数: ${FuloMaxProductData.distributors.length}`);
+console.log(`🤝 企业用户数: ${FuloMaxProductData.distributors.length}`);
 console.log(`🏭 供应商数: ${FuloMaxProductData.suppliers.length}`);

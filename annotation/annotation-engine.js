@@ -958,7 +958,7 @@
             + '<tr><td>订单号</td><td>130px</td><td>唯一订单编号，如 ORD-20260501-001，code 标签展示</td></tr>'
             + '<tr><td>商品名称</td><td>150px</td><td>商品显示名，如"中国移动50元话费充值"</td></tr>'
             + '<tr><td>销售金额</td><td>110px（右对齐）</td><td>订单金额，加粗显示，如 ¥24,500.00</td></tr>'
-            + '<tr><td>订单来源</td><td>130px</td><td>分销商名称 / UID_xxxxx（商城用户）</td></tr>'
+            + '<tr><td>订单来源</td><td>130px</td><td>企业用户名称 / UID_xxxxx（商城用户）</td></tr>'
             + '<tr><td>分配状态</td><td>100px</td><td>已分配（蓝色）/ 未分配（灰色）标签</td></tr>'
             + '<tr><td>履约供应商</td><td>140px</td><td>已分配时显示供应商名称；未分配时显示"—"</td></tr>'
             + '<tr><td>订单状态</td><td>100px</td><td>颜色标签：已完成/待完成/已发货/已分配/未分配</td></tr>'
@@ -1009,7 +1009,7 @@
             + '<tr><td><strong>供应商</strong></td><td>文本搜索</td><td>模糊匹配供应商名称</td></tr>'
             + '<tr><td><strong>订单状态</strong></td><td>下拉枚举</td><td>全部 / 已完成 / 待完成 / 已发货 / 已分配 / 未分配 / 已取消 / 异常</td></tr>'
             + '<tr><td><strong>分配状态</strong></td><td>下拉枚举</td><td>全部 / 已分配 / 未分配</td></tr>'
-            + '<tr><td><strong>订单来源</strong></td><td>下拉枚举</td><td>全部 / 商城用户 / 经营方（分销商） / 经营方（分销商-分销工具）</td></tr>'
+            + '<tr><td><strong>订单来源</strong></td><td>下拉枚举</td><td>全部 / 商城用户 / 经营方（企业用户） / 经营方（企业用户-分销工具）</td></tr>'
             + '<tr><td><strong>日期范围</strong></td><td>日期选择器</td><td>开始日期 ~ 结束日期</td></tr>'
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 表格列</strong>（order-management.html — 订单列表）</div>'
@@ -1042,48 +1042,47 @@
 
     'module-distributor': {
       id: 6,
-      title: '分销商管理',
-      moduleName: '分销商管理',
+      title: '企业用户管理',
+      moduleName: '企业用户管理',
       pages: 5,
       jLoop: 'J3',
-      summary: '分销商准入审核与信息管理，支撑分销网络搭建与企业级分销体系运转',
+      summary: '企业用户准入审核与信息管理，支撑分销网络搭建与企业级分销体系运转',
       content: [
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">分销商管理是<strong>平台分销体系的核心运营模块</strong>，负责分销商从注册入驻到持续运营的全生命周期管理。覆盖<strong>准入审核、信息管理、等级管理、订单查看、佣金与结算记录</strong>五大核心能力，支撑平台分销网络的搭建与规模化运转。分销商可以从平台采购中心选品，自主定价后配置营销工具（秒杀/大转盘/盲盒等）面向终端用户销售。</div>'
+          html: '<div class="ann-section-desc">企业用户管理是<strong>平台分销体系的核心运营模块</strong>，负责企业用户从注册入驻到持续运营的全生命周期管理。覆盖<strong>准入审核、信息管理、等级管理、订单查看、结算记录</strong>五大核心能力，支撑平台分销网络的搭建与规模化运转。企业用户可以从平台采购中心选品，自主定价后配置营销工具（秒杀/大转盘/盲盒等）面向终端用户销售。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J3 分销系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">5 个功能页面：distributor-management.html（分销商列表）/ distributor-detail.html（分销商详情）/ distributor-form.html（新增/编辑）/ distributor-audit.html（资质审核）/ distributor-orders.html（分销商订单）</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">分销商准入审核 → 资质管理 → 等级管理 → 分销商订单查看 → 佣金/结算记录追溯</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">统计卡片</span><span class="ann-kv-value">4 个指标：总分销商数 / 活跃分销商 / 待审核 / 暂停/冻结</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">5 个功能页面：distributor-management.html（企业用户列表）/ distributor-detail.html（企业用户详情）/ distributor-form.html（新增/编辑）/ distributor-audit.html（资质审核）/ distributor-orders.html（企业用户订单）</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">企业用户准入审核 → 资质管理 → 等级管理 → 企业用户订单查看 → 结算记录追溯</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">统计卡片</span><span class="ann-kv-value">4 个指标：总企业用户数 / 活跃企业用户 / 待审核 / 暂停/冻结</span></div>'
         },
         {
           type: 'section',
           title: '业务逻辑',
-          html: '<div class="ann-section-desc"><strong>🔄 分销商准入审核流程</strong></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">完整链路</span><span class="ann-kv-value">分销商提交入驻申请 → 管理员审核资质 → <span class="ann-dot ann-dot-green"></span>审核通过（开通账号/分配初始等级/开放采购中心） / <span class="ann-dot ann-dot-red"></span>审核驳回（填写驳回原因，分销商修正后重新提交）</span></div>'
+          html: '<div class="ann-section-desc"><strong>🔄 企业用户准入审核流程</strong></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">完整链路</span><span class="ann-kv-value">企业用户提交入驻申请 → 管理员审核资质 → <span class="ann-dot ann-dot-green"></span>审核通过（开通账号/分配初始等级/开放采购中心） / <span class="ann-dot ann-dot-red"></span>审核驳回（填写驳回原因，企业用户修正后重新提交）</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">审核入口</span><span class="ann-kv-value">distributor-audit.html 独立审核页面，支持单条通过/驳回 + 批量审核操作</span></div>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📊 分销商等级体系</strong></div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📊 企业用户等级体系</strong></div>'
             + '<table class="ann-table"><thead><tr><th>等级</th><th>级别标识</th><th>升降级规则</th></tr></thead><tbody>'
-            + '<tr><td><strong>钻石分销商</strong></td><td><span class="ann-tag" style="background:#7C3AED;color:#fff">钻石</span></td><td>累计交易额 ≥ ¥500 万 + 连续 6 个月无违规，享受最高佣金比例与优先选品权</td></tr>'
-            + '<tr><td><strong>金牌分销商</strong></td><td><span class="ann-tag" style="background:#F59E0B;color:#fff">金牌</span></td><td>累计交易额 ≥ ¥200 万 + 连续 3 个月活跃，享受进阶佣金比例</td></tr>'
-            + '<tr><td><strong>银牌分销商</strong></td><td><span class="ann-tag" style="background:#6B7280;color:#fff">银牌</span></td><td>累计交易额 ≥ ¥50 万，基础佣金比例 + 标准选品范围</td></tr>'
-            + '<tr><td><strong>普通分销商</strong></td><td><span class="ann-tag" style="background:#9CA3AF;color:#fff">普通</span></td><td>新入驻默认等级，基础佣金比例，选品范围受限（部分商品不开放）</td></tr>'
+            + '<tr><td><strong>钻石企业用户</strong></td><td><span class="ann-tag" style="background:#7C3AED;color:#fff">钻石</span></td><td>累计交易额 ≥ ¥500 万 + 连续 6 个月无违规，享受优先选品权</td></tr>'
+            + '<tr><td><strong>金牌企业用户</strong></td><td><span class="ann-tag" style="background:#F59E0B;color:#fff">金牌</span></td><td>累计交易额 ≥ ¥200 万 + 连续 3 个月活跃</td></tr>'
+            + '<tr><td><strong>银牌企业用户</strong></td><td><span class="ann-tag" style="background:#6B7280;color:#fff">银牌</span></td><td>累计交易额 ≥ ¥50 万，标准选品范围</td></tr>'
+            + '<tr><td><strong>普通企业用户</strong></td><td><span class="ann-tag" style="background:#9CA3AF;color:#fff">普通</span></td><td>新入驻默认等级，选品范围受限（部分商品不开放）</td></tr>'
             + '</tbody></table>'
-            + '<div class="ann-kv-row" style="margin-top:12px;"><span class="ann-kv-label">升降级周期</span><span class="ann-kv-value">每月 1 日自动评估上月数据 → 满足升级条件自动提升 / 连续 3 月不满足维持条件自动降级 / 降级后原有佣金比例在新结算周期生效</span></div>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🏪 分销商能力与权限</strong></div>'
+            + '<div class="ann-kv-row" style="margin-top:12px;"><span class="ann-kv-label">升降级周期</span><span class="ann-kv-value">每月 1 日自动评估上月数据 → 满足升级条件自动提升 / 连续 3 月不满足维持条件自动降级</span></div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🏪 企业用户能力与权限</strong></div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>选品采购</strong>：从平台采购中心选品 → 查看各等级可采购商品范围 → 下单采购（生成订单来源「经营方（分销商）」）</li>'
+            + '<li><strong>选品采购</strong>：从平台采购中心选品 → 查看各等级可采购商品范围 → 下单采购（生成订单来源「经营方（企业用户）」）</li>'
             + '<li><strong>自主定价</strong>：在平台供货价基础上自主加价 → 设置终端售价 → 利润 = 终端售价 - 平台供货价</li>'
-            + '<li><strong>营销工具</strong>：配置秒杀活动/大转盘/盲盒/优惠券等营销工具 → 面向终端用户销售（生成订单来源「经营方（分销商-分销工具）」）</li>'
-            + '<li><strong>佣金收入</strong>：按商品/按订单比例赚取佣金 → 佣金在结算周期内统一结算发放</li>'
+            + '<li><strong>营销工具</strong>：配置秒杀活动/大转盘/盲盒/优惠券等营销工具 → 面向终端用户销售（生成订单来源「经营方（企业用户-分销工具）」）</li>'
             + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 分销商状态管理</strong></div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 企业用户状态管理</strong></div>'
             + '<table class="ann-table"><thead><tr><th>状态</th><th>颜色</th><th>说明</th><th>触发/恢复条件</th></tr></thead><tbody>'
             + '<tr><td><strong>正常</strong></td><td><span class="ann-dot ann-dot-green"></span>绿色</td><td>正常运营，可采购选品、接单</td><td>审核通过后自动进入</td></tr>'
             + '<tr><td><strong>暂停</strong></td><td><span class="ann-dot ann-dot-orange"></span>橙色</td><td>暂停采购与销售权限，已有订单正常履约</td><td>管理员手动冻结 / 违规处罚</td></tr>'
             + '<tr><td><strong>冻结</strong></td><td><span class="ann-dot ann-dot-red"></span>红色</td><td>完全冻结，不可登录、不可操作</td><td>严重违规 / 欠款逾期 / 法律纠纷</td></tr>'
-            + '<tr><td><strong>待审核</strong></td><td><span class="ann-dot" style="background:#3B82F6"></span>蓝色</td><td>已提交入驻申请，等待平台审核</td><td>新分销商注册提交后自动进入</td></tr>'
+            + '<tr><td><strong>待审核</strong></td><td><span class="ann-dot" style="background:#3B82F6"></span>蓝色</td><td>已提交入驻申请，等待平台审核</td><td>新企业用户注册提交后自动进入</td></tr>'
             + '</tbody></table>'
         },
         {
@@ -1091,26 +1090,26 @@
           title: '字段概述',
           html: '<div class="ann-section-desc"><strong>🔍 筛选条件</strong>（distributor-management.html）</div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>名称/ID</strong></td><td>文本搜索</td><td>模糊匹配分销商名称或编号</td></tr>'
+            + '<tr><td><strong>名称/ID</strong></td><td>文本搜索</td><td>模糊匹配企业用户名称或编号</td></tr>'
             + '<tr><td><strong>等级</strong></td><td>下拉枚举</td><td>钻石 / 金牌 / 银牌 / 普通</td></tr>'
             + '<tr><td><strong>状态</strong></td><td>下拉枚举</td><td>正常 / 暂停 / 冻结 / 待审核</td></tr>'
-            + '<tr><td><strong>操作按钮</strong></td><td>按钮组</td><td>新增分销商 / 批量审核 / 批量导出 / 查询 / 重置</td></tr>'
+            + '<tr><td><strong>操作按钮</strong></td><td>按钮组</td><td>新增企业用户 / 批量审核 / 批量导出 / 查询 / 重置</td></tr>'
             + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 表格列</strong>（分销商列表）</div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 表格列</strong>（企业用户列表）</div>'
             + '<table class="ann-table"><thead><tr><th>列名</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>分销商编号</strong></td><td>唯一标识，如 DIS-20260501，code 标签展示</td></tr>'
-            + '<tr><td><strong>名称</strong></td><td>分销商企业/个人名称，加粗显示</td></tr>'
+            + '<tr><td><strong>企业用户编号</strong></td><td>唯一标识，如 DIS-20260501，code 标签展示</td></tr>'
+            + '<tr><td><strong>名称</strong></td><td>企业用户企业/个人名称，加粗显示</td></tr>'
             + '<tr><td><strong>等级</strong></td><td><span class="ann-tag" style="background:#7C3AED;color:#fff">钻石</span> / <span class="ann-tag" style="background:#F59E0B;color:#fff">金牌</span> / <span class="ann-tag" style="background:#6B7280;color:#fff">银牌</span> / <span class="ann-tag" style="background:#9CA3AF;color:#fff">普通</span></td></tr>'
             + '<tr><td><strong>联系人</strong></td><td>主要对接人姓名</td></tr>'
             + '<tr><td><strong>电话</strong></td><td>联系电话</td></tr>'
             + '<tr><td><strong>累计交易额</strong></td><td>历史累计交易总额（¥），加粗右对齐</td></tr>'
             + '<tr><td><strong>状态</strong></td><td><span class="ann-dot ann-dot-green"></span>正常 / <span class="ann-dot ann-dot-orange"></span>暂停 / <span class="ann-dot ann-dot-red"></span>冻结 / <span class="ann-dot" style="background:#3B82F6"></span>待审核</td></tr>'
-            + '<tr><td><strong>注册时间</strong></td><td>分销商入驻注册时间</td></tr>'
+            + '<tr><td><strong>注册时间</strong></td><td>企业用户入驻注册时间</td></tr>'
             + '<tr><td><strong>操作</strong></td><td>查看详情 / 编辑 / 审核（待审核状态）/ 冻结/解冻 / 调整等级</td></tr>'
             + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📝 分销商表单字段</strong>（distributor-form.html — 新增/编辑）</div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📝 企业用户表单字段</strong>（distributor-form.html — 新增/编辑）</div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>必填</th><th>类型</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>分销商名称</strong></td><td>✅ 必填</td><td>文本</td><td>企业/个人名称</td></tr>'
+            + '<tr><td><strong>企业用户名称</strong></td><td>✅ 必填</td><td>文本</td><td>企业/个人名称</td></tr>'
             + '<tr><td><strong>联系人</strong></td><td>✅ 必填</td><td>文本</td><td>主要对接人</td></tr>'
             + '<tr><td><strong>联系电话</strong></td><td>✅ 必填</td><td>文本</td><td>手机或座机</td></tr>'
             + '<tr><td><strong>邮箱</strong></td><td>选填</td><td>文本</td><td>联系邮箱</td></tr>'
@@ -1120,112 +1119,11 @@
             + '<tr><td><strong>资质文件</strong></td><td>选填</td><td>附件上传</td><td>营业执照/身份证等资质文件</td></tr>'
             + '<tr><td><strong>备注</strong></td><td>选填</td><td>文本域</td><td>补充说明</td></tr>'
             + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📄 分销商详情页 Tab 结构</strong>（distributor-detail.html）</div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📄 企业用户详情页 Tab 结构</strong>（distributor-detail.html）</div>'
             + '<table class="ann-table"><thead><tr><th>Tab</th><th>内容</th></tr></thead><tbody>'
-            + '<tr><td><strong>基础信息</strong></td><td>分销商编号、名称、等级、联系人、电话、邮箱、地址、累计交易额、佣金余额、注册时间、状态</td></tr>'
-            + '<tr><td><strong>订单记录</strong></td><td>该分销商所有订单列表（含采购订单 + 分销工具订单）</td></tr>'
-            + '<tr><td><strong>佣金记录</strong></td><td>佣金计算记录、发放记录、佣金余额变动明细</td></tr>'
+            + '<tr><td><strong>基础信息</strong></td><td>企业用户编号、名称、等级、联系人、电话、邮箱、地址、累计交易额、注册时间、状态</td></tr>'
+            + '<tr><td><strong>订单记录</strong></td><td>该企业用户所有订单列表（含采购订单 + 分销工具订单）</td></tr>'
             + '<tr><td><strong>结算记录</strong></td><td>结算单列表、结算金额、结算状态、付款凭证</td></tr>'
-            + '</tbody></table>'
-        }
-      ]
-    },
-
-    'module-commission': {
-      id: 8,
-      title: '佣金管理',
-      moduleName: '佣金管理',
-      pages: 5,
-      jLoop: 'J3/J6',
-      summary: '佣金规则配置、审核、发放与日志追踪，覆盖分销商佣金体系',
-      content: [
-        {
-          type: 'section',
-          title: '功能概述',
-          html: '<div class="ann-section-desc">佣金管理是<strong>平台分润体系的核心</strong>，覆盖<strong>分销商佣金</strong>分润体系。通过 5 个页面实现「规则配置 → 自动计算 → 审核 → 发放 → 全链路日志追溯」的完整闭环。佣金规则支持多维度灵活配置，按产品分类/分销商等级/交易金额阶梯/区域等维度差异化设定佣金比例。</div>'
-            + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J3 分销系统</span><span class="ann-tag ann-tag-flow">J6 结算系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">5 个功能页面：commission-management.html（佣金列表）/ commission-rules.html（佣金规则）/ commission-audit.html（佣金审核）/ commission-log.html（佣金日志）/ commission-settings.html（佣金设置）</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">佣金规则配置 → 佣金自动计算 → 审核流程 → 佣金发放 → 操作日志追溯 → 全局参数设置</span></div>'
-        },
-        {
-          type: 'section',
-          title: '业务逻辑',
-          html: '<div class="ann-section-desc"><strong>📊 佣金类型体系</strong></div>'
-            + '<table class="ann-table"><thead><tr><th>类型</th><th>适用对象</th><th>计算方式</th><th>结算周期</th></tr></thead><tbody>'
-            + '<tr><td><strong>分销佣金</strong></td><td>分销商</td><td>按商品固定比例 / 按订单金额比例 / 按订单固定金额</td><td>跟随分销商结算周期</td></tr>'
-
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔄 佣金状态机（全生命周期）</strong></div>'
-            + '<table class="ann-table"><thead><tr><th>状态</th><th>颜色</th><th>说明</th><th>触发条件</th></tr></thead><tbody>'
-            + '<tr><td><strong>待计算</strong></td><td><span class="ann-dot" style="background:#6B7280"></span>灰色</td><td>订单已完成但佣金尚未计算</td><td>订单状态变更为「已完成」</td></tr>'
-            + '<tr><td><strong>已计算</strong></td><td><span class="ann-dot" style="background:#3B82F6"></span>蓝色</td><td>系统已按规则计算佣金金额，等待审核</td><td>系统定时任务自动计算</td></tr>'
-            + '<tr><td><strong>待审核</strong></td><td><span class="ann-dot" style="background:#F59E0B"></span>橙色</td><td>佣金计算结果已生成，需管理员审核</td><td>已计算状态的佣金自动进入审核队列</td></tr>'
-            + '<tr><td><strong>审核通过</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>审核通过，进入待发放队列</td><td>管理员审核通过操作</td></tr>'
-            + '<tr><td><strong>审核驳回</strong></td><td><span class="ann-dot" style="background:#DC2626"></span>红色</td><td>审核不通过，需重新计算或修正</td><td>管理员驳回（需填写驳回原因）</td></tr>'
-            + '<tr><td><strong>待发放</strong></td><td><span class="ann-dot" style="background:#8B5CF6"></span>紫色</td><td>已通过审核，等待财务执行发放</td><td>审核通过后自动进入</td></tr>'
-            + '<tr><td><strong>已发放</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>佣金已发放至分销商账户</td><td>财务确认发放后</td></tr>'
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📐 佣金规则配置</strong>(commission-rules.html)</div>'
-            + '<ul class="ann-md-ul">'
-            + '<li><strong>规则维度</strong>：支持 4 大维度组合配置佣金规则 — 按产品分类（视频会员/游戏点卡/话费充值等不同比例）、按分销商等级（钻石/金牌/银牌/普通，等级越高佣金比例越高）、按交易金额阶梯（月交易额分段，超额累进/全额累进）、按区域（不同市场区域差异化佣金比例）</li>'
-            + '<li><strong>计算方式</strong>：固定比例（如订单金额 × 5%）、阶梯比例（如 0-10万: 3%、10-50万: 5%、50万以上: 8%）、固定金额（如每笔订单 ¥5）</li>'
-            + '<li><strong>规则优先级</strong>：多条规则可能同时命中 → 优先级高的规则优先生效 → 同一优先级内按创建时间排序 → 未命中任何规则时使用默认佣金比例</li>'
-            + '<li><strong>规则生效</strong>：新建/修改规则 → 即时生效 → 仅影响后续订单的佣金计算 → 不追溯已计算/已审核的佣金</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>✅ 佣金审核流程</strong>(commission-audit.html)</div>'
-            + '<ul class="ann-md-ul">'
-            + '<li><strong>单条审核</strong>：行内「通过」/「驳回」按钮 → 驳回必须填写原因 → 驳回后佣金状态回退至「待计算」→ 修正后重新进入审核队列</li>'
-            + '<li><strong>批量审核</strong>：勾选待审核行 → 「批量通过」/「批量驳回」→ 确认弹窗 → 批量变更状态</li>'
-            + '<li><strong>审核信息展示</strong>：佣金单号、关联订单号、分销商名称、佣金金额、计算方式（附计算公式明细）、创建时间</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📝 佣金日志追溯</strong>(commission-log.html)</div>'
-            + '<ul class="ann-md-ul">'
-            + '<li><strong>记录内容</strong>：每一笔佣金从计算到发放的全链路操作日志 → 操作人、操作时间、操作类型（计算/审核/驳回/发放）、操作前后状态变化</li>'
-            + '<li><strong>查询维度</strong>：按佣金单号 / 分销商 / 日期范围 / 操作类型 / 状态变化 多维度筛选</li>'
-            + '<li><strong>审计要求</strong>：所有佣金变更操作不可删除、不可篡改 → 支持按周期/按对象完整追溯 → 满足财务审计合规</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>⚙️ 全局佣金设置</strong>(commission-settings.html)</div>'
-            + '<ul class="ann-md-ul">'
-            + '<li><strong>结算周期</strong>：设置佣金结算的时间窗口（按日/按周/按月），与供应商/分销商结算周期协同</li>'
-            + '<li><strong>最低发放金额</strong>：佣金余额低于该阈值时暂不发放，累积至下一周期（如最低 ¥100 才触发发放）</li>'
-            + '<li><strong>税务配置</strong>：佣金税率、发票要求、代扣代缴规则等</li>'
-            + '<li><strong>默认佣金比例</strong>：未命中任何规则时的兜底佣金比例</li>'
-            + '</ul>'
-        },
-        {
-          type: 'section',
-          title: '字段概述',
-          html: '<div class="ann-section-desc"><strong>🔍 筛选条件</strong>（commission-management.html — 佣金列表）</div>'
-            + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>佣金单号</strong></td><td>文本搜索</td><td>精确或模糊匹配佣金单号</td></tr>'
-            + '<tr><td><strong>关联订单</strong></td><td>文本搜索</td><td>按订单号反查佣金记录</td></tr>'
-            + '<tr><td><strong>分销商</strong></td><td>文本搜索</td><td>按对象名称/ID 筛选</td></tr>'
-            + '<tr><td><strong>佣金类型</strong></td><td>下拉枚举</td><td>分销佣金</td></tr>'
-            + '<tr><td><strong>状态</strong></td><td>下拉枚举</td><td>待计算 / 已计算 / 待审核 / 审核通过 / 审核驳回 / 待发放 / 已发放</td></tr>'
-            + '<tr><td><strong>日期范围</strong></td><td>日期区间</td><td>开始日期 ~ 结束日期</td></tr>'
-            + '<tr><td><strong>操作按钮</strong></td><td>按钮组</td><td>查询 / 重置 / 批量审核 / 导出</td></tr>'
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 表格列</strong>（佣金列表）</div>'
-            + '<table class="ann-table"><thead><tr><th>列名</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>佣金单号</strong></td><td>唯一标识，如 COM-20260501-001，code 标签展示</td></tr>'
-            + '<tr><td><strong>关联订单</strong></td><td>关联的订单编号，可点击跳转订单详情</td></tr>'
-            + '<tr><td><strong>分销商</strong></td><td>佣金归属对象名称</td></tr>'
-            + '<tr><td><strong>佣金金额</strong></td><td>计算结果（¥），加粗右对齐</td></tr>'
-            + '<tr><td><strong>计算方式</strong></td><td>固定比例 / 阶梯比例 / 固定金额，hover 显示计算明细</td></tr>'
-            + '<tr><td><strong>状态</strong></td><td><span class="ann-dot" style="background:#6B7280"></span>待计算 / <span class="ann-dot" style="background:#3B82F6"></span>已计算 / <span class="ann-dot" style="background:#F59E0B"></span>待审核 / <span class="ann-dot" style="background:#059669"></span>审核通过 / <span class="ann-dot" style="background:#DC2626"></span>审核驳回 / <span class="ann-dot" style="background:#8B5CF6"></span>待发放 / <span class="ann-dot" style="background:#059669"></span>已发放</td></tr>'
-            + '<tr><td><strong>创建时间</strong></td><td>佣金计算生成时间</td></tr>'
-            + '<tr><td><strong>操作</strong></td><td>查看详情 / 审核（待审核状态：通过/驳回）/ 发放（待发放状态）</td></tr>'
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📝 佣金规则配置字段</strong>（commission-rules.html）</div>'
-            + '<table class="ann-table"><thead><tr><th>字段</th><th>必填</th><th>类型</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>规则名称</strong></td><td>✅</td><td>文本</td><td>佣金规则的可读名称，如「视频会员分销佣金规则」</td></tr>'
-            + '<tr><td><strong>适用对象</strong></td><td>✅</td><td>下拉</td><td>分销商</td></tr>'
-            + '<tr><td><strong>产品分类</strong></td><td>✅</td><td>多选下拉</td><td>适用该规则的品类，可多选</td></tr>'
-            + '<tr><td><strong>分销商等级</strong></td><td>选填</td><td>多选</td><td>仅适用指定等级的规则（不选则全部等级适用）</td></tr>'
-            + '<tr><td><strong>计算方式</strong></td><td>✅</td><td>下拉</td><td>固定比例 / 阶梯比例 / 固定金额</td></tr>'
-            + '<tr><td><strong>比例/金额</strong></td><td>✅</td><td>数字</td><td>固定比例（如 5%）或固定金额（如 ¥5）/ 阶梯配置多行</td></tr>'
-            + '<tr><td><strong>优先级</strong></td><td>✅</td><td>数字</td><td>数字越小优先级越高，同优先级别按创建时间排序</td></tr>'
-            + '<tr><td><strong>启用状态</strong></td><td>✅</td><td>Toggle</td><td>启用/禁用开关</td></tr>'
             + '</tbody></table>'
         }
       ]
@@ -1282,7 +1180,7 @@
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 分发规则</strong>（distribution-rules.html）</div>'
             + '<ul class="ann-md-ul">'
-            + '<li>控制商品/订单向下游渠道（商城、分销商、商户API）的分发流向</li>'
+            + '<li>控制商品/订单向下游渠道（商城、企业用户、商户API）的分发流向</li>'
             + '<li>分发维度：按商品分类 / 按目标市场 / 按渠道类型（自营商城/分销/商户API）</li>'
             + '<li>与分配规则的协同：分配规则决定「哪个供应商履约」，分发规则决定「订单流向哪个销售渠道」</li>'
             + '</ul>'
@@ -1353,11 +1251,11 @@
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">结算管理是<strong>平台财务流闭环的核心模块</strong>，统一管理平台与<strong>供应商</strong>、<strong>分销商</strong>双方之间的资金结算。覆盖 <strong>「对账 → 生成结算单 → 审核 → 执行付款/发放 → 回单上传/确认」</strong> 的完整财务闭环。结算中心（settlement-center.html）提供统一的结算概览仪表盘和操作入口。</div>'
+          html: '<div class="ann-section-desc">结算管理是<strong>平台财务流闭环的核心模块</strong>，统一管理平台与<strong>供应商</strong>、<strong>企业用户</strong>双方之间的资金结算。覆盖 <strong>「对账 → 生成结算单 → 审核 → 执行付款/发放 → 回单上传/确认」</strong> 的完整财务闭环。结算中心（settlement-center.html）提供统一的结算概览仪表盘和操作入口。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J6 结算系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">4 个功能页面：settlement-center.html（结算中心/概览）/ settlement-supplier.html（供应商结算）/ settlement-vendor.html（分销商结算）/ settlement-operation.html（结算操作）</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">4 个功能页面：settlement-center.html（结算中心/概览）/ settlement-supplier.html（供应商结算）/ settlement-vendor.html（企业用户结算）/ settlement-operation.html（结算操作）</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">多维度对账数据汇总 → 结算单生成 → 结算单审核 → 付款/发放执行 → 回单确认 → 结算历史查询与导出</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">结算对象</span><span class="ann-kv-value">供应商（按供货订单结算货款）/ 分销商（按销售额/佣金结算）</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">结算对象</span><span class="ann-kv-value">供应商（按供货订单结算货款）/ 企业用户（按销售额/佣金结算）</span></div>'
         },
         {
           type: 'section',
@@ -1365,7 +1263,7 @@
           html: '<div class="ann-section-desc"><strong>📊 结算对象与结算规则</strong></div>'
             + '<table class="ann-table"><thead><tr><th>结算对象</th><th>结算依据</th><th>结算周期</th><th>发起方</th><th>对应页面</th></tr></thead><tbody>'
             + '<tr><td><strong>供应商</strong></td><td>已完成的供货订单金额 - 退货退款 + 赔付/扣款</td><td>T+7 / T+15 / T+30</td><td>平台主动结算</td><td>settlement-supplier.html</td></tr>'
-            + '<tr><td><strong>分销商</strong></td><td>销售金额（终端售价 - 供货价）+ 佣金 - 服务费</td><td>T+7 / T+15 / T+30</td><td>平台主动结算</td><td>settlement-vendor.html</td></tr>'
+            + '<tr><td><strong>企业用户</strong></td><td>销售金额（终端售价 - 供货价）+ 佣金 - 服务费</td><td>T+7 / T+15 / T+30</td><td>平台主动结算</td><td>settlement-vendor.html</td></tr>'
 
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔄 结算单状态机</strong></div>'
@@ -1376,18 +1274,18 @@
             + '<tr><td><strong>待审核</strong></td><td><span class="ann-dot" style="background:#F59E0B"></span>橙色</td><td>结算单已生成，等待财务/管理员审核</td><td>对账完成 → 生成结算单</td></tr>'
             + '<tr><td><strong>审核通过</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>结算单审核通过，财务待执行付款</td><td>管理员审核通过</td></tr>'
             + '<tr><td><strong>审核驳回</strong></td><td><span class="ann-dot" style="background:#DC2626"></span>红色</td><td>结算单审核不通过，需修正后重新提交</td><td>管理员驳回（需填写原因）</td></tr>'
-            + '<tr><td><strong>已付款</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>款项已支付（供应商）/ 已发放（分销商）</td><td>财务执行付款/发放后</td></tr>'
+            + '<tr><td><strong>已付款</strong></td><td><span class="ann-dot" style="background:#059669"></span>绿色</td><td>款项已支付（供应商）/ 已发放（企业用户）</td><td>财务执行付款/发放后</td></tr>'
             + '<tr><td><strong>已回单</strong></td><td><span class="ann-dot" style="background:#6B7280"></span>灰色</td><td>结算对象确认收到款项，上传回单</td><td>结算对象上传回单确认</td></tr>'
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📐 结算金额计算公式</strong></div>'
             + '<table class="ann-table"><thead><tr><th>结算对象</th><th>公式</th></tr></thead><tbody>'
             + '<tr><td><strong>供应商</strong></td><td>结算金额 = Σ（已完成供货订单金额）- Σ（退货退款金额） + 赔偿/扣款/服务费调整</td></tr>'
-            + '<tr><td><strong>分销商</strong></td><td>结算金额 = Σ（终端销售金额 - 采购成本）+ Σ（商品佣金） - 渠道服务费 = 净利润 + 佣金 - 服务费</td></tr>'
+            + '<tr><td><strong>企业用户</strong></td><td>结算金额 = Σ（终端销售金额 - 采购成本）+ Σ（商品佣金） - 渠道服务费 = 净利润 + 佣金 - 服务费</td></tr>'
 
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>✅ 结算审核流程</strong>(settlement-operation.html)</div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>审核入口</strong>：settlement-operation.html 统一结算操作页 → 按结算类型 Tab（供应商/分销商）展示待审核结算单</li>'
+            + '<li><strong>审核入口</strong>：settlement-operation.html 统一结算操作页 → 按结算类型 Tab（供应商/企业用户）展示待审核结算单</li>'
             + '<li><strong>审核详情</strong>：点击结算单 → 展示结算明细 — 关联订单列表（含订单金额、退款金额、佣金明细、服务费明细）→ 结算汇总金额 → 结算对象信息</li>'
             + '<li><strong>审核操作</strong>：单条审核 + 批量审核 → 通过（进入付款队列）/ 驳回（填写原因，还原对账状态）</li>'
             + '<li><strong>付款执行</strong>：审核通过后 → 出纳/财务在「已审核」Tab 中确认执行付款 → 付款方式（银行转账/第三方支付）→ 上传付款凭证 → 状态变更为「已付款」</li>'
@@ -1397,7 +1295,7 @@
             + '<li><strong>周结 (T+7)</strong>：每周一汇总上周订单，7 个工作日内完成对账和打款</li>'
             + '<li><strong>半月结 (T+15)</strong>：每月 1 日和 16 日为结算节点，15 个工作日内完成</li>'
             + '<li><strong>月结 (T+30)</strong>：每月 1 日汇总上月订单，30 个工作日内完成</li>'
-            + '<li><strong>自定义周期</strong>：特殊供应商/分销商可单独配置结算周期</li>'
+            + '<li><strong>自定义周期</strong>：特殊供应商/企业用户可单独配置结算周期</li>'
             + '</ul>'
         },
         {
@@ -1405,9 +1303,9 @@
           title: '字段概述',
           html: '<div class="ann-section-desc"><strong>🔍 筛选条件</strong>（settlement-center.html — 结算中心概览）</div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>结算类型</strong></td><td>Tab 切换</td><td>供应商结算 / 分销商结算</td></tr>'
+            + '<tr><td><strong>结算类型</strong></td><td>Tab 切换</td><td>供应商结算 / 企业用户结算</td></tr>'
             + '<tr><td><strong>结算单号</strong></td><td>文本搜索</td><td>精确或模糊匹配结算单号</td></tr>'
-            + '<tr><td><strong>结算对象</strong></td><td>文本搜索</td><td>按供应商/分销商名称/ID 搜索</td></tr>'
+            + '<tr><td><strong>结算对象</strong></td><td>文本搜索</td><td>按供应商/企业用户名称/ID 搜索</td></tr>'
             + '<tr><td><strong>状态</strong></td><td>下拉枚举</td><td>待对账 / 对账中 / 对账完成 / 待审核 / 审核通过 / 审核驳回 / 已付款 / 已回单</td></tr>'
             + '<tr><td><strong>日期范围</strong></td><td>日期区间</td><td>结算周期起止日期筛选</td></tr>'
             + '<tr><td><strong>操作按钮</strong></td><td>按钮组</td><td>生成结算单 / 查询 / 重置 / 导出</td></tr>'
@@ -1422,7 +1320,7 @@
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 表格列</strong>（结算列表 — 各结算子页通用）</div>'
             + '<table class="ann-table"><thead><tr><th>列名</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>结算单号</strong></td><td>唯一标识，如 STL-20260501-001，code 标签展示</td></tr>'
-            + '<tr><td><strong>结算对象</strong></td><td>供应商/分销商名称 + 编号</td></tr>'
+            + '<tr><td><strong>结算对象</strong></td><td>供应商/企业用户名称 + 编号</td></tr>'
             + '<tr><td><strong>结算周期</strong></td><td>结算的时间范围（起止日期）</td></tr>'
             + '<tr><td><strong>结算金额</strong></td><td>最终确认的结算金额（¥），加粗右对齐</td></tr>'
             + '<tr><td><strong>关联订单数</strong></td><td>该结算单包含的订单数量</td></tr>'
@@ -2099,7 +1997,7 @@
         {
           type: 'section',
           title: '业务逻辑',
-          html: '<div class="ann-kv-row"><span class="ann-kv-label">订单来源</span><span class="ann-kv-value">仅来自<span class="ann-highlight">消费者端(C端)</span>下单，区别于经营方(分销商)订单</span></div>'
+          html: '<div class="ann-kv-row"><span class="ann-kv-label">订单来源</span><span class="ann-kv-value">仅来自<span class="ann-highlight">消费者端(C端)</span>下单，区别于经营方(企业用户)订单</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">交付方式</span><span class="ann-kv-value">虚拟商品自动交付（卡密/激活码），无需物流发货</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">售后处理</span><span class="ann-kv-value">售后订单Tab独立管理，含退款/退货/争议三种类型</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">争议规则</span><span class="ann-kv-value">虚拟商品一经交付不支持直接退款，需走「发起争议」流程由客服介入裁决</span></div>'
@@ -2340,7 +2238,7 @@
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">商户管理是<strong>B端客户（商户）的全生命周期管理中心</strong>，覆盖商户入驻审核、API接入、产品授权、订单管理四大核心能力。商户是平台的重要销售渠道——通过API接入平台商品，在自己的销售渠道中分销。与分销商的区别在于：商户使用API接入下单，不参与分销活动体系（M1-M5），属于独立的B2B渠道。</div>'
+          html: '<div class="ann-section-desc">商户管理是<strong>B端客户（商户）的全生命周期管理中心</strong>，覆盖商户入驻审核、API接入、产品授权、订单管理四大核心能力。商户是平台的重要销售渠道——通过API接入平台商品，在自己的销售渠道中分销。与企业用户的区别在于：商户使用API接入下单，不参与分销活动体系（M1-M5），属于独立的B2B渠道。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J2 商城运营</span></span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">4 个功能页面：merchant-management.html（商户列表）/ merchant-orders.html（商户订单）/ merchant-order-detail.html（订单详情）/ merchant-product-auth.html（产品授权矩阵）</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">商户入驻审核 → 商户信息管理 → API接入授权 → 产品授权矩阵 → 商户订单查询 → 订单详情查看</span></div>'
@@ -2350,8 +2248,8 @@
           type: 'section',
           title: '业务逻辑',
           html: '<div class="ann-section-desc"><strong>🏪 商户定位与渠道区分</strong></div>'
-            + '<table class="ann-table"><thead><tr><th>维度</th><th>商户</th><th>分销商</th></tr></thead><tbody>'
-            + '<tr><td><strong>下单方式</strong></td><td>通过 API 接口程序化对接下单</td><td>通过分销商城/分销工具手动或半自动下单</td></tr>'
+            + '<table class="ann-table"><thead><tr><th>维度</th><th>商户</th><th>企业用户</th></tr></thead><tbody>'
+            + '<tr><td><strong>下单方式</strong></td><td>通过 API 接口程序化对接下单</td><td>通过企业用户城/分销工具手动或半自动下单</td></tr>'
             + '<tr><td><strong>功能体系</strong></td><td>仅商品采购与订单查询</td><td>M1-M5完整功能体系（采购/营销/客户管理/数据分析/财务管理）</td></tr>'
             + '<tr><td><strong>营销参与</strong></td><td>不参与分销活动体系</td><td>可参与秒杀/抽奖/优惠券等分销工具活动</td></tr>'
             + '<tr><td><strong>结算方式</strong></td><td>按API调用量+订单量组合结算</td><td>按订单逐笔结算/按周期汇总，含佣金分成</td></tr>'
@@ -2653,7 +2551,7 @@
             + '<table class="ann-table"><thead><tr><th>页面</th><th>职责</th></tr></thead><tbody>'
             + '<tr><td><code>permissions.html</code></td><td>权限点 CRUD 定义（权限编码/名称/所属模块/操作类型）</td></tr>'
             + '<tr><td><code>operators.html</code></td><td>操作员账号管理（创建/编辑/禁用/重置密码/角色分配）</td></tr>'
-            + '<tr><td><code>user-management.html</code></td><td>统一用户管理入口（平台用户/分销商用户/会员/游客 四 Tab）</td></tr>'
+            + '<tr><td><code>user-management.html</code></td><td>统一用户管理入口（平台用户/企业用户用户/会员/游客 四 Tab）</td></tr>'
             + '<tr><td><code>operation-log.html</code></td><td>操作审计日志查询</td></tr>'
             + '</tbody></table>'
         }
@@ -2682,7 +2580,7 @@
           html: '<div class="ann-section-desc"><strong>📋 Tab 1：用户列表</strong>（全部商城用户）</div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">统计卡片</span><span class="ann-kv-value"><span class="ann-dot ann-dot-blue"></span>总用户数(32,856) / <span class="ann-dot ann-dot-orange"></span>游客(18,240) / <span class="ann-dot ann-dot-green"></span>会员(14,616) / 今日新增(128)</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">用户类型</span><span class="ann-kv-value"><span class="ann-tag ann-tag-module">游客(visitor)</span> — 未注册/未登录浏览用户；<span class="ann-tag ann-tag-module">会员(member)</span> — 已注册登录用户，有等级与积分</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">来源标签</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">分销商导入</span> <span class="ann-tag ann-tag-flow">分销工具活动</span> <span class="ann-tag ann-tag-flow">直接流量</span></span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">来源标签</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">企业用户导入</span> <span class="ann-tag ann-tag-flow">分销工具活动</span> <span class="ann-tag ann-tag-flow">直接流量</span></span></div>'
             + '<table class="ann-table"><thead><tr><th>列名</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>ID</strong></td><td>用户唯一标识</td></tr>'
             + '<tr><td><strong>用户名</strong></td><td>头像 + 用户名，敏感信息脱敏展示</td></tr>'
@@ -2690,7 +2588,7 @@
             + '<tr><td><strong>用户类型</strong></td><td>游客 / 会员，彩色标签区分</td></tr>'
             + '<tr><td><strong>会员等级</strong></td><td>钻石会员 / 金卡会员 / 银卡会员 / 普通会员 / 无（游客）</td></tr>'
             + '<tr><td><strong>注册时间</strong></td><td>首次注册或首次访问时间</td></tr>'
-            + '<tr><td><strong>用户来源</strong></td><td>分销商导入 / 分销工具活动 / 直接流量</td></tr>'
+            + '<tr><td><strong>用户来源</strong></td><td>企业用户导入 / 分销工具活动 / 直接流量</td></tr>'
             + '<tr><td><strong>最后登录</strong></td><td>最近一次活跃时间</td></tr>'
             + '<tr><td><strong>状态</strong></td><td><span class="ann-dot ann-dot-green"></span>活跃 / <span class="ann-dot ann-dot-orange"></span>禁用 / <span class="ann-dot ann-dot-red"></span>封禁</td></tr>'
             + '<tr><td><strong>操作</strong></td><td>查看 / 编辑 / 禁用 / 封禁</td></tr>'
@@ -2730,7 +2628,7 @@
             + '<li><strong>筛选逻辑</strong>：用户名/手机号模糊搜索 + 用户类型（游客/会员）+ 会员等级 三维筛选</li>'
             + '<li><strong>批量操作</strong>：批量启用 / 批量禁用（禁用后无法登录）/ 批量封禁（不可逆）</li>'
             + '<li><strong>操作逻辑</strong>：查看 → 弹窗展示用户详情（头像/资料/等级/消费记录）；编辑 → 修改基本信息；禁用 → 暂停登录权限；封禁 → 永久不可逆封禁</li>'
-            + '<li><strong>来源归因</strong>：用户来源标签（分销商导入/分销工具活动/直接流量）支持按渠道分析用户增长</li>'
+            + '<li><strong>来源归因</strong>：用户来源标签（企业用户导入/分销工具活动/直接流量）支持按渠道分析用户增长</li>'
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔄 会员管理 Tab</strong></div>'
             + '<ul class="ann-md-ul">'
@@ -2784,14 +2682,14 @@
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>💰 财务报表</strong>（financial-reports.html）</div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>报表维度</strong>：营收报表 / 成本报表 / 利润报表 / 分模块报表（供应商/分销商/商城/商户）</li>'
+            + '<li><strong>报表维度</strong>：营收报表 / 成本报表 / 利润报表 / 分模块报表（供应商/企业用户/商城/商户）</li>'
             + '<li><strong>时间维度</strong>：日报/周报/月报/季报/年报，支持自定义时间范围</li>'
             + '<li><strong>导出能力</strong>：支持 Excel / CSV / PDF 格式导出，支持按筛选条件导出</li>'
             + '<li><strong>数据来源</strong>：聚合订单金额 + 佣金支出 + 结算支出 + 退款金额，自动汇总计算</li>'
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔗 对账管理</strong>（reconciliation.html）</div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>对账对象</strong>：供应商对账 / 分销商对账 / 商户对账</li>'
+            + '<li><strong>对账对象</strong>：供应商对账 / 企业用户对账 / 商户对账</li>'
             + '<li><strong>对账周期</strong>：按日/周/月自动生成对账单，汇总周期内交易数据</li>'
             + '<li><strong>差异处理规则</strong>：平台金额 ≠ 对方金额 → 标记为「差异」→ 人工核查 → 确认后调整 → 锁定对账单</li>'
             + '<li><strong>对账状态流</strong>：<span class="ann-dot ann-dot-orange"></span>待生成 → <span class="ann-dot ann-dot-blue"></span>已生成 → <span class="ann-dot ann-dot-orange"></span>对账中 → <span class="ann-dot ann-dot-green"></span>已确认 / <span class="ann-dot ann-dot-red"></span>有差异</li>'
@@ -2822,7 +2720,7 @@
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📊 健康评分规则</strong>（health-score-rules.html）</div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>评分对象</strong>：供应商健康度 / 商品健康度 / 渠道健康度（分销商/商户/支付渠道）</li>'
+            + '<li><strong>评分对象</strong>：供应商健康度 / 商品健康度 / 渠道健康度（企业用户/商户/支付渠道）</li>'
             + '<li><strong>评分维度配置</strong>：定义各评分对象的评分维度、权重、满分条件、零分条件、预警阈值、降级阈值</li>'
             + '<li><strong>关联影响</strong>：供应商健康评分 → 影响分配引擎优先级 / 熔断触发，商品健康评分 → 影响推荐位排序 / 搜索权重</li>'
             + '</ul>'
@@ -2962,13 +2860,13 @@
         {
           type: 'section',
           title: '7 角色总览',
-          html: '<div class="ann-flow-diagram">┌──────────────────────────────────────────────────────────────┐\n│                    平台端(Admin) 7 角色                        │\n│                                                              │\n│ ┌─────────────────┐  ┌─────────────────┐  ┌───────────────┐ │\n│ │   商务管理员     │  │  商城运营管理员   │  │ 供应商务管理员 │ │\n│ │                 │  │                 │  │               │ │\n│ │·商户入驻审核     │─▶│·商品上架         │  │·供应商入驻    │ │\n│ │·商品授权         │  │·活动创建         │  │·履约监控      │ │\n│ │·分销商开发 ──────│─▶│·首页配置         │  │·渠道商接入    │ │\n│ │·区域合作         │  │                 │  │·分配策略      │ │\n│ │·销售追踪         │◀─│                 │◀─│·供给管理      │ │\n│ └─────────────────┘  └─────────────────┘  └───────────────┘ │\n│                                                              │\n│ ┌─────────────────┐                      ┌───────────────┐  │\n│ │   财务管理员     │◀────────────────────▶│  风控管理员    │  │\n│ │                 │                      │               │  │\n│ │·结算审计         │                      │·风控规则配置   │  │\n│ │·佣金审计         │                      │·实时监控      │  │\n│ │·交易审计         │                      │·异常交易处置   │  │\n│ │·财务报表         │                      │·熔断策略      │  │\n│ │·对账核验         │                      │·风控报表      │  │\n│ └─────────────────┘                      └───────────────┘  │\n│                                                              │\n│ ┌──────────────────────────────────────────────────────────┐ │\n│ │                   支付渠道管理员                          │ │\n│ │                                                          │ │\n│ │  ·支付渠道接入 ──▶ 路由总台  ·支付路由配置  ·费率管理    │ │\n│ │  ·支付监控                                                │ │\n│ └──────────────────────────────────────────────────────────┘ │\n│                                                              │\n│                         ↓ 跨端输出                            │\n│ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐        │\n│ │ 分销商端  │ │          │ │ 供应商端  │ │  消费端   │        │\n│ └──────────┘ └──────────┘ └──────────┘ └──────────┘        │\n└──────────────────────────────────────────────────────────────┘</div>'
+          html: '<div class="ann-flow-diagram">┌──────────────────────────────────────────────────────────────┐\n│                    平台端(Admin) 7 角色                        │\n│                                                              │\n│ ┌─────────────────┐  ┌─────────────────┐  ┌───────────────┐ │\n│ │   商务管理员     │  │  商城运营管理员   │  │ 供应商务管理员 │ │\n│ │                 │  │                 │  │               │ │\n│ │·商户入驻审核     │─▶│·商品上架         │  │·供应商入驻    │ │\n│ │·商品授权         │  │·活动创建         │  │·履约监控      │ │\n│ │·企业用户开发 ──────│─▶│·首页配置         │  │·渠道商接入    │ │\n│ │·区域合作         │  │                 │  │·分配策略      │ │\n│ │·销售追踪         │◀─│                 │◀─│·供给管理      │ │\n│ └─────────────────┘  └─────────────────┘  └───────────────┘ │\n│                                                              │\n│ ┌─────────────────┐                      ┌───────────────┐  │\n│ │   财务管理员     │◀────────────────────▶│  风控管理员    │  │\n│ │                 │                      │               │  │\n│ │·结算审计         │                      │·风控规则配置   │  │\n│ │·佣金审计         │                      │·实时监控      │  │\n│ │·交易审计         │                      │·异常交易处置   │  │\n│ │·财务报表         │                      │·熔断策略      │  │\n│ │·对账核验         │                      │·风控报表      │  │\n│ └─────────────────┘                      └───────────────┘  │\n│                                                              │\n│ ┌──────────────────────────────────────────────────────────┐ │\n│ │                   支付渠道管理员                          │ │\n│ │                                                          │ │\n│ │  ·支付渠道接入 ──▶ 路由总台  ·支付路由配置  ·费率管理    │ │\n│ │  ·支付监控                                                │ │\n│ └──────────────────────────────────────────────────────────┘ │\n│                                                              │\n│                         ↓ 跨端输出                            │\n│ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐        │\n│ │ 企业用户端  │ │          │ │ 供应商端  │ │  消费端   │        │\n│ └──────────┘ └──────────┘ └──────────┘ └──────────┘        │\n└──────────────────────────────────────────────────────────────┘</div>'
         },
         {
           type: 'section',
           title: '关键协作链路',
           html: '<table class="ann-table"><thead><tr><th>协作对</th><th>协作内容</th><th>数据流向</th></tr></thead><tbody>'
-            + '<tr><td>商务管理员 → 分销商端</td><td>分销商入驻审核/授权/等级配置</td><td>平台下发权限</td></tr>'
+            + '<tr><td>商务管理员 → 企业用户端</td><td>企业用户入驻审核/授权/等级配置</td><td>平台下发权限</td></tr>'
             + ''
             + '<tr><td>供应商务管理员 → 供应商</td><td>供应商入驻/API对接/评级</td><td>平台下发订单</td></tr>'
             + '<tr><td>供应商务管理员 → 商城运营</td><td>商品供给状态共享</td><td>双向同步</td></tr>'
@@ -3045,7 +2943,7 @@
             + '<tr><td><strong>货币类型</strong></td><td>枚举</td><td>✓</td><td>CNY / USD / EUR / GBP / HKD / SGD / JPY / KRW / IDR / MYR / THB / PHP / VND / BRL</td></tr>'
             + '<tr><td><strong><span class="ann-highlight">成本价</span></strong></td><td>金额</td><td>✓</td><td>平台采购成本 <strong>（不对外展示，内部字段）</strong></td></tr>'
             + '<tr><td><strong>基础售价</strong></td><td>金额</td><td>✓</td><td>面向消费者的基础定价</td></tr>'
-            + '<tr><td><strong>批发价</strong></td><td>金额</td><td>-</td><td>面向分销商/商户的批量采购价格</td></tr>'
+            + '<tr><td><strong>批发价</strong></td><td>金额</td><td>-</td><td>面向企业用户/商户的批量采购价格</td></tr>'
             + '<tr><td><strong>销售价</strong></td><td>金额范围</td><td>✓</td><td>最终展示售价（可设区间如 ¥38-¥388）</td></tr>'
             + '<tr><td><strong>平台折扣价</strong></td><td>金额</td><td>-</td><td>活动期间调整后的售价</td></tr>'
             + '<tr><td><strong>库存数量</strong></td><td>整数</td><td>✓</td><td><span class="ann-dot ann-dot-green"></span>充足 / <span class="ann-dot ann-dot-orange"></span>中等 / <span class="ann-dot ann-dot-red"></span>低量 三级颜色标识</td></tr>'
@@ -3062,7 +2960,7 @@
             + '<li><strong>供应商关联</strong>（product-supplier-link.html）— 1 SPU 可关联 N 个供应商，设定主选/备选角色、协议价/市场价、供货库存，合作状态(合作中/已暂停)</li>'
             + '<li><strong>商品审核</strong>（product-audit.html）— 新品提交后进入审核队列，审核维度：商品信息合规性、价格合理性、描述准确性</li>'
             + '<li><strong>分类管理</strong>（product-category.html）— 三级树形分类体系维护，决定商品在商城/分销端的导航路径</li>'
-            + '<li><strong>商品授权</strong>（product-auth-overview.html）— 商品授权到商户/分销商的权限矩阵视图，控制下游可见范围</li>'
+            + '<li><strong>商品授权</strong>（product-auth-overview.html）— 商品授权到商户/企业用户的权限矩阵视图，控制下游可见范围</li>'
             + '<li><strong>商品销售</strong>（product-sales.html）— 销售统计（销量/销售额/转化率）、销售配置、排序权重</li>'
             + '<li><strong>API 商品</strong>（product-api.html / api-product-detail.html）— 外部供应商通过 API 同步的商品，纳入统一产品中心管理</li>'
             + '<li><strong>属性字典</strong>（attribute-dictionary.html）— 商品属性模板管理（品牌/规格/颜色/尺寸等标准化字典）</li>'
@@ -3119,7 +3017,7 @@
             + '</tbody></table>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔁 API 同步与下游联动</strong></div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>库存实时同步</strong>：供应商 API 返回实时库存数据 → 平台商品中心更新可售库存 → 分销商选品页/消费者端即时生效</li>'
+            + '<li><strong>库存实时同步</strong>：供应商 API 返回实时库存数据 → 平台商品中心更新可售库存 → 企业用户选品页/消费者端即时生效</li>'
             + '<li><strong>价格实时同步</strong>：供应商调价 → API 推送或平台定时拉取 → 更新批发价/销售价 → 下游订单以最新价格结算</li>'
             + '<li><strong>支付路由联动</strong>：API 商品作为路由目标（payment-routing.html），按价格/API成功率/地域三维匹配最优供货渠道</li>'
             + '<li><strong>熔断保护机制</strong>：API 调用失败率超过阈值 → 自动触发熔断（circuit-breaker.html）→ 临时降级到备选供应商或暂停该商品售卖</li>'
@@ -3182,7 +3080,7 @@
             + '<li><strong>API商品编辑</strong>（api-product-edit.html）— 商品基本信息 + SKU 配置编辑表单</li>'
             + '<li><strong>产品中心</strong>（product-list.html）— API 商品纳入产品中心统一管理，可配置到商城和分销渠道</li>'
             + '<li><strong>供应商关联</strong>（product-supplier-link.html）— API 商品可关联主选/备选供应商，设定供货角色与供应价格</li>'
-            + '<li><strong>商品授权</strong>（product-auth-overview.html）— API 商品授权到商户/分销商的权限矩阵</li>'
+            + '<li><strong>商品授权</strong>（product-auth-overview.html）— API 商品授权到商户/企业用户的权限矩阵</li>'
             + '<li><strong>支付路由</strong>（payment-routing.html）— API 商品作为路由目标，按价格/成功率/地域匹配最优供货渠道</li>'
             + '<li><strong>熔断管理</strong>（circuit-breaker.html / supplier-circuit-breaker.html）— API 调用失败率过高时自动触发熔断保护</li>'
             + '<li><strong>订单管理</strong>（order-management.html）— API 商品订单通过 API 回调完成履约，状态实时回写</li>'
@@ -3285,7 +3183,7 @@
             + '<div class="ann-kv-row"><span class="ann-kv-label">完整流转</span><span class="ann-kv-value"><span class="ann-dot ann-dot-orange"></span>创建/编辑 → <span class="ann-dot ann-dot-orange"></span>审核中(pending) → <span class="ann-dot ann-dot-green"></span>在售(active) / <span class="ann-dot ann-dot-red"></span>已驳回(rejected) → 重新编辑 / <span class="ann-dot ann-dot-red"></span>已下架(inactive) → 重新上架 → <span class="ann-dot ann-dot-orange"></span>审核中</span></div>'
             + '<table class="ann-table" style="margin-top:8px;"><thead><tr><th>状态</th><th>颜色</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>审核中</strong></td><td><span class="ann-dot ann-dot-orange"></span>黄色</td><td>提交后等待平台审核</td></tr>'
-            + '<tr><td><strong>在售</strong></td><td><span class="ann-dot ann-dot-green"></span>绿色</td><td>审核通过，可供分销商采购</td></tr>'
+            + '<tr><td><strong>在售</strong></td><td><span class="ann-dot ann-dot-green"></span>绿色</td><td>审核通过，可供企业用户采购</td></tr>'
             + '<tr><td><strong>已下架</strong></td><td><span class="ann-dot" style="background:#6B7280"></span>灰色</td><td>供应商主动下架</td></tr>'
             + '<tr><td><strong>已驳回</strong></td><td><span class="ann-dot ann-dot-red"></span>红色</td><td>审核不通过，需修改后重提</td></tr>'
             + '</tbody></table>'
@@ -3295,7 +3193,7 @@
             + '<tr><td><strong>价格变更审核</strong></td><td>编辑 SKU 供应价格</td><td><span class="ann-tag ann-tag-flow">黄色标签「价格审核中」</span></td></tr>'
             + '<tr><td><strong>供货模式变更审核</strong></td><td>切换供货模式</td><td><span class="ann-tag" style="background:#3B82F6;color:#fff">蓝色标签「模式变更审核中」</span></td></tr>'
             + '</tbody></table>'
-            + '<blockquote><p>⚠️ <strong>供货模式变更规则</strong>：切换供货模式（manual/deduction/auto_deduction）需平台管理员审批后方可生效。防止恶意变更影响下游分销商采购。</p></blockquote>'
+            + '<blockquote><p>⚠️ <strong>供货模式变更规则</strong>：切换供货模式（manual/deduction/auto_deduction）需平台管理员审批后方可生效。防止恶意变更影响下游企业用户采购。</p></blockquote>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📋 三步向导流程</strong></div>'
             + '<ul class="ann-md-ul">'
             + '<li><strong>步骤 1 - 基本信息</strong>：商品名称、SPU 编码、分类、品牌、适用平台、商品图片上传、简介/详情</li>'
@@ -3345,7 +3243,7 @@
           html: '<div class="ann-section-desc"><strong>🔄 供应商订单状态机</strong></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">完整流转</span><span class="ann-kv-value"><span class="ann-dot ann-dot-orange"></span>待确认(pending_confirm) → <span class="ann-dot ann-dot-orange"></span>待发货(pending_ship) → <span class="ann-dot ann-dot-green"></span>已完成(completed) / <span class="ann-dot ann-dot-red"></span>异常(abnormal) / <span class="ann-dot" style="background:#6B7280"></span>已取消(cancelled)</span></div>'
             + '<table class="ann-table" style="margin-top:8px;"><thead><tr><th>状态</th><th>颜色</th><th>底层逻辑</th></tr></thead><tbody>'
-            + '<tr><td><strong>待确认</strong></td><td><span class="ann-dot ann-dot-orange"></span>黄色</td><td>分销商下单后等待供应商确认</td></tr>'
+            + '<tr><td><strong>待确认</strong></td><td><span class="ann-dot ann-dot-orange"></span>黄色</td><td>企业用户下单后等待供应商确认</td></tr>'
             + '<tr><td><strong>待发货</strong></td><td><span class="ann-dot" style="background:#EA580C"></span>橙色</td><td>供应商已确认，等待履约发货</td></tr>'
             + '<tr><td><strong>已完成</strong></td><td><span class="ann-dot ann-dot-green"></span>绿色</td><td>履约完成，卡密/凭证已交付</td></tr>'
             + '<tr><td><strong>异常</strong></td><td><span class="ann-dot ann-dot-red"></span>红色</td><td>履约失败或卡密无效等异常情况</td></tr>'
@@ -3365,8 +3263,8 @@
           title: '字段概述',
           html: '<div class="ann-section-desc"><strong>统计指标卡片</strong>（orders.html）：今日新增(fa-plus-circle) / 处理中(fa-spinner) / 今日完成(fa-check-circle) / 今日失败(fa-times-circle)</div>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>Tab 切换</strong>（orders.html）：全部订单 / 待确认(数量徽标) / 待发货(数量徽标) / 已完成 / 异常(数量徽标)</div>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>数据表格列</strong>（completed-orders.html）：订单号(16位) / 分销商 / 商品(名称+SKU) / 数量 / 订单金额(含币种) / 履约方式(手动/规则自动/API回调) / 完成时间 / 操作([查看详情])</div>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>订单详情</strong>（order-detail.html）：订单编号(大字号+复制按钮) / 订单状态徽章 / 基本信息网格(创建时间/分销商/支付方式/订单金额) / 履约信息(方式+时间线5节点) / 交付记录(卡密交付历史)</div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>数据表格列</strong>（completed-orders.html）：订单号(16位) / 企业用户 / 商品(名称+SKU) / 数量 / 订单金额(含币种) / 履约方式(手动/规则自动/API回调) / 完成时间 / 操作([查看详情])</div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>订单详情</strong>（order-detail.html）：订单编号(大字号+复制按钮) / 订单状态徽章 / 基本信息网格(创建时间/企业用户/支付方式/订单金额) / 履约信息(方式+时间线5节点) / 交付记录(卡密交付历史)</div>'
         }
       ]
     },
@@ -3496,7 +3394,7 @@
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>⚖️ 争议责任认定规则</strong></div>'
             + '<ul class="ann-md-ul">'
             + '<li><strong>供应商责任</strong>：商品质量问题、卡密无效、未按时发货 → 扣款/退款/降级</li>'
-            + '<li><strong>分销商/消费者责任</strong>：误操作、逾期售后、虚假投诉 → 驳回争议</li>'
+            + '<li><strong>企业用户/消费者责任</strong>：误操作、逾期售后、虚假投诉 → 驳回争议</li>'
             + '<li><strong>平台仲裁</strong>：双方均有责任 → 按比例分摊退款</li>'
             + '</ul>'
             + '<blockquote><p>⚠️ <strong>重要业务规则</strong>：虚拟商品一经交付原则上不支持退款。若出现质量问题或纠纷，消费者需通过「发起争议」流程处理，由平台客服介入裁决。</p></blockquote>'
@@ -3506,7 +3404,7 @@
           title: '字段概述',
           html: '<div class="ann-section-desc"><strong>售后统计卡片</strong>（after-sales.html）：待处理 / 处理中 / 已解决 / 今日新增</div>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>售后申请列表</strong>：申请编号 / 订单号 / 商品名称(商品+SKU) / 申请类型(退款/补发/投诉) / 申请原因 / 状态(待处理/处理中/已解决/已拒绝) / 提交时间 / 操作([处理][查看详情])</div>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>争议统计卡片</strong>（dispute-list.html）：待认定 / 责任方:供应商 / 责任方:分销商 / 已完结</div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>争议统计卡片</strong>（dispute-list.html）：待认定 / 责任方:供应商 / 责任方:企业用户 / 已完结</div>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>退款 Tab</strong>（refund-management.html）：待处理（确认退款/拒绝退款/查看详情）/ 已退款 / 申诉记录</div>'
         }
       ]
@@ -3610,14 +3508,14 @@
       title: '分销订单完整链路全景图',
       moduleName: '订单管理',
       pages: 1,
-      summary: '分销商采购订单(PO)完整业务链路——从采购下单到终端交付的全流程全景图与三种订单类型区分规则',
+      summary: '企业用户采购订单(PO)完整业务链路——从采购下单到终端交付的全流程全景图与三种订单类型区分规则',
       content: [
         {
           type: 'section',
           title: '完整链路全景图',
-          html: '<div class="ann-section-desc"><strong>📦 分销商采购订单(PO) — 完整业务链路</strong></div>'
+          html: '<div class="ann-section-desc"><strong>📦 企业用户采购订单(PO) — 完整业务链路</strong></div>'
             + '<div class="ann-flow-diagram">┌──────────┐     ①采购下单      ┌──────────┐    ②支付确认     ┌──────────┐\n'
-            + '│  分销商   │ ──────────────▶   │   平台   │ ◀───────────── │  分销商   │\n'
+            + '│  企业用户   │ ──────────────▶   │   平台   │ ◀───────────── │  企业用户   │\n'
             + '│ (Distributor)                 │ (Platform)                │ (Distributor)\n'
             + '└──────────┘                    └──────────┘                └──────────┘\n'
             + '                                      │\n'
@@ -3634,10 +3532,10 @@
             + '                               ║  采购订单  ║ 状态变更为"已完成"\n'
             + '                               ╚════╤══════╝\n'
             + '                                    │\n'
-            + '                                    │ ⑥卡密入库（→分销商库存池）\n'
+            + '                                    │ ⑥卡密入库（→企业用户库存池）\n'
             + '                                    ▼\n'
             + '                               ┌─────────────────────┐\n'
-            + '                               │  分销商已采购库存池    │\n'
+            + '                               │  企业用户已采购库存池    │\n'
             + '                               │  status = available   │\n'
             + '                               └──────────┬──────────┘\n'
             + '                                          │\n'
@@ -3647,7 +3545,7 @@
             + '                       │                  │                  │\n'
             + '                       ▼                  ▼                  ▼\n'
             + '               ┌──────────────┐  ┌──────────────┐  ┌──────────────┐\n'
-            + '               │ 分销商提取   │  │ 锁定→消耗    │  │ 标记过期     │\n'
+            + '               │ 企业用户提取   │  │ 锁定→消耗    │  │ 标记过期     │\n'
             + '               │ 卡密(受控)   │  │ →终端交付    │  │ →归档       │\n'
             + '               └──────────────┘  └──────┬───────┘  └──────────────┘\n'
             + '                                       │\n'
@@ -3661,7 +3559,7 @@
           type: 'section',
           title: '角色职责划分',
           html: '<table class="ann-table"><thead><tr><th>角色</th><th>链路职责</th><th>关键操作</th><th>对应原型</th></tr></thead><tbody>'
-            + '<tr><td><span class="ann-tag ann-tag-role">分销商</span></td><td>采购方 + 库存持有方 + 发放发起方</td><td>下单采购、支付、查看库存、使用发放工具</td><td><code>purchase-center.html / purchase-order.html / benefit-distribution.html</code></td></tr>'
+            + '<tr><td><span class="ann-tag ann-tag-role">企业用户</span></td><td>采购方 + 库存持有方 + 发放发起方</td><td>下单采购、支付、查看库存、使用发放工具</td><td><code>purchase-center.html / purchase-order.html / benefit-distribution.html</code></td></tr>'
             + '<tr><td><span class="ann-tag ann-tag-role">平台</span></td><td>订单分配者 + 库存托管方 + 结算管理者</td><td>分配订单至供应商、托管卡密库存、管理结算</td><td>自动化系统（Admin后台可配置规则）</td></tr>'
             + '<tr><td><span class="ann-tag ann-tag-role">供应商</span></td><td>商品供应方 + 履约执行方</td><td>接收供应商订单、执行履约（提供卡密/直充/开通）、结算收款</td><td><code>orders.html / fulfillment.html / auto-fulfillment-rules.html</code></td></tr>'
             + '<tr><td><span class="ann-tag ann-tag-role">消费者(C端)</span></td><td>最终权益接收方</td><td>查看订单详情、一次性查看卡密</td><td><code>order-detail.html</code></td></tr>'
@@ -3671,25 +3569,25 @@
           type: 'section',
           title: '三种订单类型对比',
           html: '<div class="ann-section-desc"><strong>FuloMax 平台存在三种订单类型，需严格区分：</strong></div>'
-            + '<table class="ann-table"><thead><tr><th>维度</th><th><span class="ann-highlight">消费者订单(C端)</span></th><th><span class="ann-highlight">分销商采购订单(PO)</span></th><th>分销商分销订单</th></tr></thead><tbody>'
-            + '<tr><td><strong>下单角色</strong></td><td>终端消费者</td><td>分销商</td><td>分销商的客户</td></tr>'
+            + '<table class="ann-table"><thead><tr><th>维度</th><th><span class="ann-highlight">消费者订单(C端)</span></th><th><span class="ann-highlight">企业用户采购订单(PO)</span></th><th>企业用户分销订单</th></tr></thead><tbody>'
+            + '<tr><td><strong>下单角色</strong></td><td>终端消费者</td><td>企业用户</td><td>企业用户的客户</td></tr>'
             + '<tr><td><strong>购买目的</strong></td><td>自用</td><td>转售/发放给下游客户</td><td>自用</td></tr>'
-            + '<tr><td><strong>商品来源</strong></td><td>平台商城</td><td>采购中心（授权商品子集）</td><td>分销商推广链接/营销活动</td></tr>'
+            + '<tr><td><strong>商品来源</strong></td><td>平台商城</td><td>采购中心（授权商品子集）</td><td>企业用户推广链接/营销活动</td></tr>'
             + '<tr><td><strong>价格体系</strong></td><td>零售价</td><td>采购价（零售价×94%~98%）</td><td>零售价</td></tr>'
-            + '<tr><td><strong>支付账户</strong></td><td>消费者个人支付</td><td>分销商<span class="ann-highlight">销售账户余额</span></td><td>消费者个人支付</td></tr>'
-            + '<tr><td><strong>履约方式</strong></td><td>平台分配→供应商履约</td><td>平台分配→供应商履约</td><td>平台分配→供应商履约（分销商不介入）</td></tr>'
-            + '<tr><td><strong>卡密去向</strong></td><td>C端订单详情页一次性查看</td><td>入库到<span class="ann-highlight">分销商已采购库存池</span></td><td>C端订单详情页一次性查看</td></tr>'
-            + '<tr><td><strong>卡密查看方</strong></td><td>消费者本人</td><td>分销商（受控）/发放工具自动调取</td><td>消费者本人</td></tr>'
+            + '<tr><td><strong>支付账户</strong></td><td>消费者个人支付</td><td>企业用户<span class="ann-highlight">销售账户余额</span></td><td>消费者个人支付</td></tr>'
+            + '<tr><td><strong>履约方式</strong></td><td>平台分配→供应商履约</td><td>平台分配→供应商履约</td><td>平台分配→供应商履约（企业用户不介入）</td></tr>'
+            + '<tr><td><strong>卡密去向</strong></td><td>C端订单详情页一次性查看</td><td>入库到<span class="ann-highlight">企业用户已采购库存池</span></td><td>C端订单详情页一次性查看</td></tr>'
+            + '<tr><td><strong>卡密查看方</strong></td><td>消费者本人</td><td>企业用户（受控）/发放工具自动调取</td><td>消费者本人</td></tr>'
             + '<tr><td><strong>对应原型</strong></td><td><code>consumer/order-detail.html</code></td><td><code>distributor/purchase-order.html</code></td><td><code>distributor/order-detail.html</code></td></tr>'
             + '</tbody></table>'
         },
         {
           type: 'section',
           title: '核心差异要点',
-          html: '<div class="ann-kv-row"><span class="ann-kv-label"><span class="ann-dot ann-dot-orange"></span>PO vs C端</span><span class="ann-kv-value">PO的卡密<strong>不入库C端</strong>，而是进入<strong>分销商库存池</strong>（distributor_stock表），由分销商后续通过发放工具或手动提取后交付给终端客户</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label"><span class="ann-dot ann-dot-blue"></span>支付区别</span><span class="ann-kv-value">PO使用分销商<strong>销售账户余额</strong>扣款（非个人支付），资金从分销商销售账户流向平台，结算时再付给供应商</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label"><span class="ann-dot ann-dot-green"></span>价格差</span><span class="ann-kv-value">PO享受<strong>采购折扣</strong>（零售价的94%~98%），差额即为分销商利润空间</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label"><span class="ann-dot ann-dot-purple"></span>库存可见性</span><span class="ann-kv-value">分销商在库存池中仅能看到<strong>数量</strong>（available数量），<strong>不可见卡密内容</strong>；只有通过发放工具调用或手动提取后才可获取实际卡密</span></div>'
+          html: '<div class="ann-kv-row"><span class="ann-kv-label"><span class="ann-dot ann-dot-orange"></span>PO vs C端</span><span class="ann-kv-value">PO的卡密<strong>不入库C端</strong>，而是进入<strong>企业用户库存池</strong>（distributor_stock表），由企业用户后续通过发放工具或手动提取后交付给终端客户</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label"><span class="ann-dot ann-dot-blue"></span>支付区别</span><span class="ann-kv-value">PO使用企业用户<strong>销售账户余额</strong>扣款（非个人支付），资金从企业用户销售账户流向平台，结算时再付给供应商</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label"><span class="ann-dot ann-dot-green"></span>价格差</span><span class="ann-kv-value">PO享受<strong>采购折扣</strong>（零售价的94%~98%），差额即为企业用户利润空间</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label"><span class="ann-dot ann-dot-purple"></span>库存可见性</span><span class="ann-kv-value">企业用户在库存池中仅能看到<strong>数量</strong>（available数量），<strong>不可见卡密内容</strong>；只有通过发放工具调用或手动提取后才可获取实际卡密</span></div>'
         }
       ]
     },
@@ -3752,18 +3650,18 @@
       {
         type: 'section',
         title: '一、全链路订单体系总览',
-        html: '<div class="ann-section-desc"><strong>FuloMax 平台五端订单协同架构</strong>：消费者（直接下单）→ 分销商（采购下单）→ 平台（订单分配引擎）→ 供应商（履约执行）→ 结算闭环</div>'
-          + '<div class="ann-flow-diagram" style="margin-top:10px;">┌────────────────────────────────────────┐\n│         FuloMax 订单协同架构           │\n│                                        │\n│  消费者 ──①直接下单──▶ 商城订单        │\n│  分销商 ──①采购下单──▶ 采购订单        │\n│      ②支付确认（资金冻结）              │\n│              ▼                         │\n│  平台 ──③订单分配──▶ 分配引擎          │\n│       （8条规则链 → 供应商匹配）        │\n│              ▼                         │\n│  供应商 ──④履约执行──▶ 供应商订单      │\n│       （API/手动/自动）                 │\n│              ▼                         │\n│  ⑤结果处理：成功→实扣+卡密入库          │\n│             失败→解冻+重试              │\n│             超时→熔断降级              │\n│              ▼                         │\n│  ⑥系统结算：佣金/分成/对账              │\n└────────────────────────────────────────┘</div>'
+        html: '<div class="ann-section-desc"><strong>FuloMax 平台五端订单协同架构</strong>：消费者（直接下单）→ 企业用户（采购下单）→ 平台（订单分配引擎）→ 供应商（履约执行）→ 结算闭环</div>'
+          + '<div class="ann-flow-diagram" style="margin-top:10px;">┌────────────────────────────────────────┐\n│         FuloMax 订单协同架构           │\n│                                        │\n│  消费者 ──①直接下单──▶ 商城订单        │\n│  企业用户 ──①采购下单──▶ 采购订单        │\n│      ②支付确认（资金冻结）              │\n│              ▼                         │\n│  平台 ──③订单分配──▶ 分配引擎          │\n│       （8条规则链 → 供应商匹配）        │\n│              ▼                         │\n│  供应商 ──④履约执行──▶ 供应商订单      │\n│       （API/手动/自动）                 │\n│              ▼                         │\n│  ⑤结果处理：成功→实扣+卡密入库          │\n│             失败→解冻+重试              │\n│             超时→熔断降级              │\n│              ▼                         │\n│  ⑥系统结算：佣金/分成/对账              │\n└────────────────────────────────────────┘</div>'
           + '<div class="ann-section-desc" style="margin-top:10px;"><strong>全链路六阶段</strong></div>'
           + '<table class="ann-table"><thead><tr><th style="width:35px">阶段</th><th>名称</th><th>核心动作</th><th>关联方</th></tr></thead><tbody>'
-          + '<tr><td><strong>①</strong></td><td>订单创建</td><td>买家下单，生成订单号，快照商品信息</td><td>消费者/分销商</td></tr>'
+          + '<tr><td><strong>①</strong></td><td>订单创建</td><td>买家下单，生成订单号，快照商品信息</td><td>消费者/企业用户</td></tr>'
           + '<tr><td><strong>②</strong></td><td>支付确认</td><td>资金冻结，订单进入待分配状态</td><td>平台支付系统</td></tr>'
           + '<tr><td><strong>③</strong></td><td><span class="ann-highlight">订单分配</span></td><td><span class="ann-highlight">匹配最优供应商，生成供应商订单</span></td><td><span class="ann-highlight">平台分配引擎</span></td></tr>'
           + '<tr><td><strong>④</strong></td><td>供应商履约</td><td>供应商执行交付（卡密/直充/开通）</td><td>供应商</td></tr>'
           + '<tr><td><strong>⑤</strong></td><td>结果处理</td><td>成功→实扣+卡密入库，失败→解冻+重试</td><td>平台+供应商</td></tr>'
           + '<tr><td><strong>⑥</strong></td><td>系统结算</td><td>佣金计算、分成结算、对账</td><td>平台财务</td></tr>'
           + '</tbody></table>'
-          + '<div class="ann-section-desc" style="margin-top:8px;"><strong>三种订单类型</strong>均经过<span class="ann-highlight">同一个分配引擎</span>：商城订单（消费者直购）、分销订单（分销商代下单）、采购订单（分销商批量采购），区别仅在于履约结果的卡密/权益去向不同。</div>'
+          + '<div class="ann-section-desc" style="margin-top:8px;"><strong>三种订单类型</strong>均经过<span class="ann-highlight">同一个分配引擎</span>：商城订单（消费者直购）、分销订单（企业用户代下单）、采购订单（企业用户批量采购），区别仅在于履约结果的卡密/权益去向不同。</div>'
       },
       {
         type: 'section',
@@ -3803,21 +3701,21 @@
 
   'module-distributor-recharge': {
     id: 39,
-    title: '分销商充值管理',
-    moduleName: '分销商充值管理',
+    title: '企业用户充值管理',
+    moduleName: '企业用户充值管理',
     pages: 1,
     jLoop: 'J3/J6',
-    summary: '平台端分销商充值全流程管理——新建充值记录、状态机驱动审核、到账确认与异常处理',
+    summary: '平台端企业用户充值全流程管理——新建充值记录、状态机驱动审核、到账确认与异常处理',
     content: [
       {
         type: 'section',
         title: '功能概述',
-        html: '<div class="ann-section-desc">分销商充值管理是<strong>平台端运营人员管理分销商资金充值的专属模块</strong>，涵盖从充值记录创建、状态流转审核、到账确认到异常处理的完整生命周期。与分销商端的「余额充值」（wallet-recharge.html）形成<strong>运营端 vs 用户端</strong>的双向互补，本页面聚焦于<strong>平台主动操作</strong>场景：运营代充值、对公转账核销、手动入账调整等。</div>'
+        html: '<div class="ann-section-desc">企业用户充值管理是<strong>平台端运营人员管理企业用户资金充值的专属模块</strong>，涵盖从充值记录创建、状态流转审核、到账确认到异常处理的完整生命周期。与企业用户端的「余额充值」（wallet-recharge.html）形成<strong>运营端 vs 用户端</strong>的双向互补，本页面聚焦于<strong>平台主动操作</strong>场景：运营代充值、对公转账核销、手动入账调整等。</div>'
           + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J3 分销系统</span> <span class="ann-tag ann-tag-flow">J6 结算系统</span></span></div>'
           + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">1 个功能页面：distributor-recharge.html</span></div>'
           + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">新建充值记录 → 状态机驱动审核 → 到账确认 → 异常处理 → 数据统计导出</span></div>'
           + '<div class="ann-kv-row"><span class="ann-kv-label">目标用户</span><span class="ann-kv-value"><span class="ann-tag ann-tag-role">平台管理员 Admin</span> <span class="ann-tag ann-tag-role">财务人员 Finance</span> <span class="ann-tag ann-tag-role">运营人员 Operations</span></span></div>'
-          + '<div class="ann-kv-row"><span class="ann-kv-label">业务价值</span><span class="ann-kv-value">确保分销商资金充值的<strong>可追溯性、合规性与实时性</strong>，支撑分销体系的资金流健康运转</span></div>'
+          + '<div class="ann-kv-row"><span class="ann-kv-label">业务价值</span><span class="ann-kv-value">确保企业用户资金充值的<strong>可追溯性、合规性与实时性</strong>，支撑分销体系的资金流健康运转</span></div>'
       },
       {
         type: 'section',
@@ -3826,7 +3724,7 @@
           + '<table class="ann-table"><thead><tr><th style="width:80px">状态</th><th style="width:70px">CSS类</th><th style="width:60px">图标</th><th style="width:100px">颜色</th><th>说明</th><th>允许的操作</th></tr></thead><tbody>'
           + '<tr><td><strong>待审核</strong></td><td>pending</td><td>fa-clock</td><td><span class="ann-dot ann-dot-orange"></span>橙色</td><td>充值记录已创建，等待运营审核确认</td><td><span class="ann-tag">审核通过</span> <span class="ann-tag ann-tag-danger">拒绝</span> <span class="ann-tag">查看详情</span></td></tr>'
           + '<tr><td><strong>处理中</strong></td><td>processing</td><td>fa-spinner fa-spin</td><td><span class="ann-dot ann-dot-blue"></span>蓝色</td><td>银行/支付渠道处理中，等待到账</td><td><span class="ann-tag">确认到账</span> <span class="ann-tag ann-tag-danger">标记失败</span> <span class="ann-tag">查看详情</span></td></tr>'
-          + '<tr><td><strong>已到账</strong></td><td>success</td><td>fa-check</td><td><span class="ann-dot ann-dot-green"></span>绿色</td><td>资金已成功进入分销商账户余额</td><td><span class="ann-tag">查看详情</span></td></tr>'
+          + '<tr><td><strong>已到账</strong></td><td>success</td><td>fa-check</td><td><span class="ann-dot ann-dot-green"></span>绿色</td><td>资金已成功进入企业用户账户余额</td><td><span class="ann-tag">查看详情</span></td></tr>'
           + '<tr><td><strong>失败</strong></td><td>failed</td><td>fa-times</td><td><span class="ann-dot ann-dot-red"></span>红色</td><td>充值失败（余额不足/银行拒付/信息错误等）</td><td><span class="ann-tag ann-tag-warning">重新提交</span> <span class="ann-tag">查看详情</span></td></tr>'
           + '</tbody></table>'
           + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔀 状态转换规则（严格状态机约束）</strong></div>'
@@ -3852,8 +3750,8 @@
           + '</tbody></table>'
           + '<div class="ann-section-desc" style="margin-top:16px;"><strong>🔍 筛选工具栏</strong></div>'
           + '<table class="ann-table"><thead><tr><th>筛选项</th><th>控件类型</th><th>选择器</th><th>可选值/说明</th></tr></thead><tbody>'
-          + '<tr><td><strong>关键词搜索</strong></td><td>文本输入</td><td>#searchInput</td><td>搜索充值单号（RCG-开头）/ 分销商名称，支持模糊匹配，300ms防抖</td></tr>'
-          + '<tr><td><strong>分销商筛选</strong></td><td>下拉选择</td><td>#distributorFilter</td><td>全部分销商 / D001~D008（上海鼎盛贸易、杭州云帆科技等8家）</td></tr>'
+          + '<tr><td><strong>关键词搜索</strong></td><td>文本输入</td><td>#searchInput</td><td>搜索充值单号（RCG-开头）/ 企业用户名称，支持模糊匹配，300ms防抖</td></tr>'
+          + '<tr><td><strong>企业用户筛选</strong></td><td>下拉选择</td><td>#distributorFilter</td><td>全部企业用户 / D001~D008（上海鼎盛贸易、杭州云帆科技等8家）</td></tr>'
           + '<tr><td><strong>支付方式筛选</strong></td><td>下拉选择</td><td>#payMethodFilter</td><td>全部方式 / 微信支付 / 支付宝 / 对公转账 / 手动入账</td></tr>'
           + '<tr><td><strong>状态筛选</strong></td><td>下拉选择</td><td>#statusFilter</td><td>全部状态 / 待审核 / 处理中 / 已到账 / 失败</td></tr>'
           + '<tr><td><strong>日期范围</strong></td><td>日期选择器</td><td>#dateFrom ~ #dateTo</td><td>开始日期 ~ 结束日期，支持快捷选择（今天/近7天/近30天/本月）</td></tr>'
@@ -3863,7 +3761,7 @@
           + '<div class="ann-section-desc" style="margin-top:16px;"><strong>📋 数据表格列定义</strong></div>'
           + '<table class="ann-table"><thead><tr><th>列名</th><th>宽度</th><th>对齐</th><th>说明</th></tr></thead><tbody>'
           + '<tr><td><strong>充值单号</strong></td><td>160px</td><td>left</td><td>唯一标识，格式 RCG-YYYYMMDD+序号，<code>样式显示</code></td></tr>'
-          + '<tr><td><strong>分销商信息</strong></td><td>180px</td><td>left</td><td>两行显示：第一行<strong>分销商名称</strong>，第二行<span style="font-size:11px;color:#9ca3af">账号标识</span></td></tr>'
+          + '<tr><td><strong>企业用户信息</strong></td><td>180px</td><td>left</td><td>两行显示：第一行<strong>企业用户名称</strong>，第二行<span style="font-size:11px;color:#9ca3af">账号标识</span></td></tr>'
           + '<tr><td><strong>充值金额</strong></td><td>120px</td><td>right</td><td>格式：¥xx,xxx.xx，<strong>加粗显示</strong>，成功到账时显示为<span style="color:#059669">绿色</span></td></tr>'
           + '<tr><td><strong>支付方式</strong></td><td>110px</td><td>center</td><td>带图标的标签：<i class="fab fa-weixin"></i>微信 / <i class="fab fa-alipay"></i>支付宝 / <i class="fas fa-university"></i>对公转账 / <i class="fas fa-hand-holding-usd"></i>手动入账</td></tr>'
           + '<tr><td><strong>创建时间</strong></td><td>160px</td><td>left</td><td>格式：YYYY-MM-DD HH:mm:ss</td></tr>'
@@ -3880,14 +3778,14 @@
           + '<div class="ann-kv-row"><span class="ann-kv-label">弹窗尺寸</span><span class="ann-kv-value">中等宽度（max-width: 520px），高度自适应</span></div>'
           + '<div class="ann-kv-row"><span class="ann-kv-label">典型使用场景</span><span class="ann-kv-value">'
           + '<ol class="ann-md-ul" style="margin:0; padding-left: 18px;">'
-          + '<li>分销商已完成对公转账，运营根据银行回单创建充值记录并核销</li>'
-          + '<li>特殊促销活动，运营批量给优质分销商预充值</li>'
+          + '<li>企业用户已完成对公转账，运营根据银行回单创建充值记录并核销</li>'
+          + '<li>特殊促销活动，运营批量给优质企业用户预充值</li>'
           + '<li>系统故障导致充值丢失，运营手动补录充值记录</li>'
           + '<li>财务审计需要调整历史充值数据</li>'
           + '</ol></span></div>'
           + '<div class="ann-section-desc" style="margin-top:12px;"><strong>✏️ 表单字段定义</strong></div>'
           + '<table class="ann-table"><thead><tr><th>字段</th><th>字段ID</th><th>类型</th><th>必填</th><th>验证规则</th><th>说明</th></tr></thead><tbody>'
-          + '<tr><td><strong>分销商</strong></td><td>#nr-distributor</td><td>下拉选择</td><td>*</td><td>必须选择</td><td>D001~D008 列表，显示名称+账号</td></tr>'
+          + '<tr><td><strong>企业用户</strong></td><td>#nr-distributor</td><td>下拉选择</td><td>*</td><td>必须选择</td><td>D001~D008 列表，显示名称+账号</td></tr>'
           + '<tr><td><strong>充值金额</strong></td><td>#nr-amount</td><td>数字输入</td><td>*</td><td>> 0，最多2位小数</td><td>单位：元（CNY），支持 0.01 ~ 999,999.99</td></tr>'
           + '<tr><td><strong>支付方式</strong></td><td>#nr-pay-method</td><td>下拉枚举</td><td>*</td><td>必须选择</td><td>微信支付 / 支付宝 / 对公转账 / 手动入账</td></tr>'
           + '<tr><td><strong>初始状态</strong></td><td>#nr-status</td><td>下拉枚举</td><td>-</td><td>默认 pending</td><td>待审核(默认) / 处理中 / 已到账 / 失败</td></tr>'
@@ -3895,7 +3793,7 @@
           + '</tbody></table>'
           + '<div class="ann-section-desc" style="margin-top:12px;"><strong>💡 提交逻辑</strong></div>'
           + '<ol class="ann-md-ul">'
-          + '<li><strong>前端校验</strong>：必填项检查、金额有效性验证、分销商存在性校验</li>'
+          + '<li><strong>前端校验</strong>：必填项检查、金额有效性验证、企业用户存在性校验</li>'
           + '<li><strong>生成单号</strong>：自动生成格式为 <code>RCG-YYYYMMDD+3位序号</code> 的唯一充值单号</li>'
           + '<li><strong>时间戳记录</strong>：自动填充 createTime 为当前服务器时间</li>'
           + '<li><strong>状态初始化</strong>：根据选择的初始状态设置 status 字段，若选择「已到账」则同时填充 arriveTime</li>'
@@ -3910,9 +3808,9 @@
         html: '<div class="ann-section-desc"><strong>🗃️ 充值记录数据模型（rechargeData 对象）</strong></div>'
           + '<table class="ann-table"><thead><tr><th>字段名</th><th>类型</th><th>示例值</th><th>说明</th></tr></thead><tbody>'
           + '<tr><td><strong>id (key)</strong></td><td>String</td><td>RCG-20260529001</td><td>充值单号，作为对象的键，全局唯一</td></tr>'
-          + '<tr><td>distributorId</td><td>String</td><td>D001</td><td>分销商ID，关联 distributorMap</td></tr>'
-          + '<tr><td>distributor</td><td>String</td><td>上海鼎盛贸易</td><td>分销商名称，冗余存储便于展示</td></tr>'
-          + '<tr><td>account</td><td>String</td><td>dist_sh001</td><td>分销商账号标识</td></tr>'
+          + '<tr><td>distributorId</td><td>String</td><td>D001</td><td>企业用户ID，关联 distributorMap</td></tr>'
+          + '<tr><td>distributor</td><td>String</td><td>上海鼎盛贸易</td><td>企业用户名称，冗余存储便于展示</td></tr>'
+          + '<tr><td>account</td><td>String</td><td>dist_sh001</td><td>企业用户账号标识</td></tr>'
           + '<tr><td>amount</td><td>Number</td><td>50000.00</td><td>充值金额（元），保留2位小数</td></tr>'
           + '<tr><td>payMethod</td><td>String</td><td>alipay</td><td>支付方式代码：wechat/alipay/bank/manual</td></tr>'
           + '<tr><td>createTime</td><td>String</td><td>2026-05-29 10:30:22</td><td>记录创建时间，格式 YYYY-MM-DD HH:mm:ss</td></tr>'
@@ -3926,7 +3824,7 @@
           + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📊 演示数据规模</strong></div>'
           + '<ul class="ann-md-ul">'
           + '<li><strong>总记录数</strong>：10 条（覆盖各种状态和支付方式）</li>'
-          + '<li><strong>分销商覆盖</strong>：D001 ~ D008（8家分销商均有记录）</li>'
+          + '<li><strong>企业用户覆盖</strong>：D001 ~ D008（8家企业用户均有记录）</li>'
           + '<li><strong>时间跨度</strong>：2026-05-27 ~ 2026-05-29（3天）</li>'
           + '<li><strong>状态分布</strong>：已到账 50% / 待审核 30% / 处理中 10% / 失败 10%</li>'
           + '<li><strong>方式分布</strong>：对公转账 40% / 微信支付 30% / 支付宝 20% / 手动入账 10%</li>'
@@ -3940,7 +3838,7 @@
           + '<div class="ann-flow-diagram">页面加载(PAGE_LOAD)\n  │\n  ▼\n加载演示数据 → rechargeData 对象初始化（10条Mock数据）\n  │\n  ▼\n计算统计数据 → refreshStats() 更新4个统计卡片\n  │\n  ▼\n渲染表格 → renderTable() 显示全部记录（按创建时间倒序）\n  │\n  ├──▶ 用户修改筛选条件\n  │     │\n  │     ▼\n  │   filterTable() → 过滤 rechargeData → 更新表格 + 统计数字\n  │\n  ├──▶ 点击「新建充值」\n  │     │\n  │     ▼\n  │   openNewRechargeModal() → 显示 #newRechargeModal\n  │     │\n  │     ├──▶ 填写表单 → submitNewRecharge() → 校验 → 插入数据 → 刷新\n  │     └──▶ 点击取消 → closeModal() → 关闭弹窗\n  │\n  ├──▶ 点击操作按钮（审核通过/拒绝/确认到账/...）\n  │     │\n  │     ▼\n  │   changeStatus(id, newStatus) → 状态机校验 → 更新数据 → 刷新行\n  │     │\n  │     ├──▶ 状态合法 → 执行变更 → updateTableRow() → refreshStats()\n  │     └──▶ 状态非法 → Toast警告「不允许从X转换为该状态」\n  │\n  └──▶ 点击「导出数据」\n        │\n        ▼\n      exportData() → 获取当前筛选后的可见数据 → 生成CSV下载 → 成功提示</div>'
           + '<div class="ann-section-desc" style="margin-top:16px;"><strong>🛡️ 异常处理机制</strong></div>'
           + '<table class="ann-table"><thead><tr><th>异常场景</th><th>触发条件</th><th>处理方式</th><th>用户提示</th></tr></thead><tbody>'
-          + '<tr><td><strong>必填项缺失</strong></td><td>新建充值时未选择分销商/未填写金额</td><td>阻止提交，聚焦到第一个空字段</td><td>Toast：「请选择分销商」/「请输入有效的充值金额」</td></tr>'
+          + '<tr><td><strong>必填项缺失</strong></td><td>新建充值时未选择企业用户/未填写金额</td><td>阻止提交，聚焦到第一个空字段</td><td>Toast：「请选择企业用户」/「请输入有效的充值金额」</td></tr>'
           + '<tr><td><strong>金额非法</strong></td><td>金额 ≤ 0 或非数字或超过精度</td><td>清空字段，显示红色边框</td><td>Toast：「请输入有效的充值金额」</td></tr>'
           + '<tr><td><strong>状态机违规</strong></td><td>尝试非法状态跳转（如已到账→待审核）</td><td>阻止操作，不改变数据</td><td>Toast：「不允许从『已到账』转换为该状态」</td></tr>'
           + '<tr><td><strong>订单不存在</strong></td><td>changeStatus() 传入的 id 在 rechargeData 中不存在</td><td>函数提前 return，无副作用</td><td>无提示（静默失败，控制台日志）</td></tr>'
@@ -3950,7 +3848,7 @@
           + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🎯 防抖与性能优化</strong></div>'
           + '<ul class="ann-md-ul">'
           + '<li><strong>搜索框防抖</strong>：输入事件绑定 300ms 防抖，避免频繁触发 filterTable()</li>'
-          + '<li><strong>下拉框即时筛选</strong>：分销商/支付方式/状态下拉选择 change 事件立即触发筛选</li>'
+          + '<li><strong>下拉框即时筛选</strong>：企业用户/支付方式/状态下拉选择 change 事件立即触发筛选</li>'
           + '<li><strong>表格渲染优化</strong>：新增记录使用 insertBefore 插入到首行，而非重新渲染整个表格</li>'
           + '<li><strong>统计计算缓存</strong>：refreshStats() 遍历 rechargeData 计算聚合值，O(n)复杂度可接受（数据量 < 1000）</li>'
           + '</ul>'
@@ -3990,13 +3888,6 @@ var PAGE_TO_MODULE = {
     'distributor-form.html': 'module-distributor',
     'distributor-audit.html': 'module-distributor',
     'distributor-orders.html': 'module-distributor',
-
-
-    'commission-management.html': 'module-commission',
-    'commission-rules.html': 'module-commission',
-    'commission-audit.html': 'module-commission',
-    'commission-log.html': 'module-commission',
-    'commission-settings.html': 'module-commission',
 
     'allocation-rule-list.html': 'module-allocation',
     'allocation-log.html': 'module-allocation',
