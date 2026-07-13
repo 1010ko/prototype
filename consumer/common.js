@@ -126,53 +126,10 @@ var FY = {
             return '$' + Number(amount).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
         }
     },
-    cart: {
-        add: function(productId, qty, productData) {
-            addToCart(productId, qty, productData);
-        },
-        remove: function(productId) {
-            removeFromCart(productId);
-            FY.toast.show('已从购物车移除', 'success');
-        },
-        update: function(productId, qty) {
-            let cart = getCartItems();
-            const index = cart.findIndex(item => item.productId === productId);
-            if (index >= 0) {
-                if (qty <= 0) {
-                    FY.cart.remove(productId);
-                    return;
-                }
-                cart[index].quantity = qty;
-                localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-                updateCartBadge();
-            }
-        },
-        getCount: function() {
-            return getCartCount();
-        },
-        getItems: function() {
-            return getCartItems();
-        },
-        getTotal: function() {
-            const cart = getCartItems();
-            return cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        },
-        clear: function() {
-            clearCart();
-            FY.toast.show('购物车已清空', 'info');
-        },
-        hasItem: function(productId) {
-            const cart = getCartItems();
-            return cart.some(item => item.productId === productId);
-        }
-    },
     i18n: {
         _lang: '',
         _dictionaries: {
             en: {
-                cart_added: 'Added to cart',
-                cart_removed: 'Removed from cart',
-                cart_cleared: 'Cart cleared',
                 fav_added: 'Added to favorites',
                 fav_removed: 'Removed from favorites',
                 submit_ok: 'Submit',
@@ -200,9 +157,6 @@ var FY = {
                 copied: 'Copied'
             },
             zh: {
-                cart_added: '已添加到购物车',
-                cart_removed: '已从购物车移除',
-                cart_cleared: '购物车已清空',
                 fav_added: '已收藏',
                 fav_removed: '已取消收藏',
                 submit_ok: '确定',
@@ -338,89 +292,6 @@ function switchTab(tabId) {
     event?.target?.classList.add('active');
 }
 
-var CART_STORAGE_KEY = 'fulomax_cart';
-
-function addToCart(productId, qty, productData) {
-    let cart = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || '[]');
-
-    if (productData) {
-        const existingIndex = cart.findIndex(item => item.productId === productId);
-
-        if (existingIndex >= 0) {
-            cart[existingIndex].quantity += (qty || 1);
-            cart[existingIndex].addedAt = Date.now();
-        } else {
-            cart.push({
-                productId: productId,
-                spuCode: productData.spuCode || '',
-                skuCode: productData.skuCode || '',
-                name: productData.name || productData.nameEn || 'Unknown Product',
-                nameZh: productData.nameZh || productData.name || '',
-                price: productData.price || 0,
-                quantity: qty || 1,
-                category: productData.category || '',
-                game: productData.game || '',
-                addedAt: Date.now(),
-                image: productData.image || '',
-                stock: productData.stock !== undefined ? productData.stock : undefined,
-                status: productData.status || undefined
-            });
-        }
-    } else {
-        const existingIndex = cart.findIndex(item => item.productId === productId);
-        if (existingIndex >= 0) {
-            cart[existingIndex].quantity += (qty || 1);
-        } else {
-            cart.push({
-                productId: productId,
-                spuCode: '',
-                skuCode: '',
-                name: 'Product',
-                nameZh: '',
-                price: 0,
-                quantity: qty || 1,
-                category: '',
-                game: '',
-                addedAt: Date.now(),
-                image: ''
-            });
-        }
-    }
-
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    updateCartBadge();
-    showToast('Added to cart', 'success');
-    console.log('[addToCart] Cart updated:', cart);
-}
-
-function getCartItems() {
-    return JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || '[]');
-}
-
-function getCartCount() {
-    const cart = getCartItems();
-    return cart.reduce((sum, item) => sum + (item.quantity || 0), 0);
-}
-
-function removeFromCart(productId) {
-    let cart = getCartItems();
-    cart = cart.filter(item => item.productId !== productId);
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    updateCartBadge();
-}
-
-function clearCart() {
-    localStorage.removeItem(CART_STORAGE_KEY);
-    updateCartBadge();
-}
-
-function updateCartBadge() {
-    const count = getCartCount();
-    document.querySelectorAll('.cart-badge').forEach(badge => {
-        badge.textContent = count;
-    });
-}
-
 function submitForm(formId, callback) {
     const form = document.getElementById(formId);
     if (!form) {
@@ -527,7 +398,6 @@ document.addEventListener('keydown', function(e) {
 });
 
 document.addEventListener('DOMContentLoaded', function() {
-    updateCartBadge();
     FY.i18n.init();
 
     if (!document.getElementById('fulomax-toast-styles')) {

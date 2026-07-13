@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 确认订单 (海外支付版)</title>
+    <title>FuloMax - 确认订单</title>
     <link rel="stylesheet" href="../layout/base.css">
     <style>
         /* ===== 全局无障碍 (WCAG 2.1 AA) ===== */
@@ -1016,7 +1016,7 @@
 <body>
     <header role="banner" class="header">
         <div class="header-content">
-            <a class="back-btn" onclick="history.back()">← 返回</a>
+            <a class="back-btn" onclick="goBack()">← 返回</a>
             <h1 class="page-title">确认订单</h1>
             <div class="header-right"></div>
         </div>
@@ -1242,10 +1242,10 @@
     <script>
         // ==================== 全局状态管理 ====================
 
-        let cartData = null;
+        let checkoutData = null;
         let ORDER_TOTAL_USD = 387.00;
         let countdownTimer = null;
-        let remainingTime = 15 * 60; // 15分钟 (秒)
+        let remainingTime = 15 * 60;
         let countdownStarted = false;
 
         // 商品数据库 - 用于从URL参数加载商品信息
@@ -1278,39 +1278,6 @@
                 img: '🎮',
                 stockStatus: 'in-stock',
                 stockCount: 1234,
-                category: 'game'
-            },
-            {
-                id: 'P004',
-                name: 'Genshin 1000 Crystals',
-                spec: '规格: Genesis Crystals | 单价: ¥9.99',
-                price: 9.99,
-                qty: 1,
-                img: '💎',
-                stockStatus: 'in-stock',
-                stockCount: 567,
-                category: 'game'
-            },
-            {
-                id: 'P008',
-                name: 'Valorant 1000 VP',
-                spec: '规格: Valorant Points | 单价: ¥10.00',
-                price: 10.00,
-                qty: 1,
-                img: '🎯',
-                stockStatus: 'in-stock',
-                stockCount: 999,
-                category: 'game'
-            },
-            {
-                id: 'P015',
-                name: 'Steam Wallet ¥20',
-                spec: '规格: PC Gaming | 单价: ¥20.00',
-                price: 20.00,
-                qty: 1,
-                img: '🚂',
-                stockStatus: 'in-stock',
-                stockCount: 888,
                 category: 'game'
             }
         ];
@@ -1383,7 +1350,11 @@
         // ==================== 初始化 ====================
 
         function init() {
-            loadCartData();
+            const hasData = loadCheckoutData();
+            if (!hasData) {
+                showEmptyState();
+                return;
+            }
             loadAccountInfoFromURL();
             renderCountryList();
             updateSelectedCountryDisplay();
@@ -1399,12 +1370,42 @@
             }, 100);
         }
 
+        function goBack() {
+            if (checkoutData && checkoutData.items && checkoutData.items.length > 0) {
+                const item = checkoutData.items[0];
+                const productId = item.productId || item.id;
+                window.location.href = 'product-detail.html?id=' + productId;
+            } else {
+                window.location.href = 'products.html';
+            }
+        }
+
+        function showEmptyState() {
+            document.querySelector('.main').innerHTML = `
+                <div style="text-align:center;padding:80px 20px;">
+                    <div style="font-size:64px;margin-bottom:20px;">📦</div>
+                    <div style="font-size:18px;font-weight:600;color:#fff;margin-bottom:10px;">暂无结算商品</div>
+                    <div style="font-size:13px;color:#a1a1aa;margin-bottom:30px;">请先从商品详情页选择要购买的商品</div>
+                    <button onclick="window.location.href='products.html'" style="
+                        padding:12px 32px;
+                        background:linear-gradient(135deg, #ffd700, #ffaa00);
+                        border:none;
+                        border-radius:12px;
+                        color:#0a0a0f;
+                        font-size:14px;
+                        font-weight:700;
+                        cursor:pointer;
+                    ">去逛逛商品 →</button>
+                </div>
+            `;
+        }
+
         function loadAccountInfoFromURL() {
             const urlParams = new URLSearchParams(window.location.search);
-            const account = urlParams.get('account');
-            const accountType = urlParams.get('accountType');
-            const spec = urlParams.get('spec');
-            const email = urlParams.get('email');
+            const account = urlParams.get('account') || (checkoutData?.items?.[0]?.account);
+            const accountType = urlParams.get('accountType') || (checkoutData?.items?.[0]?.accountType);
+            const spec = urlParams.get('spec') || (checkoutData?.items?.[0]?.spec);
+            const email = urlParams.get('email') || (checkoutData?.items?.[0]?.email);
             
             if (account) {
                 document.getElementById('accountValue').textContent = decodeURIComponent(account);
@@ -1421,75 +1422,30 @@
             }
         }
 
-        // ==================== URL参数商品数据加载 ====================
+        // ==================== 结算数据加载 ====================
 
-        function loadProductFromURL() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const productId = urlParams.get('id');
-            const qty = parseInt(urlParams.get('qty')) || 1;
-            const spec = urlParams.get('spec');
-            
-            if (!productId) return null;
-
-            const product = productsDB.find(p => p.id === productId);
-            if (!product) return null;
-
-            return {
-                id: productId,
-                productId: productId,
-                name: product.name.en,
-                nameZh: product.name.zh,
-                price: product.price,
-                qty: qty,
-                img: product.mainImage || '🎮',
-                spec: decodeURIComponent(spec) || product.name.en,
-                stockStatus: 'in-stock'
-            };
-        }
-
-        // ==================== 购物车数据加载 ====================
-
-        function loadCartData() {
+        function loadCheckoutData() {
             try {
-                const urlProduct = loadProductFromURL();
-                
-                if (urlProduct) {
-                    cartData = {
-                        items: [urlProduct],
-                        totalAmount: urlProduct.price * urlProduct.qty
-                    };
-                    ORDER_TOTAL_USD = cartData.totalAmount;
-                } else {
-                    // F1: 统一键名为 fulomax_checkout (兼容旧键名 fulomax_cart_checkout 做回退)
-                    const stored = localStorage.getItem('fulomax_checkout') || localStorage.getItem('fulomax_cart_checkout');
-                    if (stored) {
-                        cartData = JSON.parse(stored);
-                        if (cartData.items) {
-                            cartData.items = cartData.items.map((item, idx) => ({
-                                ...item,
-                                stockStatus: 'in-stock',
-                                stockCount: 999,
-                                category: 'other'
-                            }));
-                        }
-                        ORDER_TOTAL_USD = calculateSubtotal(cartData.items);
-                    } else {
-                        cartData = {
-                            items: [...mockProducts],
-                            totalAmount: calculateSubtotal(mockProducts)
-                        };
-                        ORDER_TOTAL_USD = cartData.totalAmount;
+                const stored = localStorage.getItem('fulomax_checkout');
+                if (stored) {
+                    checkoutData = JSON.parse(stored);
+                    if (checkoutData.items && checkoutData.items.length > 0) {
+                        checkoutData.items = checkoutData.items.map((item, idx) => ({
+                            ...item,
+                            qty: item.qty || item.quantity || 1,
+                            stockStatus: 'in-stock',
+                            stockCount: 999,
+                            category: item.category || 'other'
+                        }));
+                        ORDER_TOTAL_USD = calculateSubtotal(checkoutData.items);
+                        renderCheckoutProducts();
+                        return true;
                     }
                 }
-                renderCartProducts();
+                return false;
             } catch (e) {
-                console.error('加载购物车数据失败:', e);
-                cartData = {
-                    items: [...mockProducts],
-                    totalAmount: calculateSubtotal(mockProducts)
-                };
-                ORDER_TOTAL_USD = cartData.totalAmount;
-                renderCartProducts();
+                console.error('加载结算数据失败:', e);
+                return false;
             }
         }
 
@@ -1503,8 +1459,8 @@
 
         // ==================== 商品渲染 ====================
 
-        function renderCartProducts() {
-            if (!cartData || !cartData.items) {
+        function renderCheckoutProducts() {
+            if (!checkoutData || !checkoutData.items) {
                 document.getElementById('productList').innerHTML = 
                     '<p style="color:#888;text-align:center;padding:40px;">暂无商品</p>';
                 return;
@@ -1512,7 +1468,7 @@
 
             const list = document.getElementById('productList');
 
-            list.innerHTML = cartData.items.map(item => `
+            list.innerHTML = checkoutData.items.map(item => `
                 <div class="order-product" data-id="${item.id}">
                     <div class="product-img" onclick="location.href='product-detail.html?id=${item.productId || item.id}'">${item.img || '🎮'}</div>
                     <div class="product-info">
@@ -1537,9 +1493,9 @@
         // ==================== 价格计算系统 ====================
 
         function recalculatePrices() {
-            if (!cartData || !cartData.items) return;
+            if (!checkoutData || !checkoutData.items) return;
 
-            const availableItems = getAvailableItems(cartData.items);
+            const availableItems = getAvailableItems(checkoutData.items);
             const subtotal = calculateSubtotal(availableItems);
 
             renderPriceItemsList(availableItems);
@@ -1640,7 +1596,7 @@
 
         function renderCouponOptions() {
             const container = document.getElementById('couponOptionsContainer');
-            const availableItems = getAvailableItems(cartData?.items || []);
+            const availableItems = getAvailableItems(checkoutData?.items || []);
             const subtotal = calculateSubtotal(availableItems);
 
             let html = '';
@@ -1723,7 +1679,7 @@
         }
 
         function updateCouponSavingInfo() {
-            const availableItems = getAvailableItems(cartData?.items || []);
+            const availableItems = getAvailableItems(checkoutData?.items || []);
             const subtotal = calculateSubtotal(availableItems);
             let saving = 0;
 
@@ -1751,7 +1707,7 @@
                     showToast('⚠️ 该优惠券已过期，已自动取消选择', 'warning');
                     tempSelectedCouponIndex = -1;
                 }
-                const availableItems = getAvailableItems(cartData?.items || []);
+                const availableItems = getAvailableItems(checkoutData?.items || []);
                 const subtotal = calculateSubtotal(availableItems);
                 if (!isCouponApplicable(coupon, availableItems)) {
                     showToast('⚠️ 该优惠券不适用于当前商品，已自动取消选择', 'warning');
@@ -2186,7 +2142,7 @@
         }
 
         function doSubmitOrder() {
-            const availableItems = cartData?.items || [];
+            const availableItems = checkoutData?.items || [];
 
             const now = new Date();
             const orderNo = `ORD${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}${String(now.getSeconds()).padStart(2,'0')}abc123`;
@@ -2261,7 +2217,7 @@
                 return;
             }
 
-            const availableItems = cartData?.items || [];
+            const availableItems = checkoutData?.items || [];
             if (availableItems.length === 0) {
                 showToast('⚠️ 没有可购买的商品');
                 return;

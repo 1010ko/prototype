@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 争议订单详情</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/admin-common.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .detail-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); margin-bottom: var(--spacing-5); }
+        .detail-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); flex-wrap: wrap; gap: var(--spacing-3); }
+        .detail-card-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
+        .detail-card-title i { color: var(--primary-600); }
+
+        .dispute-header { display: flex; align-items: center; gap: var(--spacing-4); flex-wrap: wrap; margin-bottom: var(--spacing-2); }
+        .dispute-no { font-size: var(--font-size-sm); color: var(--text-secondary); font-family: 'SF Mono', 'Fira Code', monospace; }
+        .dispute-status { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .dispute-status.pending_accept { background: #FFF7ED; color: #EA580C; border: 1px solid #FED7AA; }
+        .dispute-status.processing { background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; }
+        .dispute-status.pending_verdict { background: #FEF3C7; color: #D97706; border: 1px solid #FCD34D; }
+        .dispute-status.verdict_done { background: #F0FDF4; color: #16A34A; border: 1px solid #BBF7D0; }
+        .dispute-status.executing { background: #EFF6FF; color: #2563EB; border: 1px dashed #93C5FD; }
+        .dispute-status.completed { background: var(--neutral-100); color: var(--text-quaternary); }
+        .dispute-status.closed { background: var(--neutral-100); color: var(--text-quaternary); }
+
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--spacing-4); }
+        .info-item { }
+        .info-item .label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-1); }
+        .info-item .value { font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--text-primary); }
+        .info-item .value code { background: var(--neutral-100); padding: 2px 6px; border-radius: var(--radius-sm); font-size: var(--font-size-xs); }
+
+        .product-list { }
+        .product-item { display: flex; align-items: center; gap: var(--spacing-4); padding: var(--spacing-3) 0; border-bottom: 1px solid var(--border-primary); }
+        .product-item:last-child { border-bottom: none; }
+        .product-thumb { width: 56px; height: 56px; border-radius: var(--radius-md); background: var(--neutral-50); display: flex; align-items: center; justify-content: center; color: var(--text-quaternary); font-size: 24px; border: 1px solid var(--border-primary); flex-shrink: 0; }
+        .product-info { flex: 1; min-width: 0; }
+        .product-name { font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--text-primary); margin-bottom: 4px; }
+        .product-sku { font-size: var(--font-size-xs); color: var(--text-quaternary); font-family: 'SF Mono', 'Fira Code', monospace; }
+        .product-price { text-align: right; min-width: 100px; }
+        .product-price .unit-price { font-size: var(--font-size-sm); color: var(--text-secondary); }
+        .product-price .qty { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 2px; }
+        .product-subtotal { text-align: right; min-width: 100px; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+
+        .amount-summary { display: flex; align-items: stretch; gap: var(--spacing-4); padding: var(--spacing-4); background: var(--neutral-50); border-radius: var(--radius-md); border: 1px solid var(--border-primary); flex-wrap: wrap; }
+        .amount-summary-item { flex: 1; min-width: 120px; text-align: center; }
+        .amount-summary-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: 4px; }
+        .amount-summary-value { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); }
+        .amount-summary-value.product { color: var(--text-primary); }
+        .amount-summary-value.pay { color: var(--primary-600); }
+        .amount-summary-value.fee { color: var(--text-secondary); }
+        .amount-summary-value.dispute { color: var(--error-dark); font-size: var(--font-size-xl); }
+        .amount-summary-sub { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: 2px; }
+        .amount-summary-divider { width: 1px; background: var(--border-primary); align-self: stretch; }
+
+        .timeline-container { position: relative; padding-left: 0; }
+        .timeline-step { display: flex; gap: var(--spacing-4); position: relative; padding-bottom: var(--spacing-5); }
+        .timeline-step:last-child { padding-bottom: 0; }
+        .timeline-step::before { content: ''; position: absolute; left: 18px; top: 40px; bottom: 0; width: 2px; background: var(--border-primary); }
+        .timeline-step:last-child::before { display: none; }
+        .timeline-step.completed::before { background: var(--success-main); }
+        .timeline-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; position: relative; z-index: 1; }
+        .timeline-step.completed .timeline-icon { background: var(--success-main); color: white; }
+        .timeline-step.current .timeline-icon { background: var(--primary-500); color: white; animation: pulse-ring 2s infinite; }
+        .timeline-step.pending .timeline-icon { background: var(--neutral-100); color: var(--text-quaternary); border: 2px solid var(--border-primary); }
+        .timeline-content { flex: 1; padding-top: 4px; }
+        .timeline-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: 2px; }
+        .timeline-step.completed .timeline-title { color: var(--success-dark); }
+        .timeline-step.current .timeline-title { color: var(--primary-600); }
+        .timeline-step.pending .timeline-title { color: var(--text-tertiary); }
+        .timeline-desc { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .timeline-time { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: 4px; }
+
+        @keyframes pulse-ring {
+            0% { box-shadow: 0 0 0 0 rgba(22, 119, 255, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(22, 119, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(22, 119, 255, 0); }
+        }
+
+        .communication-layout { display: flex; gap: var(--spacing-4); min-height: 400px; }
+        .message-list { flex: 1; overflow-y: auto; padding-right: var(--spacing-3); display: flex; flex-direction: column; gap: var(--spacing-4); max-height: 450px; }
+        .message-item { display: flex; gap: var(--spacing-2); max-width: 70%; }
+        .message-item.user { align-self: flex-start; }
+        .message-item.platform { align-self: flex-end; flex-direction: row-reverse; }
+        .message-item.supplier { align-self: flex-start; }
+        .message-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: var(--font-weight-semibold); color: white; flex-shrink: 0; }
+        .message-item.user .message-avatar { background: linear-gradient(135deg, #6B7280, #4B5563); }
+        .message-item.platform .message-avatar { background: linear-gradient(135deg, var(--primary-500), var(--primary-700)); }
+        .message-item.supplier .message-avatar { background: linear-gradient(135deg, #8B5CF6, #7C3AED); }
+        .message-bubble-wrap { display: flex; flex-direction: column; gap: 4px; }
+        .message-item.platform .message-bubble-wrap { align-items: flex-end; }
+        .message-meta { font-size: 11px; color: var(--text-quaternary); display: flex; align-items: center; gap: 6px; }
+        .message-bubble { padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-md); font-size: var(--font-size-sm); line-height: 1.5; word-wrap: break-word; }
+        .message-item.user .message-bubble { background: var(--neutral-100); color: var(--text-primary); border-bottom-left-radius: 4px; }
+        .message-item.platform .message-bubble { background: var(--primary-500); color: white; border-bottom-right-radius: 4px; }
+        .message-item.supplier .message-bubble { background: #F5F3FF; color: var(--text-primary); border-bottom-left-radius: 4px; }
+        .message-sender { font-weight: var(--font-weight-medium); font-size: 11px; }
+
+        .message-input-panel { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--spacing-3); border-left: 1px solid var(--border-primary); padding-left: var(--spacing-4); }
+        .message-input-header { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
+        .identity-select { display: flex; gap: var(--spacing-2); }
+        .identity-btn { flex: 1; padding: 6px 8px; border: 1px solid var(--border-primary); border-radius: var(--radius-sm); font-size: var(--font-size-xs); cursor: pointer; background: var(--bg-primary); color: var(--text-secondary); transition: all var(--transition-fast); }
+        .identity-btn.active { border-color: var(--primary-500); background: var(--primary-50); color: var(--primary-600); font-weight: var(--font-weight-medium); }
+        .message-textarea { width: 100%; min-height: 120px; border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-3); font-size: var(--font-size-sm); resize: vertical; font-family: inherit; transition: border-color var(--transition-fast); }
+        .message-textarea:focus { outline: none; border-color: var(--primary-500); }
+        .send-btn { width: 100%; padding: var(--spacing-2) var(--spacing-4); background: var(--primary-600); color: white; border: none; border-radius: var(--radius-md); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); cursor: pointer; transition: background var(--transition-fast); display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .send-btn:hover { background: var(--primary-700); }
+
+        .message-input-actions { display: flex; gap: var(--spacing-2); align-items: center; }
+        .attach-btn { width: 36px; height: 36px; border: 1px solid var(--border-primary); border-radius: var(--radius-md); background: var(--bg-primary); color: var(--text-tertiary); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all var(--transition-fast); flex-shrink: 0; }
+        .attach-btn:hover { border-color: var(--primary-500); color: var(--primary-600); background: var(--primary-50); }
+        .send-btn-compact { flex: 1; height: 36px; padding: 0 var(--spacing-3); }
+
+        .bottom-actions { display: flex; justify-content: flex-end; gap: var(--spacing-3); padding: var(--spacing-4) var(--spacing-5); background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); }
+        .btn-danger-outline { background: transparent; color: var(--error-main); border: 1px solid var(--error-main); }
+        .btn-danger-outline:hover { background: var(--error-light); }
+
+        .currency-tag { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); background: var(--primary-50); color: var(--primary-600); font-family: 'SF Mono', 'Fira Code', monospace; letter-spacing: 0.03em; }
+
+        .pay-method-tag { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-size-sm); color: var(--text-primary); }
+        .pay-method-tag i { font-size: 16px; }
+
+        .dispute-type-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: var(--radius-md); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); background: var(--neutral-100); color: var(--text-secondary); }
+
+        @media (max-width: 1024px) {
+            .communication-layout { flex-direction: column; }
+            .message-input-panel { width: 100%; border-left: none; border-top: 1px solid var(--border-primary); padding-left: 0; padding-top: var(--spacing-4); }
+        }
+        @media (max-width: 768px) {
+            .info-grid { grid-template-columns: 1fr 1fr; }
+            .amount-summary { flex-direction: column; }
+            .amount-summary-divider { width: 100%; height: 1px; }
+            .product-item { flex-wrap: wrap; }
+            .product-price, .product-subtotal { text-align: left; min-width: auto; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <a href="refund-management.html" class="back-link">返回争议列表</a>
+                <div class="dispute-header" style="margin-top: var(--spacing-2);">
+                    <h1 id="page-title" class="page-title" style="margin:0;">争议订单详情</h1>
+                    <span class="dispute-no">DS20260608-001</span>
+                    <span class="dispute-status pending_accept"><i class="fas fa-clock"></i> 待受理</span>
+                </div>
+                <p class="page-subtitle">订单号：ORD20260607-0156 · 申请时间：2026-06-08 09:23:15</p>
+            </div>
+            <div class="page-actions">
+            </div>
+        </section>
+
+        <div class="content">
+            <div class="detail-card">
+                <div class="detail-card-header">
+                    <div class="detail-card-title"><i class="fas fa-info-circle"></i> 基本信息</div>
+                </div>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="label">争议单号</div>
+                        <div class="value"><code>DS20260608-001</code></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">订单号</div>
+                        <div class="value"><code>ORD20260607-0156</code></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">用户ID</div>
+                        <div class="value"><code>UID_88231</code></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">用户昵称</div>
+                        <div class="value">张三</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">国家/地区</div>
+                        <div class="value">🇨🇳 中国大陆</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">货币</div>
+                        <div class="value"><span class="currency-tag">CNY</span></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">支付方式</div>
+                        <div class="value"><span class="pay-method-tag"><i class="fab fa-alipay" style="color:#1677FF;"></i>支付宝</span></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">申请时间</div>
+                        <div class="value">2026-06-08 09:23:15</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card">
+                <div class="detail-card-header">
+                    <div class="detail-card-title"><i class="fas fa-box"></i> 商品信息</div>
+                    <span style="font-size:var(--font-size-xs);color:var(--text-tertiary);">共 1 件商品</span>
+                </div>
+                <div class="product-list">
+                    <div class="product-item">
+                        <div class="product-thumb"><i class="fab fa-steam" style="color:#1b2838;"></i></div>
+                        <div class="product-info">
+                            <div class="product-name">Steam 礼品卡 $20</div>
+                            <div class="product-sku">SKU: SKU-STeam-USD20</div>
+                        </div>
+                        <div class="product-price">
+                            <div class="unit-price">¥148.00</div>
+                            <div class="qty">x 1</div>
+                        </div>
+                        <div class="product-subtotal">¥148.00</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card">
+                <div class="detail-card-header">
+                    <div class="detail-card-title"><i class="fas fa-calculator"></i> 金额信息</div>
+                </div>
+                <div class="amount-summary">
+                    <div class="amount-summary-item">
+                        <div class="amount-summary-label">商品金额</div>
+                        <div class="amount-summary-value product">¥148.00</div>
+                        <div class="amount-summary-sub">商品原价</div>
+                    </div>
+                    <div class="amount-summary-item">
+                        <div class="amount-summary-label">支付金额</div>
+                        <div class="amount-summary-value pay">¥148.00</div>
+                        <div class="amount-summary-sub">实付金额</div>
+                    </div>
+                    <div class="amount-summary-item">
+                        <div class="amount-summary-label">手续费</div>
+                        <div class="amount-summary-value fee">¥2.15</div>
+                        <div class="amount-summary-sub">费率 1.45%</div>
+                    </div>
+                    <div class="amount-summary-divider"></div>
+                    <div class="amount-summary-item">
+                        <div class="amount-summary-label">争议金额</div>
+                        <div class="amount-summary-value dispute">¥145.85</div>
+                        <div class="amount-summary-sub">支付金额 - 手续费</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card">
+                <div class="detail-card-header">
+                    <div class="detail-card-title"><i class="fas fa-headset"></i> 争议信息</div>
+                </div>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="label">争议类型</div>
+                        <div class="value"><span class="dispute-type-tag"><i class="fas fa-exclamation-triangle"></i> 未收到货</span></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">争议原因</div>
+                        <div class="value">购买的Steam礼品卡一直未收到卡密，多次检查订单详情未找到卡密信息</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">申请时间</div>
+                        <div class="value">2026-06-08 09:23:15</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="label">争议状态</div>
+                        <div class="value"><span class="dispute-status pending_accept"><i class="fas fa-clock"></i> 待受理</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card">
+                <div class="detail-card-header">
+                    <div class="detail-card-title"><i class="fas fa-stream"></i> 争议流程</div>
+                    <span style="font-size:var(--font-size-xs);color:var(--text-tertiary);">第 2 阶段 / 共 6 阶段</span>
+                </div>
+                <div class="timeline-container">
+                    <div class="timeline-step completed">
+                        <div class="timeline-icon"><i class="fas fa-user"></i></div>
+                        <div class="timeline-content">
+                            <div class="timeline-title">发起争议</div>
+                            <div class="timeline-desc">用户提交争议申请，等待平台受理</div>
+                            <div class="timeline-time">2026-06-08 09:23:15</div>
+                        </div>
+                    </div>
+                    <div class="timeline-step current">
+                        <div class="timeline-icon"><i class="fas fa-building"></i></div>
+                        <div class="timeline-content">
+                            <div class="timeline-title">平台受理</div>
+                            <div class="timeline-desc">平台正在审核争议申请</div>
+                            <div class="timeline-time">进行中...</div>
+                        </div>
+                    </div>
+                    <div class="timeline-step pending">
+                        <div class="timeline-icon"><i class="fas fa-store"></i></div>
+                        <div class="timeline-content">
+                            <div class="timeline-title">供应商处理</div>
+                            <div class="timeline-desc">供应商核实订单情况，反馈处理方案</div>
+                            <div class="timeline-time">未开始</div>
+                        </div>
+                    </div>
+                    <div class="timeline-step pending">
+                        <div class="timeline-icon"><i class="fas fa-gavel"></i></div>
+                        <div class="timeline-content">
+                            <div class="timeline-title">平台裁决</div>
+                            <div class="timeline-desc">平台根据双方举证做出最终裁决</div>
+                            <div class="timeline-time">未开始</div>
+                        </div>
+                    </div>
+                    <div class="timeline-step pending">
+                        <div class="timeline-icon"><i class="fas fa-cogs"></i></div>
+                        <div class="timeline-content">
+                            <div class="timeline-title">执行处理</div>
+                            <div class="timeline-desc">执行退款/补偿/补发等裁决结果</div>
+                            <div class="timeline-time">未开始</div>
+                        </div>
+                    </div>
+                    <div class="timeline-step pending">
+                        <div class="timeline-icon"><i class="fas fa-flag-checkered"></i></div>
+                        <div class="timeline-content">
+                            <div class="timeline-title">争议结束</div>
+                            <div class="timeline-desc">争议处理完成或关闭</div>
+                            <div class="timeline-time">未开始</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="detail-card">
+                <div class="detail-card-header">
+                    <div class="detail-card-title"><i class="fas fa-comments"></i> 举证沟通</div>
+                    <span style="font-size:var(--font-size-xs);color:var(--text-tertiary);">共 3 条消息</span>
+                </div>
+                <div class="communication-layout">
+                    <div class="message-list" id="messageList">
+                        <div class="message-item user">
+                            <div class="message-avatar">张</div>
+                            <div class="message-bubble-wrap">
+                                <div class="message-meta">
+                                    <span class="message-sender">用户</span>
+                                    <span>2026-06-08 09:23:15</span>
+                                </div>
+                                <div class="message-bubble">您好，我购买的Steam礼品卡一直没有收到卡密，申请争议处理。</div>
+                            </div>
+                        </div>
+                        <div class="message-item supplier">
+                            <div class="message-avatar">供</div>
+                            <div class="message-bubble-wrap">
+                                <div class="message-meta">
+                                    <span class="message-sender">供应商</span>
+                                    <span>2026-06-08 09:35:20</span>
+                                </div>
+                                <div class="message-bubble">我们已经查询了订单记录，该卡密已在2026-06-07 16:22:30成功发货。请用户检查一下订单详情中的卡密信息。</div>
+                            </div>
+                        </div>
+                        <div class="message-item user">
+                            <div class="message-avatar">张</div>
+                            <div class="message-bubble-wrap">
+                                <div class="message-meta">
+                                    <span class="message-sender">用户</span>
+                                    <span>2026-06-08 10:05:42</span>
+                                </div>
+                                <div class="message-bubble">我没有找到卡密在哪里，订单详情里也没有看到。请帮忙核实一下，谢谢。</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="message-input-panel">
+                        <div class="message-input-header">发送消息</div>
+                        <div class="identity-select">
+                            <button class="identity-btn active" onclick="switchIdentity(this, 'platform')">
+                                <i class="fas fa-user-shield"></i> 平台
+                            </button>
+                            <button class="identity-btn" onclick="switchIdentity(this, 'supplier')">
+                                <i class="fas fa-store"></i> 供应商
+                            </button>
+                        </div>
+                        <textarea class="message-textarea" id="messageInput" placeholder="输入消息内容..." onkeydown="handleKeyDown(event)"></textarea>
+                        <div class="message-input-actions">
+                            <button class="attach-btn" onclick="uploadEvidence()" title="上传凭证">
+                                <i class="fas fa-paperclip"></i>
+                            </button>
+                            <button class="send-btn send-btn-compact" onclick="sendMessage()">
+                                <i class="fas fa-paper-plane"></i> 发送
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bottom-actions">
+                <button class="btn btn-default" onclick="closeDispute()">关闭争议</button>
+                <button class="btn btn-danger-outline" onclick="rejectDispute()"><i class="fas fa-times"></i> 驳回争议</button>
+                <button class="btn btn-primary" onclick="acceptDispute()"><i class="fas fa-check"></i> 受理争议</button>
+            </div>
+        </div>
+    </main>
+
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/i18n.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script src="common.js"></script>
+    <script>
+        var currentIdentity = 'platform';
+
+        function switchIdentity(el, identity) {
+            document.querySelectorAll('.identity-btn').forEach(function(btn) {
+                btn.classList.remove('active');
+            });
+            el.classList.add('active');
+            currentIdentity = identity;
+        }
+
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                sendMessage();
+            }
+        }
+
+        function sendMessage() {
+            var input = document.getElementById('messageInput');
+            var text = input.value.trim();
+            if (!text) {
+                FuloMax.toast.show('请输入消息内容', 'warning');
+                return;
+            }
+
+            var messageList = document.getElementById('messageList');
+            var now = new Date();
+            var timeStr = now.getFullYear() + '-' +
+                String(now.getMonth() + 1).padStart(2, '0') + '-' +
+                String(now.getDate()).padStart(2, '0') + ' ' +
+                String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0') + ':' +
+                String(now.getSeconds()).padStart(2, '0');
+
+            var senderName = currentIdentity === 'platform' ? '平台' : '供应商';
+            var avatarText = currentIdentity === 'platform' ? '平' : '供';
+
+            var msgHtml = '<div class="message-item ' + currentIdentity + '">' +
+                '<div class="message-avatar">' + avatarText + '</div>' +
+                '<div class="message-bubble-wrap">' +
+                '<div class="message-meta">' +
+                '<span class="message-sender">' + senderName + '</span>' +
+                '<span>' + timeStr + '</span>' +
+                '</div>' +
+                '<div class="message-bubble">' + escapeHtml(text) + '</div>' +
+                '</div>' +
+                '</div>';
+
+            messageList.insertAdjacentHTML('beforeend', msgHtml);
+            input.value = '';
+            messageList.scrollTop = messageList.scrollHeight;
+            FuloMax.toast.show('消息发送成功', 'success');
+        }
+
+        function escapeHtml(text) {
+            var div = document.createElement('div');
+            div.appendChild(document.createTextNode(text));
+            return div.innerHTML;
+        }
+
+        function acceptDispute() {
+            if (confirm('确定要受理此争议申请吗？')) {
+                FuloMax.toast.show('争议申请已受理', 'success');
+            }
+        }
+
+        function rejectDispute() {
+            if (confirm('确定要驳回此争议申请吗？')) {
+                FuloMax.toast.show('争议申请已驳回', 'error');
+            }
+        }
+
+        function closeDispute() {
+            if (confirm('确定要关闭此争议吗？关闭后将无法恢复。')) {
+                FuloMax.toast.show('争议已关闭', 'info');
+            }
+        }
+
+        function uploadEvidence() {
+            FuloMax.toast.show('上传凭证功能（演示）', 'info');
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('dispute-order-detail.html initialized');
+        });
+    </script>
+</body>
+</html>

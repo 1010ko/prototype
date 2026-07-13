@@ -35,6 +35,7 @@ const adminSidebarHTML = `
             <a href="product-audit.html" class="menu-item" data-page="product-audit"><i class="fas fa-clipboard-check"></i><span>商品审核</span></a>
             <a href="inventory-management.html" class="menu-item" data-page="inventory-management"><i class="fas fa-warehouse"></i><span>商品库存管理</span></a>
             <a href="product-sales.html" class="menu-item" data-page="product-sales"><i class="fas fa-chart-line"></i><span>商品销售</span></a>
+            <a href="brand-management.html" class="menu-item" data-page="brand-management"><i class="fas fa-tag"></i><span>品牌管理</span></a>
             <a href="product-category.html" class="menu-item" data-page="product-category"><i class="fas fa-folder"></i><span>分类管理</span></a>
             <a href="globalization-config.html" class="menu-item" data-page="globalization-config"><i class="fas fa-globe-americas"></i><span>全球化配置</span></a>
         </div>
@@ -57,7 +58,7 @@ const adminSidebarHTML = `
             <a href="mall-list.html" class="menu-item" data-page="mall-list"><i class="fas fa-bag-shopping"></i><span>商城商品管理</span></a>
             <a href="mall-recharge-orders.html" class="menu-item" data-page="mall-recharge-orders"><i class="fas fa-coins"></i><span>商城充值订单</span></a>
             <a href="mall-orders.html" class="menu-item" data-page="mall-orders"><i class="fas fa-file-invoice-dollar"></i><span>商城订单管理</span></a>
-            <a href="refund-management.html" class="menu-item" data-page="refund-management"><i class="fas fa-undo-alt"></i><span>商城售后订单</span></a>
+            <a href="refund-management.html" class="menu-item" data-page="refund-management"><i class="fas fa-gavel"></i><span>商城争议订单</span></a>
             <a href="user-management.html" class="menu-item" data-page="user-management"><i class="fas fa-users"></i><span>用户管理</span></a>
             <a href="tag-library.html" class="menu-item" data-page="tag-library"><i class="fas fa-tags"></i><span>标签库</span></a>
             <a href="mall-decoration.html" class="menu-item" data-page="mall-decoration"><i class="fas fa-image"></i><span>首页配置</span></a>

@@ -467,7 +467,7 @@ var _fyConfirm = function(title, msg, onOk, onCancel, okText) {
     if(onCancel){ document.getElementById('_fyBtnCancel').addEventListener('click',function(){document.body.removeChild(ov);document.body.style.overflow='';onCancel();}); }
     ov.addEventListener('click',function(e){if(e.target===ov){document.body.removeChild(ov);document.body.style.overflow='';if(onCancel)onCancel();}});
 };
-(function(){var s=document.createElement('style');s.textContent='@keyframes _fyIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}@keyframes _fyOut{to{transform:translateX(100%);opacity:0}}@keyframes _fyPop{from{transform:scale(0.95);opacity:0}to{transform:scale(1);opacity:1}}';document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent='@keyframes _fyIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}@keyframes _fyOut{to{transform:translateX(100%);opacity:0}}@keyframes _fyPop{from{transform:scale(0.95);opacity:0}to{transform:scale(1);opacity:1}}@keyframes paySpin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}@keyframes payPulse{0%,100%{opacity:1}50%{opacity:0.5}}@keyframes paySuccessPop{0%{transform:scale(0);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:1}}';document.head.appendChild(s);})();
 
 // ========== 分类配置 ==========
 var categories = [
@@ -784,11 +784,221 @@ function changeProductQty(id, delta) {
     var el = document.getElementById('pq_' + id);
     if (el) el.textContent = next;
 }
+
+// ========== 充值支付方式切换 ==========
+function updateRechargePayMethod() {
+    var radios = document.querySelectorAll('input[name="rechargePayMethod"]');
+    radios.forEach(function(r) {
+        var label = r.closest('label');
+        if (!label) return;
+        if (r.checked) {
+            label.style.border = '2px solid #10B981';
+            label.style.background = '#f0fdf4';
+        } else {
+            label.style.border = '1px solid #e5e7eb';
+            label.style.background = 'white';
+        }
+    });
+}
+
+// ========== 通用支付确认弹窗（用于"立即购买"和"购物车结算"） ==========
+function showPaymentModal(title, orderSummaryHtml, totalAmount, onPaymentSuccess) {
+    var ov = document.createElement('div');
+    ov.id = 'paymentModalOverlay';
+    ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10003;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.2s ease;';
+    ov.onclick = function(e) { if(e.target===ov) { document.body.removeChild(ov); document.body.style.overflow=''; } };
+
+    var content = ''
+        + '<div style="background:white;border-radius:16px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);animation:popIn 0.25s cubic-bezier(0.34,1.56,0.64,1);">'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid #f0f0f0;position:sticky;top:0;background:white;z-index:1;border-radius:16px 16px 0 0;">'
+        + '<div><h3 style="margin:0;font-size:18px;font-weight:700;color:#1f2937;"><i class="fas fa-credit-card" style="margin-right:8px;color:#3B82F6;"></i>' + title + '</h3>'
+        + '<p style="margin:4px 0 0;font-size:13px;color:#6b7280;">当前余额 <strong style="color:#1f2937;">¥' + accountBalance.toLocaleString('zh-CN', {minimumFractionDigits:2}) + '</strong></p></div>'
+        + '<button onclick="document.getElementById(\'paymentModalOverlay\').remove();document.body.style.overflow=\'\';" style="width:32px;height:32px;border:none;background:#f3f4f6;border-radius:8px;cursor:pointer;color:#6b7280;font-size:18px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;">&times;</button>'
+        + '</div>'
+        + '<div style="padding:20px 24px;">'
+        + orderSummaryHtml
+        + '<div style="margin-top:16px;padding:12px;background:#f9fafb;border-radius:10px;display:flex;align-items:center;gap:12px;">'
+        + '<div style="width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,#3B82F6,#2563EB);display:flex;align-items:center;justify-content:center;font-size:16px;color:white;"><i class="fas fa-wallet"></i></div>'
+        + '<div style="flex:1;"><div style="font-size:14px;font-weight:600;color:#1f2937;">余额支付</div><div style="font-size:12px;color:#6b7280;">使用账户余额直接支付</div></div>'
+        + '<div style="font-size:18px;font-weight:700;color:#EF4444;">¥' + totalAmount.toFixed(2) + '</div>'
+        + '</div>'
+        + '<div style="margin-top:8px;font-size:12px;color:#9ca3af;text-align:right;">支付后余额：¥' + (accountBalance - totalAmount).toFixed(2) + '</div>'
+        + '<button id="paymentConfirmBtn" onclick="processPayment(' + totalAmount + ', this)" style="width:100%;padding:14px;border:none;border-radius:10px;background:linear-gradient(135deg,#3B82F6,#2563EB);color:white;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 12px rgba(59,130,246,0.3);margin-top:16px;">确认支付 ¥' + totalAmount.toFixed(2) + '</button>'
+        + '</div></div>';
+
+    ov.innerHTML = content;
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+
+    // 存储回调以便 processPayment 使用
+    ov._onSuccess = onPaymentSuccess;
+    ov._totalAmount = totalAmount;
+}
+
+// ========== 支付处理（模拟支付过程） ==========
+function processPayment(totalAmount, btn) {
+    var ov = document.getElementById('paymentModalOverlay');
+    if (!ov) return;
+    var onSuccess = ov._onSuccess;
+
+    // 禁用按钮，显示处理中状态
+    btn.disabled = true;
+    btn.style.background = '#9ca3af';
+    btn.style.boxShadow = 'none';
+    btn.innerHTML = '<span style="display:inline-block;width:18px;height:18px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:paySpin 0.6s linear infinite;margin-right:8px;vertical-align:middle;"></span>支付处理中...';
+
+    // 2秒后显示支付成功
+    setTimeout(function() {
+        btn.innerHTML = '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;background:white;border-radius:50%;margin-right:8px;animation:paySuccessPop 0.4s ease;"><i class="fas fa-check" style="color:#10B981;font-size:13px;"></i></span>支付成功';
+        btn.style.background = '#10B981';
+        btn.style.boxShadow = '0 4px 12px rgba(16,185,129,0.3)';
+
+        // 扣除余额
+        accountBalance -= totalAmount;
+        renderHeroStats();
+
+        // 0.8秒后关闭弹窗并执行回调
+        setTimeout(function() {
+            document.body.removeChild(ov);
+            document.body.style.overflow = '';
+            if (onSuccess) onSuccess();
+        }, 800);
+    }, 2000);
+}
+
+// ========== 充值支付模拟弹窗 ==========
+function showRechargePaymentSimulation(amt, payMethod) {
+    var ov = document.createElement('div');
+    ov.id = 'rechargePayOverlay';
+    ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:10003;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.2s ease;';
+    ov.onclick = function(e) { if(e.target===ov) { document.body.removeChild(ov); document.body.style.overflow=''; } };
+
+    var isBank = payMethod === 'bank';
+    var isWechat = payMethod === 'wechat';
+    var payIcon = isBank ? 'fa-building-columns' : (isWechat ? 'fa-weixin' : 'fa-alipay');
+    var payName = isBank ? '对公转账' : (isWechat ? '微信支付' : '支付宝');
+    var payColor = isBank ? '#10B981' : (isWechat ? '#07C160' : '#1677FF');
+    var payBg = isBank ? 'linear-gradient(135deg,#10B981,#059669)' : (isWechat ? 'linear-gradient(135deg,#07C160,#06AD56)' : 'linear-gradient(135deg,#1677FF,#0958D9)');
+
+    var bodyHtml = '';
+    if (isBank) {
+        // 银行转账：显示转账信息
+        bodyHtml = ''
+            + '<div style="background:#f9fafb;border-radius:10px;padding:16px;margin-bottom:16px;">'
+            + '<div style="font-size:13px;color:#6b7280;margin-bottom:4px;">收款账户名</div><div style="font-size:15px;font-weight:600;color:#1f2937;margin-bottom:12px;">FuloMax科技有限公司</div>'
+            + '<div style="font-size:13px;color:#6b7280;margin-bottom:4px;">收款账号</div><div style="font-size:15px;font-weight:600;color:#1f2937;margin-bottom:12px;font-family:monospace;">6228 4801 2345 6789 012</div>'
+            + '<div style="font-size:13px;color:#6b7280;margin-bottom:4px;">开户银行</div><div style="font-size:15px;font-weight:600;color:#1f2937;margin-bottom:12px;">中国工商银行北京分行</div>'
+            + '<div style="font-size:13px;color:#6b7280;margin-bottom:4px;">转账金额</div><div style="font-size:18px;font-weight:700;color:#059669;">¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}) + '</div></div>'
+            + '<div style="font-size:12px;color:#9ca3af;line-height:1.6;margin-bottom:16px;">请使用对公账户完成转账，转账备注请填写企业编号 <strong>8851860</strong>。<br>到账时间通常为1-2个工作日。</div>'
+            + '<div id="rechargePayStatus" style="text-align:center;padding:16px;background:#FFF7ED;border-radius:10px;border:1px solid #FED7AA;">'
+            + '<div style="font-size:14px;color:#C2410C;font-weight:600;margin-bottom:8px;"><i class="fas fa-clock" style="margin-right:6px;"></i>等待转账确认...</div>'
+            + '<div style="font-size:12px;color:#9A3412;">系统将在收到银行转账确认后自动更新余额</div>'
+            + '</div>'
+            + '<button id="rechargePaySimBtn" onclick="simulateBankTransferConfirm(' + amt + ', this)" style="width:100%;padding:14px;border:none;border-radius:10px;background:' + payBg + ';color:white;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 12px rgba(16,185,129,0.3);margin-top:16px;">模拟已收到转账确认</button>';
+    } else {
+        // 支付宝/微信：显示二维码扫码支付
+        bodyHtml = ''
+            + '<div style="text-align:center;padding:20px 0;">'
+            + '<div style="width:180px;height:180px;margin:0 auto 16px;background:#f9fafb;border-radius:12px;border:2px dashed #e5e7eb;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;">'
+            + '<div style="font-size:40px;color:' + payColor + ';margin-bottom:8px;"><i class="fab ' + payIcon + '"></i></div>'
+            + '<div style="font-size:13px;color:#6b7280;">扫码支付</div>'
+            + '<div style="position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(255,255,255,0.8);display:flex;align-items:center;justify-content:center;font-size:14px;color:#6b7280;font-weight:600;">二维码模拟区域</div>'
+            + '</div>'
+            + '<div style="font-size:15px;color:#1f2937;font-weight:600;margin-bottom:4px;">支付金额：<span style="color:' + payColor + ';font-size:20px;">¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}) + '</span></div>'
+            + '<div style="font-size:12px;color:#9ca3af;margin-bottom:16px;">请使用' + payName + '扫描二维码完成支付</div>'
+            + '<div id="rechargePayStatus" style="text-align:center;padding:12px;background:#EFF6FF;border-radius:10px;border:1px solid #BFDBFE;">'
+            + '<div style="font-size:14px;color:#1D4ED8;font-weight:600;"><span style="display:inline-block;width:16px;height:16px;border:2px solid #3B82F6;border-top-color:transparent;border-radius:50%;animation:paySpin 0.6s linear infinite;margin-right:8px;vertical-align:middle;"></span>等待扫码支付...</div>'
+            + '</div>'
+            + '<button id="rechargePaySimBtn" onclick="simulateQRPayment(' + amt + ', this)" style="width:100%;padding:14px;border:none;border-radius:10px;background:' + payBg + ';color:white;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 12px rgba(59,130,246,0.3);margin-top:16px;">模拟扫码支付成功</button>'
+            + '</div>';
+    }
+
+    var content = ''
+        + '<div style="background:white;border-radius:16px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);animation:popIn 0.25s cubic-bezier(0.34,1.56,0.64,1);">'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid #f0f0f0;position:sticky;top:0;background:white;z-index:1;border-radius:16px 16px 0 0;">'
+        + '<div><h3 style="margin:0;font-size:18px;font-weight:700;color:#1f2937;"><i class="fas ' + payIcon + '" style="margin-right:8px;color:' + payColor + ';"></i>' + payName + '充值</h3>'
+        + '<p style="margin:4px 0 0;font-size:13px;color:#6b7280;">充值金额 <strong style="color:#1f2937;">¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}) + '</strong></p></div>'
+        + '<button onclick="var o=document.getElementById(\'rechargePayOverlay\');if(o){o.remove();document.body.style.overflow=\'\';}" style="width:32px;height:32px;border:none;background:#f3f4f6;border-radius:8px;cursor:pointer;color:#6b7280;font-size:18px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;">&times;</button>'
+        + '</div>'
+        + '<div style="padding:20px 24px;">'
+        + bodyHtml
+        + '</div></div>';
+
+    ov.innerHTML = content;
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+}
+
+// ========== 模拟银行转账确认 ==========
+function simulateBankTransferConfirm(amt, btn) {
+    btn.disabled = true;
+    btn.style.background = '#9ca3af';
+    btn.style.boxShadow = 'none';
+    btn.innerHTML = '<span style="display:inline-block;width:18px;height:18px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:paySpin 0.6s linear infinite;margin-right:8px;vertical-align:middle;"></span>确认中...';
+
+    setTimeout(function() {
+        btn.innerHTML = '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;background:white;border-radius:50%;margin-right:8px;animation:paySuccessPop 0.4s ease;"><i class="fas fa-check" style="color:#10B981;font-size:13px;"></i></span>已收到转账确认';
+        btn.style.background = '#10B981';
+        btn.style.boxShadow = '0 4px 12px rgba(16,185,129,0.3)';
+
+        // 更新状态显示
+        var statusEl = document.getElementById('rechargePayStatus');
+        if (statusEl) {
+            statusEl.style.background = '#F0FDF4';
+            statusEl.style.borderColor = '#BBF7D0';
+            statusEl.innerHTML = '<div style="font-size:14px;color:#059669;font-weight:600;"><i class="fas fa-check-circle" style="margin-right:6px;"></i>转账确认成功！</div><div style="font-size:12px;color:#10B981;">充值金额 ¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}) + ' 已到账</div>';
+        }
+
+        // 更新余额
+        accountBalance += amt;
+        renderHeroStats();
+
+        setTimeout(function() {
+            var ov = document.getElementById('rechargePayOverlay');
+            if (ov) { ov.remove(); document.body.style.overflow = ''; }
+            _fyToast('充值成功！到账金额 ¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}), 'success');
+        }, 1000);
+    }, 2000);
+}
+
+// ========== 模拟扫码支付 ==========
+function simulateQRPayment(amt, btn) {
+    btn.disabled = true;
+    btn.style.background = '#9ca3af';
+    btn.style.boxShadow = 'none';
+    btn.innerHTML = '<span style="display:inline-block;width:18px;height:18px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:paySpin 0.6s linear infinite;margin-right:8px;vertical-align:middle;"></span>支付处理中...';
+
+    setTimeout(function() {
+        btn.innerHTML = '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;background:white;border-radius:50%;margin-right:8px;animation:paySuccessPop 0.4s ease;"><i class="fas fa-check" style="color:#10B981;font-size:13px;"></i></span>支付成功';
+        btn.style.background = '#10B981';
+        btn.style.boxShadow = '0 4px 12px rgba(16,185,129,0.3)';
+
+        // 更新状态显示
+        var statusEl = document.getElementById('rechargePayStatus');
+        if (statusEl) {
+            statusEl.style.background = '#F0FDF4';
+            statusEl.style.borderColor = '#BBF7D0';
+            statusEl.innerHTML = '<div style="font-size:14px;color:#059669;font-weight:600;"><i class="fas fa-check-circle" style="margin-right:6px;"></i>支付成功！</div><div style="font-size:12px;color:#10B981;">充值金额 ¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}) + ' 已到账</div>';
+        }
+
+        // 更新余额
+        accountBalance += amt;
+        renderHeroStats();
+
+        setTimeout(function() {
+            var ov = document.getElementById('rechargePayOverlay');
+            if (ov) { ov.remove(); document.body.style.overflow = ''; }
+            _fyToast('充值成功！到账金额 ¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}), 'success');
+        }, 1000);
+    }, 2000);
+}
+
 function buyNow(id, qty) {
     qty = qty || 1;
     var p = allProducts.find(function(x) { return x.id === id; });
     if (!p) return;
     var total = p.purchasePrice * qty;
+
     if (total > accountBalance) {
         _fyConfirm(
             '余额不足',
@@ -802,6 +1012,7 @@ function buyNow(id, qty) {
         );
         return;
     }
+
     var msg = '<div style="text-align:left;">';
     msg += '<div style="display:flex;gap:12px;margin-bottom:16px;padding:12px;background:#f9fafb;border-radius:8px;">';
     msg += '<div style="width:48px;height:48px;border-radius:8px;background:linear-gradient(135deg,#DBEAFE,#BFDBFE);display:flex;align-items:center;justify-content:center;font-size:20px;color:#3B82F6;"><i class="fas ' + p.icon + '"></i></div>';
@@ -810,10 +1021,9 @@ function buyNow(id, qty) {
     msg += '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f0;"><span style="color:#6b7280;">数量</span><span style="font-weight:500;">' + qty + '</span></div>';
     msg += '<div style="display:flex;justify-content:space-between;padding:12px 0 0;"><span style="color:#1f2937;font-weight:600;">合计</span><span style="font-weight:700;font-size:18px;color:#dc3545;">¥' + total.toFixed(2) + '</span></div>';
     msg += '</div>';
+
     _fyConfirm('确认购买', msg, function() {
-        accountBalance -= total;
-        renderHeroStats();
-        _fyToast('购买成功！余额 ¥' + accountBalance.toFixed(2), 'success');
+        // 创建订单数据
         var orderSeq = Date.now().toString().slice(-6);
         var now = new Date();
         var orderNo = 'PO' + String(now.getFullYear()).slice(2) + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0') + orderSeq;
@@ -822,11 +1032,22 @@ function buyNow(id, qty) {
             status: 'pending', createTime: now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0'),
             products: [{ name: p.name, sku: p.sku, qty: qty, price: p.purchasePrice, marketPrice: p.marketPrice, category: p.category, image: p.image }]
         };
-        var pendingOrders = [];
-        try { pendingOrders = JSON.parse(localStorage.getItem('fulomax_new_orders') || '[]'); } catch(e) { pendingOrders = []; }
-        pendingOrders.unshift(finalOrder);
-        localStorage.setItem('fulomax_new_orders', JSON.stringify(pendingOrders.slice(0, 20)));
-        setTimeout(function() { goTo('purchase-order.html'); }, 1200);
+
+        // 打开支付弹窗（订单摘要html可以复用，不过这里只显示简洁版在支付弹窗里）
+        var simpleOrderHtml = '<div style="text-align:left;margin-bottom:8px;"><div style="font-size:13px;color:#6b7280;margin-bottom:8px;">订单信息</div>' +
+            '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f5f5f5;"><span style="color:#6b7280;font-size:13px;">商品</span><span style="font-weight:500;font-size:13px;">' + p.name + ' x' + qty + '</span></div>' +
+            '<div style="display:flex;justify-content:space-between;padding:8px 0 0;"><span style="color:#6b7280;font-size:13px;">订单金额</span><span style="font-weight:700;color:#dc3545;font-size:16px;">¥' + total.toFixed(2) + '</span></div></div>';
+
+        showPaymentModal('确认支付', simpleOrderHtml, total, function() {
+            // 存储订单
+            var pendingOrders = [];
+            try { pendingOrders = JSON.parse(localStorage.getItem('fulomax_new_orders') || '[]'); } catch(e) { pendingOrders = []; }
+            pendingOrders.unshift(finalOrder);
+            localStorage.setItem('fulomax_new_orders', JSON.stringify(pendingOrders.slice(0, 20)));
+            _fyToast('购买成功！订单 ' + orderNo + ' 已创建，即将跳转...', 'success');
+            setTimeout(function() { goTo('purchase-order.html'); }, 1500);
+        });
+
     }, null, '确认支付');
 }
 
@@ -946,17 +1167,35 @@ function checkout() {
         '确认提交采购订单',
         msg,
         function() {
-            var pendingOrders = [];
-            try { pendingOrders = JSON.parse(localStorage.getItem('fulomax_new_orders') || '[]'); } catch(e) { pendingOrders = []; }
-            pendingOrders.unshift(finalOrder);
-            localStorage.setItem('fulomax_new_orders', JSON.stringify(pendingOrders.slice(0, 20)));
+            // 构建支付弹窗中的订单摘要
+            var simpleOrderHtml = '<div style="text-align:left;"><div style="font-size:13px;color:#6b7280;margin-bottom:8px;">订单信息</div>';
+            simpleOrderHtml += '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-bottom:8px;">';
+            orderProducts.slice(0, 5).forEach(function(pr) {
+                simpleOrderHtml += '<tr style="border-bottom:1px solid #f5f5f5;">';
+                simpleOrderHtml += '<td style="padding:4px 0;">' + pr.name + '</td><td style="text-align:center;color:#888;">x' + pr.qty + '</td>';
+                simpleOrderHtml += '<td style="text-align:right;font-weight:600;color:#dc3545;">¥' + (pr.price * pr.qty).toFixed(2) + '</td></tr>';
+            });
+            if (orderProducts.length > 5) {
+                simpleOrderHtml += '<tr><td colspan="3" style="text-align:center;padding:4px 0;color:#9ca3af;font-size:11px;">...还有 ' + (orderProducts.length - 5) + ' 件商品</td></tr>';
+            }
+            simpleOrderHtml += '</table>';
+            simpleOrderHtml += '<div style="display:flex;justify-content:space-between;padding:8px 0 0;border-top:1px solid #eee;">';
+            simpleOrderHtml += '<span style="color:#6b7280;font-size:13px;">订单金额（' + productCount + '种 / ' + info.totalQty + '件）</span>';
+            simpleOrderHtml += '<span style="font-weight:700;color:#dc3545;font-size:16px;">¥' + totalAmount.toFixed(2) + '</span></div></div>';
 
-            cartItems = {};
-            localStorage.removeItem('fulomax_purchase_cart');
-            updateCartBadge(); renderHeroStats(); renderProducts();
+            showPaymentModal('确认支付', simpleOrderHtml, totalAmount, function() {
+                var pendingOrders = [];
+                try { pendingOrders = JSON.parse(localStorage.getItem('fulomax_new_orders') || '[]'); } catch(e) { pendingOrders = []; }
+                pendingOrders.unshift(finalOrder);
+                localStorage.setItem('fulomax_new_orders', JSON.stringify(pendingOrders.slice(0, 20)));
 
-            _fyToast('订单 ' + orderNo + ' 已提交！即将跳转...', 'success');
-            setTimeout(function() { goTo('purchase-order.html'); }, 1200);
+                cartItems = {};
+                localStorage.removeItem('fulomax_purchase_cart');
+                updateCartBadge(); renderHeroStats(); renderProducts();
+
+                _fyToast('订单 ' + orderNo + ' 已提交！即将跳转...', 'success');
+                setTimeout(function() { goTo('purchase-order.html'); }, 1500);
+            });
         }
     );
 }
@@ -1020,14 +1259,19 @@ function openRechargeModal() {
         + '<div style="font-size:14px;font-weight:600;color:#374151;margin-bottom:12px;">支付方式</div>'
         + '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:24px;">'
         + '<label style="display:flex;align-items:center;gap:10px;padding:12px;border:2px solid #10B981;border-radius:10px;background:#f0fdf4;cursor:pointer;">'
-        + '<input type="radio" name="rechargePayMethod" value="bank" checked style="accent-color:#10B981;width:16px;height:16px;">'
+        + '<input type="radio" name="rechargePayMethod" value="bank" checked style="accent-color:#10B981;width:16px;height:16px;" onclick="updateRechargePayMethod()">'
         + '<i class="fas fa-building-columns" style="font-size:18px;color:#10B981;"></i>'
         + '<div style="flex:1;"><div style="font-size:14px;font-weight:600;color:#1f2937;">对公转账</div><div style="font-size:12px;color:#6b7280;">线下银行转账，1-2个工作日到账</div></div>'
         + '</label>'
-        + '<label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:white;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor=\'#10B981\'" onmouseout="this.style.borderColor=\'#e5e7eb\'">'
-        + '<input type="radio" name="rechargePayMethod" value="alipay" style="accent-color:#10B981;width:16px;height:16px;">'
+        + '<label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:white;cursor:pointer;transition:all 0.15s;" onmouseover="if(!this.querySelector(\'input\').checked)this.style.borderColor=\'#10B981\'" onmouseout="if(!this.querySelector(\'input\').checked){this.style.borderColor=\'#e5e7eb\';this.style.background=\'white\'}">'
+        + '<input type="radio" name="rechargePayMethod" value="alipay" style="accent-color:#10B981;width:16px;height:16px;" onclick="updateRechargePayMethod()">'
         + '<i class="fab fa-alipay" style="font-size:18px;color:#1677FF;"></i>'
         + '<div style="flex:1;"><div style="font-size:14px;font-weight:600;color:#1f2937;">支付宝</div><div style="font-size:12px;color:#6b7280;">扫码支付，即时到账</div></div>'
+        + '</label>'
+        + '<label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:white;cursor:pointer;transition:all 0.15s;" onmouseover="if(!this.querySelector(\'input\').checked)this.style.borderColor=\'#10B981\'" onmouseout="if(!this.querySelector(\'input\').checked){this.style.borderColor=\'#e5e7eb\';this.style.background=\'white\'}">'
+        + '<input type="radio" name="rechargePayMethod" value="wechat" style="accent-color:#10B981;width:16px;height:16px;" onclick="updateRechargePayMethod()">'
+        + '<i class="fab fa-weixin" style="font-size:18px;color:#07C160;"></i>'
+        + '<div style="flex:1;"><div style="font-size:14px;font-weight:600;color:#1f2937;">微信支付</div><div style="font-size:12px;color:#6b7280;">扫码支付，即时到账</div></div>'
         + '</label>'
         + '</div>'
         + '<button onclick="submitRecharge()" style="width:100%;padding:14px;border:none;border-radius:10px;background:linear-gradient(135deg,#10B981,#059669);color:white;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 12px rgba(16,185,129,0.3);">确认充值</button>'
@@ -1067,28 +1311,8 @@ function submitRecharge() {
     var ov = document.getElementById('rechargeOverlay');
     if (ov) { ov.remove(); document.body.style.overflow = ''; }
 
-    if (payMethod === 'bank') {
-        _fyConfirm(
-            '对公转账信息',
-            '<div style="text-align:left;padding:8px 0;">' +
-            '<div style="background:#f9fafb;border-radius:10px;padding:16px;margin-bottom:16px;">' +
-            '<div style="font-size:13px;color:#6b7280;margin-bottom:4px;">收款账户名</div><div style="font-size:15px;font-weight:600;color:#1f2937;margin-bottom:12px;">FuloMax科技有限公司</div>' +
-            '<div style="font-size:13px;color:#6b7280;margin-bottom:4px;">收款账号</div><div style="font-size:15px;font-weight:600;color:#1f2937;margin-bottom:12px;font-family:monospace;">6228 4801 2345 6789 012</div>' +
-            '<div style="font-size:13px;color:#6b7280;margin-bottom:4px;">开户银行</div><div style="font-size:15px;font-weight:600;color:#1f2937;margin-bottom:12px;">中国工商银行北京分行</div>' +
-            '<div style="font-size:13px;color:#6b7280;margin-bottom:4px;">转账金额</div><div style="font-size:18px;font-weight:700;color:#059669;">¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}) + '</div></div>' +
-            '<div style="font-size:12px;color:#9ca3af;line-height:1.6;">请使用对公账户完成转账，转账备注请填写企业编号 <strong>8851860</strong>。<br>到账时间通常为1-2个工作日，到账后余额将自动更新。</div></div>',
-            function() { _fyToast('转账信息已复制，请在网银中完成转账', 'success'); },
-            null,
-            '复制转账信息'
-        );
-    } else {
-        _fyToast('正在跳转支付宝支付...', 'info');
-        setTimeout(function() {
-            accountBalance += amt;
-            renderHeroStats();
-            _fyToast('充值成功！到账金额 ¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2}), 'success');
-        }, 2000);
-    }
+    // 打开充值支付模拟弹窗
+    showRechargePaymentSimulation(amt, payMethod);
 }
 
 // ========== 导航辅助 ==========
