@@ -17,7 +17,7 @@
 
         .dispute-header { display: flex; align-items: center; gap: var(--spacing-4); flex-wrap: wrap; margin-bottom: var(--spacing-2); }
         .dispute-no { font-size: var(--font-size-sm); color: var(--text-secondary); font-family: 'SF Mono', 'Fira Code', monospace; }
-        .dispute-status { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .dispute-status { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); transition: all var(--transition-base); }
         .dispute-status.pending_accept { background: #FFF7ED; color: #EA580C; border: 1px solid #FED7AA; }
         .dispute-status.processing { background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; }
         .dispute-status.pending_verdict { background: #FEF3C7; color: #D97706; border: 1px solid #FCD34D; }
@@ -70,6 +70,12 @@
         .timeline-step.completed .timeline-title { color: var(--success-dark); }
         .timeline-step.current .timeline-title { color: var(--primary-600); }
         .timeline-step.pending .timeline-title { color: var(--text-tertiary); }
+        .timeline-step.rejected .timeline-icon { background: var(--error-main); color: white; }
+        .timeline-step.rejected::before { background: var(--error-main); }
+        .timeline-step.rejected .timeline-title { color: var(--error-dark); }
+        .timeline-step.completed-closed .timeline-icon { background: var(--neutral-400); color: white; }
+        .timeline-step.completed-closed::before { background: var(--neutral-400); }
+        .timeline-step.completed-closed .timeline-title { color: var(--text-tertiary); }
         .timeline-desc { font-size: var(--font-size-xs); color: var(--text-tertiary); }
         .timeline-time { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: 4px; }
 
@@ -412,6 +418,160 @@
     <script src="common.js"></script>
     <script>
         var currentIdentity = 'platform';
+        var currentStage = 1;
+        var totalStages = 6;
+        var currentStatus = 'pending_accept';
+
+        var statusConfig = {
+            pending_accept: { text: '待受理', icon: 'fa-clock', stage: 1 },
+            processing: { text: '处理中', icon: 'fa-spinner fa-spin', stage: 2 },
+            supplier_processing: { text: '供应商处理中', icon: 'fa-store', stage: 2 },
+            pending_verdict: { text: '待裁决', icon: 'fa-gavel', stage: 3 },
+            verdict_done: { text: '已裁决', icon: 'fa-check-circle', stage: 4 },
+            executing: { text: '执行中', icon: 'fa-cogs', stage: 5 },
+            completed: { text: '已完成', icon: 'fa-flag-checkered', stage: 6 },
+            closed: { text: '已关闭', icon: 'fa-times-circle', stage: 6 }
+        };
+
+        var stageIcons = ['fa-user', 'fa-building', 'fa-store', 'fa-gavel', 'fa-cogs', 'fa-flag-checkered'];
+
+        function updateTimelineStage(stageIndex, status) {
+            var steps = document.querySelectorAll('.timeline-step');
+            if (stageIndex < 0 || stageIndex >= steps.length) return;
+
+            var step = steps[stageIndex];
+            step.classList.remove('completed', 'current', 'pending', 'rejected', 'completed-closed');
+
+            var iconEl = step.querySelector('.timeline-icon i');
+            var timeEl = step.querySelector('.timeline-time');
+            var now = new Date();
+            var timeStr = now.getFullYear() + '-' +
+                String(now.getMonth() + 1).padStart(2, '0') + '-' +
+                String(now.getDate()).padStart(2, '0') + ' ' +
+                String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0') + ':' +
+                String(now.getSeconds()).padStart(2, '0');
+
+            if (iconEl) {
+                iconEl.className = 'fas ' + stageIcons[stageIndex];
+            }
+
+            switch (status) {
+                case 'completed':
+                    step.classList.add('completed');
+                    if (iconEl) iconEl.className = 'fas fa-check';
+                    if (timeEl) timeEl.textContent = timeStr;
+                    break;
+                case 'active':
+                    step.classList.add('current');
+                    if (timeEl) timeEl.textContent = '进行中...';
+                    break;
+                case 'pending':
+                    step.classList.add('pending');
+                    if (timeEl) timeEl.textContent = '未开始';
+                    break;
+                case 'rejected':
+                    step.classList.add('rejected');
+                    if (iconEl) iconEl.className = 'fas fa-times';
+                    if (timeEl) timeEl.textContent = timeStr;
+                    break;
+                case 'completed-closed':
+                    step.classList.add('completed-closed');
+                    if (iconEl) iconEl.className = 'fas fa-flag-checkered';
+                    if (timeEl) timeEl.textContent = timeStr;
+                    break;
+            }
+        }
+
+        function updateStatusLabel(newStatus, statusText) {
+            currentStatus = newStatus;
+            var config = statusConfig[newStatus];
+            if (!config) return;
+
+            var text = statusText || config.text;
+            var icon = config.icon;
+
+            var headerStatus = document.querySelector('.dispute-header .dispute-status');
+            var infoStatus = document.querySelector('.info-item .dispute-status');
+
+            var statusHtml = '<i class="fas ' + icon + '"></i> ' + text;
+
+            if (headerStatus) {
+                headerStatus.className = 'dispute-status ' + newStatus;
+                headerStatus.innerHTML = statusHtml;
+            }
+            if (infoStatus) {
+                infoStatus.className = 'dispute-status ' + newStatus;
+                infoStatus.innerHTML = statusHtml;
+            }
+        }
+
+        function updateStageCounter(current, total) {
+            currentStage = current;
+            totalStages = total;
+            var counterEl = document.querySelector('.detail-card-header span[style*="font-size:var(--font-size-xs)"]');
+            if (counterEl) {
+                counterEl.textContent = '第 ' + current + ' 阶段 / 共 ' + total + ' 阶段';
+            }
+        }
+
+        function getBottomActionsByStatus(status) {
+            switch (status) {
+                case 'pending_accept':
+                    return [
+                        { text: '关闭争议', class: 'btn btn-default', action: 'closeDispute()' },
+                        { text: '驳回争议', class: 'btn btn-danger-outline', icon: 'fa-times', action: 'rejectDispute()' },
+                        { text: '受理争议', class: 'btn btn-primary', icon: 'fa-check', action: 'acceptDispute()' }
+                    ];
+                case 'processing':
+                    return [
+                        { text: '添加备注', class: 'btn btn-default', action: 'addNote()' },
+                        { text: '转供应商处理', class: 'btn btn-default', icon: 'fa-share', action: 'transferToSupplier()' },
+                        { text: '平台裁决', class: 'btn btn-primary', icon: 'fa-gavel', action: 'platformVerdict()' }
+                    ];
+                case 'supplier_processing':
+                    return [
+                        { text: '添加备注', class: 'btn btn-default', action: 'addNote()' },
+                        { text: '催促供应商', class: 'btn btn-default', icon: 'fa-bell', action: 'remindSupplier()' },
+                        { text: '平台裁决', class: 'btn btn-primary', icon: 'fa-gavel', action: 'platformVerdict()' }
+                    ];
+                case 'pending_verdict':
+                    return [
+                        { text: '驳回', class: 'btn btn-danger-outline', icon: 'fa-times', action: 'rejectVerdict()' },
+                        { text: '部分退款', class: 'btn btn-default', action: 'partialRefund()' },
+                        { text: '同意全额退款', class: 'btn btn-primary', icon: 'fa-check', action: 'fullRefund()' }
+                    ];
+                case 'verdict_done':
+                    return [
+                        { text: '查看裁决', class: 'btn btn-default', action: 'viewVerdict()' },
+                        { text: '执行退款', class: 'btn btn-primary', icon: 'fa-play', action: 'executeRefund()' }
+                    ];
+                case 'executing':
+                    return [
+                        { text: '查看进度', class: 'btn btn-default', action: 'viewProgress()' },
+                        { text: '重试', class: 'btn btn-primary', icon: 'fa-redo', action: 'retryExecute()' }
+                    ];
+                case 'completed':
+                case 'closed':
+                    return [];
+                default:
+                    return [];
+            }
+        }
+
+        function renderBottomActions(status) {
+            var actions = getBottomActionsByStatus(status);
+            var container = document.querySelector('.bottom-actions');
+            if (!container) return;
+
+            var html = '';
+            for (var i = 0; i < actions.length; i++) {
+                var btn = actions[i];
+                var iconHtml = btn.icon ? '<i class="fas ' + btn.icon + '"></i> ' : '';
+                html += '<button class="' + btn.class + '" onclick="' + btn.action + '">' + iconHtml + btn.text + '</button>';
+            }
+            container.innerHTML = html;
+        }
 
         function switchIdentity(el, identity) {
             document.querySelectorAll('.identity-btn').forEach(function(btn) {
@@ -472,19 +632,149 @@
 
         function acceptDispute() {
             if (confirm('确定要受理此争议申请吗？')) {
+                updateStatusLabel('processing');
+                updateTimelineStage(1, 'completed');
+                updateTimelineStage(2, 'active');
+                updateStageCounter(3, 6);
+                renderBottomActions('processing');
                 FuloMax.toast.show('争议申请已受理', 'success');
             }
         }
 
         function rejectDispute() {
+            var reason = prompt('请输入驳回原因：');
+            if (reason === null) return;
+            reason = reason.trim();
+            if (!reason) {
+                FuloMax.toast.show('请输入驳回原因', 'warning');
+                return;
+            }
             if (confirm('确定要驳回此争议申请吗？')) {
+                updateStatusLabel('closed', '已驳回');
+                updateTimelineStage(1, 'rejected');
+                updateTimelineStage(5, 'completed-closed');
+                updateStageCounter(6, 6);
+                renderBottomActions('closed');
                 FuloMax.toast.show('争议申请已驳回', 'error');
             }
         }
 
         function closeDispute() {
             if (confirm('确定要关闭此争议吗？关闭后将无法恢复。')) {
+                updateStatusLabel('closed');
+                updateTimelineStage(5, 'completed-closed');
+                updateStageCounter(6, 6);
+                renderBottomActions('closed');
                 FuloMax.toast.show('争议已关闭', 'info');
+            }
+        }
+
+        function addNote() {
+            var note = prompt('请输入备注内容：');
+            if (note === null || !note.trim()) return;
+            FuloMax.toast.show('备注已添加', 'success');
+        }
+
+        function transferToSupplier() {
+            if (confirm('确定要将此争议转给供应商处理吗？')) {
+                updateStatusLabel('supplier_processing');
+                updateTimelineStage(2, 'active');
+                updateStageCounter(3, 6);
+                renderBottomActions('supplier_processing');
+                FuloMax.toast.show('已转供应商处理', 'success');
+            }
+        }
+
+        function remindSupplier() {
+            FuloMax.toast.show('已向供应商发送催促通知', 'info');
+        }
+
+        function platformVerdict() {
+            if (confirm('确定要进入平台裁决阶段吗？')) {
+                updateStatusLabel('pending_verdict');
+                updateTimelineStage(2, 'completed');
+                updateTimelineStage(3, 'active');
+                updateStageCounter(4, 6);
+                renderBottomActions('pending_verdict');
+                FuloMax.toast.show('已进入平台裁决阶段', 'success');
+            }
+        }
+
+        function rejectVerdict() {
+            var reason = prompt('请输入驳回用户申请的原因：');
+            if (reason === null) return;
+            reason = reason.trim();
+            if (!reason) {
+                FuloMax.toast.show('请输入驳回原因', 'warning');
+                return;
+            }
+            if (confirm('确定要驳回用户的争议申请吗？')) {
+                updateStatusLabel('verdict_done', '已驳回');
+                updateTimelineStage(3, 'completed');
+                updateTimelineStage(4, 'active');
+                updateStageCounter(5, 6);
+                renderBottomActions('verdict_done');
+                FuloMax.toast.show('裁决结果已发布：驳回申请', 'success');
+            }
+        }
+
+        function partialRefund() {
+            var amount = prompt('请输入部分退款金额：');
+            if (amount === null || !amount.trim()) return;
+            if (isNaN(parseFloat(amount))) {
+                FuloMax.toast.show('请输入有效的金额', 'warning');
+                return;
+            }
+            if (confirm('确定要执行部分退款 ¥' + amount + ' 吗？')) {
+                updateStatusLabel('verdict_done', '部分退款');
+                updateTimelineStage(3, 'completed');
+                updateTimelineStage(4, 'active');
+                updateStageCounter(5, 6);
+                renderBottomActions('verdict_done');
+                FuloMax.toast.show('裁决结果已发布：部分退款 ¥' + amount, 'success');
+            }
+        }
+
+        function fullRefund() {
+            if (confirm('确定要同意全额退款吗？')) {
+                updateStatusLabel('verdict_done', '全额退款');
+                updateTimelineStage(3, 'completed');
+                updateTimelineStage(4, 'active');
+                updateStageCounter(5, 6);
+                renderBottomActions('verdict_done');
+                FuloMax.toast.show('裁决结果已发布：同意全额退款', 'success');
+            }
+        }
+
+        function viewVerdict() {
+            FuloMax.toast.show('查看裁决详情（演示）', 'info');
+        }
+
+        function executeRefund() {
+            if (confirm('确定要执行退款操作吗？')) {
+                updateStatusLabel('executing');
+                updateTimelineStage(4, 'completed');
+                updateTimelineStage(5, 'active');
+                updateStageCounter(6, 6);
+                renderBottomActions('executing');
+                FuloMax.toast.show('退款执行中...', 'success');
+
+                setTimeout(function() {
+                    updateStatusLabel('completed');
+                    updateTimelineStage(5, 'completed');
+                    renderBottomActions('completed');
+                    FuloMax.toast.show('退款执行完成，争议已结束', 'success');
+                }, 3000);
+            }
+        }
+
+        function viewProgress() {
+            FuloMax.toast.show('查看执行进度（演示）', 'info');
+        }
+
+        function retryExecute() {
+            if (confirm('确定要重试执行吗？')) {
+                FuloMax.toast.show('已重新发起执行', 'success');
             }
         }
 
