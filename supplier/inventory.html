@@ -399,11 +399,13 @@
                     </div>
                 </div>
                 <div style="display:flex;gap:var(--spacing-3);margin-bottom:var(--spacing-3);">
-                    <input type="text" class="form-input" id="ckSearchInput" placeholder="搜索卡密编码..." style="flex:1;">
-                    <select class="form-select" id="ckStatusFilter" style="width:140px;">
+                    <input type="text" class="form-input" id="ckSearchInput" placeholder="搜索卡密编码..." style="flex:1;" oninput="filterCardKeys()">
+                    <select class="form-select" id="ckStatusFilter" style="width:140px;" onchange="filterCardKeys()">
+                        <!-- 卡密状态四态（PRD 裁决：新增独立「已过期」态，与可用/已用/已删除并列）-->
                         <option value="">全部状态</option>
                         <option value="available">可用</option>
                         <option value="used">已使用</option>
+                        <option value="expired">已过期</option>
                         <option value="deleted">已删除</option>
                     </select>
                 </div>
@@ -1097,17 +1099,30 @@
         }, 1500);
     }
 
+    let currentCardKeys = [];   // 当前弹窗的卡密全集，供搜索/状态筛选取数
+
     function openCardKeyManage(sku) {
         const item = inventoryData.find(d => d.sku === sku);
         if (!item) return;
         document.getElementById('ckManageProdName').textContent = item.name;
-        const mockCardKeys = generateMockCardKeys(item);
+        currentCardKeys = generateMockCardKeys(item);
         document.getElementById('ckStatTotal').textContent = item.imported || 0;
         document.getElementById('ckStatAvailable').textContent = item.current || 0;
         document.getElementById('ckStatUsed').textContent = Math.floor((item.imported - item.current - item.deleted) * 0.6) || 0;
         document.getElementById('ckStatDeleted').textContent = item.deleted || 0;
-        renderCardKeyTable(mockCardKeys);
+        document.getElementById('ckSearchInput').value = '';
+        document.getElementById('ckStatusFilter').value = '';
+        renderCardKeyTable(currentCardKeys);
         openModal('cardKeyManageModal');
+    }
+
+    // 卡密搜索 + 状态筛选（原先两个控件均未接线，此处接上，使「已过期」态可筛）
+    function filterCardKeys() {
+        const kw = document.getElementById('ckSearchInput').value.trim().toLowerCase();
+        const st = document.getElementById('ckStatusFilter').value;
+        renderCardKeyTable(currentCardKeys.filter(k =>
+            (!kw || k.code.toLowerCase().includes(kw)) && (!st || k.status === st)
+        ));
     }
 
     function generateMockCardKeys(item) {
@@ -1123,7 +1138,8 @@
         };
         for (let i = 0; i < available; i++) {
             var expireOffset = i < 2 ? -5 : (i < 5 ? 3 : (i < 8 ? 15 : 30));
-            keys.push({ code: 'CK-' + item.sku + '-' + String(i+1).padStart(4,'0'), importTime: '2026-06-10 1' + (i%9+1) + ':30:22', expireTime: genExpire(expireOffset), useTime: '-', status: 'available' });
+            // 已过阈期的卡密 = 独立「已过期」态（PRD 裁决），不再混标为「可用」
+            keys.push({ code: 'CK-' + item.sku + '-' + String(i+1).padStart(4,'0'), importTime: '2026-06-10 1' + (i%9+1) + ':30:22', expireTime: genExpire(expireOffset), useTime: '-', status: expireOffset < 0 ? 'expired' : 'available' });
         }
         for (let i = 0; i < total - available - deleted; i++) keys.push({ code: 'CK-' + item.sku + '-' + String(available+i+1).padStart(4,'0'), importTime: '2026-06-09 0' + ((i+3)%9+1) + ':15:00', expireTime: genExpire(10 + i), useTime: '2026-06-11 14:' + String(i*5).padStart(2,'0') + ':00', status: 'used' });
         for (let i = 0; i < deleted; i++) keys.push({ code: 'CK-' + item.sku + '-DELE' + String(i+1).padStart(2,'0'), importTime: '2026-06-08 10:00:00', expireTime: genExpire(-10 - i), useTime: '-', status: 'deleted' });
@@ -1135,7 +1151,13 @@
         document.getElementById('ckTotalCount').textContent = data.length;
         if (data.length === 0) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-quaternary);padding:20px;">暂无卡密数据</td></tr>'; return; }
         tbody.innerHTML = data.map(k => {
-            const statusBadge = k.status === 'available' ? '<span class="badge badge-success">可用</span>' : k.status === 'used' ? '<span class="badge badge-default">已使用</span>' : '<span class="badge badge-danger">已删除</span>';
+            const CK_STATUS = {
+                available: '<span class="badge badge-success">可用</span>',
+                used:      '<span class="badge badge-default">已使用</span>',
+                expired:   '<span class="badge badge-warning">已过期</span>',
+                deleted:   '<span class="badge badge-danger">已删除</span>'
+            };
+            const statusBadge = CK_STATUS[k.status] || CK_STATUS.deleted;
             var expireHtml = '';
             if (k.expireTime) {
                 var expireDate = new Date(k.expireTime.replace(' ', 'T'));

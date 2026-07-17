@@ -496,11 +496,13 @@
                                 <div class="filter-item">
                                     <label>类型</label>
                                     <select class="form-select" id="txTypeFilter" style="width:140px;">
+                                        <!-- 收支交易类型 5 类（PRD 裁决：收入/结算入账/提现/手续费/扣费，"销售"并入"收入"）-->
                                         <option value="">全部类型</option>
                                         <option value="income">收入</option>
                                         <option value="settlement">结算入账</option>
                                         <option value="withdraw">提现</option>
                                         <option value="fee">手续费</option>
+                                        <option value="deduction">扣费</option>
                                     </select>
                                 </div>
                                 <div class="filter-item">
@@ -673,7 +675,7 @@
                 <div class="wallet-balance-display">
                     <div class="wb-label">当前可提现余额</div>
                     <div class="wb-amount" id="wdModalBalance">¥389,450.00</div>
-                    <div class="wb-hint">最低提现: ¥1,000 | 单笔限额: ¥50,000 | 手续费 0.1%</div>
+                    <div class="wb-hint" id="wbFeeHint">最低提现: ¥1,000 | 单笔限额: ¥50,000 | 手续费 0.6%</div>
                 </div>
 
                 <div class="error-tip" id="wdErrorTip"></div>
@@ -696,7 +698,7 @@
 
                 <!-- 手续费 & 实际到账预览 -->
                 <div class="fee-preview" id="wdFeePreview" style="display:none;">
-                    <div><span class="fee-preview-label">手续费（0.1%）</span></div>
+                    <div><span class="fee-preview-label" id="feePreviewLabel">手续费（0.6%）</span></div>
                     <div><span class="fee-preview-value" id="wdFeeValue">¥0.00</span></div>
                 </div>
                 <div class="fee-preview" id="wdActualPreview" style="display:none;margin-top:6px;background:rgba(16,185,129,0.05);">
@@ -733,7 +735,7 @@
                 <div class="withdraw-info-box">
                     <div class="info-title"><i class="fas fa-info-circle"></i> 提现说明</div>
                     <ul>
-                        <li>手续费率: 0.1%（最低 ¥1，最高 ¥200）</li>
+                        <li id="feeRuleHint">手续费率: 0.6%（最低 ¥1，最高 ¥200）—— 由平台统一配置，以实际计算为准</li>
                         <li>工作日 9:00-17:00 处理，节假日顺延</li>
                         <li>预计 1-3 个工作日审核并到账</li>
                         <li>单日累计提现不超过 ¥200,000</li>
@@ -828,6 +830,10 @@
     <script src="../layout/shared-components.js"></script>
     <script>
         // ==================== 全局状态 ====================
+        // 提现手续费：走系统参数配置（参数键 supplier.withdraw.fee，运营可调，PRD 不硬编码）
+        // 初始默认 0.6% / 最低¥1 / 最高¥200（PRD 我的钱包_功能概述.md 130 行，2026-07-16 裁决，
+        // 与结算管理"最高¥300"之争消解为配置项）。原型此处为演示用初始值。
+        var WITHDRAW_FEE = { rate: 0.006, min: 1, max: 200 };
         var currentBalance = 389450.00;
 
         // ==================== Mock 数据 ====================
@@ -841,6 +847,7 @@
             { id:'TX005', time:'2026-05-11 10:08', type:'withdraw', amount:'-¥30,000.00', amountNum:-30000, desc:'提现申请 WD-20260511001', order:'WD-20260511001', balance:'355,070.00', status:'处理中' },
             { id:'TX006', time:'2026-05-10 16:33', type:'income', amount:'+¥5,180.00', amountNum:5180, desc:'Disney+ 年度 订单收入', order:'ORD-SUP-20260510-008', balance:'385,070.00', status:'已完成' },
             { id:'TX007', time:'2026-05-10 11:22', type:'fee', amount:'-¥23.45', amountNum:-23.45, desc:'平台技术服务费（05.09交易）', order:'-', balance:'379,890.00', status:'已扣款' },
+            { id:'TX007B', time:'2026-05-10 10:05', type:'deduction', amount:'-¥350.00', amountNum:-350, desc:'履约失败赔付扣费（订单 ORD-SUP-20260509-007）', order:'ORD-SUP-20260509-007', balance:'379,913.45', status:'已扣款' },
             { id:'TX008', time:'2026-05-09 15:55', type:'income', amount:'+¥18,900.00', amountNum:18900, desc:'ChatGPT Plus 批量 x12 收入', order:'ORD-SUP-20260509-020', balance:'379,913.45', status:'已完成' },
             { id:'TX009', time:'2026-05-09 09:40', type:'settlement', amount:'+¥21,800.00', amountNum:21800, desc:'第13期结算入账（04.19~04.25）', order:'ST-202605-013', balance:'361,013.45', status:'已到账' },
             { id:'TX010', time:'2026-05-08 14:10', type:'income', amount:'+¥7,340.00', amountNum:7340, desc:'Adobe Creative Cloud 订单收入', order:'ORD-SUP-20260508-011', balance:'339,213.45', status:'已完成' },
@@ -881,7 +888,19 @@
         };
 
         // ==================== 初始化 ====================
+        // 费率文案统一由配置渲染，避免多处硬编码再次漂移
+        function renderFeeLabels() {
+            var pct = (WITHDRAW_FEE.rate * 100).toFixed(1).replace(/\.0$/, '') + '%';
+            var hint = document.getElementById('wbFeeHint');
+            if (hint) hint.textContent = '最低提现: ¥1,000 | 单笔限额: ¥50,000 | 手续费 ' + pct;
+            var label = document.getElementById('feePreviewLabel');
+            if (label) label.textContent = '手续费（' + pct + '）';
+            var rule = document.getElementById('feeRuleHint');
+            if (rule) rule.textContent = '手续费率: ' + pct + '（最低 ¥' + WITHDRAW_FEE.min + '，最高 ¥' + WITHDRAW_FEE.max + '）—— 由平台统一配置，以实际计算为准';
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
+            renderFeeLabels();
             renderTransactionTable();
             renderSettlementTable();
             renderWithdrawTable();
@@ -1098,7 +1117,8 @@
                 'income':      '<span class="tag tag-income">收入</span>',
                 'settlement':  '<span class="tag tag-settlement">结算入账</span>',
                 'withdraw':    '<span class="tag tag-withdraw">提现</span>',
-                'fee':         '<span class="tag tag-fee">手续费</span>'
+                'fee':         '<span class="tag tag-fee">手续费</span>',
+                'deduction':   '<span class="tag tag-fee">扣费</span>'
             };
             return map[type] || '<span class="tag">' + type + '</span>';
         }
@@ -1203,9 +1223,9 @@
 
         function calcWithdrawFee() {
             var amt = parseFloat(document.getElementById('wdAmountInput').value) || 0;
-            var fee = amt * 0.001;
-            fee = Math.max(fee, 1);
-            fee = Math.min(fee, 200);
+            var fee = amt * WITHDRAW_FEE.rate;
+            fee = Math.max(fee, WITHDRAW_FEE.min);
+            fee = Math.min(fee, WITHDRAW_FEE.max);
             var actual = amt - fee;
 
             if (amt > 0) {
@@ -1389,7 +1409,7 @@
             var body = document.getElementById('txDetailBody');
             document.getElementById('txDetailTitle').innerHTML = '<i class="fas fa-receipt" style="color:var(--primary-600);margin-right:8px;"></i>交易详情';
 
-            var typeMap = { 'income':'收入', 'settlement':'结算入账', 'withdraw':'提现', 'fee':'手续费' };
+            var typeMap = { 'income':'收入', 'settlement':'结算入账', 'withdraw':'提现', 'fee':'手续费', 'deduction':'扣费' };
             var html = '';
 
             html += '<div class="detail-row"><span class="detail-label">记录编号</span><span class="detail-value">' + record.id + '</span></div>';
