@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 供货映射</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <style>
+        .page-header { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5) var(--spacing-6); margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
+        .page-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: var(--spacing-2); }
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-4); }
+        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); flex: 1; align-items: center; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); align-items: center; }
+        .filter-bar .form-input, .filter-bar .form-select { height: 40px; }
+        .filter-bar .form-input { flex: 1; max-width: 220px; }
+        .filter-bar .form-select { min-width: 140px; }
+        .content-card { background: var(--bg-primary); border-radius: var(--radius-md); border: 1px solid var(--border-primary); overflow: hidden; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .content-card-header { display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); background: var(--neutral-50); }
+        .content-card-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 1px solid var(--border-primary); }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); letter-spacing: 0.05em; }
+        .table td { font-size: var(--font-size-sm); color: var(--text-primary); vertical-align: middle; }
+        .table tr:hover td { background: var(--neutral-50); }
+        .col-check { width: 40px; }
+
+        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .status-tag.active { background: var(--success-light); color: var(--success-dark); }
+        .status-tag.pending { background: #F1F5F9; color: #64748B; }
+        .status-tag.error { background: #FEF2F2; color: #EF4444; }
+        .status-tag.warning { background: var(--warning-light); color: var(--warning-dark); }
+
+        /* ===== 履约方式标签 ===== */
+        .method-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: var(--radius-sm); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .method-tag.api { background: #ecfeff; color: #0e7490; }
+        .method-tag.manual { background: #f5f3ff; color: #6d28d9; }
+
+        /* ===== 优先级徽章（数字越小越优先）=====
+           取代原「主供应商 / 备选供应商」两档 —— 主 = 优先级 0，备 = 优先级 1，可配任意多档 */
+        .prio-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 26px; height: 26px; padding: 0 7px;
+            border-radius: var(--radius-full);
+            font-size: var(--font-size-xs); font-weight: var(--font-weight-bold);
+            color: #fff;
+        }
+        .prio-badge.p0 { background: linear-gradient(135deg, #34d399, #059669); }
+        .prio-badge.p1 { background: linear-gradient(135deg, #60a5fa, #2563eb); }
+        .prio-badge.p2 { background: linear-gradient(135deg, #a78bfa, #7c3aed); }
+        .prio-badge.pn { background: linear-gradient(135deg, #cbd5e1, #94a3b8); }
+        .prio-hint { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-left: 6px; }
+
+        /* ===== 迁移痕迹徽章：原主/备 ===== */
+        .legacy-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: var(--radius-sm); font-size: 11px; background: var(--neutral-100); color: var(--text-tertiary); margin-left: 6px; }
+
+        /* ===== 供货项链（列表内联展示 N 个供货项）===== */
+        .item-chain { display: flex; flex-direction: column; gap: 4px; }
+        .item-chain-row { display: flex; align-items: center; gap: 6px; font-size: var(--font-size-xs); }
+        .item-chain-name { font-weight: var(--font-weight-medium); color: var(--text-primary); }
+        .item-chain-sup { color: var(--text-tertiary); }
+        .item-chain-empty { color: var(--text-quaternary); font-size: var(--font-size-xs); }
+
+        .btn-group { display: flex; gap: var(--spacing-2); margin-bottom: var(--spacing-4); flex-wrap: wrap; }
+
+        /* ===== 编辑映射：供货项行 ===== */
+        .map-edit-table th, .map-edit-table td { padding: var(--spacing-2) var(--spacing-3); font-size: var(--font-size-xs); }
+        .prio-input { width: 70px; height: 32px; }
+
+        @media (max-width: 768px) { .filter-bar { flex-direction: column; align-items: stretch; } .filter-bar-left { flex-direction: column; } }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">管</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title"><i class="fas fa-project-diagram"></i> 供货映射</h1>
+                <p class="page-subtitle">一个平台 SKU ← N 个供货项（可来自不同供应商）· 优先级决定分配引擎先挑谁</p>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- 合并说明 + 主/备迁移说明 -->
+            <div style="padding:var(--spacing-3) var(--spacing-4);background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius-md);margin-bottom:var(--spacing-4);font-size:var(--font-size-sm);color:#1E40AF;">
+                <i class="fas fa-info-circle"></i>
+                本页由原「<strong>供应商关联</strong>」+「<strong>SKU映射列表</strong>」两页合一 —— 它们本来就是同一个命题：<em>这个 SKU 由哪些供货项供、按什么顺序挑</em>。
+                <br>
+                <i class="fas fa-arrow-turn-up fa-rotate-90" style="margin-left:2px;"></i>
+                原「主/备」两档已机械迁移为<strong>通用优先级</strong>：<span class="prio-badge p0">0</span> = 原主供应商、<span class="prio-badge p1">1</span> = 原备选供应商。<strong>数字越小越优先</strong>，现在能配任意多档。分配引擎只查这一张表，不再分两套路径。
+            </div>
+
+            <!-- 筛选查询区 -->
+            <div class="filter-bar">
+                <div class="filter-bar-left">
+                    <input type="text" class="form-input" id="smSearchSku" placeholder="搜索平台SKU / 商品名称..." aria-label="搜索平台SKU">
+                    <input type="text" class="form-input" id="smSearchItem" placeholder="搜索供货项名称/编码..." aria-label="搜索供货项">
+                    <select class="form-select" id="smSearchSupplier" aria-label="供应商筛选">
+                        <option value="">全部供应商</option>
+                    </select>
+                    <select class="form-select" id="smSearchFulfill" aria-label="履约方式筛选">
+                        <option value="">全部履约方式</option>
+                        <option value="api">API</option>
+                        <option value="manual">手动</option>
+                    </select>
+                    <select class="form-select" id="smSearchCategory" aria-label="分类筛选">
+                        <option value="">全部分类</option>
+                        <option value="话费通讯">话费通讯</option>
+                        <option value="视频会员">视频会员</option>
+                        <option value="游戏充值">游戏充值</option>
+                        <option value="音乐会员">音乐会员</option>
+                        <option value="电商卡券">电商卡券</option>
+                    </select>
+                    <select class="form-select" id="smSearchStatus" aria-label="映射状态筛选">
+                        <option value="">全部映射状态</option>
+                        <option value="mapped">已配供货项</option>
+                        <option value="unmapped">未配供货项</option>
+                    </select>
+                </div>
+                <div class="filter-bar-right">
+                    <button class="btn btn-primary btn-small" onclick="searchMapping()"><i class="fas fa-search"></i> 查询</button>
+                    <button class="btn btn-default btn-small" onclick="resetMappingFilter()"><i class="fas fa-undo"></i> 重置</button>
+                </div>
+            </div>
+
+            <!-- 操作按钮组 -->
+            <div class="btn-group">
+                <button class="btn btn-primary btn-small" onclick="openNewMappingModal()"><i class="fas fa-plus"></i> 新建映射</button>
+                <button class="btn btn-default btn-small" onclick="downloadMappingTemplate()"><i class="fas fa-download"></i> 模版下载</button>
+                <button class="btn btn-default btn-small" onclick="importMapping()"><i class="fas fa-upload"></i> 映射导入</button>
+                <button class="btn btn-default btn-small" onclick="batchClearMapping()"><i class="fas fa-trash"></i> 批量清空映射</button>
+            </div>
+
+            <!-- 映射列表：以平台 SKU 为主行 -->
+            <div class="content-card">
+                <div class="content-card-header">
+                    <div class="content-card-title"><i class="fas fa-list"></i> 供货映射列表</div>
+                    <span style="font-size:12px;color:var(--text-tertiary);" id="smTableSummary">共 0 个平台SKU</span>
+                </div>
+                <div class="table-container">
+                    <table class="table" id="mappingTable">
+                        <thead>
+                            <tr>
+                                <th class="col-check"><input type="checkbox" onclick="toggleAllMapping(this)" aria-label="全选"></th>
+                                <th style="width:130px;">平台SKU</th>
+                                <th>平台商品</th>
+                                <th style="width:100px;">分类</th>
+                                <th style="min-width:320px;">供货项（按优先级，小的先挑）</th>
+                                <th style="width:90px;">供货项数</th>
+                                <th style="width:110px;">映射状态</th>
+                                <th style="width:150px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mappingTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="pg-supply-mapping" class="pagination-container" data-pg-table="#mappingTable" data-pg-size="10"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ========== 编辑映射弹窗 ========== -->
+    <div class="modal-overlay" id="mappingEditModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="mappingEditTitle">编辑供货映射</h3>
+                <button class="modal-close" onclick="closeModal('mappingEditModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background:var(--neutral-50);padding:var(--spacing-4);border-radius:var(--radius-md);margin-bottom:var(--spacing-4);">
+                    <p id="meSkuInfo" style="margin:0;font-size:var(--font-size-sm);color:var(--text-secondary);"></p>
+                </div>
+
+                <h4 style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);margin-bottom:var(--spacing-3);">
+                    已映射供货项 <span class="prio-hint">优先级数字越小越优先；分配引擎先挑 0，挂了/缺货才用 1、2 …</span>
+                </h4>
+                <p id="meEmpty" style="color:var(--text-tertiary);font-size:var(--font-size-sm);display:none;">该平台SKU 暂无映射的供货项</p>
+                <div class="table-container" id="meTableBox" style="margin-bottom:var(--spacing-4);">
+                    <table class="table map-edit-table">
+                        <thead>
+                            <tr>
+                                <th style="width:90px;">优先级</th>
+                                <th>供货项</th>
+                                <th>所属供应商</th>
+                                <th style="width:80px;">履约方式</th>
+                                <th style="width:80px;">供货价</th>
+                                <th style="width:90px;">日限量</th>
+                                <th style="width:60px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="meItemList"></tbody>
+                    </table>
+                </div>
+
+                <h4 style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);margin-bottom:var(--spacing-3);">添加供货项</h4>
+                <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:var(--spacing-2);align-items:end;">
+                    <div class="form-group" style="margin:0;">
+                        <label class="form-label" style="font-size:12px;">供货项（来自供货目录，两类供应商都能挑）</label>
+                        <select class="form-select" id="meAddItem" style="width:100%;">
+                            <option value="">请选择供货项</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                        <label class="form-label" style="font-size:12px;">优先级</label>
+                        <input type="number" class="form-input" id="meAddPriority" value="0" min="0" style="width:100%;">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                        <label class="form-label" style="font-size:12px;">日限量（0=不限）</label>
+                        <input type="number" class="form-input" id="meAddDailyLimit" value="0" min="0" style="width:100%;">
+                    </div>
+                    <button class="btn btn-default btn-small" onclick="addItemToMapping()" style="height:40px;"><i class="fas fa-plus"></i> 添加</button>
+                </div>
+                <div style="margin-top:var(--spacing-4);padding:var(--spacing-3);background:#F0FDF4;border:1px solid #BBF7D0;border-radius:var(--radius-md);font-size:12px;color:#166534;">
+                    <i class="fas fa-circle-check"></i> 映射由平台维护，保存后直接生效。同一优先级允许并列（分配引擎在同档内按供应商评级权重挑）。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('mappingEditModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveMappingEdit()">保存映射</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 查看映射详情弹窗 ========== -->
+    <div class="modal-overlay" id="mappingDetailModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title" id="mappingDetailTitle">映射详情</h3>
+                <button class="modal-close" onclick="closeModal('mappingDetailModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="mdSkuGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--spacing-3);background:var(--neutral-50);padding:var(--spacing-4);border-radius:var(--radius-md);margin-bottom:var(--spacing-4);"></div>
+                <h4 style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);margin-bottom:var(--spacing-3);">供货项（分配引擎按此顺序挑）</h4>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th style="width:90px;">优先级</th>
+                                <th>供货项</th>
+                                <th>所属供应商</th>
+                                <th style="width:90px;">履约方式</th>
+                                <th style="width:90px;">供货价</th>
+                                <th style="width:90px;">日限量</th>
+                                <th style="width:90px;">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mdItemList"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-default" onclick="closeModal('mappingDetailModal')">关闭</button></div>
+        </div>
+    </div>
+
+    <!-- ========== 新建映射弹窗 ========== -->
+    <div class="modal-overlay" id="newMappingModal" style="display:none;">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-plus"></i> 新建供货映射</h3>
+                <button class="modal-close" onclick="closeModal('newMappingModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">平台SKU <span class="required">*</span></label>
+                    <select class="form-select" id="nmSku" style="width:100%;">
+                        <option value="">请选择平台SKU</option>
+                    </select>
+                    <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">平台 SKU 由「商品管理 → 商品列表」平台自建</div>
+                </div>
+                <div style="margin-top:var(--spacing-3);padding:var(--spacing-3);background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius-md);font-size:12px;color:#1E40AF;">
+                    <i class="fas fa-info-circle"></i> 选好平台SKU 后，在下一步为它挂上 N 个供货项并配优先级。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('newMappingModal')">取消</button>
+                <button class="btn btn-primary" onclick="confirmNewMapping()">下一步：配供货项</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 确认弹窗 ========== -->
+    <div class="modal-overlay" id="confirmModal" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title" id="confirmTitle">确认操作</h3>
+                <button class="modal-close" onclick="closeModal('confirmModal')">&times;</button>
+            </div>
+            <div class="modal-body"><p id="confirmMessage">确定要执行此操作吗？</p></div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('confirmModal')">取消</button>
+                <button class="btn btn-primary" id="confirmBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        /* ================================================================
+           供应商（履约方式 API / 手动 两类）—— 与 supply-catalog.html 同源
+           ================================================================ */
+        var supplierDirectory = [
+            { id:'SUP001', name:'中国移动官方旗舰店',   fulfill:'api' },
+            { id:'SUP002', name:'腾讯视频VIP代理',      fulfill:'api' },
+            { id:'SUP003', name:'Spotify官方授权',      fulfill:'api' },
+            { id:'SUP004', name:'网易游戏充值中心',      fulfill:'api' },
+            { id:'SUP005', name:'京东E卡代理商',        fulfill:'api' },
+            { id:'SUP006', name:'中国石化加油卡中心',    fulfill:'api' },
+            { id:'SUP007', name:'张三（个人工作室）',    fulfill:'manual' },
+            { id:'SUP008', name:'上海数字权益科技',      fulfill:'manual' },
+            { id:'SUP009', name:'李四（个人小店）',      fulfill:'manual' },
+            { id:'SUP010', name:'华为云计算技术有限公司', fulfill:'manual' }
+        ];
+
+        /* 供货目录（供货项）—— 与 supply-catalog.html 同源，此处只取映射需要的字段 */
+        var supplyItems = [
+            { id:'SI001', name:'短信验证码',       code:'SMS_VERIFY',       supplier:'中国移动官方旗舰店', price:'0.035' },
+            { id:'SI003', name:'流量充值',         code:'DATA_TOPUP',       supplier:'中国移动官方旗舰店', price:'0.50' },
+            { id:'SI004', name:'视频会员直充',     code:'VIDEO_VIP',        supplier:'腾讯视频VIP代理',    price:'12.00' },
+            { id:'SI005', name:'音乐会员订阅',     code:'MUSIC_SUB',        supplier:'Spotify官方授权',    price:'8.00' },
+            { id:'SI006', name:'游戏点卡直充',     code:'GAME_CARD',        supplier:'网易游戏充值中心',   price:'92.00' },
+            { id:'SI007', name:'电商卡密',         code:'ECARD_KEY',        supplier:'京东E卡代理商',      price:'45.00' },
+            { id:'SI008', name:'话费直充',         code:'PHONE_TOPUP',      supplier:'中国移动官方旗舰店', price:'48.00' },
+            { id:'SI010', name:'会员积分兑换',     code:'POINTS_EXCH',      supplier:'Spotify官方授权',    price:'0.10' },
+            { id:'SI011', name:'Netflix 年度会员', code:'NETFLIX_YEAR',     supplier:'张三（个人工作室）', price:'168.00' },
+            { id:'SI012', name:'爱奇艺VIP季卡',    code:'IQIYI_SEASON',     supplier:'张三（个人工作室）', price:'48.00' },
+            { id:'SI013', name:'京东E卡100元',     code:'JD_ECARD_100',     supplier:'上海数字权益科技',   price:'92.50' },
+            { id:'SI015', name:'星巴克星礼卡100元',code:'SBUX_CARD_100',    supplier:'李四（个人小店）',   price:'93.00' },
+            { id:'SI018', name:'Steam 礼品卡$20',  code:'STEAM_GC_20',      supplier:'李四（个人小店）',   price:'65.00' },
+            { id:'SI019', name:'Netflix 年度会员', code:'NETFLIX_YEAR_API', supplier:'腾讯视频VIP代理',    price:'172.00' }
+        ];
+
+        function getSupplier(name) {
+            for (var i = 0; i < supplierDirectory.length; i++) { if (supplierDirectory[i].name === name) return supplierDirectory[i]; }
+            return null;
+        }
+        function getItem(id) {
+            for (var i = 0; i < supplyItems.length; i++) { if (supplyItems[i].id === id) return supplyItems[i]; }
+            return null;
+        }
+        function itemFulfill(item) {
+            var s = getSupplier(item.supplier);
+            return s ? s.fulfill : 'manual';
+        }
+
+        /* ================================================================
+           供货映射数据：一个平台 SKU ← N 个供货项
+           priority: 数字越小越优先（0 最优先）
+           legacy:   迁移痕迹 —— 'primary'=原主供应商(→0) / 'backup'=原备选供应商(→1) / null=新配
+           ================================================================ */
+        var mappingData = [
+            { sku:'SKU10001-001', spu:'SPU10001', name:'移动话费充值卡 100元', category:'话费通讯', items:[
+                { itemId:'SI008', priority:0, dailyLimit:0,    status:'active', legacy:'primary' },
+                { itemId:'SI003', priority:1, dailyLimit:5000, status:'active', legacy:'backup' }
+            ]},
+            { sku:'SKU10002-001', spu:'SPU10002', name:'腾讯视频VIP月卡', category:'视频会员', items:[
+                { itemId:'SI004', priority:0, dailyLimit:0,    status:'active', legacy:'primary' },
+                { itemId:'SI012', priority:1, dailyLimit:200,  status:'active', legacy:'backup' }
+            ]},
+            { sku:'SKU10003-001', spu:'SPU10003', name:'网易游戏点卡 50元', category:'游戏充值', items:[
+                { itemId:'SI006', priority:0, dailyLimit:0,    status:'active', legacy:'primary' }
+            ]},
+            /* 三档：证明「主/备两档」的天花板被拆掉了 */
+            { sku:'SKU10005-001', spu:'SPU10005', name:'京东E卡 100元', category:'电商卡券', items:[
+                { itemId:'SI007', priority:0, dailyLimit:0,    status:'active', legacy:'primary' },
+                { itemId:'SI013', priority:1, dailyLimit:100,  status:'active', legacy:'backup' },
+                { itemId:'SI015', priority:2, dailyLimit:50,   status:'active', legacy:null }
+            ]},
+            /* 原 linkType=backup 的例子：原备选在前，迁移后优先级照实配 */
+            { sku:'SKU10007-001', spu:'SPU10007', name:'爱奇艺VIP季卡', category:'视频会员', items:[
+                { itemId:'SI012', priority:0, dailyLimit:0,    status:'active', legacy:'backup' },
+                { itemId:'SI004', priority:1, dailyLimit:0,    status:'active', legacy:'primary' }
+            ]},
+            /* 设计文档端到端场景：手动类 A 供应商 优先级0，API 类 B 供应商 优先级1 */
+            { sku:'SKU20001-001', spu:'SPU20001', name:'Netflix 年度会员-年卡', category:'视频会员', items:[
+                { itemId:'SI011', priority:0, dailyLimit:0,    status:'active', legacy:null },
+                { itemId:'SI019', priority:1, dailyLimit:0,    status:'active', legacy:null }
+            ]},
+            { sku:'SKU10009-001', spu:'SPU10009', name:'Steam 50美元充值卡', category:'游戏充值', items:[] },
+            { sku:'SKU10011-001', spu:'SPU10011', name:'Spotify 会员季卡', category:'音乐会员', items:[
+                { itemId:'SI005', priority:0, dailyLimit:0,    status:'active', legacy:'primary' },
+                { itemId:'SI010', priority:1, dailyLimit:0,    status:'pending', legacy:null }
+            ]}
+        ];
+
+        var fulfillMap = {
+            api:    '<span class="method-tag api"><i class="fas fa-plug"></i> API</span>',
+            manual: '<span class="method-tag manual"><i class="fas fa-hand-paper"></i> 手动</span>'
+        };
+        var legacyMap = {
+            primary: '<span class="legacy-tag" title="迁移自原「供应商关联」的主供应商">原主</span>',
+            backup:  '<span class="legacy-tag" title="迁移自原「供应商关联」的备选供应商">原备选</span>'
+        };
+
+        /* 优先级徽章：0/1/2 有专属色，更大的统一灰 */
+        function prioBadge(p) {
+            var cls = p === 0 ? 'p0' : p === 1 ? 'p1' : p === 2 ? 'p2' : 'pn';
+            return '<span class="prio-badge ' + cls + '">' + p + '</span>';
+        }
+
+        /* 按优先级升序（数字越小越优先） */
+        function sortedItems(row) {
+            return row.items.slice().sort(function(a, b) { return a.priority - b.priority; });
+        }
+
+        function statusTag(s) {
+            var map = { active:'<span class="status-tag active">已生效</span>', pending:'<span class="status-tag pending">待生效</span>', inactive:'<span class="status-tag warning">已失效</span>' };
+            return map[s] || '<span class="status-tag">—</span>';
+        }
+
+        /* ========== 渲染主列表 ========== */
+        function renderMappingTable(data) {
+            data = data || mappingData;
+            var tbody = document.getElementById('mappingTableBody');
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:60px 20px;color:var(--text-tertiary);"><div style="font-size:48px;margin-bottom:16px;opacity:0.3;">🔗</div><div style="font-size:14px;margin-bottom:8px;color:var(--text-secondary);">暂无供货映射</div><div style="font-size:12px;">为平台 SKU 挂上供货目录里的供货项并配优先级</div></td></tr>';
+                document.getElementById('smTableSummary').textContent = '共 0 个平台SKU';
+                return;
+            }
+            var html = '';
+            for (var i = 0; i < data.length; i++) {
+                var row = data[i];
+                var items = sortedItems(row);
+                var chain = '';
+                if (items.length === 0) {
+                    chain = '<span class="item-chain-empty">未配供货项 —— 分配引擎挑不到人</span>';
+                } else {
+                    chain = '<div class="item-chain">';
+                    for (var j = 0; j < items.length; j++) {
+                        var m = items[j];
+                        var it = getItem(m.itemId);
+                        if (!it) continue;
+                        chain += '<div class="item-chain-row">' +
+                            prioBadge(m.priority) +
+                            '<span class="item-chain-name">' + it.name + '</span>' +
+                            '<span class="item-chain-sup">· ' + it.supplier + '</span>' +
+                            (fulfillMap[itemFulfill(it)] || '') +
+                            (legacyMap[m.legacy] || '') +
+                            '</div>';
+                    }
+                    chain += '</div>';
+                }
+                var mapped = items.length > 0;
+                html += '<tr data-sku="' + row.sku + '">' +
+                    '<td><input type="checkbox" class="sm-row-check" value="' + row.sku + '" aria-label="选择"></td>' +
+                    '<td><code>' + row.sku + '</code><div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">' + row.spu + '</div></td>' +
+                    '<td><span style="font-weight:var(--font-weight-medium);">' + row.name + '</span></td>' +
+                    '<td>' + row.category + '</td>' +
+                    '<td>' + chain + '</td>' +
+                    '<td>' + (mapped ? '<span class="status-tag active">' + items.length + ' 个</span>' : '<span class="status-tag pending">0 个</span>') + '</td>' +
+                    '<td>' + (mapped ? '<span class="status-tag active">已配供货项</span>' : '<span class="status-tag warning">未配供货项</span>') + '</td>' +
+                    '<td>' +
+                        '<button class="btn btn-text btn-text-primary" onclick="viewMapping(\'' + row.sku + '\')">查看</button>' +
+                        '<button class="btn btn-text btn-text-primary" onclick="editMapping(\'' + row.sku + '\')">编辑</button>' +
+                    '</td>' +
+                    '</tr>';
+            }
+            tbody.innerHTML = html;
+            document.getElementById('smTableSummary').textContent = '共 ' + data.length + ' 个平台SKU';
+        }
+
+        function getRow(sku) {
+            for (var i = 0; i < mappingData.length; i++) { if (mappingData[i].sku === sku) return mappingData[i]; }
+            return null;
+        }
+
+        /* ========== 筛选 ========== */
+        function searchMapping() {
+            var skuKw = document.getElementById('smSearchSku').value.trim().toLowerCase();
+            var itemKw = document.getElementById('smSearchItem').value.trim().toLowerCase();
+            var supplier = document.getElementById('smSearchSupplier').value;
+            var fulfill = document.getElementById('smSearchFulfill').value;
+            var category = document.getElementById('smSearchCategory').value;
+            var status = document.getElementById('smSearchStatus').value;
+            var filtered = [];
+            for (var i = 0; i < mappingData.length; i++) {
+                var row = mappingData[i];
+                if (skuKw && row.sku.toLowerCase().indexOf(skuKw) === -1 && row.name.toLowerCase().indexOf(skuKw) === -1) continue;
+                if (category && row.category !== category) continue;
+                if (status === 'mapped' && row.items.length === 0) continue;
+                if (status === 'unmapped' && row.items.length > 0) continue;
+                /* 供货项维度的筛选：只要该 SKU 下有一个供货项命中就算命中 */
+                if (itemKw || supplier || fulfill) {
+                    var hit = false;
+                    for (var j = 0; j < row.items.length; j++) {
+                        var it = getItem(row.items[j].itemId);
+                        if (!it) continue;
+                        if (itemKw && it.name.toLowerCase().indexOf(itemKw) === -1 && it.code.toLowerCase().indexOf(itemKw) === -1) continue;
+                        if (supplier && it.supplier !== supplier) continue;
+                        if (fulfill && itemFulfill(it) !== fulfill) continue;
+                        hit = true;
+                        break;
+                    }
+                    if (!hit) continue;
+                }
+                filtered.push(row);
+            }
+            renderMappingTable(filtered);
+            if (filtered.length === 0) FuloMax.toast.show('未找到匹配的供货映射', 'info');
+            else FuloMax.toast.show('筛选完成，共 ' + filtered.length + ' 条', 'success');
+        }
+
+        function resetMappingFilter() {
+            ['smSearchSku','smSearchItem','smSearchSupplier','smSearchFulfill','smSearchCategory','smSearchStatus']
+                .forEach(function(id) { document.getElementById(id).value = ''; });
+            renderMappingTable();
+            FuloMax.toast.show('已重置筛选条件', 'info');
+        }
+
+        function toggleAllMapping(cb) {
+            document.querySelectorAll('.sm-row-check').forEach(function(c) { c.checked = cb.checked; });
+        }
+
+        /* ========== 查看详情 ========== */
+        function viewMapping(sku) {
+            var row = getRow(sku);
+            if (!row) { FuloMax.toast.show('未找到映射记录', 'error'); return; }
+            document.getElementById('mappingDetailTitle').textContent = '映射详情 - ' + row.name;
+            document.getElementById('mdSkuGrid').innerHTML =
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">平台SKU</label><div style="font-weight:var(--font-weight-medium);"><code>' + row.sku + '</code></div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">SPU</label><div style="font-weight:var(--font-weight-medium);"><code>' + row.spu + '</code></div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">平台商品</label><div style="font-weight:var(--font-weight-medium);">' + row.name + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">分类</label><div>' + row.category + '</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">供货项数</label><div style="font-weight:var(--font-weight-medium);">' + row.items.length + ' 个</div></div>' +
+                '<div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">映射状态</label><div>' + (row.items.length ? '<span class="status-tag active">已配供货项</span>' : '<span class="status-tag warning">未配供货项</span>') + '</div></div>';
+            var items = sortedItems(row), html = '';
+            for (var i = 0; i < items.length; i++) {
+                var m = items[i], it = getItem(m.itemId);
+                if (!it) continue;
+                html += '<tr>' +
+                    '<td>' + prioBadge(m.priority) + (i === 0 ? '<span class="prio-hint">先挑</span>' : '') + '</td>' +
+                    '<td><span style="font-weight:var(--font-weight-medium);">' + it.name + '</span><br><code style="font-size:11px;">' + it.code + '</code>' + (legacyMap[m.legacy] || '') + '</td>' +
+                    '<td>' + it.supplier + '</td>' +
+                    '<td>' + (fulfillMap[itemFulfill(it)] || '—') + '</td>' +
+                    '<td>¥' + it.price + '</td>' +
+                    '<td>' + (m.dailyLimit === 0 ? '不限' : m.dailyLimit) + '</td>' +
+                    '<td>' + statusTag(m.status) + '</td>' +
+                    '</tr>';
+            }
+            document.getElementById('mdItemList').innerHTML = html || '<tr><td colspan="7" style="text-align:center;padding:var(--spacing-6);color:var(--text-tertiary);">该平台SKU 暂无映射的供货项</td></tr>';
+            openModal('mappingDetailModal');
+        }
+
+        /* ========== 编辑映射 ========== */
+        var currentEditSku = null;
+        var editBuffer = [];
+
+        function editMapping(sku) {
+            var row = getRow(sku);
+            if (!row) { FuloMax.toast.show('未找到映射记录', 'error'); return; }
+            currentEditSku = sku;
+            editBuffer = row.items.map(function(m) { return { itemId:m.itemId, priority:m.priority, dailyLimit:m.dailyLimit, status:m.status, legacy:m.legacy }; });
+            document.getElementById('mappingEditTitle').textContent = '编辑供货映射 - ' + row.name;
+            document.getElementById('meSkuInfo').innerHTML = '<strong>' + row.name + '</strong> <span style="color:var(--text-tertiary);margin-left:8px;">| 平台SKU: <code>' + row.sku + '</code> | SPU: <code>' + row.spu + '</code> | 分类: ' + row.category + '</span>';
+            renderEditItems();
+            fillAddItemSelect();
+            document.getElementById('meAddPriority').value = editBuffer.length;
+            document.getElementById('meAddDailyLimit').value = '0';
+            openModal('mappingEditModal');
+        }
+
+        function renderEditItems() {
+            var box = document.getElementById('meTableBox');
+            var empty = document.getElementById('meEmpty');
+            if (editBuffer.length === 0) {
+                box.style.display = 'none';
+                empty.style.display = 'block';
+                return;
+            }
+            box.style.display = '';
+            empty.style.display = 'none';
+            var sorted = editBuffer.slice().sort(function(a, b) { return a.priority - b.priority; });
+            var html = '';
+            for (var i = 0; i < sorted.length; i++) {
+                var m = sorted[i], it = getItem(m.itemId);
+                if (!it) continue;
+                html += '<tr>' +
+                    '<td><input type="number" class="form-input prio-input" min="0" value="' + m.priority + '" onchange="updatePriority(\'' + m.itemId + '\', this.value)" aria-label="优先级"></td>' +
+                    '<td><span style="font-weight:var(--font-weight-medium);">' + it.name + '</span><br><code style="font-size:11px;">' + it.code + '</code>' + (legacyMap[m.legacy] || '') + '</td>' +
+                    '<td>' + it.supplier + '</td>' +
+                    '<td>' + (fulfillMap[itemFulfill(it)] || '—') + '</td>' +
+                    '<td>¥' + it.price + '</td>' +
+                    '<td><input type="number" class="form-input prio-input" min="0" value="' + m.dailyLimit + '" onchange="updateDailyLimit(\'' + m.itemId + '\', this.value)" aria-label="日限量"></td>' +
+                    '<td><button class="btn btn-text btn-text-danger" onclick="removeItemFromMapping(\'' + m.itemId + '\')">移除</button></td>' +
+                    '</tr>';
+            }
+            document.getElementById('meItemList').innerHTML = html;
+        }
+
+        function findInBuffer(itemId) {
+            for (var i = 0; i < editBuffer.length; i++) { if (editBuffer[i].itemId === itemId) return editBuffer[i]; }
+            return null;
+        }
+
+        function updatePriority(itemId, val) {
+            var m = findInBuffer(itemId);
+            if (!m) return;
+            var p = parseInt(val, 10);
+            if (isNaN(p) || p < 0) { FuloMax.toast.show('优先级必须是 ≥ 0 的整数', 'error'); renderEditItems(); return; }
+            m.priority = p;
+            renderEditItems();
+        }
+
+        function updateDailyLimit(itemId, val) {
+            var m = findInBuffer(itemId);
+            if (!m) return;
+            var d = parseInt(val, 10);
+            if (isNaN(d) || d < 0) { FuloMax.toast.show('日限量必须是 ≥ 0 的整数', 'error'); renderEditItems(); return; }
+            m.dailyLimit = d;
+        }
+
+        /* 添加供货项下拉：排除已在该 SKU 上的 */
+        function fillAddItemSelect() {
+            var html = '<option value="">请选择供货项</option>';
+            for (var i = 0; i < supplyItems.length; i++) {
+                var it = supplyItems[i];
+                if (findInBuffer(it.id)) continue;
+                var s = getSupplier(it.supplier);
+                html += '<option value="' + it.id + '">' + it.name + '（' + it.code + '）— ' + it.supplier + ' · ' + (s && s.fulfill === 'api' ? 'API' : '手动') + '</option>';
+            }
+            document.getElementById('meAddItem').innerHTML = html;
+        }
+
+        function addItemToMapping() {
+            var itemId = document.getElementById('meAddItem').value;
+            if (!itemId) { FuloMax.toast.show('请选择要添加的供货项', 'error'); return; }
+            if (findInBuffer(itemId)) { FuloMax.toast.show('该供货项已在此映射中', 'error'); return; }
+            var p = parseInt(document.getElementById('meAddPriority').value, 10);
+            if (isNaN(p) || p < 0) { FuloMax.toast.show('优先级必须是 ≥ 0 的整数', 'error'); return; }
+            var d = parseInt(document.getElementById('meAddDailyLimit').value, 10);
+            if (isNaN(d) || d < 0) d = 0;
+            editBuffer.push({ itemId:itemId, priority:p, dailyLimit:d, status:'active', legacy:null });
+            renderEditItems();
+            fillAddItemSelect();
+            document.getElementById('meAddPriority').value = editBuffer.length;
+            document.getElementById('meAddDailyLimit').value = '0';
+            FuloMax.toast.show('已添加，优先级 ' + p, 'success');
+        }
+
+        function removeItemFromMapping(itemId) {
+            for (var i = 0; i < editBuffer.length; i++) {
+                if (editBuffer[i].itemId === itemId) { editBuffer.splice(i, 1); break; }
+            }
+            renderEditItems();
+            fillAddItemSelect();
+        }
+
+        function saveMappingEdit() {
+            var row = getRow(currentEditSku);
+            if (!row) return;
+            row.items = editBuffer.map(function(m) { return { itemId:m.itemId, priority:m.priority, dailyLimit:m.dailyLimit, status:m.status, legacy:m.legacy }; });
+            closeModal('mappingEditModal');
+            renderMappingTable();
+            FuloMax.toast.show('「' + row.name + '」的供货映射已保存并生效（' + row.items.length + ' 个供货项）', 'success');
+        }
+
+        /* ========== 新建映射 ========== */
+        function openNewMappingModal() {
+            var html = '<option value="">请选择平台SKU</option>';
+            for (var i = 0; i < mappingData.length; i++) {
+                var r = mappingData[i];
+                html += '<option value="' + r.sku + '">' + r.sku + ' — ' + r.name + (r.items.length ? '（已配 ' + r.items.length + ' 个供货项）' : '（未配）') + '</option>';
+            }
+            document.getElementById('nmSku').innerHTML = html;
+            openModal('newMappingModal');
+        }
+
+        function confirmNewMapping() {
+            var sku = document.getElementById('nmSku').value;
+            if (!sku) { FuloMax.toast.show('请选择平台SKU', 'error'); return; }
+            closeModal('newMappingModal');
+            editMapping(sku);
+        }
+
+        /* ========== 模版 / 导入 / 批量 ========== */
+        function downloadMappingTemplate() { FuloMax.toast.show('供货映射模版下载中...', 'success'); }
+        function importMapping() { FuloMax.toast.show('请选择要导入的供货映射文件', 'info'); }
+
+        function batchClearMapping() {
+            var checked = document.querySelectorAll('.sm-row-check:checked');
+            if (checked.length === 0) { FuloMax.toast.show('请先勾选要清空映射的平台SKU', 'error'); return; }
+            showConfirm('批量清空映射', '确定要清空选中的 ' + checked.length + ' 个平台SKU 的全部供货项映射吗？清空后分配引擎将挑不到供货方。', function() {
+                for (var i = 0; i < checked.length; i++) {
+                    var row = getRow(checked[i].value);
+                    if (row) row.items = [];
+                }
+                renderMappingTable();
+                FuloMax.toast.show('已清空 ' + checked.length + ' 个平台SKU 的映射', 'success');
+            });
+        }
+
+        /* ========== 通用确认弹窗 ========== */
+        function showConfirm(title, msg, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = msg;
+            document.getElementById('confirmBtn').onclick = function() { closeModal('confirmModal'); if (typeof onConfirm === 'function') onConfirm(); };
+            openModal('confirmModal');
+        }
+
+        /* ========== 下拉填充 ========== */
+        function fillSupplierSelect() {
+            var html = '<option value="">全部供应商</option>';
+            for (var i = 0; i < supplierDirectory.length; i++) {
+                var s = supplierDirectory[i];
+                html += '<option value="' + s.name + '">' + s.name + '（' + (s.fulfill === 'api' ? 'API' : '手动') + '）</option>';
+            }
+            document.getElementById('smSearchSupplier').innerHTML = html;
+        }
+
+        /* ========== 键盘事件 ========== */
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay.show').forEach(function(m) { closeModal(m.id); });
+                document.body.style.overflow = '';
+            }
+        });
+
+        /* ========== 初始化 ========== */
+        window.addEventListener('DOMContentLoaded', function() {
+            fillSupplierSelect();
+            renderMappingTable();
+            console.log('supply-mapping.html 初始化完成（供货映射）');
+        });
+    </script>  <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>

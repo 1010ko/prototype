@@ -20,7 +20,8 @@ const adminSidebarHTML = `
         <div class="menu-group-title" onclick="toggleMenuGroup(this)"><span>供应商管理</span><i class="fas fa-chevron-down menu-group-arrow"></i></div>
         <div class="menu-group-items">
             <a href="suppliers.html" class="menu-item" data-page="suppliers"><i class="fas fa-building"></i><span>供应商管理</span></a>
-            <a href="product-supplier-link.html" class="menu-item" data-page="product-supplier-link"><i class="fas fa-link"></i><span>供应商关联</span></a>
+            <a href="supply-catalog.html" class="menu-item" data-page="supply-catalog"><i class="fas fa-boxes-stacked"></i><span>供货目录</span></a>
+            <a href="supply-mapping.html" class="menu-item" data-page="supply-mapping"><i class="fas fa-project-diagram"></i><span>供货映射</span></a>
             <a href="supplier-allocation.html" class="menu-item" data-page="supplier-allocation"><i class="fas fa-share"></i><span>供应商分配订单</span></a>
             <a href="fulfillment-monitor.html" class="menu-item" data-page="fulfillment-monitor"><i class="fas fa-tasks"></i><span>供应商履约监控</span></a>
             <a href="supplier-circuit-breaker.html" class="menu-item" data-page="supplier-circuit-breaker"><i class="fas fa-plug-circle-xmark"></i><span>供应商熔断机制</span></a>
@@ -38,16 +39,6 @@ const adminSidebarHTML = `
             <a href="brand-management.html" class="menu-item" data-page="brand-management"><i class="fas fa-tag"></i><span>品牌管理</span></a>
             <a href="product-category.html" class="menu-item" data-page="product-category"><i class="fas fa-folder"></i><span>分类管理</span></a>
             <a href="globalization-config.html" class="menu-item" data-page="globalization-config"><i class="fas fa-globe-americas"></i><span>全球化配置</span></a>
-        </div>
-    </div>
-
-    <!-- ========== 上游管理 ========== -->
-    <div class="menu-group">
-        <div class="menu-group-title" onclick="toggleMenuGroup(this)"><span>上游管理</span><i class="fas fa-chevron-down menu-group-arrow"></i></div>
-        <div class="menu-group-items">
-            <a href="product-api.html" class="menu-item" data-page="product-api"><i class="fas fa-plug"></i><span>上游商品列表</span></a>
-            <a href="sku-mapping.html" class="menu-item" data-page="sku-mapping"><i class="fas fa-project-diagram"></i><span>SKU映射列表</span></a>
-            <a href="upstream-suppliers.html" class="menu-item" data-page="upstream-suppliers"><i class="fas fa-server"></i><span>上游供应商</span></a>
         </div>
     </div>
 
@@ -178,7 +169,7 @@ const supplierSidebarHTML = `
             <i class="fas fa-chevron-down menu-group-arrow"></i>
         </div>
         <div class="menu-group-items">
-            <a href="products.html" class="menu-item" data-page="products"><i class="fas fa-box"></i><span>商品中心</span></a>
+            <a href="products.html" class="menu-item" data-page="products"><i class="fas fa-box"></i><span>我的供货项</span></a>
             <a href="inventory.html" class="menu-item" data-page="inventory"><i class="fas fa-warehouse"></i><span>库存管理</span></a>
         </div>
     </div>

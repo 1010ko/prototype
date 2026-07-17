@@ -215,7 +215,7 @@
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔄 驳回后修正重提</strong></div>'
             + '<ul class="ann-md-ul">'
             + '<li>驳回商品操作列显示「查看」+「重提」→ 点击「查看」打开 #auditDetailModal（modal-xl）展示完整 SPU/SKU 信息及驳回原因</li>'
-            + '<li>供应商根据驳回原因修正商品信息后 → 通过 product-form.html 重新提交 → 再次进入「待审核」队列</li>'
+            + '<li>供应商根据驳回原因修正变更申请后 → 在「我的供货项 → 我的变更申请」重新提交 → 再次进入「待审核」队列</li>'
             + '<li>重提后原驳回记录保留，新的审核记录独立生成</li>'
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔍 审核详情弹窗</strong>（#auditDetailModal modal-xl）</div>'
@@ -475,28 +475,29 @@
 
     'module-supplier-link': {
       id: 25,
-      title: '关联供应商',
-      moduleName: '关联供应商',
+      title: '供货映射',
+      moduleName: '供货映射',
       pages: 1,
       jLoop: 'J1',
-      summary: '批量管理商品与供应商绑定关系——主选/备选角色分配、合作等级设定、关联状态追踪',
+      summary: '平台SKU ← N 个供货项的映射关系（原「供应商关联」+「SKU映射列表」两页合一）——通用优先级排序、跨供应商/跨履约方式供货、分配引擎单表取数',
       content: [
         {
           type: 'section',
-          title: '关联供应商概述',
-          html: '<div class="ann-section-desc">关联供应商管理<strong>商品 SPU 与供应商的多对多绑定关系</strong>。每个商品可关联主选+备选共 2 个供应商，设定合作等级与供货价格类型，支撑供货链路配置。</div>'
+          title: '供货映射概述',
+          html: '<div class="ann-section-desc">供货映射管理<strong>平台 SKU 与供货项的 N:1 关系</strong>。一个平台 SKU 可挂 N 个供货项（可来自不同供应商、不同履约方式），优先级决定分配引擎先挑谁。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J1 供应系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">核心概念</span><span class="ann-kv-value"><strong>主选供应商</strong>（默认履约方）+ <strong>备选供应商</strong>（主选不可用时自动切换）</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">数据模型</span><span class="ann-kv-value">商品 SPU ↔ 供应商 N:M — 同一商品可由多供应商供货，同一供应商可供应多商品</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">核心概念</span><span class="ann-kv-value"><strong>优先级</strong>（数字越小越优先，0 最先挑）—— 原「主/备」两档已机械迁移：<span class="ann-highlight">主 = 优先级 0、备 = 优先级 1</span>，现可配任意多档</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">数据模型</span><span class="ann-kv-value">平台 SKU ↔ 供货项 1:N — 同一 SKU 可由多个供货项供货；分配引擎<span class="ann-highlight">只查这一张表</span>，不再分「主备」与「SKU映射」两套路径</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">合并来源</span><span class="ann-kv-value">原「供应商关联」（product-supplier-link.html）+「SKU映射列表」（sku-mapping.html）两页合一为 supply-mapping.html</span></div>'
         },
         {
           type: 'section',
           title: '业务逻辑',
           html: '<div class="ann-section-desc"><strong>🔍 筛选与查询</strong></div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>5 维筛选</strong>：商品类型(商品/API商品) + 商品名称/SPU + 商品分类 + 关联状态(已关联/未关联) + 供应商名称</li>'
-            + '<li><strong>查询</strong>：searchLinkage() → 多维过滤 → 重新渲染表格</li>'
-            + '<li><strong>重置</strong>：resetLinkageFilter() → 清空所有筛选恢复全部数据</li>'
+            + '<li><strong>6 维筛选</strong>：平台SKU/商品名称 + 供货项名称/编码 + 供应商 + 履约方式(API/手动) + 商品分类 + 映射状态(已配/未配供货项)</li>'
+            + '<li><strong>查询</strong>：searchMapping() → 多维过滤（供货项维度命中一条即命中该 SKU）→ 重新渲染表格</li>'
+            + '<li><strong>重置</strong>：resetMappingFilter() → 清空所有筛选恢复全部数据</li>'
             + '</ul>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>🔗 关联操作</strong></div>'
             + '<ul class="ann-md-ul">'
@@ -710,9 +711,9 @@
         {
           type: 'section',
           title: '功能概述',
-          html: '<div class="ann-section-desc">API 产品是<strong>面向有 API 接入能力的企业级商品管理模块</strong>。与普通商品不同，API 产品价格稳定、通过 API 直连供应商系统实时同步库存数据，无需运营每日人工维护。企业在 product-api.html 中完成「数据源配置 → 字段映射 → 接入调试 → 上架」的全流程，API 产品通过标准接口由商户接入消费。</div>'
+          html: '<div class="ann-section-desc">API 产品是<strong>面向有 API 接入能力的企业级商品管理模块</strong>。与普通商品不同，API 产品价格稳定、通过 API 直连供应商系统实时同步库存数据，无需运营每日人工维护。平台在 supply-catalog.html 中完成「数据源配置 → 字段映射 → 接入调试 → 上架」的全流程，API 产品通过标准接口由商户接入消费。</div>'
             + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J1 供应系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">3 个功能页面：product-api.html（API 产品列表） / api-product-detail.html（API 产品详情） / api-product-edit.html（API 产品编辑）</span></div>'
+            + '<div class="ann-kv-row"><span class="ann-kv-label">页面数量</span><span class="ann-kv-value">3 个功能页面：supply-catalog.html（供货目录 —— 覆盖两类供应商的供货项列表） / api-product-detail.html（供货项详情） / api-product-edit.html（供货项编辑）</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">API 产品列表总览 → 详情查看 → 编辑 API 接入配置（Endpoint / 认证 / 限流 / 定价）→ 批量上架/下架/导入/连接管理</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">与普通商品区别</span><span class="ann-kv-value"><span class="ann-highlight">API 商品：</span>有 API 接入能力的企业专用，价格稳定，直连对方系统实时同步库存；<span class="ann-highlight">普通商品：</span>线下业务，价格库存波动大，需运营每日维护。两类产品独立维护，不合并</span></div>'
         },
@@ -754,7 +755,7 @@
         {
           type: 'section',
           title: '字段概述',
-          html: '<div class="ann-section-desc"><strong>🔍 筛选条件</strong>（product-api.html — API 产品列表）</div>'
+          html: '<div class="ann-section-desc"><strong>🔍 筛选条件</strong>（supply-catalog.html — 供货目录）</div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>产品名称/ID</strong></td><td>文本搜索</td><td>模糊匹配产品名称或 API 产品编号</td></tr>'
             + '<tr><td><strong>供应商</strong></td><td>下拉枚举</td><td>按供应商筛选 API 产品</td></tr>'
@@ -2880,12 +2881,12 @@
           title: '商品关联项',
           html: '<div class="ann-section-desc">商品创建后与平台的以下功能模块形成关联链路：</div>'
             + '<ul class="ann-md-ul">'
-            + '<li><strong>供应商关联</strong>（product-supplier-link.html）— 1 SPU 可关联 N 个供应商，设定主选/备选角色、协议价/市场价、供货库存，合作状态(合作中/已暂停)</li>'
+            + '<li><strong>供货映射</strong>（supply-mapping.html）— 1 平台SKU 可挂 N 个供货项（可跨供应商、跨履约方式），按优先级（数字越小越优先）排序供分配引擎取数</li>'
             + '<li><strong>商品审核</strong>（product-audit.html）— 新品提交后进入审核队列，审核维度：商品信息合规性、价格合理性、描述准确性</li>'
             + '<li><strong>分类管理</strong>（product-category.html）— 三级树形分类体系维护，决定商品在商城/分销端的导航路径</li>'
             + '<li><strong>商品授权</strong>（product-auth-overview.html）— 商品授权到商户/企业用户的权限矩阵视图，控制下游可见范围</li>'
             + '<li><strong>商品销售</strong>（product-sales.html）— 销售统计（销量/销售额/转化率）、销售配置、排序权重</li>'
-            + '<li><strong>API 商品</strong>（product-api.html / api-product-detail.html）— 外部供应商通过 API 同步的商品，纳入统一产品中心管理</li>'
+            + '<li><strong>供货目录</strong>（supply-catalog.html / api-product-detail.html）— 平台统一维护的供货项，覆盖 API 类与手动类两类供应商，入库方式：平台代建/批量导入/接口拉取</li>'
             + '<li><strong>商品详情</strong>（product-detail.html）— 6 个详情 Tab：基本信息/SKU列表/价格策略/关联供应商/库存概况/多语言配置</li>'
             + '<li><strong>操作日志</strong>（operation-log.html）— 全链路操作审计（创建/编辑/上架/同步/下架），记录时间/操作人/操作类型/内容</li>'
             + '</ul>'
@@ -2949,7 +2950,7 @@
         {
           type: 'section',
           title: 'API商品字段概述',
-          html: '<div class="ann-section-desc"><strong>列表层字段</strong>（product-api.html 数据表格 12 列）：</div>'
+          html: '<div class="ann-section-desc"><strong>列表层字段</strong>（supply-catalog.html 数据表格）：</div>'
             + '<table class="ann-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody>'
             + '<tr><td><strong>复选框</strong></td><td>Boolean</td><td>批量选择，支持全选/反选，用于批量上架/下架/连接操作</td></tr>'
             + '<tr><td><strong>序号</strong></td><td>整数</td><td>列表行序号</td></tr>'
@@ -3001,7 +3002,7 @@
             + '<li><strong>API商品详情</strong>（api-product-detail.html）— 4 个 Tab：SKU列表 / 关联供应商 / 分销授权 / 操作日志，支持查看/编辑/上下架</li>'
             + '<li><strong>API商品编辑</strong>（api-product-edit.html）— 商品基本信息 + SKU 配置编辑表单</li>'
             + '<li><strong>产品中心</strong>（product-list.html）— API 商品纳入产品中心统一管理，可配置到商城和分销渠道</li>'
-            + '<li><strong>供应商关联</strong>（product-supplier-link.html）— API 商品可关联主选/备选供应商，设定供货角色与供应价格</li>'
+            + '<li><strong>供货映射</strong>（supply-mapping.html）— 供货项按优先级映射到平台 SKU，两类履约方式走同一张表</li>'
             + '<li><strong>商品授权</strong>（product-auth-overview.html）— API 商品授权到商户/企业用户的权限矩阵</li>'
             + '<li><strong>支付路由</strong>（payment-routing.html）— API 商品作为路由目标，按价格/成功率/地域匹配最优供货渠道</li>'
             + '<li><strong>熔断管理</strong>（circuit-breaker.html / supplier-circuit-breaker.html）— API 调用失败率过高时自动触发熔断保护</li>'
@@ -3086,16 +3087,16 @@
 
     'module-supplier-products': {
       id: 51,
-      title: 'M2 商品管理',
-      moduleName: '商品管理',
-      pages: 3,
-      summary: '商品全生命周期管理——SPU/SKU 创建编辑、三步向导发布、审核追踪、多语言配置',
+      title: 'M2 我的供货项',
+      moduleName: '我的供货项',
+      pages: 2,
+      summary: '供应商侧只读+发起变更——供货项由平台创建，供应商能看列表/详情、补库存（直接生效）、发起改价/改供货模式/下架申请（进待审核）',
       content: [
         {
           type: 'section',
           title: '功能概述',
           html: '<div class="ann-section-desc"><strong>模块定位</strong>：供应商商品全生命周期管理中心，涵盖商品发布（三步向导）、列表管理、详情查看、审核追踪。</div>'
-            + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">页面关系</span><span class="ann-kv-value"><strong>products.html</strong>（列表总览/筛选/批量操作）→ <strong>product-detail.html</strong>（5 个 Tab 详情：基本信息/SKU管理/销售数据/多语言配置/操作日志）→ <strong>product-form.html</strong>（三步向导：基本信息→SKU配置→多语言配置）</span></div>'
+            + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">页面关系</span><span class="ann-kv-value"><strong>products.html</strong>（我的供货项：列表/筛选/变更申请）→ <strong>product-detail.html</strong>（供货项详情 Tab）。<span class="ann-highlight">原「商品发布三步向导」product-form.html 已删除</span>——建供货项的权力收归平台（admin/supply-catalog.html）</span></div>'
             + '<div class="ann-kv-row"><span class="ann-kv-label">核心职责</span><span class="ann-kv-value">商品 SPU/SKU 的创建、编辑、下架、删除 → 供货模式管理（手动/手动减扣/自动减扣，变更需平台审批）→ 多语言/多地区本地化配置 → 商品审核状态追踪（含价格变更审核、供货模式变更审核）→ 销售数据与 SKU 销量分布分析</span></div>'
         },
         {
@@ -3128,18 +3129,18 @@
           title: '商品列表字段概述',
           html: '<div class="ann-section-desc"><strong>筛选栏</strong>（7 个筛选项）：搜索框（商品名称/SPU编码模糊搜索）/ 商品类型（正常/API）/ 供货模式（手动/手动减扣/自动减扣，⚠️变更需平台审批）/ 商品分类 / 商品状态（全部/在售/审核中/已下架/已驳回）/ [搜索]/[重置]</div>'
             + '<div class="ann-section-desc" style="margin-top:12px;"><strong>统计卡片</strong>：商品总量 / 已上架 / 审核中 / 已下架</div>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>数据表格列</strong>：商品信息（缩略图+名称+SPU编码）/ 商品类型 / 供货模式 ⚠️变更需平台审批 / 分类 / SKU数量 / 总库存 / 状态 / 操作（[编辑][下架][删除]）</div>'
+            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>数据表格列</strong>：供货项信息（图标+名称+编码）/ 履约方式(API/手动) / 供货模式 ⚠️变更需平台审批 / 供应价 ⚠️变更需平台审批 / 目标市场 / 库存概况 / 状态 / 操作（[编辑价格][设置模式][详情][申请下架]）</div>'
         },
         {
           type: 'section',
           title: '交互行为',
           html: '<table class="ann-table"><thead><tr><th>触发元素</th><th>行为</th></tr></thead><tbody>'
-            + '<tr><td><strong>[发布新商品]</strong></td><td>跳转 product-form.html</td></tr>'
             + '<tr><td><strong>筛选条件变更</strong></td><td>实时过滤表格数据</td></tr>'
-            + '<tr><td><strong>[编辑]</strong></td><td>跳转 product-form.html?id=XXX</td></tr>'
-            + '<tr><td><strong>[下架]</strong></td><td>弹出下架确认弹窗，选择原因后确认</td></tr>'
-            + '<tr><td><strong>[删除]</strong></td><td>二次确认后删除商品</td></tr>'
-            + '<tr><td><strong>表格行点击</strong></td><td>跳转 product-detail.html?id=XXX</td></tr>'
+            + '<tr><td><strong>[编辑价格]</strong></td><td>打开 #editPriceModal → 提交后进「待审核」，审核期间维持原价</td></tr>'
+            + '<tr><td><strong>[设置模式]</strong></td><td>打开 #setSupplyModeModal → 提交后进「待审核」</td></tr>'
+            + '<tr><td><strong>[申请下架/上架]</strong></td><td>打开 #shelfChangeModal → 提交后进「待审核」，审核期间维持原状态</td></tr>'
+            + '<tr><td><strong>[详情]</strong></td><td>打开 #productDetailModal 查看供货项详情</td></tr>'
+            + '<tr><td><strong>[输入/导入卡密]</strong></td><td>补库存，<span class="ann-highlight">直接生效不用审</span></td></tr>'
             + '</tbody></table>'
         }
       ]
@@ -3793,9 +3794,9 @@ var PAGE_TO_MODULE = {
     'product-form.html': 'module-product-list',
     'product-audit.html': 'module-product',
     'product-category.html': 'module-category',
-    'product-api.html': 'module-api-product',
+    'supply-catalog.html': 'module-api-product',
     'product-sales.html': 'module-product-sales',
-    'product-supplier-link.html': 'module-supplier-link',
+    'supply-mapping.html': 'module-supplier-link',
     'product-auth-overview.html': 'module-auth-overview',
 
     'api-product-detail.html': 'module-api-product',
@@ -3864,7 +3865,6 @@ var PAGE_TO_MODULE = {
     'supplier/dashboard.html': 'module-supplier-dashboard',
     'supplier/products.html': 'module-supplier-products',
     'supplier/product-detail.html': 'module-supplier-products',
-    'supplier/product-form.html': 'module-supplier-products',
     'supplier/orders.html': 'module-supplier-orders',
     'supplier/processing-orders.html': 'module-supplier-orders',
     'supplier/completed-orders.html': 'module-supplier-orders',
@@ -3900,8 +3900,8 @@ var PAGE_TO_MODULE = {
       key: 'product-create-btn'
     },
     {
-      page: 'product-api.html',
-      selector: 'button.btn-default[onclick="importApiProducts()"]',
+      page: 'supply-catalog.html',
+      selector: 'button.btn-default[onclick="openImportModal()"]',
       key: 'api-import-btn'
     },
     {
