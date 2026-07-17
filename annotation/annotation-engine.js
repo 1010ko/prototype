@@ -604,72 +604,6 @@
       ]
     },
 
-    'module-attribute-dict': {
-      id: 27,
-      title: '属性字典',
-      moduleName: '属性字典',
-      pages: 1,
-      jLoop: 'J1',
-      summary: '系统级业务字典管理——维护编码与属性值的映射关系，支撑商品/订单/会员/供应商/风险等模块的枚举值统一',
-      content: [
-        {
-          type: 'section',
-          title: '属性字典概述',
-          html: '<div class="ann-section-desc">属性字典是<strong>系统级的业务编码映射管理中心</strong>，统一维护各业务模块的枚举值与编码对应关系。左侧字典列表 + 右侧字典项表格的左右分栏布局。</div>'
-            + '<div class="ann-kv-row" style="margin-top:8px;"><span class="ann-kv-label">所属环路</span><span class="ann-kv-value"><span class="ann-tag ann-tag-flow">J1 供应系统</span></span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">字典列表</span><span class="ann-kv-value">8 个系统字典：会员等级(member_level) / 订单状态(order_status) / 会员来源(member_source) / 供应商类型(supplier_type) / 商品分类(product_category) / 风险等级(risk_level) / 支付方式(payment_method) / 通知渠道(notice_channel)</span></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">布局结构</span><span class="ann-kv-value">左侧：字典列表（名称+编码+状态）+ 搜索；右侧：选中字典的字典项表格 + 统计条 + 新增/编辑/导出操作</span></div>'
-        },
-        {
-          type: 'section',
-          title: '业务逻辑',
-          html: '<div class="ann-section-desc"><strong>📋 字典选择</strong></div>'
-            + '<ul class="ann-md-ul">'
-            + '<li>点击左侧字典行 → 高亮选中(.active) → 右侧加载该字典的所有字典项 → 更新统计条（当前字典名/字典项数/启用数/禁用数）</li>'
-            + '<li>默认选中「会员等级」字典</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>➕ 新增字典</strong></div>'
-            + '<ul class="ann-md-ul">'
-            + '<li>「新增字典」→ #addDictModal (modal-md) → 表单：字典名称*(必填) + 字典编码*(必填，如 member_level) + 描述 + 状态开关</li>'
-            + '<li>提交后插入左侧字典列表，默认选中新字典</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>➕ 新增字典项</strong></div>'
-            + '<ul class="ann-md-ul">'
-            + '<li>「新增项」→ #addDictItemModal → 表单：项名称* + 项值* + 排序号 + 描述 + 状态</li>'
-            + '<li>提交后插入右侧字典项表格，更新统计条</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>✏️ 编辑与删除</strong></div>'
-            + '<ul class="ann-md-ul">'
-            + '<li><strong>字典设置</strong>：点击「字典设置」→ 编辑字典元数据（名称/编码/描述/状态）</li>'
-            + '<li><strong>编辑字典项</strong>：行内「编辑」→ 预填表单 → 修改提交</li>'
-            + '<li><strong>删除字典项</strong>：行内「删除」→ 确认弹窗 → 移除</li>'
-            + '</ul>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>📤 导出</strong></div>'
-            + '<div class="ann-kv-row"><span class="ann-kv-label">导出选中/全部</span><span class="ann-kv-value">按勾选或当前字典全部导出 CSV</span></div>'
-        },
-        {
-          type: 'section',
-          title: '各字段概述',
-          html: '<div class="ann-section-desc"><strong>字典元数据字段</strong>（左侧列表）：</div>'
-            + '<table class="ann-table"><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>字典名称</strong></td><td>业务可读名称（如「会员等级」），必填</td></tr>'
-            + '<tr><td><strong>字典编码</strong></td><td>系统唯一标识（如 member_level），必填，monospace 字体展示</td></tr>'
-            + '<tr><td><strong>状态</strong></td><td><span class="ann-dot ann-dot-green"></span>启用 / <span class="ann-dot ann-dot-red"></span>已停用</td></tr>'
-            + '</tbody></table>'
-            + '<div class="ann-section-desc" style="margin-top:12px;"><strong>字典项字段</strong>（右侧表格 7 列）：</div>'
-            + '<table class="ann-table"><thead><tr><th>列名</th><th>说明</th></tr></thead><tbody>'
-            + '<tr><td><strong>复选框</strong></td><td>批量选择，用于批量导出</td></tr>'
-            + '<tr><td><strong>排序</strong></td><td>显示顺序号，数字越小越靠前</td></tr>'
-            + '<tr><td><strong>项名称</strong></td><td>字典项显示名称（如「金牌会员」），必填</td></tr>'
-            + '<tr><td><strong>项值</strong></td><td>字典项编码值（如 gold），系统唯一</td></tr>'
-            + '<tr><td><strong>描述</strong></td><td>字典项补充说明文本</td></tr>'
-            + '<tr><td><strong>状态</strong></td><td><span class="ann-dot ann-dot-green"></span>启用 / <span class="ann-dot ann-dot-red"></span>禁用</td></tr>'
-            + '<tr><td><strong>操作</strong></td><td>编辑 / 删除</td></tr>'
-            + '</tbody></table>'
-        }
-      ]
-    },
-
     'module-product-list': {
       id: 22,
       title: '商品列表',
@@ -2952,7 +2886,6 @@
             + '<li><strong>商品授权</strong>（product-auth-overview.html）— 商品授权到商户/企业用户的权限矩阵视图，控制下游可见范围</li>'
             + '<li><strong>商品销售</strong>（product-sales.html）— 销售统计（销量/销售额/转化率）、销售配置、排序权重</li>'
             + '<li><strong>API 商品</strong>（product-api.html / api-product-detail.html）— 外部供应商通过 API 同步的商品，纳入统一产品中心管理</li>'
-            + '<li><strong>属性字典</strong>（attribute-dictionary.html）— 商品属性模板管理（品牌/规格/颜色/尺寸等标准化字典）</li>'
             + '<li><strong>商品详情</strong>（product-detail.html）— 6 个详情 Tab：基本信息/SKU列表/价格策略/关联供应商/库存概况/多语言配置</li>'
             + '<li><strong>操作日志</strong>（operation-log.html）— 全链路操作审计（创建/编辑/上架/同步/下架），记录时间/操作人/操作类型/内容</li>'
             + '</ul>'
@@ -3864,7 +3797,6 @@ var PAGE_TO_MODULE = {
     'product-sales.html': 'module-product-sales',
     'product-supplier-link.html': 'module-supplier-link',
     'product-auth-overview.html': 'module-auth-overview',
-    'attribute-dictionary.html': 'module-attribute-dict',
 
     'api-product-detail.html': 'module-api-product',
     'api-product-edit.html': 'module-api-product',
