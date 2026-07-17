@@ -43,6 +43,12 @@
             font-weight: 500;
             white-space: nowrap;
         }
+        /* 受保护操作：置灰 + tooltip 说明原因（root 账号不可停用） */
+        .btn.btn-protected {
+            color: #9CA3AF;
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
         .role-tag.super-admin { background: #FEF2F2; color: #DC2626; }
         .role-tag.business { background: #F3E8FF; color: #9333EA; }
         .role-tag.mall-ops { background: #EFF6FF; color: #2563EB; }
@@ -416,6 +422,7 @@
                 createTime: '2025-01-15 10:00:00',
                 avatar: '张',
                 avatarColor: 'linear-gradient(135deg,#EF4444,#DC2626)',
+                isRoot: true,
                 remark: '平台创始人，拥有所有权限',
                 perms: ['工作台','供应商管理','商品列表','商品审核','商城商品管理','商城订单管理','用户管理','支付方式','支付风控','订单管理','退款监控','分配规则','角色管理','操作员列表','系统参数']
             },
@@ -636,12 +643,14 @@
                 html += '<td><div class="action-wrap">';
                 html += '<button class="btn btn-text btn-text-primary btn-small" onclick="viewDetail(\'' + d.id + '\')">查看</button>';
                 html += '<button class="btn btn-text btn-text-primary btn-small" onclick="editOperator(\'' + d.id + '\')">编辑</button>';
-                if (d.role !== 'super_admin') {
-                    if (d.status === 'active') {
-                        html += '<button class="btn btn-text btn-text-warning btn-small" onclick="toggleStatus(\'' + d.id + '\')">停用</button>';
-                    } else {
-                        html += '<button class="btn btn-text btn-text-success btn-small" onclick="toggleStatus(\'' + d.id + '\')">启用</button>';
-                    }
+                // root 账号不可禁用、不可剥离超级管理员角色（保证超级管理员始终至少 root 一人持有）
+                // → 按钮置灰 + tooltip 说明原因，而非隐藏
+                if (d.isRoot) {
+                    html += '<button class="btn btn-text btn-small btn-protected" disabled title="root 账号不可停用，也不可剥离超级管理员角色，以保证超级管理员始终至少 root 一人持有">停用</button>';
+                } else if (d.status === 'active') {
+                    html += '<button class="btn btn-text btn-text-warning btn-small" onclick="toggleStatus(\'' + d.id + '\')">停用</button>';
+                } else {
+                    html += '<button class="btn btn-text btn-text-success btn-small" onclick="toggleStatus(\'' + d.id + '\')">启用</button>';
                 }
                 html += '</div></td>';
                 html += '</tr>';
@@ -811,8 +820,18 @@
             }
             if (!d) return;
 
+            // root 账号不可停用（保证超级管理员始终至少 root 一人持有）
+            if (d.isRoot) {
+                FuloMax.toast.show('root 账号不可停用，也不可剥离超级管理员角色', 'error');
+                return;
+            }
+
             var action = d.status === 'active' ? '停用' : '启用';
-            FuloMax.confirm.show('确认' + action, '确定要' + action + '操作员「' + d.name + '」吗？', function() {
+            // 停用后该账号已登录的会话强制失效；启用不影响既有会话
+            var tip = d.status === 'active'
+                ? '确定要停用操作员「' + d.name + '」吗？停用后该账号已登录的会话将立即失效（强制下线），且该账号将无法再登录。'
+                : '确定要启用操作员「' + d.name + '」吗？启用后该账号可重新登录。';
+            FuloMax.confirm.show('确认' + action, tip, function() {
                 d.status = d.status === 'active' ? 'inactive' : 'active';
                 d.statusText = d.status === 'active' ? '启用' : '停用';
                 applyFilters();

@@ -136,6 +136,33 @@
             color: var(--text-tertiary);
         }
 
+        .role-item-name-row {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+            margin-bottom: 2px;
+        }
+
+        /* 内置角色标识（is_system）：不可删除/禁用/改权限 */
+        .builtin-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            border-radius: var(--radius-sm);
+            font-size: 10px;
+            font-weight: var(--font-weight-medium);
+            background: var(--neutral-100, #F3F4F6);
+            color: var(--text-tertiary);
+            border: 1px solid var(--border-primary);
+            flex-shrink: 0;
+        }
+
+        /* 受保护操作：置灰 + tooltip 说明原因 */
+        .btn.is-disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .role-detail-panel {
             flex: 1;
             background: var(--bg-primary);
@@ -306,7 +333,10 @@
                             <i class="fas fa-crown"></i>
                         </div>
                         <div class="role-item-info">
-                            <div class="role-item-name">超级管理员</div>
+                            <div class="role-item-name-row">
+                                <div class="role-item-name">超级管理员</div>
+                                <span class="builtin-tag" title="系统内置角色：不可删除、不可禁用、权限不可修改">内置</span>
+                            </div>
                             <div class="role-item-count">1 名操作员</div>
                         </div>
                     </div>
@@ -338,11 +368,11 @@
                         超级管理员 - 角色详情
                     </div>
                     <div style="display: flex; gap: var(--spacing-2);">
-                        <button class="btn btn-default btn-sm">
+                        <button class="btn btn-default btn-sm" id="roleEditBtn" onclick="editCurrentRole()">
                             <i class="fas fa-edit"></i>
                             编辑
                         </button>
-                        <button class="btn btn-default btn-sm" style="color: var(--error-main);">
+                        <button class="btn btn-default btn-sm" id="roleDeleteBtn" style="color: var(--error-main);" onclick="deleteCurrentRole()">
                             <i class="fas fa-trash"></i>
                             删除
                         </button>
@@ -494,12 +524,91 @@
     </div>
 
     <script>
+        // 角色元数据：isSystem = 系统内置（is_system），count = 关联操作员数
+        var roleMeta = {
+            admin:    { name: '超级管理员', isSystem: true,  count: 1 },
+            operator: { name: '普通操作员', isSystem: false, count: 3 },
+            finance:  { name: '财务员',     isSystem: false, count: 1 }
+        };
+
+        var currentRole = 'admin';
+
         function selectRole(el, roleId) {
             document.querySelectorAll('.role-item').forEach(item => {
                 item.classList.remove('active');
             });
             el.classList.add('active');
+            currentRole = roleId;
+            refreshRoleActionButtons();
         }
+
+        // 三层保护（企业端角色管理 PRD）：
+        // ① 系统内置角色不可删除、不可禁用、权限不可修改
+        // ② 任何角色有关联操作员时不可删除，需先移除关联
+        // ③ root 账号不可禁用、不可剥离超级管理员角色（见操作员管理页）
+        function getDeleteBlockReason(roleId) {
+            var meta = roleMeta[roleId];
+            if (!meta) return '';
+            if (meta.isSystem) return '系统内置角色不可删除';
+            if (meta.count > 0) return '该角色下存在 ' + meta.count + ' 名操作员，请先移除关联操作员后再删除';
+            return '';
+        }
+
+        function refreshRoleActionButtons() {
+            var meta = roleMeta[currentRole];
+            if (!meta) return;
+
+            var editBtn = document.getElementById('roleEditBtn');
+            var delBtn = document.getElementById('roleDeleteBtn');
+
+            // 内置角色：权限不可修改，编辑按钮置灰
+            if (meta.isSystem) {
+                editBtn.classList.add('is-disabled');
+                editBtn.title = '系统内置角色权限不可修改，仅可查看';
+            } else {
+                editBtn.classList.remove('is-disabled');
+                editBtn.title = '';
+            }
+
+            var reason = getDeleteBlockReason(currentRole);
+            if (reason) {
+                delBtn.classList.add('is-disabled');
+                delBtn.title = reason;
+            } else {
+                delBtn.classList.remove('is-disabled');
+                delBtn.title = '';
+            }
+        }
+
+        function editCurrentRole() {
+            var meta = roleMeta[currentRole];
+            if (meta && meta.isSystem) {
+                showToast('系统内置角色权限不可修改，仅可查看', 'error');
+                return;
+            }
+            openAddRoleModal();
+        }
+
+        function deleteCurrentRole() {
+            var meta = roleMeta[currentRole];
+            if (!meta) return;
+
+            var reason = getDeleteBlockReason(currentRole);
+            if (reason) {
+                showToast(reason, 'error');
+                return;
+            }
+
+            showConfirmDialog(
+                '确认删除角色',
+                '确定要删除角色「' + meta.name + '」吗？\n删除为物理删除，删除后无法恢复。',
+                function () {
+                    showToast('角色「' + meta.name + '」已删除', 'success');
+                }
+            );
+        }
+
+        document.addEventListener('DOMContentLoaded', refreshRoleActionButtons);
 
         function openAddRoleModal() {
             document.getElementById('roleModal').style.display = 'flex';

@@ -98,6 +98,27 @@
             flex: 1;
         }
 
+        /* 内置角色标识（is_system，独立于启用/禁用状态）：不可删除、不可禁用、权限不可修改 */
+        .role-builtin-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            border-radius: var(--radius-sm);
+            font-size: 10px;
+            font-weight: var(--font-weight-medium);
+            background: #F3F4F6;
+            color: #6B7280;
+            border: 1px solid #E5E7EB;
+            flex-shrink: 0;
+        }
+
+        /* 受保护操作：置灰 + tooltip 说明原因 */
+        .m-action-outline.is-disabled,
+        .m-action-danger.is-disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .role-detail-panel {
             flex: 1;
             background: var(--bg-primary);
@@ -618,18 +639,22 @@
                         <div class="role-item active" data-role="super-admin" onclick="selectRole(this, 'super-admin')">
                             <div class="role-item-icon" style="background: #F59E0B;"><i class="fas fa-crown"></i></div>
                             <span class="role-item-name">超级管理员</span>
+                            <span class="role-builtin-tag" title="内置角色：不可删除、不可禁用、权限不可修改">内置</span>
                         </div>
                         <div class="role-item" data-role="ops" onclick="selectRole(this, 'ops')">
                             <div class="role-item-icon" style="background: #1677FF;"><i class="fas fa-user-cog"></i></div>
                             <span class="role-item-name">运营人员</span>
+                            <span class="role-builtin-tag" title="内置角色：不可删除、不可禁用、权限不可修改">内置</span>
                         </div>
                         <div class="role-item" data-role="finance" onclick="selectRole(this, 'finance')">
                             <div class="role-item-icon" style="background: #10B981;"><i class="fas fa-calculator"></i></div>
                             <span class="role-item-name">财务人员</span>
+                            <span class="role-builtin-tag" title="内置角色：不可删除、不可禁用、权限不可修改">内置</span>
                         </div>
                         <div class="role-item" data-role="readonly" onclick="selectRole(this, 'readonly')">
                             <div class="role-item-icon" style="background: #8B5CF6;"><i class="fas fa-eye"></i></div>
                             <span class="role-item-name">只读用户</span>
+                            <span class="role-builtin-tag" title="内置角色：不可删除、不可禁用、权限不可修改">内置</span>
                         </div>
                         <div class="role-item" data-role="cs" onclick="selectRole(this, 'cs')">
                             <div class="role-item-icon" style="background: #EC4899;"><i class="fas fa-headset"></i></div>
@@ -647,7 +672,8 @@
                             </div>
                         </div>
                         <div class="detail-header-right">
-                            <button class="m-action-outline" onclick="editRole('super-admin')">编辑</button>
+                            <button class="m-action-outline" id="roleEditBtn" onclick="editCurrentRole()">编辑</button>
+                            <button class="m-action-danger" id="roleDeleteBtn" style="display:none;" onclick="deleteCurrentRole()">删除</button>
                             <button class="m-action-text" onclick="refreshRoleDetail()"><i class="fas fa-sync-alt"></i></button>
                         </div>
                     </div>
@@ -1008,12 +1034,14 @@
     <script>
         let currentRole = 'super-admin';
 
+        // isSystem = 内置角色（is_system，独立于启用/禁用状态），count = 关联操作员数
+        // 预设/内置角色 4 个：超级管理员/运营人员/财务人员/只读用户；其余为自定义角色
         const roleData = {
-            'super-admin': { name: '超级管理员', updateTime: '2026-05-28 14:28:53', count: 1 },
-            'ops': { name: '运营人员', updateTime: '2026-05-25 10:30:00', count: 5 },
-            'finance': { name: '财务人员', updateTime: '2026-05-24 16:45:20', count: 2 },
-            'readonly': { name: '只读用户', updateTime: '2026-05-23 12:00:00', count: 3 },
-            'cs': { name: '客服人员', updateTime: '2026-05-22 09:15:33', count: 2 }
+            'super-admin': { name: '超级管理员', updateTime: '2026-05-28 14:28:53', count: 1, isSystem: true },
+            'ops': { name: '运营人员', updateTime: '2026-05-25 10:30:00', count: 5, isSystem: true },
+            'finance': { name: '财务人员', updateTime: '2026-05-24 16:45:20', count: 2, isSystem: true },
+            'readonly': { name: '只读用户', updateTime: '2026-05-23 12:00:00', count: 3, isSystem: true },
+            'cs': { name: '客服人员', updateTime: '2026-05-22 09:15:33', count: 2, isSystem: false }
         };
 
         function selectRole(element, roleId) {
@@ -1026,8 +1054,74 @@
                 document.getElementById('updateTime').textContent = role.updateTime;
                 document.getElementById('operatorCount').textContent = role.count;
             }
+            refreshRoleActionButtons();
             showToast('已切换到角色：' + role.name, 'info');
         }
+
+        // 三层保护（角色管理 PRD 3.4 角色删除校验逻辑）：
+        // ① 预设/内置角色（is_system）不可删除、不可禁用、权限不可修改
+        // ② 角色下有关联操作员时禁止删除，需先移除
+        // ③ root 账号不可禁用、不可剥离超级管理员角色（见操作员列表页）
+        function getRoleDeleteBlockReason(roleId) {
+            const role = roleData[roleId];
+            if (!role) return '';
+            if (role.isSystem) return '内置角色不可删除';
+            if (role.count > 0) return '该角色下存在' + role.count + '名操作员，请先移除后再删除';
+            return '';
+        }
+
+        // 仅自定义角色展示删除按钮；内置角色编辑按钮置灰（权限不可修改）
+        function refreshRoleActionButtons() {
+            const role = roleData[currentRole];
+            if (!role) return;
+
+            const editBtn = document.getElementById('roleEditBtn');
+            const delBtn = document.getElementById('roleDeleteBtn');
+
+            if (role.isSystem) {
+                editBtn.classList.add('is-disabled');
+                editBtn.title = '内置角色权限不可修改，仅可查看';
+                delBtn.style.display = 'none';
+            } else {
+                editBtn.classList.remove('is-disabled');
+                editBtn.title = '';
+                delBtn.style.display = '';
+                const reason = getRoleDeleteBlockReason(currentRole);
+                if (reason) {
+                    delBtn.classList.add('is-disabled');
+                    delBtn.title = reason;
+                } else {
+                    delBtn.classList.remove('is-disabled');
+                    delBtn.title = '';
+                }
+            }
+        }
+
+        function editCurrentRole() {
+            const role = roleData[currentRole];
+            if (role && role.isSystem) {
+                showToast('内置角色权限不可修改，仅可查看', 'error');
+                return;
+            }
+            editRole(currentRole);
+        }
+
+        function deleteCurrentRole() {
+            const role = roleData[currentRole];
+            if (!role) return;
+
+            const reason = getRoleDeleteBlockReason(currentRole);
+            if (reason) {
+                showToast(reason, 'error');
+                return;
+            }
+
+            if (confirm('确定要删除角色「' + role.name + '」吗？删除为物理删除，删除后不可恢复。')) {
+                showToast('角色「' + role.name + '」已删除', 'success');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', refreshRoleActionButtons);
 
         function switchTab(element, tabId) {
             document.querySelectorAll('.tab-item').forEach(tab => tab.classList.remove('active'));
@@ -1041,12 +1135,24 @@
             element.classList.add('active');
         }
 
+        // 内置角色权限不可修改
+        function isCurrentRoleBuiltin() {
+            const role = roleData[currentRole];
+            if (role && role.isSystem) {
+                showToast('内置角色权限不可修改，仅可查看', 'error');
+                return true;
+            }
+            return false;
+        }
+
         function saveFuncPermissions() {
+            if (isCurrentRoleBuiltin()) return;
             showToast('正在保存功能权限配置...', 'info');
             setTimeout(() => showToast('功能权限已保存', 'success'), 1000);
         }
 
         function saveFieldPermissions() {
+            if (isCurrentRoleBuiltin()) return;
             showToast('正在保存字段权限配置...', 'info');
             setTimeout(() => showToast('字段权限已保存', 'success'), 1000);
         }

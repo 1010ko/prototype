@@ -42,6 +42,17 @@
         .page-btn.active { background: var(--primary-500); color: var(--bg-primary); border-color: var(--primary-500); }
         .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
         .param-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-sm); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); background: var(--neutral-100); color: var(--text-secondary); font-family: var(--font-family-mono); }
+        /* 金额型参数：按币种分别配置（预置原则 P02/P03，禁单一币种口径） */
+        .money-value-list { display: flex; flex-direction: column; gap: 4px; }
+        .money-chip { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-xs); white-space: nowrap; }
+        .money-chip .cur-code { display: inline-block; min-width: 34px; padding: 1px 5px; border-radius: var(--radius-sm); background: var(--primary-50); color: var(--primary-600); font-family: var(--font-family-mono); font-weight: var(--font-weight-semibold); text-align: center; }
+        .money-chip .cur-amount { font-weight: var(--font-weight-medium); color: var(--text-primary); }
+        .money-chip .cur-region { color: var(--text-tertiary); }
+        .money-hint { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        .money-edit-row { display: flex; align-items: center; gap: var(--spacing-2); margin-bottom: var(--spacing-2); }
+        .money-edit-row .cur-code { min-width: 46px; padding: 4px 6px; border-radius: var(--radius-sm); background: var(--primary-50); color: var(--primary-600); font-family: var(--font-family-mono); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); text-align: center; }
+        .money-edit-row .cur-region { min-width: 64px; font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .money-edit-row .form-input { flex: 1; }
         @media (max-width: 768px) { .filter-bar { flex-direction: column; align-items: stretch; } .filter-bar-left { flex-direction: column; } }
     </style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
@@ -107,8 +118,15 @@
                                     <td><input type="checkbox" class="row-checkbox-biz"></td>
                                     <td>最低结算金额</td>
                                     <td><span class="param-tag">settlement.min.amount</span></td>
-                                    <td>100</td>
-                                    <td>供应商最低结算金额 (元)</td>
+                                    <td>
+                                        <div class="money-value-list">
+                                            <span class="money-chip"><span class="cur-code">CNY</span><span class="cur-amount">¥1,000</span><span class="cur-region">中国大陆</span></span>
+                                            <span class="money-chip"><span class="cur-code">USD</span><span class="cur-amount">$150</span><span class="cur-region">美国</span></span>
+                                            <span class="money-chip"><span class="cur-code">EUR</span><span class="cur-amount">€130</span><span class="cur-region">欧盟</span></span>
+                                            <span class="money-chip"><span class="cur-code">IDR</span><span class="cur-amount">Rp2,300,000</span><span class="cur-region">印尼</span></span>
+                                        </div>
+                                    </td>
+                                    <td>供应商最低结算金额，按币种分别配置（每个地区仅一种结算币种，不做跨币种汇率换算）</td>
                                     <td>2026-04-20</td>
                                     <td><div style="display:flex;gap:4px;align-items:center;"><button class="btn btn-text btn-text-secondary" onclick="viewParam('settlement.min.amount')" aria-label="查看参数">查看</button><button class="btn btn-text btn-text-primary" onclick="editParam('settlement.min.amount')" aria-label="编辑参数">编辑</button></div></td>
                                 </tr>
@@ -298,7 +316,12 @@
                 <form id="editParamForm">
                     <div class="form-group"><label class="form-label">参数名</label><input type="text" class="form-input" id="editParamName" readonly style="background:var(--neutral-100);"></div>
                     <div class="form-group"><label class="form-label">参数键</label><input type="text" class="form-input" id="editParamKey" readonly style="background:var(--neutral-100);"></div>
-                    <div class="form-group"><label class="form-label required">参数值 <span class="required">*</span></label><input type="text" class="form-input" id="editParamValue" placeholder="参数值"></div>
+                    <div class="form-group" id="editValueGroup"><label class="form-label required">参数值 <span class="required">*</span></label><input type="text" class="form-input" id="editParamValue" placeholder="参数值"></div>
+                    <div class="form-group" id="editMoneyGroup" style="display:none;">
+                        <label class="form-label required">参数值（按币种分别配置） <span class="required">*</span></label>
+                        <div id="editMoneyRows"></div>
+                        <div class="money-hint">每个地区只用一种币种定价与结算，各币种阈值独立配置，不按汇率互相换算。</div>
+                    </div>
                     <div class="form-group"><label class="form-label">描述</label><textarea class="form-input" id="editParamDesc" rows="3" placeholder="参数说明..." style="resize:vertical;min-height:60px;"></textarea></div>
                 </form>
             </div>
@@ -362,8 +385,17 @@
             document.getElementById('paramDesc').value = '';
             openModal('paramModal');
         }
+        // 金额型参数：按币种分别配置（预置原则 P02/P03），值为 { 币种: { region, symbol, amount } }
+        var moneyParams = {
+            'settlement.min.amount': [
+                { currency: 'CNY', region: '中国大陆', symbol: '¥', amount: '1000' },
+                { currency: 'USD', region: '美国', symbol: '$', amount: '150' },
+                { currency: 'EUR', region: '欧盟', symbol: '€', amount: '130' },
+                { currency: 'IDR', region: '印尼', symbol: 'Rp', amount: '2300000' }
+            ]
+        };
         var paramMapping = {
-            'settlement.min.amount': { name: '最低结算金额', desc: '供应商最低结算金额 (元)' },
+            'settlement.min.amount': { name: '最低结算金额', desc: '供应商最低结算金额，按币种分别配置（每个地区仅一种结算币种，不做跨币种汇率换算）' },
             'settlement.cycle.days': { name: '结算周期(天)', desc: '默认结算周期天数' },
             'order.timeout.minutes': { name: '订单超时时间(分)', desc: '订单未支付自动取消时间' },
             'order.max.refund.count': { name: '最大退货次数', desc: '单个商品最大允许退货次数' },
@@ -378,12 +410,28 @@
             'file.upload.max.size': { name: '文件上传大小限制', desc: '文件上传最大字节数 (10MB)' },
             'sms.code.expire.seconds': { name: '短信验证码有效期', desc: '短信验证码有效期 (秒)' }
         };
+        function renderMoneyRows(key) {
+            var rows = moneyParams[key] || [];
+            var html = '';
+            rows.forEach(function(r) {
+                html += '<div class="money-edit-row">' +
+                    '<span class="cur-code">' + r.currency + '</span>' +
+                    '<span class="cur-region">' + r.region + '</span>' +
+                    '<input type="text" class="form-input money-edit-input" data-currency="' + r.currency + '" value="' + r.amount + '" placeholder="' + r.symbol + ' 金额">' +
+                    '</div>';
+            });
+            document.getElementById('editMoneyRows').innerHTML = html;
+        }
         function editParam(key) {
             var info = paramMapping[key];
+            var isMoney = !!moneyParams[key];
             document.getElementById('editParamName').value = info ? info.name : key;
             document.getElementById('editParamKey').value = key;
             document.getElementById('editParamValue').value = '';
             document.getElementById('editParamDesc').value = info ? info.desc : '';
+            document.getElementById('editValueGroup').style.display = isMoney ? 'none' : '';
+            document.getElementById('editMoneyGroup').style.display = isMoney ? '' : 'none';
+            if (isMoney) renderMoneyRows(key); else document.getElementById('editMoneyRows').innerHTML = '';
             openModal('editParamModal');
         }
         function viewParam(key) {
@@ -402,7 +450,19 @@
             });
             document.getElementById('viewParamName').textContent = nameText;
             document.getElementById('viewParamKey').textContent = key;
-            document.getElementById('viewParamValue').textContent = valText;
+            var valEl = document.getElementById('viewParamValue');
+            if (moneyParams[key]) {
+                // 金额型参数按币种分组只读展示，不做跨币种合计
+                var html = '<span class="money-value-list">';
+                moneyParams[key].forEach(function(r) {
+                    html += '<span class="money-chip"><span class="cur-code">' + r.currency + '</span>' +
+                        '<span class="cur-amount">' + r.symbol + Number(r.amount).toLocaleString('en-US') + '</span>' +
+                        '<span class="cur-region">' + r.region + '</span></span>';
+                });
+                valEl.innerHTML = html + '</span>';
+            } else {
+                valEl.textContent = valText;
+            }
             document.getElementById('viewParamDesc').textContent = descText;
             openModal('viewParamModal');
         }
@@ -415,6 +475,16 @@
             closeModal('paramModal');
         }
         function saveEditParam() {
+            var key = document.getElementById('editParamKey').value.trim();
+            if (moneyParams[key]) {
+                var inputs = document.querySelectorAll('#editMoneyRows .money-edit-input');
+                var missing = [];
+                inputs.forEach(function(inp) { if (!inp.value.trim()) missing.push(inp.dataset.currency); });
+                if (missing.length) { FuloMax.toast.show('请输入 ' + missing.join('/') + ' 币种的参数值', 'error'); return; }
+                FuloMax.toast.show('参数已更新（' + inputs.length + ' 个币种）', 'success');
+                closeModal('editParamModal');
+                return;
+            }
             var val = document.getElementById('editParamValue').value.trim();
             if (!val) { FuloMax.toast.show('请输入参数值', 'error'); return; }
             FuloMax.toast.show('参数已更新', 'success');
