@@ -51,6 +51,12 @@
         .stock-fill.warn { background: var(--warning-main); }
         .stock-fill.bad { background: var(--error-main); }
         .stock-pct { font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); min-width: 40px; text-align: right; }
+        /* 库存状态标签：安全库存法四态（PRD 商品库存管理 3.5 配色：正常绿/偏低黄/紧急橙/售罄红）*/
+        .stock-status-tag { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); white-space: nowrap; }
+        .stock-status-tag.success { background: var(--success-light); color: var(--success-dark); }
+        .stock-status-tag.warning { background: var(--warning-light); color: var(--warning-dark); }
+        .stock-status-tag.orange { background: #ffedd5; color: #c2410c; }
+        .stock-status-tag.danger { background: var(--error-light); color: var(--error-dark); }
 
         .avail-stock { font-size: var(--font-size-base); font-weight: var(--font-weight-bold); color: var(--text-primary); }
 
@@ -141,18 +147,23 @@
             </div>
             <div class="stat-card success">
                 <div class="stat-icon green"><i class="fas fa-check-circle"></i></div>
-                <div class="stat-value" id="statSufficient">5</div>
-                <div class="stat-label">库存充足 · 水位 ≥ 50%</div>
+                <div class="stat-value" id="statNormal">0</div>
+                <div class="stat-label">正常 · 可用 ≥ 安全库存</div>
             </div>
             <div class="stat-card warning">
                 <div class="stat-icon orange"><i class="fas fa-exclamation-triangle"></i></div>
-                <div class="stat-value" id="statWarning">2</div>
-                <div class="stat-label">库存预警 · 水位 &lt; 50% 且 &gt; 0</div>
+                <div class="stat-value" id="statLow">0</div>
+                <div class="stat-label">偏低 · 安全库存÷2 ~ 安全库存</div>
+            </div>
+            <div class="stat-card warning">
+                <div class="stat-icon orange"><i class="fas fa-exclamation-circle"></i></div>
+                <div class="stat-value" id="statCritical">0</div>
+                <div class="stat-label">紧急 · 低于安全库存÷2</div>
             </div>
             <div class="stat-card danger">
                 <div class="stat-icon red"><i class="fas fa-times-circle"></i></div>
-                <div class="stat-value" id="statError">3</div>
-                <div class="stat-label">已断货/异常 · 水位=0或API异常</div>
+                <div class="stat-value" id="statOutOfStock">0</div>
+                <div class="stat-label">售罄 · 可用库存 = 0</div>
             </div>
         </div>
 
@@ -169,12 +180,20 @@
                 <option value="deduction">库存手动减扣</option>
                 <option value="auto_deduction">库存自动减扣</option>
             </select>
+            <!-- 库存状态：安全库存法四态（PRD 商品库存管理 3.5，全平台统一）
+                 同步状态属另一维度，已拆为独立筛选，不再混入库存状态 -->
             <select class="filter-select" id="stockStatusFilter">
                 <option value="">库存状态</option>
-                <option value="sufficient">库存充足</option>
-                <option value="warning">库存预警</option>
-                <option value="outofstock">已断货</option>
-                <option value="abnormal">同步异常</option>
+                <option value="NORMAL">正常</option>
+                <option value="LOW">偏低</option>
+                <option value="CRITICAL">紧急</option>
+                <option value="OUT_OF_STOCK">售罄</option>
+            </select>
+            <select class="filter-select" id="syncStatusFilter">
+                <option value="">同步状态</option>
+                <option value="success">已同步</option>
+                <option value="warning">同步中</option>
+                <option value="error">同步异常</option>
             </select>
             <button class="filter-btn filter-btn-primary" onclick="doSearch()"><i class="fas fa-search"></i> 查询</button>
             <button class="filter-btn filter-btn-default" onclick="doReset()"><i class="fas fa-undo"></i> 重置</button>
@@ -198,7 +217,7 @@
                             <th>供货模式</th>
                             <th>库存概况</th>
                             <th>可用库存</th>
-                            <th>库存水位</th>
+                            <th>库存状态</th>
                             <th>同步状态</th>
                             <th>最后更新</th>
                             <th>操作</th>
@@ -514,43 +533,43 @@
     const inventoryData = [
         { sku:'NF-YR-001', name:'Netflix Premium 年度', icon:'fa-film', category:'视频',
           productType:'normal', supplyMode:'manual',
-          current:32, upperLimit:50, available:32, pct:64,
+          current:32, upperLimit:50, available:32, pct:64, safety:20,
           sync:'已同步', syncType:'success', updated:'2026-07-01' },
         { sku:'SP-FM-002', name:'Spotify Premium 家庭版', icon:'fa-music', category:'音乐',
           productType:'normal', supplyMode:'deduction',
-          imported:800, current:620, deleted:180, available:620, pct:78,
+          imported:800, current:620, deleted:180, available:620, pct:78, safety:500,
           sync:'已同步', syncType:'success', updated:'2026-07-02' },
         { sku:'BL-YR-003', name:'Bilibili大会员年度', icon:'fa-tv', category:'视频',
           productType:'normal', supplyMode:'auto_deduction',
-          imported:2000, current:1850, autoDeleted:150, available:1850, pct:93,
+          imported:2000, current:1850, autoDeleted:150, available:1850, pct:93, safety:1000,
           sync:'已同步', syncType:'success', updated:'2026-07-02' },
         { sku:'YT-MO-007', name:'YouTube Premium 月度', icon:'fa-play', category:'视频',
           productType:'normal', supplyMode:'manual',
-          current:12, upperLimit:50, available:12, pct:24,
+          current:12, upperLimit:50, available:12, pct:24, safety:20,
           sync:'已同步', syncType:'success', updated:'2026-07-01' },
         { sku:'AM-FM-004', name:'Apple Music 家庭版', icon:'fa-headphones', category:'音乐',
           productType:'normal', supplyMode:'deduction',
-          imported:500, current:450, deleted:50, available:450, pct:90,
+          imported:500, current:450, deleted:50, available:450, pct:90, safety:500,
           sync:'已同步', syncType:'success', updated:'2026-06-30' },
         { sku:'GM-ST-015', name:'Steam 礼品卡$20', icon:'fa-gamepad', category:'游戏',
           productType:'normal', supplyMode:'auto_deduction',
-          imported:1000, current:780, autoDeleted:220, available:780, pct:78,
+          imported:1000, current:780, autoDeleted:220, available:780, pct:78, safety:500,
           sync:'同步中', syncType:'warning', updated:'2026-07-02' },
         { sku:'CH-GPT-001', name:'ChatGPT Plus 月付', icon:'fa-robot', category:'AI',
           productType:'normal', supplyMode:'manual',
-          current:8, upperLimit:50, available:8, pct:16,
+          current:8, upperLimit:50, available:8, pct:16, safety:30,
           sync:'已同步', syncType:'success', updated:'2026-06-28' },
         { sku:'DN-YR-010', name:'Disney+ 年度', icon:'fa-film', category:'视频',
           productType:'normal', supplyMode:'deduction',
-          imported:300, current:280, deleted:20, available:280, pct:93,
+          imported:300, current:0, deleted:300, available:0, pct:0, safety:300,
           sync:'同步失败', syncType:'error', updated:'2026-07-01' },
         { sku:'CM-TOP-001', name:'中国移动话费充值', icon:'fa-mobile-alt', category:'通讯',
           productType:'api', supplyMode:'manual',
-          apiInfinite:true, available:-1, pct:100,
+          apiInfinite:true, available:-1, pct:100, safety:0,
           sync:'已同步', syncType:'success', updated:'2026-07-02' },
         { sku:'CU-DATA-002', name:'中国联通流量包', icon:'fa-wifi', category:'通讯',
           productType:'api', supplyMode:'auto_deduction',
-          apiReturnCount:1250, available:1250, pct:-1,
+          apiReturnCount:1250, available:1250, pct:-1, safety:0,
           sync:'API异常', syncType:'error', updated:'2026-07-02' }
     ];
 
@@ -581,26 +600,39 @@
         }
     }
 
-    function updateStats() {
-        const total = inventoryData.length;
-        const sufficient = inventoryData.filter(d => {
-            if (d.productType === 'api' && d.syncType === 'error') return false;
-            return d.pct >= 50;
-        }).length;
-        const warning = inventoryData.filter(d => {
-            if (d.productType === 'api' && d.syncType === 'error') return false;
-            return d.pct > 0 && d.pct < 50;
-        }).length;
-        const error = inventoryData.filter(d => {
-            if (d.productType === 'api' && d.syncType === 'error') return true;
-            if (d.syncType === 'error') return true;
-            return d.current === 0;
-        }).length;
+    // 库存状态：全平台统一安全库存法四态（PRD 商品库存管理_功能概述.md 3.5，与 inventory
+    // ComputeStatus 实现一致）。原"水位占比%法"已废弃。
+    //   NORMAL       可用库存 ≥ 安全库存阈值（阈值未设置时恒为正常）
+    //   LOW          阈值÷2 ≤ 可用库存 < 阈值
+    //   CRITICAL     0 < 可用库存 < 阈值÷2
+    //   OUT_OF_STOCK 可用库存 = 0
+    function computeStockStatus(d) {
+        if (d.apiInfinite) return 'NORMAL';        // API 无限量供货
+        const avail = d.available;
+        if (avail === 0) return 'OUT_OF_STOCK';
+        const safety = d.safety || 0;
+        if (safety <= 0) return 'NORMAL';          // 阈值未设置 → 恒为正常
+        if (avail >= safety) return 'NORMAL';
+        if (avail >= safety / 2) return 'LOW';
+        return 'CRITICAL';
+    }
 
-        document.getElementById('statTotal').textContent = total;
-        document.getElementById('statSufficient').textContent = sufficient;
-        document.getElementById('statWarning').textContent = warning;
-        document.getElementById('statError').textContent = error;
+    const STOCK_STATUS_META = {
+        NORMAL:       { label: '正常', cls: 'success' },
+        LOW:          { label: '偏低', cls: 'warning' },
+        CRITICAL:     { label: '紧急', cls: 'orange' },
+        OUT_OF_STOCK: { label: '售罄', cls: 'danger' }
+    };
+
+    function updateStats() {
+        const counts = { NORMAL: 0, LOW: 0, CRITICAL: 0, OUT_OF_STOCK: 0 };
+        inventoryData.forEach(d => { counts[computeStockStatus(d)]++; });
+
+        document.getElementById('statTotal').textContent = inventoryData.length;
+        document.getElementById('statNormal').textContent = counts.NORMAL;
+        document.getElementById('statLow').textContent = counts.LOW;
+        document.getElementById('statCritical').textContent = counts.CRITICAL;
+        document.getElementById('statOutOfStock').textContent = counts.OUT_OF_STOCK;
     }
 
     function renderTable() {
@@ -611,12 +643,14 @@
         const pageData = filteredData.slice(start, start + PAGE_SIZE);
 
         tbody.innerHTML = pageData.map(item => {
+            // 行高亮按安全库存法四态（PRD 3.5），不再用水位占比
             let rowClass = '';
+            const stockStatus = computeStockStatus(item);
             if (item.productType === 'api' && item.syncType === 'error') {
                 rowClass = 'row-api-error';
-            } else if (item.pct === 0 || (item.productType !== 'api' && item.current === 0)) {
+            } else if (stockStatus === 'OUT_OF_STOCK') {
                 rowClass = 'row-danger';
-            } else if (item.pct > 0 && item.pct < 50 && item.productType !== 'api') {
+            } else if (stockStatus === 'CRITICAL' || stockStatus === 'LOW') {
                 rowClass = 'row-warning';
             }
 
@@ -648,15 +682,16 @@
                 availHtml = '<span class="avail-stock">' + item.available.toLocaleString() + '</span>';
             }
 
+            // 库存状态标签（安全库存法四态，PRD 3.5）；阈值未设置的 API 无限量供货标注为"API同步"
             let stockBarHtml = '';
             if (item.productType === 'api' && item.supplyMode === 'manual') {
                 stockBarHtml = '<span style="font-size:var(--font-size-xs);color:var(--text-quaternary);">API同步</span>';
-            } else if (item.productType === 'api' && item.pct === -1) {
-                stockBarHtml = '<span style="font-size:var(--font-size-xs);color:var(--text-quaternary);">N/A</span>';
             } else {
-                const levelClass = item.pct >= 50 ? 'ok' : (item.pct >= 20 ? 'warn' : 'bad');
-                const barPct = Math.max(0, Math.min(100, item.pct));
-                stockBarHtml = '<div class="stock-bar"><div class="stock-progress"><div class="stock-fill ' + levelClass + '" style="width:' + barPct + '%"></div></div><span class="stock-pct">' + item.pct + '%</span></div>';
+                const meta = STOCK_STATUS_META[stockStatus];
+                const safetyHint = item.safety > 0
+                    ? '<span style="font-size:var(--font-size-xs);color:var(--text-quaternary);margin-left:6px;">安全库存 ' + item.safety + '</span>'
+                    : '<span style="font-size:var(--font-size-xs);color:var(--text-quaternary);margin-left:6px;">未设阈值</span>';
+                stockBarHtml = '<span class="stock-status-tag ' + meta.cls + '">' + meta.label + '</span>' + safetyHint;
             }
 
             const syncMap = {
@@ -753,17 +788,14 @@
         const productType = document.getElementById('productTypeFilter').value;
         const supplyMode = document.getElementById('supplyModeFilter').value;
         const stockStatus = document.getElementById('stockStatusFilter').value;
+        const syncStatus = document.getElementById('syncStatusFilter').value;
         filteredData = inventoryData.filter(item => {
             let match = true;
             if (keyword) match = match && (item.name.toLowerCase().includes(keyword) || item.sku.toLowerCase().includes(keyword));
             if (productType) match = match && item.productType === productType;
             if (supplyMode) match = match && item.supplyMode === supplyMode;
-            if (stockStatus) {
-                if (stockStatus === 'sufficient') match = match && item.pct >= 50 && item.syncType !== 'error';
-                else if (stockStatus === 'warning') match = match && item.pct > 0 && item.pct < 50 && item.syncType !== 'error';
-                else if (stockStatus === 'outofstock') match = match && item.current === 0 && item.syncType !== 'error';
-                else if (stockStatus === 'abnormal') match = match && item.syncType === 'error';
-            }
+            if (stockStatus) match = match && computeStockStatus(item) === stockStatus;
+            if (syncStatus) match = match && item.syncType === syncStatus;
             return match;
         });
         curPage = 1;
@@ -776,6 +808,7 @@
         document.getElementById('productTypeFilter').value = '';
         document.getElementById('supplyModeFilter').value = '';
         document.getElementById('stockStatusFilter').value = '';
+        document.getElementById('syncStatusFilter').value = '';
         filteredData = [...inventoryData];
         curPage = 1;
         renderTable();
