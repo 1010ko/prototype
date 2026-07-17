@@ -222,6 +222,7 @@
     </style>
     <link rel="stylesheet" href="../layout/shared-components.css">
     <script src="common.js"></script>
+    <script src="region-catalog.js"></script>
 </head>
 <body>
     <header role="banner" class="header">
@@ -1523,8 +1524,34 @@
             return urlParams.get('id') || 'P001';
         }
 
+        /**
+         * 地区目录商品（HK-N01 等）不在 productsDB 里，按其所属地区的目录条目构建详情数据。
+         * 铁律①/PRD P02：商品单地区单币种，故价格与币种直接取该地区目录原值，不做任何换算。
+         * 说明：原型限制——规格/图文详情等富字段仍沿用模板商品，仅商品标识、价格、币种、主图按地区目录覆盖。
+         */
+        function buildRegionProduct(productId) {
+            if (typeof findRegionProduct !== 'function') return null;
+            const hit = findRegionProduct(productId);
+            if (!hit) return null;
+
+            const p = hit.product;
+            const base = JSON.parse(JSON.stringify(productsDB['P001']));
+            const image = p.img ? `images/${p.img}.svg` : 'images/prod-category-other.svg';
+
+            base.id = p.id;
+            base.name = { zh: p.name, en: p.name };
+            base.subtitle = { zh: p.desc, en: p.desc };
+            base.price = parseFloat(p.price) || 0;
+            base.originalPrice = null;          // 地区目录 mock 不含原价 → 隐藏划线价与折扣标
+            base.discount = '';
+            base.currencySymbol = getRegionCurrency(hit.region).symbol;
+            base.mainImage = image;
+            base.thumbImages = [image, image, image, image];
+            return base;
+        }
+
         function loadProduct(productId) {
-            const product = productsDB[productId] || productsDB['P001'];
+            const product = productsDB[productId] || buildRegionProduct(productId) || productsDB['P001'];
             currentProduct = product;
             
             document.title = `FuloMax - ${product.name.en}`;
@@ -1560,15 +1587,20 @@
                 subtitleEl.setAttribute('data-lang-en', product.subtitle.en);
             }
             
-            // 更新价格
+            // 更新价格（地区目录商品用其所属地区的币种符号；旧商品维持原有默认符号）
             const priceEl = document.querySelector('.current-price');
             if (priceEl) {
-                priceEl.innerHTML = `<small>¥</small>${product.price.toFixed(2)}`;
+                priceEl.innerHTML = `<small>${product.currencySymbol || '¥'}</small>${product.price.toFixed(2)}`;
             }
-            
+
             const origPriceEl = document.querySelector('.original-price');
             if (origPriceEl) {
-                origPriceEl.textContent = `$${product.originalPrice.toFixed(2)}`;
+                if (product.originalPrice) {
+                    origPriceEl.textContent = `${product.currencySymbol || '$'}${product.originalPrice.toFixed(2)}`;
+                    origPriceEl.style.display = '';
+                } else {
+                    origPriceEl.style.display = 'none';
+                }
             }
             
             const discTagEl = document.querySelector('.discount-tag');
