@@ -191,7 +191,7 @@
                             <label class="form-label">适配器 <span class="required">*</span></label>
                             <div class="adapter-grid" id="adapterGrid"></div>
                             <div class="helper-text warn" id="adapterLockHint" style="display:none;">适配器创建后不可变更</div>
-                            <div class="helper-text" id="adapterPickHint">适配器决定「这个供应商怎么把货给我们」：manual = 平台为他开通供应商端登录账号，他自己登进来录卡密补库存；xxx-api = 机器对接，用密钥调接口自动取货。拿到卡密之后履约完全一样。</div>
+                            <div class="helper-text" id="adapterPickHint">适配器决定「这个供应商怎么把货给我们」：manual = 供应商登进供应商端自己录卡密补库存（config 为空，登录凭据在列表「设置账号密码」）；xxx-api = 用 config 里的密钥调接口自动取货。两类都登供应商端，拿到卡密之后履约完全一样。</div>
                         </div>
                     </div>
 
@@ -274,7 +274,7 @@
 
         /* ── 适配器候选 mock（真项目：GET /admin/supplier/adapters）── */
         var ADAPTERS = [
-            { key: 'manual',    name: '手动供应商',   icon: '👤', desc: '平台开通账号，供应商自己登进来补库存', canPull: false },
+            { key: 'manual',    name: '手动供应商',   icon: '👤', desc: '供应商登进来自己补库存（凭据走列表「设置账号密码」）', canPull: false },
             { key: 'kami-api',  name: '卡密直连 API', icon: '🎫', desc: '接口下单换卡密',             canPull: true  },
             { key: 'topup-api', name: '话费直充 API', icon: '📱', desc: '接口直充到账号，无卡密载体', canPull: true  }
         ];
@@ -282,32 +282,38 @@
         /* ── config-schema mock（真项目：GET .../adapters/config-schema?adapter=）──
            三个适配器字段各不相同 —— schema 由适配器决定，前端不写 if-else。
 
-           manual 的 username/password = 平台为该供应商开通的【供应商端登录凭据】，
-           即 supplier/login.html 的登录账号密码。方向是「供应商登进我们的平台」，
-           不是「我们去登供应商的系统」——依据 docs/prd/03-供应商端/00-登陆/登录_功能概述.md:39：
-           「供应商后台登录是供应商进入 FuloMax 平台供应商管理系统的唯一入口……
-             确保只有经平台授权的供应商可进入系统后台，进行商品管理、订单处理、履约等核心业务操作」。
-           供应商登进来后在 supplier/inventory.html 自行补库存（录卡密）。
+           2026-07-17 用户裁决【推翻上一版】：
+           ① manual 的 config 里【没有】账号密码。上一版把 username/password 做成 manual 的
+              config 字段（"被 config 收编"），是错的 —— 用户原话「只有自建 设置账号密码」
+              「列表里有个单独的设置账号密码的操作」。凭据由【供应商列表的「设置账号密码」
+              行操作】管，仅 manual 供应商可见；建供应商与开通登录是两步独立操作。
+              故 manual 的 schema 为空数组。
+           ② 上一版写「API 供应商不需要登录」，也是错的，且当时被冒名标成「用户裁决」——
+              用户原话「供应商端 等于上游供应商和自建供应商」，两类都登供应商端。
+              上游的登录凭据【在它自己的 config-schema 里声明】（与端点/密钥同处 config）。
 
-           API 供应商是机器对接，不需要人登进来录卡密，库存与履约全走接口，故【不给登录账号】。
-           登录账号因此不提到通用层，只留在 manual 的 config 里 —— 两类各管各的，config 完全统一无例外。 */
+           方向不变：平台签发 → 供应商登进我方供应商端，不是我方去登对方门户
+           （依据 docs/prd/03-供应商端/00-登陆/登录_功能概述.md:39），故 config 不设 portal_url。 */
         var ADAPTER_CONFIG_SCHEMA = {
-            'manual': [
-                { key: 'username', label: '登录账号', type: 'string', required: true, secret: false },
-                { key: 'password', label: '登录密码', type: 'secret', required: true, secret: true  }
-            ],
+            /* manual：空 schema —— 凭据不在这里，走列表「设置账号密码」 */
+            'manual': [],
+            /* 上游类：接口凭据 + 【该适配器自己声明的登录字段】（上游也登供应商端，用户裁决） */
             'kami-api': [
                 { key: 'endpoint',    label: 'API 端点',   type: 'url',    required: true,  secret: false },
                 { key: 'app_id',      label: 'AppID',      type: 'string', required: true,  secret: false },
                 { key: 'app_secret',  label: 'AppSecret',  type: 'secret', required: true,  secret: true  },
-                { key: 'sign_method', label: '签名算法',   type: 'string', required: false, secret: false }
+                { key: 'sign_method', label: '签名算法',   type: 'string', required: false, secret: false },
+                { key: 'portal_user', label: '供应商端登录账号', type: 'string', required: true, secret: false },
+                { key: 'portal_pass', label: '供应商端登录密码', type: 'secret', required: true, secret: true  }
             ],
             'topup-api': [
                 { key: 'endpoint',     label: 'API 端点',   type: 'url',    required: true,  secret: false },
                 { key: 'api_key',      label: 'API Key',    type: 'string', required: true,  secret: false },
                 { key: 'api_secret',   label: 'API Secret', type: 'secret', required: true,  secret: true  },
                 { key: 'callback_url', label: '回调地址',   type: 'url',    required: false, secret: false },
-                { key: 'timeout_sec',  label: '超时（秒）', type: 'string', required: false, secret: false }
+                { key: 'timeout_sec',  label: '超时（秒）', type: 'string', required: false, secret: false },
+                { key: 'portal_user',  label: '供应商端登录账号', type: 'string', required: true, secret: false },
+                { key: 'portal_pass',  label: '供应商端登录密码', type: 'secret', required: true, secret: true  }
             ]
         };
 
@@ -445,7 +451,11 @@
             var wrap = document.getElementById('configFields');
             document.getElementById('configAdapterName').textContent = '（' + adapterLabel(state.adapter) + ' · 字段由该适配器的 config-schema 决定）';
             if (state.fields.length === 0) {
-                wrap.innerHTML = '<div class="schema-empty">该适配器无需额外配置字段</div>';
+                // manual 走这里：config 为空不代表"没有凭据"，而是凭据不归 config 管
+                var extra = state.adapter === 'manual'
+                    ? '<div class="helper-text">该供应商的供应商端登录账号密码，在<b>供应商列表</b>对该行点「设置账号密码」开通——与建供应商是两步独立操作。</div>'
+                    : '';
+                wrap.innerHTML = '<div class="schema-empty">该适配器无需额外配置字段</div>' + extra;
                 document.getElementById('secretEditHint').style.display = 'none';
                 return;
             }
@@ -549,19 +559,20 @@
 
         /* ── 供应商 mock（与 suppliers.html 同一份主体的子集；secret 已脱敏，明文永不回传）──
            注意 SUP003/004/006 共用 manual 适配器 —— 一个适配器可多实例。 */
+        /* manual 的 config 为空 —— 其登录凭据不在 config 里，走供应商列表的「设置账号密码」行操作 */
         var SUPPLIER_DATA = {
             'SUP001': { code:'CMCC', name:'中国移动通信集团', contact:'王经理', phone:'13800135678', adapter:'topup-api',
-                        config:{ endpoint:'https://api.10086.cn/v1/topup', api_key:'ak-3f8d****c2a1', api_secret:'******', callback_url:'https://fulomax.com/callback/cmcc', timeout_sec:'30' } },
+                        config:{ endpoint:'https://api.10086.cn/v1/topup', api_key:'ak-3f8d****c2a1', api_secret:'******', callback_url:'https://fulomax.com/callback/cmcc', timeout_sec:'30', portal_user:'cmcc_sup', portal_pass:'******' } },
             'SUP002': { code:'TENCENT_VIDEO', name:'腾讯科技（深圳）有限公司', contact:'李主管', phone:'13900125678', adapter:'kami-api',
-                        config:{ endpoint:'https://api.vip.tencent.com/v2/order', app_id:'wx9d4f****a7c2', app_secret:'******', sign_method:'HMAC-SHA256' } },
+                        config:{ endpoint:'https://api.vip.tencent.com/v2/order', app_id:'wx9d4f****a7c2', app_secret:'******', sign_method:'HMAC-SHA256', portal_user:'tencent_sup', portal_pass:'******' } },
             'SUP003': { code:'ZHANGSAN_STUDIO', name:'张三（个人工作室）', contact:'张三', phone:'13700139876', adapter:'manual',
-                        config:{ username:'zhangsan_sup', password:'******' } },
+                        config:{} },
             'SUP004': { code:'NETEASE', name:'网易（杭州）网络有限公司', contact:'陈代表', phone:'13600138901', adapter:'manual',
-                        config:{ username:'netease_sup', password:'******' } },
+                        config:{} },
             'SUP005': { code:'APPLE_MUSIC', name:'Apple Music', contact:'陈代表', phone:'13600131234', adapter:'kami-api',
-                        config:{ endpoint:'https://api.music.apple.com/v1/sub', app_id:'am2c6d****f1a5', app_secret:'******', sign_method:'RS256' } },
+                        config:{ endpoint:'https://api.music.apple.com/v1/sub', app_id:'am2c6d****f1a5', app_secret:'******', sign_method:'RS256', portal_user:'applemusic_sup', portal_pass:'******' } },
             'SUP006': { code:'SH_DIGITAL', name:'上海数字权益科技', contact:'刘经理', phone:'13400134567', adapter:'manual',
-                        config:{ username:'shdigital_sup', password:'******' } }
+                        config:{} }
         };
 
         function getSupplierById(id) { return SUPPLIER_DATA[id] || null; }
