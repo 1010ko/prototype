@@ -508,10 +508,66 @@
         showToast('「'+o.orderId+'」已取消，资金将原路退回','warning');
     };
 
+    // 退款原因（PRD 商户端/订单管理/订单列表_功能概述.md 374 行：下拉必选，
+    // 可选值 用户申请/重复下单/库存不足/其他）——原型此前直接弹 toast，无原因选择 UI
+    var REFUND_REASONS = [
+        { value: 'user_request',   label: '用户申请' },
+        { value: 'duplicate',      label: '重复下单' },
+        { value: 'out_of_stock',   label: '库存不足' },
+        { value: 'other',          label: '其他' }
+    ];
+
     window.requestRefund = function(id) {
         var o = findOrder(id); if(!o) return;
         if(!canTransition(o.state, STATE.REFUNDED)) { showToast('「'+o.orderId+'」当前状态不可申请退款','error'); return; }
-        showToast('已提交「'+o.orderId+'」的退款申请，预计1-3个工作日到账','success');
+        openRefundReasonModal(o);
+    };
+
+    function openRefundReasonModal(o) {
+        var existing = document.getElementById('refundReasonModal');
+        if (existing) existing.remove();
+        var opts = REFUND_REASONS.map(function(r){
+            return '<option value="'+r.value+'">'+r.label+'</option>';
+        }).join('');
+        var html =
+            '<div class="modal-overlay show" id="refundReasonModal">' +
+              '<div class="modal modal-sm" onclick="event.stopPropagation()">' +
+                '<div class="modal-header">' +
+                  '<h3 class="modal-title">申请退款 — ' + o.orderId + '</h3>' +
+                  '<button class="modal-close" onclick="closeRefundReasonModal()" aria-label="关闭">&times;</button>' +
+                '</div>' +
+                '<div class="modal-body">' +
+                  '<div class="form-group">' +
+                    '<label class="form-label required">退款原因</label>' +
+                    '<select class="form-select" id="refundReasonSelect">' +
+                      '<option value="">请选择退款原因</option>' + opts +
+                    '</select>' +
+                  '</div>' +
+                  '<div class="form-group">' +
+                    '<label class="form-label">补充说明</label>' +
+                    '<textarea class="form-input" id="refundReasonNote" rows="3" maxlength="200" placeholder="选填，最多200字"></textarea>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="modal-footer">' +
+                  '<button class="btn btn-default" onclick="closeRefundReasonModal()">取消</button>' +
+                  '<button class="btn btn-danger" onclick="submitRefund(\'' + o.orderId + '\')">提交退款申请</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        document.body.insertAdjacentHTML('beforeend', html);
+    }
+
+    window.closeRefundReasonModal = function() {
+        var m = document.getElementById('refundReasonModal');
+        if (m) m.remove();
+    };
+
+    window.submitRefund = function(orderId) {
+        var sel = document.getElementById('refundReasonSelect');
+        if (!sel.value) { showToast('请选择退款原因', 'error'); return; }
+        var label = (REFUND_REASONS.find(function(r){ return r.value === sel.value; }) || {}).label;
+        closeRefundReasonModal();
+        showToast('已提交「'+orderId+'」的退款申请（原因：'+label+'），预计1-3个工作日到账','success');
     };
 
 

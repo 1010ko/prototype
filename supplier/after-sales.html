@@ -139,6 +139,7 @@
                             <th>问题描述</th>
                             <th>申请时间</th>
                             <th>优先级</th>
+                            <th>处理时限</th>
                             <th>状态</th>
                             <th>操作</th>
                         </tr>
@@ -1101,6 +1102,30 @@
             'urgent': '紧急'
         };
 
+        // 处理时限按「优先级」分档为权威（PRD 裁决：原按"商品类型"分档的
+        // 虚拟卡24/直充48/服务72小时 一套已废弃，商品类型仅作普通筛选、不再驱动时限）
+        const SLA_HOURS = { low: 48, medium: 24, high: 12, urgent: 4 };
+
+        // 剩余时限 = 申请时间 + SLA - 现在；超时进平台自动升级判定
+        function slaRemain(item) {
+            const hours = SLA_HOURS[item.priority];
+            if (hours == null) return null;
+            const deadline = new Date(item.applyTime.replace(' ', 'T')).getTime() + hours * 3600 * 1000;
+            const diffH = (deadline - Date.now()) / 3600000;
+            return { hours, diffH, overdue: diffH < 0 };
+        }
+
+        function slaCellHtml(item) {
+            const s = slaRemain(item);
+            if (!s) return '<span style="color:var(--text-quaternary);">—</span>';
+            if (s.overdue)
+                return '<span class="tag badge-priority-urgent">已超时 ' + Math.floor(-s.diffH) + 'h</span>'
+                     + '<div style="font-size:11px;color:var(--text-quaternary);margin-top:2px;">时限 ' + s.hours + 'h</div>';
+            const warn = s.diffH < s.hours * 0.25;
+            return '<span class="tag ' + (warn ? 'badge-priority-high' : 'badge-priority-low') + '">剩余 ' + Math.floor(s.diffH) + 'h</span>'
+                 + '<div style="font-size:11px;color:var(--text-quaternary);margin-top:2px;">时限 ' + s.hours + 'h</div>';
+        }
+
         // 状态映射
         const statusMap = {
             'pending': '待处理',
@@ -1234,6 +1259,7 @@
                     '<td><span class="text-truncate" data-fulltext="' + item.desc + '">' + item.desc + '</span></td>' +
                     '<td>' + item.applyTime + '</td>' +
                     '<td><span class="tag badge-priority-' + item.priority + '">' + priorityMap[item.priority] + '</span></td>' +
+                    '<td>' + slaCellHtml(item) + '</td>' +
                     '<td><span class="tag badge-status-' + item.status + '">' + statusMap[item.status] + '</span></td>' +
                     '<td>' +
                         (item.status === 'resolved' || item.status === 'closed'
