@@ -708,6 +708,23 @@
             border-color: rgba(255,215,0,0.7);
             background: rgba(255,215,0,0.1);
         }
+        .payment-option.disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            filter: grayscale(1);
+        }
+        .payment-option.disabled:hover {
+            border-color: rgba(255,255,255,0.08);
+            transform: none;
+        }
+        .insufficient-badge {
+            position: absolute; top: -8px; right: 12px;
+            background: rgba(255,255,255,0.15);
+            color: #ffaaaa;
+            font-size: 10px; font-weight: 700;
+            padding: 2px 8px; border-radius: 10px;
+            white-space: nowrap;
+        }
 
         .recommend-badge {
             position: absolute; top: -8px; right: 12px;
@@ -1244,6 +1261,8 @@
 
         let checkoutData = null;
         let ORDER_TOTAL_USD = 387.00;
+        // 账户余额（USD）——原型演示值；余额 < 应付金额时余额支付置灰
+        let ACCOUNT_BALANCE_USD = 200.00;
         let countdownTimer = null;
         let remainingTime = 15 * 60;
         let countdownStarted = false;
@@ -1942,6 +1961,19 @@
             { code: 'AU', name: '澳大利亚', flag: '🇦🇺', currency: 'AUD', currencyName: '澳元', rate: 1.53, region: 'oceania' },
         ];
 
+        // 余额支付专用：余额 < 该支付方式实际应付金额 → 不可用（PRD：余额支付保留，余额不足置灰）
+        function isBalanceInsufficient(payCode) {
+            const pay = paymentMethods[payCode];
+            if (!pay || pay.group !== 'balance') return false;
+            let payable = ORDER_TOTAL_USD;
+            if (pay.discount) {
+                payable = pay.discount.type === 'fixed'
+                    ? ORDER_TOTAL_USD - pay.discount.value
+                    : ORDER_TOTAL_USD * (1 - pay.discount.value / 100);
+            }
+            return ACCOUNT_BALANCE_USD < payable;
+        }
+
         function renderPaymentMethods() {
             const container = document.getElementById('paymentMethods');
 
@@ -1988,25 +2020,32 @@
                 groups[groupKey].forEach((pay, index) => {
                     const isFirst = false;
                     const active = '';
-                    const recommendBadge = pay.recommend ? '<span class="recommend-badge">热门</span>' : '';
+                    const insufficient = isBalanceInsufficient(pay.code);
+                    const recommendBadge = (pay.recommend && !insufficient) ? '<span class="recommend-badge">热门</span>' : '';
+                    const insufficientBadge = insufficient ? '<span class="insufficient-badge">余额不足</span>' : '';
 
                     let discountBadge = '';
-                    if (pay.discount) {
+                    if (pay.discount && !insufficient) {
                         const discountText = pay.discount.type === 'fixed'
                             ? `立减$${pay.discount.value.toFixed(2)}`
                             : `${pay.discount.value}%折扣`;
                         discountBadge = `<span class="discount-badge">🎉 ${discountText}</span>`;
                     }
 
-                    html += `<div class="payment-option ${active}" data-pay-code="${pay.code}" onmousedown="handlePaymentMouseDown(event)" onclick="selectPayment(this, '${pay.code}')">
+                    const desc = insufficient
+                        ? `账户余额 $${ACCOUNT_BALANCE_USD.toFixed(2)}，不足以支付本单，请先充值`
+                        : pay.desc;
+
+                    html += `<div class="payment-option ${active} ${insufficient ? 'disabled' : ''}" data-pay-code="${pay.code}" onmousedown="handlePaymentMouseDown(event)" onclick="selectPayment(this, '${pay.code}')">
                         ${recommendBadge}
+                        ${insufficientBadge}
                         ${discountBadge}
                         <div class="pay-icon" style="background:linear-gradient(135deg,${pay.color},${pay.color}cc);">
                             ${pay.icon}
                         </div>
                         <div class="pay-info">
                             <div class="pay-name">${pay.name}</div>
-                            <div class="pay-desc">${pay.desc}</div>
+                            <div class="pay-desc">${desc}</div>
                         </div>
                         <div class="pay-check">${false ? '✓' : ''}</div>
                     </div>`;
@@ -2015,9 +2054,11 @@
 
             container.innerHTML = html;
 
-            // 默认选中第一个推荐的支付方式，否则第一个
-            const recommended = availablePayments.find(p => p.recommend);
-            const defaultPay = recommended || availablePayments[0];
+            // 默认选中第一个推荐的支付方式，否则第一个——余额不足的置灰项不参与默认选中
+            const selectable = availablePayments.filter(p => !isBalanceInsufficient(p.code));
+            const pool = selectable.length ? selectable : availablePayments;
+            const recommended = pool.find(p => p.recommend);
+            const defaultPay = recommended || pool[0];
             selectedPayment = defaultPay.code;
 
             const defaultEl = container.querySelector(`[data-pay-code="${defaultPay.code}"]`);
@@ -2040,6 +2081,11 @@
         }
 
         function selectPayment(el, payCode) {
+            if (isBalanceInsufficient(payCode)) {
+                showToast(`💰 账户余额不足，请先充值或选择其他支付方式`);
+                return;
+            }
+
             document.querySelectorAll('.payment-option').forEach(opt => {
                 opt.classList.remove('active');
                 const check = opt.querySelector('.pay-check');
