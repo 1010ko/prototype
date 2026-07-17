@@ -160,6 +160,8 @@ const adminSidebarHTML = `
             <a href="notification.html" class="menu-item" data-page="notification"><i class="fas fa-bell"></i><span>通知管理</span></a>
             <a href="operation-log.html" class="menu-item" data-page="operation-log"><i class="fas fa-history"></i><span>操作日志</span></a>
             <a href="params.html" class="menu-item" data-page="params"><i class="fas fa-sliders-h"></i><span>系统参数</span></a>
+            <a href="upload-policy.html" class="menu-item" data-page="upload-policy"><i class="fas fa-cloud-upload-alt"></i><span>上传策略</span></a>
+            <a href="storage-provider.html" class="menu-item" data-page="storage-provider"><i class="fas fa-database"></i><span>存储供应商</span></a>
         </div>
     </div>
 </nav>`;
