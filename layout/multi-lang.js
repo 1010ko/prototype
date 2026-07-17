@@ -25,6 +25,7 @@
  *     data: displayData,               // { lang: { field: value } }，直接读写这个对象
  *     i18nFields: function(){ return ['name','brief']; },   // 参与统计的国际化字段（可随模板变）
  *     masterRequired: ['name'],        // 母版就绪判据：这些字段非空才算 ready
+ *     masterRequiredLabel: '商品名称', // 可选：锁定提示里对 masterRequired 的人话说法（默认拼 key）
  *     renderContent: function(lang, api){ return '<html>'; },  // 右侧面板 HTML
  *     onLangChange: function(lang){},  // 可选
  *   });
@@ -108,7 +109,9 @@
 
     function selectLang(lang) {
       if (isDisabled(lang)) {
-        var names = masterRequired.join('、');
+        // masterRequired 是字段 key，直接抛给用户会露出英文 key；
+        // 传了 masterRequiredLabel 就用人话，没传保持原样（向后兼容）
+        var names = opts.masterRequiredLabel || masterRequired.join('、');
         toast('请先填完母版语言（' + langInfo(masterLang).name + '）的' + (names || '必填项'), 'warning');
         return;
       }

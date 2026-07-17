@@ -6,6 +6,7 @@
     <title>FuloMax - 品牌管理</title>
     <link rel="stylesheet" href="../layout/base.css">
     <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="../layout/multi-lang.css">
     <style>
         .page-header {
             background: var(--bg-primary);
@@ -213,6 +214,10 @@
             background: var(--error-50);
             color: var(--error-dark);
         }
+
+        /* 多语言弹窗：容纳 240px 语言导航 + 表单 */
+        .modal.modal-lang { max-width: 780px; width: 92vw; }
+        .ml-optional { font-size: var(--font-size-xs); color: var(--text-tertiary); font-weight: 400; }
     </style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../annotation/annotation-engine.css">
@@ -296,20 +301,14 @@
 
     <!-- 新增/编辑品牌弹窗 -->
     <div class="modal-overlay" id="brandFormModal" style="display:none;">
-        <div class="modal" style="max-width:480px;">
+        <div class="modal modal-lang">
             <div class="modal-header">
                 <h3 class="modal-title" id="brandFormTitle">新增品牌</h3>
                 <button class="modal-close" onclick="closeBrandModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">品牌名称 <span class="required">*</span></label>
-                    <input type="text" class="form-input" id="brandNameInput" placeholder="请输入品牌名称" maxlength="50">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">排序序号</label>
-                    <input type="number" class="form-input" id="brandSortInput" value="0" min="0" placeholder="数值越小越靠前">
-                </div>
+                <!-- 多语言：左导航 + 右表单，由 layout/multi-lang.js 渲染 -->
+                <div id="brandLangHost"></div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-default" onclick="closeBrandModal()">取消</button>
@@ -340,21 +339,48 @@
     <script src="../layout/transition.js"></script>
     <script src="../layout/header-enhanced.js"></script>
     <script src="../layout/shared-components.js"></script>
+    <script src="../layout/multi-lang.js"></script>
     <script>
+        // ============================================================
+        // 多语言（PRD 全局原则 P01 + 全球化配置铁律②）
+        //   i 国际化字段：品牌名称 —— 消费端品牌导航/品牌商品展示直接可见
+        //     （品牌管理_功能概述.md L95「商城品牌导航、品牌商品展示依赖品牌数据」）
+        //   G 全局字段：排序序号 —— 首页配置 1.1.1 显式列「排序权重」为非多语言字段
+        //   注：本页 PRD 无 Logo 字段（全文零提及），故不涉及图片按语言配置。
+        //   母版必填 + 缺失降级展示母版，见 全球化配置_功能概述.md L76。
+        // ============================================================
+        var ALL_LANGS = Object.keys(MultiLang.LANG_CONFIGS);
+        var MASTER_LANG = 'zh-CN';
+        var MASTER_LANG_NAME = MultiLang.langInfo(MASTER_LANG).name;
+
+        var BRAND_FALLBACK_NOTE = '<div class="ml-tip" style="margin-top:0;margin-bottom:16px;"><i class="fas fa-info-circle"></i> ' +
+            '该语言全部字段均为<strong>选填</strong>。留空时，该语言的消费端将<strong>降级展示母版（' + MASTER_LANG_NAME + '）品牌名称</strong>。</div>';
+
+        function bmEsc(s) {
+            return String(s === undefined || s === null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        // name = 母版语言名称（列表/搜索/查重口径），i18n = 逐语言名称
         var brandData = [
-            { id: 1, name: '中国移动', sort: 1, status: 'active' },
-            { id: 2, name: '中国联通', sort: 2, status: 'active' },
-            { id: 3, name: '中国电信', sort: 3, status: 'active' },
-            { id: 4, name: '腾讯视频', sort: 4, status: 'active' },
-            { id: 5, name: '爱奇艺', sort: 5, status: 'active' },
-            { id: 6, name: '优酷视频', sort: 6, status: 'active' },
-            { id: 7, name: 'QQ音乐', sort: 7, status: 'active' },
-            { id: 8, name: '网易云音乐', sort: 8, status: 'active' },
-            { id: 9, name: '王者荣耀', sort: 9, status: 'active' },
-            { id: 10, name: '京东E卡', sort: 10, status: 'active' },
-            { id: 11, name: '天猫超市卡', sort: 11, status: 'inactive' },
-            { id: 12, name: '星巴克', sort: 12, status: 'active' },
+            { id: 1, name: '中国移动', sort: 1, status: 'active', i18n: { 'zh-CN': { name: '中国移动' }, 'en-US': { name: 'China Mobile' } } },
+            { id: 2, name: '中国联通', sort: 2, status: 'active', i18n: { 'zh-CN': { name: '中国联通' }, 'en-US': { name: 'China Unicom' } } },
+            { id: 3, name: '中国电信', sort: 3, status: 'active', i18n: { 'zh-CN': { name: '中国电信' }, 'en-US': { name: 'China Telecom' } } },
+            { id: 4, name: '腾讯视频', sort: 4, status: 'active', i18n: { 'zh-CN': { name: '腾讯视频' }, 'en-US': { name: 'Tencent Video' } } },
+            { id: 5, name: '爱奇艺', sort: 5, status: 'active', i18n: { 'zh-CN': { name: '爱奇艺' }, 'en-US': { name: 'iQIYI' } } },
+            { id: 6, name: '优酷视频', sort: 6, status: 'active', i18n: { 'zh-CN': { name: '优酷视频' } } },
+            { id: 7, name: 'QQ音乐', sort: 7, status: 'active', i18n: { 'zh-CN': { name: 'QQ音乐' }, 'en-US': { name: 'QQ Music' } } },
+            { id: 8, name: '网易云音乐', sort: 8, status: 'active', i18n: { 'zh-CN': { name: '网易云音乐' } } },
+            { id: 9, name: '王者荣耀', sort: 9, status: 'active', i18n: { 'zh-CN': { name: '王者荣耀' }, 'en-US': { name: 'Honor of Kings' } } },
+            { id: 10, name: '京东E卡', sort: 10, status: 'active', i18n: { 'zh-CN': { name: '京东E卡' } } },
+            { id: 11, name: '天猫超市卡', sort: 11, status: 'inactive', i18n: { 'zh-CN': { name: '天猫超市卡' } } },
+            { id: 12, name: '星巴克', sort: 12, status: 'active', i18n: { 'zh-CN': { name: '星巴克' }, 'en-US': { name: 'Starbucks' } } },
         ];
+
+        var brandML = null;          // MultiLang 实例
+        var brandI18n = {};          // { lang: { name } }
+        var brandGlobal = { sort: 0 };
 
         var filteredData = [];
         var currentPage = 1;
@@ -481,15 +507,68 @@
             renderBrandTable();
         }
 
+        /* ========== 多语言表单 ========== */
+
+        // i 字段写入：母版名清空时把用户弹回母版，否则只重画导航（保输入焦点）
+        function bmSetI18n(lang, field, val) {
+            var was = brandML.isMasterReady();
+            brandML.ensure(lang)[field] = val;
+            if (!brandML.syncMasterReady(was)) brandML.refreshNav();
+        }
+
+        function bmSetGlobal(field, val) { brandGlobal[field] = val; }
+
+        /**
+         * 右侧表单：母版语言出全部字段（G + i），翻译语言只出国际化字段。
+         * 排序序号是全局字段（全局只有一份，不跟语言走），故仅母版视图渲染。
+         */
+        function renderBrandLangForm(lang, api) {
+            var d = api.data[lang] || {};
+            var isMaster = lang === api.masterLang;
+            var html = '';
+
+            if (!isMaster) html += BRAND_FALLBACK_NOTE;
+
+            html += '<div class="form-group">' +
+                '<label class="form-label">品牌名称 ' +
+                (isMaster ? '<span class="required">*</span> ' : '<span class="ml-optional">（选填）</span> ') +
+                api.badge('i18n') + '</label>' +
+                '<input type="text" class="form-input" maxlength="50" value="' + bmEsc(d.name) + '" placeholder="' +
+                (isMaster ? '请输入品牌名称' : '请输入 ' + MultiLang.langInfo(lang).name + ' 品牌名称（选填）') +
+                '" oninput="bmSetI18n(\'' + lang + '\',\'name\',this.value)"></div>';
+
+            if (isMaster) {
+                html += '<div class="form-group">' +
+                    '<label class="form-label">排序序号 ' + api.badge('global') + '</label>' +
+                    '<input type="number" class="form-input" min="0" value="' + (brandGlobal.sort || 0) + '" ' +
+                    'placeholder="数值越小越靠前" oninput="bmSetGlobal(\'sort\', parseInt(this.value) || 0)">' +
+                    '<div class="helper-text">数值越小越靠前（各语言共用一份）</div></div>';
+            }
+
+            return html;
+        }
+
+        function mountBrandML() {
+            brandML = MultiLang.create({
+                mount: '#brandLangHost',
+                langs: ALL_LANGS,
+                masterLang: MASTER_LANG,
+                data: brandI18n,
+                i18nFields: function() { return ['name']; },
+                masterRequired: ['name'],
+                masterRequiredLabel: '品牌名称',
+                renderContent: renderBrandLangForm
+            });
+        }
+
         function openAddBrandModal() {
             editingBrandId = null;
             document.getElementById('brandFormTitle').textContent = '新增品牌';
-            document.getElementById('brandNameInput').value = '';
-            document.getElementById('brandSortInput').value = '0';
+            brandI18n = {};
+            brandI18n[MASTER_LANG] = { name: '' };
+            brandGlobal = { sort: 0 };
+            mountBrandML();
             showModal('brandFormModal');
-            setTimeout(function() {
-                document.getElementById('brandNameInput').focus();
-            }, 100);
         }
 
         function editBrand(id) {
@@ -497,20 +576,25 @@
             if (!brand) return;
             editingBrandId = id;
             document.getElementById('brandFormTitle').textContent = '编辑品牌';
-            document.getElementById('brandNameInput').value = brand.name;
-            document.getElementById('brandSortInput').value = brand.sort;
+
+            brandI18n = JSON.parse(JSON.stringify(brand.i18n || {}));
+            if (!brandI18n[MASTER_LANG]) brandI18n[MASTER_LANG] = { name: brand.name };
+            brandGlobal = { sort: brand.sort };
+            mountBrandML();
             showModal('brandFormModal');
         }
 
         function saveBrand() {
-            var name = document.getElementById('brandNameInput').value.trim();
-            var sort = parseInt(document.getElementById('brandSortInput').value) || 0;
+            // 母版名称 = 列表展示 / 搜索 / 查重的口径
+            var name = ((brandI18n[MASTER_LANG] || {}).name || '').trim();
+            var sort = parseInt(brandGlobal.sort) || 0;
 
             if (!name) {
-                FuloMax.toast.show('请输入品牌名称', 'error');
+                FuloMax.toast.show('请填写母版语言（' + MASTER_LANG_NAME + '）的品牌名称', 'error');
                 return;
             }
 
+            // PRD L177「品牌名称……全局唯一」——多语言化后按母版语言判重
             var duplicate = brandData.some(function(b) {
                 return b.name === name && b.id !== editingBrandId;
             });
@@ -519,21 +603,30 @@
                 return;
             }
 
+            // 翻译语言全部选填：清掉只有空串的语言，不阻塞提交
+            var i18n = {};
+            Object.keys(brandI18n).forEach(function(l) {
+                var v = (brandI18n[l].name || '').trim();
+                if (l === MASTER_LANG || v) i18n[l] = { name: v };
+            });
+
             var saveBtn = document.getElementById('brandSaveBtn');
             saveBtn.disabled = true;
 
             setTimeout(function() {
+                var langCount = brandML.filledLangs().length;
                 if (editingBrandId) {
                     var brand = brandData.find(function(b) { return b.id === editingBrandId; });
                     if (brand) {
                         brand.name = name;
                         brand.sort = sort;
+                        brand.i18n = i18n;
                     }
-                    FuloMax.toast.show('品牌修改成功', 'success');
+                    FuloMax.toast.show('品牌修改成功（已配置 ' + langCount + ' 种语言）', 'success');
                 } else {
                     var newId = Math.max.apply(null, brandData.map(function(b) { return b.id; })) + 1;
-                    brandData.unshift({ id: newId, name: name, sort: sort, status: 'active' });
-                    FuloMax.toast.show('品牌新增成功', 'success');
+                    brandData.unshift({ id: newId, name: name, sort: sort, status: 'active', i18n: i18n });
+                    FuloMax.toast.show('品牌新增成功（已配置 ' + langCount + ' 种语言）', 'success');
                 }
 
                 brandData.sort(function(a, b) { return a.sort - b.sort; });
