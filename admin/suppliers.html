@@ -954,8 +954,13 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">登录密码 <span class="required">*</span> 🔒</label>
-                    <input type="password" class="form-input" id="pcPass" autocomplete="new-password" placeholder="留空 = 不修改">
+                    <input type="password" class="form-input" id="pcPass" autocomplete="new-password" placeholder="留空 = 不修改" oninput="checkPcMatch()">
                     <div class="helper-text" id="pcPassHint">留空 = 不修改（对齐 secret 铁律：永不明文回传、留空即不改）</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">确认密码 <span class="required">*</span> 🔒</label>
+                    <input type="password" class="form-input" id="pcPass2" autocomplete="new-password" placeholder="再输一次" oninput="checkPcMatch()">
+                    <div class="helper-text" id="pcPass2Hint">两次输入需一致；密码留空时本项也留空</div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -1381,6 +1386,7 @@
         // ===== 设置账号密码（仅 manual 供应商；凭据不进 config，见弹窗注释）=====
         // 已开通过的 mock：留空=不改；未开通的：首次设定
         var PORTAL_CRED = { SUP003: 'zhangsan_sup', SUP004: 'netease_sup', SUP006: 'shdigital_sup' };
+        var pcEditingId = null;   // 当前弹窗在给哪个供应商设凭据
 
         function setPortalCred(id) {
             var row = document.querySelector('tr[data-adapter] button[onclick*="viewSupplier(\'' + id + '\')"]');
@@ -1394,23 +1400,50 @@
             document.getElementById('pcSupplierName').textContent = name ? name.textContent.trim() : id;
             document.getElementById('pcSupplierCode').textContent = code ? code.textContent.trim() : id;
             var existing = PORTAL_CRED[id];
+            pcEditingId = id;                       // 记住当前是给谁设，别拿账号名反推
             document.getElementById('pcUser').value = existing || '';
             document.getElementById('pcPass').value = '';
+            document.getElementById('pcPass2').value = '';
             document.getElementById('pcPassHint').textContent = existing
                 ? '留空 = 不修改（对齐 secret 铁律：永不明文回传、留空即不改）'
                 : '首次开通，必填';
+            document.getElementById('pcPass2Hint').textContent = existing
+                ? '两次输入需一致；密码留空时本项也留空'
+                : '两次输入需一致';
+            checkPcMatch();
             document.getElementById('portalCredModal').style.display = 'flex';
+        }
+
+        // 两次密码是否一致——实时提示，不等到点保存
+        function checkPcMatch() {
+            var p = document.getElementById('pcPass').value;
+            var p2 = document.getElementById('pcPass2').value;
+            var hint = document.getElementById('pcPass2Hint');
+            var existing = PORTAL_CRED[pcEditingId];
+            if (!p && !p2) {
+                hint.textContent = existing ? '两次输入需一致；密码留空时本项也留空' : '两次输入需一致';
+                hint.style.color = ''; return;
+            }
+            var same = (p === p2);
+            hint.textContent = same ? '两次输入一致' : '两次输入不一致';
+            hint.style.color = same ? 'var(--success-main)' : 'var(--error-main)';
         }
 
         function savePortalCred() {
             var u = document.getElementById('pcUser').value.trim();
             var p = document.getElementById('pcPass').value;
+            var p2 = document.getElementById('pcPass2').value;
             var code = document.getElementById('pcSupplierCode').textContent;
+            // 是否首次开通，看【这个供应商】有没有凭据，不是拿账号名去全表找
+            var isNew = !PORTAL_CRED[pcEditingId];
+
             if (!u) { FuloMax.toast.show('登录账号必填', 'error'); return; }
-            var isNew = !Object.keys(PORTAL_CRED).some(function (k) { return PORTAL_CRED[k] === u; });
             if (isNew && !p) { FuloMax.toast.show('首次开通时登录密码必填', 'error'); return; }
+            if (p !== p2) { FuloMax.toast.show('两次输入的密码不一致', 'error'); return; }
+
+            if (p) PORTAL_CRED[pcEditingId] = u; else if (isNew) PORTAL_CRED[pcEditingId] = u;
             closeModal('portalCredModal');
-            FuloMax.toast.show(code + ' 的供应商端登录已' + (p ? '更新' : '保存（密码未改）'), 'success');
+            FuloMax.toast.show(code + ' 的供应商端登录已' + (p ? (isNew ? '开通' : '更新') : '保存（密码未改）'), 'success');
         }
 
         function handleBreaker(id) { showConfirmModal('熔断确认', '确定要对供应商 ' + id + ' 执行熔断操作吗？\n此操作将暂停该供应商的订单分配。', function() { FuloMax.toast.show('供应商 ' + id + ' 已熔断', 'error'); }); }
