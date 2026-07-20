@@ -93,7 +93,7 @@
         <div class="page-header">
             <div>
                 <h1 class="page-title"><i class="fas fa-tags" style="color:var(--primary-500);"></i> 标签库</h1>
-                <p class="page-subtitle">统一管理商品标签，规范标签体系，支持按标签圈选商品与数据分析</p>
+                <p class="page-subtitle">统一标签池：运营自建标签，按适用对象（商品/用户/通用）复用，供商品相关推荐、用户风控等场景打标</p>
             </div>
             <div class="page-actions">
                 <button class="btn btn-primary" onclick="openAddGroupModal()"><i class="fas fa-folder-plus"></i> 新建标签组</button>
@@ -123,6 +123,12 @@
                     </div>
                     <div class="tag-toolbar">
                         <input type="text" class="form-input" id="tagSearchInput" placeholder="搜索标签..." style="height:34px;width:180px;font-size:13px;" oninput="renderTags()">
+                        <select class="form-select" id="tagUsageFilter" style="height:34px;font-size:13px;min-width:110px;" onchange="renderTags()">
+                            <option value="">全部适用对象</option>
+                            <option value="product">商品</option>
+                            <option value="user">用户</option>
+                            <option value="common">通用</option>
+                        </select>
                         <select class="form-select" id="tagStatusFilter" style="height:34px;font-size:13px;min-width:100px;" onchange="renderTags()">
                             <option value="">全部状态</option>
                             <option value="active">已启用</option>
@@ -196,17 +202,30 @@
     <script src="../layout/multi-lang.js"></script>
     <script>
         // ============================================================
+        // 通用标签池模型（PRD 标签库_功能概述.md §1/§3）
+        //   标签库是平台唯一标签池：运营自建标签，按「适用对象」(商品/用户/通用)复用，
+        //   商品表单与用户管理均从本库选用、不各自造标签。适用对象挂在「标签组」上，
+        //   标签继承所属组的适用对象；引用统计按对象类型分列（refCount = {product,user}）。
+        //
         // 多语言（PRD 全局原则 P01 + 全球化配置铁律②）
-        //   依据原文 标签库_功能概述.md L65：
-        //     「商品标签名称为消费端可见文本——按语言库逐语言配置
-        //       （默认语言必填，缺失降级）；标签为全局资产，不带地区维度」
-        //   i 国际化字段：标签名称、标签组名称
-        //   G 全局字段：所属标签组 / 标签颜色 / 图标 / 排序 / 状态
-        //     颜色与图标是预设枚举（L88 8色、L89 9图标，均不可自定义）→ 结构化数据非文本
-        //     排序、状态：首页配置 1.1.1 显式列为非多语言字段
-        //   ⚠️ 标签组名称的多语言归属 PRD 未裁决（L65 只覆盖「标签名称」）——
-        //      此处按 P01 从宽处理为 i18n，待人工裁决，详见交付报告。
+        //   标签名称用于商品相关推荐等消费端场景时对外展示→需多语言；用于用户风控等后台
+        //   场景仅内部使用（多语言便于多语操作员）。标签为全局资产，不带地区维度。
+        //   i 国际化字段：标签名称、标签组名称（逐语言，母版必填、翻译选填、缺失降级母版）
+        //   G 全局字段：所属标签组 / 适用对象(组级) / 颜色 / 图标 / 排序 / 状态
+        //     颜色与图标是预设枚举（8色 / 9图标，均不可自定义）→ 结构化数据非文本
         // ============================================================
+        var USAGE_LABELS = { product: '商品', user: '用户', common: '通用' };
+        var USAGE_STYLE = {
+            product: { bg: '#EFF6FF', text: '#2563EB' },
+            user:    { bg: '#F5F3FF', text: '#7C3AED' },
+            common:  { bg: '#F1F5F9', text: '#475569' }
+        };
+        function usageBadge(usage) {
+            var s = USAGE_STYLE[usage] || USAGE_STYLE.common;
+            return '<span class="status-tag" style="background:' + s.bg + ';color:' + s.text + ';">' +
+                (USAGE_LABELS[usage] || '通用') + '</span>';
+        }
+        function refTotal(t) { var r = t.refCount || {}; return (r.product || 0) + (r.user || 0); }
         var ALL_LANGS = Object.keys(MultiLang.LANG_CONFIGS);
         var MASTER_LANG = 'zh-CN';
         var MASTER_LANG_NAME = MultiLang.langInfo(MASTER_LANG).name;
@@ -234,45 +253,48 @@
 
         /* ========== 标签组数据 ==========
          * name  = 母版语言名称（列表展示 / 搜索口径）
+         * usage = 适用对象 product|user|common（商品/用户/通用）；组下标签继承此值
          * i18n  = { lang: { name } } 逐语言名称；缺省语言由消费端降级到母版
          */
         var groupData = [
-            { id: 'GRP001', name: '运营标签', sort: 1, status: 'active', createTime: '2026-05-01', i18n: { 'zh-CN': { name: '运营标签' }, 'en-US': { name: 'Operations' } } },
-            { id: 'GRP002', name: '场景标签', sort: 2, status: 'active', createTime: '2026-05-01', i18n: { 'zh-CN': { name: '场景标签' }, 'en-US': { name: 'Scenarios' } } },
-            { id: 'GRP003', name: '品质标签', sort: 3, status: 'active', createTime: '2026-05-02', i18n: { 'zh-CN': { name: '品质标签' }, 'en-US': { name: 'Quality' } } },
-            { id: 'GRP004', name: '分类标签', sort: 4, status: 'active', createTime: '2026-05-02', i18n: { 'zh-CN': { name: '分类标签' } } },
-            { id: 'GRP005', name: '促销标签', sort: 5, status: 'active', createTime: '2026-05-03', i18n: { 'zh-CN': { name: '促销标签' }, 'en-US': { name: 'Promotions' } } },
-            { id: 'GRP006', name: '用户标签', sort: 6, status: 'active', createTime: '2026-05-04', i18n: { 'zh-CN': { name: '用户标签' } } }
+            { id: 'GRP001', name: '运营标签', usage: 'product', sort: 1, status: 'active', createTime: '2026-05-01', i18n: { 'zh-CN': { name: '运营标签' }, 'en-US': { name: 'Operations' } } },
+            { id: 'GRP002', name: '场景标签', usage: 'common', sort: 2, status: 'active', createTime: '2026-05-01', i18n: { 'zh-CN': { name: '场景标签' }, 'en-US': { name: 'Scenarios' } } },
+            { id: 'GRP003', name: '品质标签', usage: 'product', sort: 3, status: 'active', createTime: '2026-05-02', i18n: { 'zh-CN': { name: '品质标签' }, 'en-US': { name: 'Quality' } } },
+            { id: 'GRP004', name: '分类标签', usage: 'product', sort: 4, status: 'active', createTime: '2026-05-02', i18n: { 'zh-CN': { name: '分类标签' } } },
+            { id: 'GRP005', name: '促销标签', usage: 'product', sort: 5, status: 'active', createTime: '2026-05-03', i18n: { 'zh-CN': { name: '促销标签' }, 'en-US': { name: 'Promotions' } } },
+            { id: 'GRP006', name: '用户标签', usage: 'user', sort: 6, status: 'active', createTime: '2026-05-04', i18n: { 'zh-CN': { name: '用户标签' }, 'en-US': { name: 'User' } } }
         ];
 
         /* ========== 标签数据 ========== */
+        // refCount 按对象类型分列 {product,user}：商品/通用用途标签计 product，用户用途标签计 user
         var tagData = [
-            { id: 'TAG001', groupId: 'GRP001', name: '热门', colorIndex: 0, icon: 'fa-fire', sort: 1, status: 'active', refCount: 28, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '热门' }, 'en-US': { name: 'Hot' }, 'ja-JP': { name: '人気' } } },
-            { id: 'TAG002', groupId: 'GRP001', name: '新品', colorIndex: 2, icon: 'fa-clock', sort: 2, status: 'active', refCount: 15, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '新品' }, 'en-US': { name: 'New' }, 'ja-JP': { name: '新着' } } },
-            { id: 'TAG003', groupId: 'GRP001', name: '限时', colorIndex: 1, icon: 'fa-bolt', sort: 3, status: 'active', refCount: 8, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '限时' }, 'en-US': { name: 'Limited' } } },
-            { id: 'TAG004', groupId: 'GRP001', name: '推荐', colorIndex: 4, icon: 'fa-star', sort: 4, status: 'active', refCount: 22, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '推荐' }, 'en-US': { name: 'Featured' } } },
-            { id: 'TAG005', groupId: 'GRP001', name: '爆款', colorIndex: 6, icon: 'fa-crown', sort: 5, status: 'active', refCount: 12, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '爆款' } } },
-            { id: 'TAG006', groupId: 'GRP002', name: '生日礼物', colorIndex: 6, icon: 'fa-gift', sort: 1, status: 'active', refCount: 6, createTime: '2026-05-02' },
-            { id: 'TAG007', groupId: 'GRP002', name: '节日特供', colorIndex: 0, icon: '', sort: 2, status: 'active', refCount: 4, createTime: '2026-05-02' },
-            { id: 'TAG008', groupId: 'GRP002', name: '企业采购', colorIndex: 7, icon: '', sort: 3, status: 'active', refCount: 3, createTime: '2026-05-02' },
-            { id: 'TAG009', groupId: 'GRP003', name: '官方直充', colorIndex: 4, icon: 'fa-shield-alt', sort: 1, status: 'active', refCount: 35, createTime: '2026-05-02' },
-            { id: 'TAG010', groupId: 'GRP003', name: '秒到账', colorIndex: 3, icon: 'fa-truck', sort: 2, status: 'active', refCount: 30, createTime: '2026-05-02' },
-            { id: 'TAG011', groupId: 'GRP003', name: '包售后', colorIndex: 4, icon: 'fa-shield-alt', sort: 3, status: 'active', refCount: 18, createTime: '2026-05-02' },
-            { id: 'TAG012', groupId: 'GRP004', name: '话费', colorIndex: 4, icon: '', sort: 1, status: 'active', refCount: 20, createTime: '2026-05-03' },
-            { id: 'TAG013', groupId: 'GRP004', name: '流量', colorIndex: 3, icon: '', sort: 2, status: 'active', refCount: 14, createTime: '2026-05-03' },
-            { id: 'TAG014', groupId: 'GRP004', name: '视频', colorIndex: 5, icon: '', sort: 3, status: 'active', refCount: 16, createTime: '2026-05-03' },
-            { id: 'TAG015', groupId: 'GRP004', name: '音乐', colorIndex: 5, icon: '', sort: 4, status: 'active', refCount: 10, createTime: '2026-05-03' },
-            { id: 'TAG016', groupId: 'GRP004', name: '游戏', colorIndex: 1, icon: '', sort: 5, status: 'active', refCount: 12, createTime: '2026-05-03' },
-            { id: 'TAG017', groupId: 'GRP005', name: '折扣', colorIndex: 0, icon: '', sort: 1, status: 'active', refCount: 9, createTime: '2026-05-03' },
-            { id: 'TAG018', groupId: 'GRP005', name: '满减', colorIndex: 1, icon: '', sort: 2, status: 'active', refCount: 7, createTime: '2026-05-03' },
-            { id: 'TAG019', groupId: 'GRP005', name: '买赠', colorIndex: 6, icon: 'fa-gift', sort: 3, status: 'disabled', refCount: 2, createTime: '2026-05-03' },
-            { id: 'TAG020', groupId: 'GRP006', name: '高价值', colorIndex: 6, icon: 'fa-gem', sort: 1, status: 'active', refCount: 156, createTime: '2026-05-04' },
-            { id: 'TAG021', groupId: 'GRP006', name: '活跃', colorIndex: 3, icon: 'fa-bolt', sort: 2, status: 'active', refCount: 342, createTime: '2026-05-04' },
-            { id: 'TAG022', groupId: 'GRP006', name: '沉睡', colorIndex: 7, icon: 'fa-moon', sort: 3, status: 'active', refCount: 89, createTime: '2026-05-04' },
-            { id: 'TAG023', groupId: 'GRP006', name: '新客', colorIndex: 4, icon: 'fa-user-plus', sort: 4, status: 'active', refCount: 210, createTime: '2026-05-04' },
-            { id: 'TAG024', groupId: 'GRP006', name: '复购', colorIndex: 5, icon: 'fa-redo', sort: 5, status: 'active', refCount: 178, createTime: '2026-05-04' },
-            { id: 'TAG025', groupId: 'GRP006', name: '流失风险', colorIndex: 0, icon: 'fa-exclamation-triangle', sort: 6, status: 'active', refCount: 45, createTime: '2026-05-04' },
-            { id: 'TAG026', groupId: 'GRP006', name: 'VIP', colorIndex: 6, icon: 'fa-crown', sort: 7, status: 'active', refCount: 67, createTime: '2026-05-04' }
+            { id: 'TAG001', groupId: 'GRP001', name: '热门', colorIndex: 0, icon: 'fa-fire', sort: 1, status: 'active', refCount: { product: 28, user: 0 }, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '热门' }, 'en-US': { name: 'Hot' }, 'ja-JP': { name: '人気' } } },
+            { id: 'TAG002', groupId: 'GRP001', name: '新品', colorIndex: 2, icon: 'fa-clock', sort: 2, status: 'active', refCount: { product: 15, user: 0 }, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '新品' }, 'en-US': { name: 'New' }, 'ja-JP': { name: '新着' } } },
+            { id: 'TAG003', groupId: 'GRP001', name: '限时', colorIndex: 1, icon: 'fa-bolt', sort: 3, status: 'active', refCount: { product: 8, user: 0 }, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '限时' }, 'en-US': { name: 'Limited' } } },
+            { id: 'TAG004', groupId: 'GRP001', name: '推荐', colorIndex: 4, icon: 'fa-star', sort: 4, status: 'active', refCount: { product: 22, user: 0 }, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '推荐' }, 'en-US': { name: 'Featured' } } },
+            { id: 'TAG005', groupId: 'GRP001', name: '爆款', colorIndex: 6, icon: 'fa-crown', sort: 5, status: 'active', refCount: { product: 12, user: 0 }, createTime: '2026-05-01', i18n: { 'zh-CN': { name: '爆款' } } },
+            { id: 'TAG006', groupId: 'GRP002', name: '生日礼物', colorIndex: 6, icon: 'fa-gift', sort: 1, status: 'active', refCount: { product: 6, user: 0 }, createTime: '2026-05-02' },
+            { id: 'TAG007', groupId: 'GRP002', name: '节日特供', colorIndex: 0, icon: '', sort: 2, status: 'active', refCount: { product: 4, user: 0 }, createTime: '2026-05-02' },
+            { id: 'TAG008', groupId: 'GRP002', name: '企业采购', colorIndex: 7, icon: '', sort: 3, status: 'active', refCount: { product: 3, user: 2 }, createTime: '2026-05-02' },
+            { id: 'TAG009', groupId: 'GRP003', name: '官方直充', colorIndex: 4, icon: 'fa-shield-alt', sort: 1, status: 'active', refCount: { product: 35, user: 0 }, createTime: '2026-05-02' },
+            { id: 'TAG010', groupId: 'GRP003', name: '秒到账', colorIndex: 3, icon: 'fa-truck', sort: 2, status: 'active', refCount: { product: 30, user: 0 }, createTime: '2026-05-02' },
+            { id: 'TAG011', groupId: 'GRP003', name: '包售后', colorIndex: 4, icon: 'fa-shield-alt', sort: 3, status: 'active', refCount: { product: 18, user: 0 }, createTime: '2026-05-02' },
+            { id: 'TAG012', groupId: 'GRP004', name: '话费', colorIndex: 4, icon: '', sort: 1, status: 'active', refCount: { product: 20, user: 0 }, createTime: '2026-05-03' },
+            { id: 'TAG013', groupId: 'GRP004', name: '流量', colorIndex: 3, icon: '', sort: 2, status: 'active', refCount: { product: 14, user: 0 }, createTime: '2026-05-03' },
+            { id: 'TAG014', groupId: 'GRP004', name: '视频', colorIndex: 5, icon: '', sort: 3, status: 'active', refCount: { product: 16, user: 0 }, createTime: '2026-05-03' },
+            { id: 'TAG015', groupId: 'GRP004', name: '音乐', colorIndex: 5, icon: '', sort: 4, status: 'active', refCount: { product: 10, user: 0 }, createTime: '2026-05-03' },
+            { id: 'TAG016', groupId: 'GRP004', name: '游戏', colorIndex: 1, icon: '', sort: 5, status: 'active', refCount: { product: 12, user: 0 }, createTime: '2026-05-03' },
+            { id: 'TAG017', groupId: 'GRP005', name: '折扣', colorIndex: 0, icon: '', sort: 1, status: 'active', refCount: { product: 9, user: 0 }, createTime: '2026-05-03' },
+            { id: 'TAG018', groupId: 'GRP005', name: '满减', colorIndex: 1, icon: '', sort: 2, status: 'active', refCount: { product: 7, user: 0 }, createTime: '2026-05-03' },
+            { id: 'TAG019', groupId: 'GRP005', name: '买赠', colorIndex: 6, icon: 'fa-gift', sort: 3, status: 'disabled', refCount: { product: 2, user: 0 }, createTime: '2026-05-03' },
+            /* ↓↓↓ 用户标签组 GRP006（适用对象=用户，用于风控/分群）——通用池的用户用途示例 ↓↓↓ */
+            { id: 'TAG020', groupId: 'GRP006', name: '高价值', colorIndex: 6, icon: 'fa-gem', sort: 1, status: 'active', refCount: { product: 0, user: 342 }, createTime: '2026-05-04', i18n: { 'zh-CN': { name: '高价值' }, 'en-US': { name: 'High Value' } } },
+            { id: 'TAG021', groupId: 'GRP006', name: '活跃', colorIndex: 3, icon: 'fa-bolt', sort: 2, status: 'active', refCount: { product: 0, user: 1580 }, createTime: '2026-05-04', i18n: { 'zh-CN': { name: '活跃' }, 'en-US': { name: 'Active' } } },
+            { id: 'TAG022', groupId: 'GRP006', name: '沉睡', colorIndex: 7, icon: 'fa-moon', sort: 3, status: 'active', refCount: { product: 0, user: 760 }, createTime: '2026-05-04', i18n: { 'zh-CN': { name: '沉睡' }, 'en-US': { name: 'Dormant' } } },
+            { id: 'TAG023', groupId: 'GRP006', name: '新客', colorIndex: 2, icon: 'fa-user-plus', sort: 4, status: 'active', refCount: { product: 0, user: 920 }, createTime: '2026-05-04', i18n: { 'zh-CN': { name: '新客' }, 'en-US': { name: 'New User' } } },
+            { id: 'TAG024', groupId: 'GRP006', name: '复购', colorIndex: 4, icon: 'fa-rotate', sort: 5, status: 'active', refCount: { product: 0, user: 540 }, createTime: '2026-05-04', i18n: { 'zh-CN': { name: '复购' }, 'en-US': { name: 'Repurchase' } } },
+            { id: 'TAG025', groupId: 'GRP006', name: '流失风险', colorIndex: 1, icon: 'fa-triangle-exclamation', sort: 6, status: 'active', refCount: { product: 0, user: 180 }, createTime: '2026-05-04', i18n: { 'zh-CN': { name: '流失风险' }, 'en-US': { name: 'Churn Risk' } } },
+            { id: 'TAG026', groupId: 'GRP006', name: 'VIP', colorIndex: 6, icon: 'fa-crown', sort: 7, status: 'active', refCount: { product: 0, user: 96 }, createTime: '2026-05-04', i18n: { 'zh-CN': { name: 'VIP' }, 'en-US': { name: 'VIP' } } }
         ];
 
         var currentGroupId = null; // null = 全部
@@ -373,7 +395,7 @@
                     '<div class="tag-card-name">' + t.name + '</div>' +
                     '<div class="tag-card-meta">' +
                         '<span>所属组：' + groupName + '</span>' +
-                        '<span>引用商品：' + t.refCount + ' 个</span>' +
+                        '<span>引用：商品 ' + (t.refCount.product || 0) + ' · 用户 ' + (t.refCount.user || 0) + '</span>' +
                         '<span>创建时间：' + t.createTime + '</span>' +
                     '</div>' +
                     '<div class="tag-card-actions">' +
@@ -673,7 +695,7 @@
                 tagData.push({
                     id: newId, groupId: tagGlobal.groupId, name: name, colorIndex: tagGlobal.colorIndex,
                     icon: tagGlobal.icon, sort: tagGlobal.sort, status: tagGlobal.status,
-                    refCount: 0, createTime: new Date().toISOString().slice(0, 10), i18n: i18n
+                    refCount: { product: 0, user: 0 }, createTime: new Date().toISOString().slice(0, 10), i18n: i18n
                 });
                 FuloMax.toast.show('标签已创建（已配置 ' + langCount + ' 种语言）', 'success');
             }
@@ -693,8 +715,8 @@
         function deleteTag(id) {
             var t = tagData.find(function(x) { return x.id === id; });
             if (!t) return;
-            var msg = t.refCount > 0
-                ? '标签"' + t.name + '"已被 ' + t.refCount + ' 个商品引用，删除后商品将失去该标签，确定删除？'
+            var msg = refTotal(t) > 0
+                ? '标签"' + t.name + '"已被引用（商品 ' + (t.refCount.product || 0) + ' · 用户 ' + (t.refCount.user || 0) + '），删除后相关对象将失去该标签，确定删除？'
                 : '确定要删除标签"' + t.name + '"吗？';
             showConfirm('删除标签', msg, function() {
                 tagData = tagData.filter(function(x) { return x.id !== id; });

@@ -882,7 +882,9 @@ const FormValidator = {
 /* ============================================
    7. 分页系统
    ============================================ */
-const Pagination = {
+/* 改名 SharedPagination：避免与 admin/common.js 的 var Pagination（分页框架）重复声明报错。
+   本对象在全库无人 call Pagination.render()（死代码），仅重命名去撞名。 */
+const SharedPagination = {
     render(options = {}) {
         const {
             containerId,
@@ -905,12 +907,12 @@ const Pagination = {
             </div>
             <div class="pagination-btns">
                 <button class="page-btn" ${currentPage <= 1 ? 'disabled' : ''} 
-                        onclick="${currentPage > 1 ? `Pagination.goToPage('${containerId}', ${currentPage - 1})` : ''}">
+                        onclick="${currentPage > 1 ? `SharedPagination.goToPage('${containerId}', ${currentPage - 1})` : ''}">
                     <i class="fas fa-chevron-left"></i>
                 </button>
                 ${this.generatePageButtons(currentPage, totalPages, containerId)}
                 <button class="page-btn" ${currentPage >= totalPages ? 'disabled' : ''} 
-                        onclick="${currentPage < totalPages ? `Pagination.goToPage('${containerId}', ${currentPage + 1})` : ''}">
+                        onclick="${currentPage < totalPages ? `SharedPagination.goToPage('${containerId}', ${currentPage + 1})` : ''}">
                     <i class="fas fa-chevron-right"></i>
                 </button>
             </div>
@@ -929,7 +931,7 @@ const Pagination = {
         
         for (let i = start; i <= end; i++) {
             buttons += `<button class="page-btn ${i === current ? 'active' : ''}" 
-                             onclick="Pagination.goToPage('${containerId}', ${i})">${i}</button>`;
+                             onclick="SharedPagination.goToPage('${containerId}', ${i})">${i}</button>`;
         }
         
         return buttons;
@@ -1167,7 +1169,7 @@ window.FuloMax = {
     Tabs,
     FormValidator,
     ConfirmDialog,
-    Pagination,
+    Pagination: SharedPagination,
     DataTable,
     Navigation,
     ChartHelper,

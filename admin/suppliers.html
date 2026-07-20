@@ -159,7 +159,7 @@
         .col-check { width: 40px; }
         .col-id { width: 80px; }
         .col-supplier { min-width: 180px; }
-        .col-adapter { width: 130px; }
+        .col-source { width: 130px; }
         .col-rating { width: 60px; text-align: center; }
         .col-rate { width: 75px; }
         .col-status { width: 70px; }
@@ -254,19 +254,12 @@
         .status-tag.error { background: var(--error-light); color: var(--error-dark); }
         .status-tag.info { background: var(--info-light); color: var(--info-dark); }
 
-        /* ===== 适配器标签 =====
-           供应商 = 选适配器 + 唯一标识 + 动态 config。适配器是「这个供应商怎么把货给我们」的唯一开关：
-           manual = 供应商登进供应商端自己录卡密补库存（config 为空）；
-           xxx-api = 用 config 里的密钥调接口自动取货。
-           拿到卡密之后履约完全一样，故供应商级不存在「履约方式 API/手动」这个维度。
-
-           2026-07-17 用户裁决：供应商端服务【上游 + 自建两类】，都登录，不按适配器切分。
-           但登录凭据来路不对称 —— manual 走本列表的「设置账号密码」独立行操作（不进 config）；
-           xxx-api 的登录字段由该适配器在其 config-schema 里自行声明。
-
-           （原 .coop-tag 合作类型 / .entity-tag 实体运营 / .method-tag 履约方式 三组标签已撤，
-             见本轮返工说明：那是凭空造的分类，不是数据模型里的字段。） */
-        .adapter-tag {
+        /* ===== 供货来源标签 =====
+           供应商唯一区分维度 = 供货来源：自建 or 五家上游。供应商没有其它分类体系。
+           自建 = 平台自己录卡密 / 手工补库存（无对接参数，登录凭据走列表「设置账号密码」独立行操作）；
+           上游 = 接入该上游 API 自动取货（对接参数端点/密钥在后端钉死，运营只填值）。
+           五家上游：G2A / Kinguin / CodesWholesale / Giftaway / Razer Gold。 */
+        .source-tag {
             display: inline-flex;
             align-items: center;
             gap: 4px;
@@ -274,11 +267,13 @@
             border-radius: var(--radius-sm);
             font-size: var(--font-size-xs);
             font-weight: var(--font-weight-medium);
-            font-family: var(--font-family-mono);
         }
-        .adapter-tag.manual { background: #f5f3ff; color: #6d28d9; }
-        .adapter-tag.kami-api { background: #ecfeff; color: #0e7490; }
-        .adapter-tag.topup-api { background: #fff7ed; color: #c2410c; }
+        .source-tag.self { background: #f5f3ff; color: #6d28d9; }
+        .source-tag.g2a { background: #fff7ed; color: #c2410c; }
+        .source-tag.kinguin { background: #ecfeff; color: #0e7490; }
+        .source-tag.codeswholesale { background: #eff6ff; color: #1d4ed8; }
+        .source-tag.giftaway { background: #fdf2f8; color: #be185d; }
+        .source-tag.razer-gold { background: #f0fdf4; color: #15803d; }
 
         /* ===== 接入配置（详情弹窗，动态 config 渲染）===== */
         .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-3); }
@@ -434,18 +429,15 @@
                 <div class="filter-bar">
                     <div class="filter-bar-left">
                         <input type="text" class="form-input" id="searchInput" placeholder="搜索供应商名称/ID..." aria-label="搜索供应商" onkeyup="if(event.key==='Enter')filterTable()">
-                        <!-- 适配器筛选：候选由后端 GET /admin/supplier/adapters 给，前端不硬编码。
-                             原「合作类型」「实体运营」「履约方式」三个筛选已撤（凭空造的分类，非模型字段）。 -->
-                        <select class="form-select" id="adapterFilter" onchange="filterTable()" aria-label="适配器筛选">
-                            <option value="">全部适配器</option>
+                        <!-- 供货来源筛选：候选 = 自建 + 五家上游（G2A/Kinguin/CodesWholesale/Giftaway/Razer Gold），由 JS 渲染。 -->
+                        <select class="form-select" id="sourceFilter" onchange="filterTable()" aria-label="供货来源筛选">
+                            <option value="">全部供货来源</option>
                         </select>
                         <!-- 经营状态：人工控制（PRD 裁决：经营状态与健康状态是两个独立维度）-->
-                        <select class="form-select" id="statusFilter" onchange="filterTable()" aria-label="经营状态筛选">
-                            <option value="">全部经营状态</option>
-                            <option value="pending_review">待审核</option>
+                        <select class="form-select" id="statusFilter" onchange="filterTable()" aria-label="状态筛选">
+                            <option value="">全部状态</option>
                             <option value="active">正常</option>
                             <option value="inactive">停用</option>
-                            <option value="terminated">已终止</option>
                         </select>
                         <!-- 健康状态：系统按履约表现自动判定 -->
                         <select class="form-select" id="healthFilter" onchange="filterTable()" aria-label="健康状态筛选">
@@ -489,163 +481,163 @@
                                     <th class="col-check sortable"><input type="checkbox" onclick="toggleSelectAll(this)"></th>
                                     <th class="col-id sortable">ID</th>
                                     <th class="col-supplier sortable">供应商信息</th>
-                                    <th class="col-adapter sortable">适配器</th>
+                                    <th class="col-source sortable">供货来源</th>
                                     <th class="col-rating sortable">评价</th>
                                     <th class="col-rate sortable">履约率</th>
-                                    <th class="col-status sortable">经营状态</th>
+                                    <th class="col-status sortable">状态</th>
                                     <th class="col-health sortable">健康状态</th>
                                     <th class="col-action sortable">操作</th>
                                 </tr>
                             </thead>
-                            <tbody id="supplierTableBody"><tr data-adapter="topup-api" data-status="active" data-health="healthy" data-fulfill="high">
+                            <tbody id="supplierTableBody"><tr data-source="g2a" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP001</code></td>
-                                    <td><div class="supplier-name">中国移动通信集团</div><div class="supplier-sub">通信运营商 · 王经理 · 138****5678</div></td>
-                                    <td><span class="adapter-tag topup-api">话费直充 API</span></td>
+                                    <td><div class="supplier-name">G2A</div><div class="supplier-sub">数字商品分销 · Partner Team · partner@g2a.com</div></td>
+                                    <td><span class="source-tag g2a">G2A</span></td>
                                     <td><span class="rating-badge sp">S+</span></td>
                                     <td><span class="rate-txt high">99.8%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP001')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP001')">编辑</button></td>
                                 </tr>
-                                <tr data-adapter="kami-api" data-status="active" data-health="healthy" data-fulfill="high">
+                                <tr data-source="kinguin" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP002</code></td>
-                                    <td><div class="supplier-name">腾讯科技（深圳）有限公司</div><div class="supplier-sub">视频平台 · 李主管 · 139****25678</div></td>
-                                    <td><span class="adapter-tag kami-api">卡密直连 API</span></td>
+                                    <td><div class="supplier-name">Kinguin</div><div class="supplier-sub">数字商品分销 · Partner Team · partner@kinguin.net</div></td>
+                                    <td><span class="source-tag kinguin">Kinguin</span></td>
                                     <td><span class="rating-badge s">S</span></td>
                                     <td><span class="rate-txt high">98.2%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP002')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP002')">编辑</button></td>
                                 </tr>
-                                <tr data-adapter="manual" data-status="active" data-health="warning" data-fulfill="medium">
+                                <tr data-source="self" data-status="active" data-health="warning" data-fulfill="medium">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP003</code></td>
                                     <td><div class="supplier-name">张三（个人工作室）</div><div class="supplier-sub">视频平台 · 张三 · 137****9876</div></td>
-                                    <td><span class="adapter-tag manual">手动供应商</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge ap">A+</span></td>
                                     <td><span class="rate-txt medium">91.5%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag warning">预警</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP003')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP003')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP003')">设置账号密码</button><button class="btn btn-text btn-text-danger" onclick="handleBreaker('SUP003')">熔断</button></td>
                                 </tr>
-                                <tr data-adapter="manual" data-status="active" data-health="healthy" data-fulfill="high">
+                                <tr data-source="self" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP004</code></td>
                                     <td><div class="supplier-name">网易（杭州）网络有限公司</div><div class="supplier-sub">游戏厂商 · 陈代表 · 136****38901</div></td>
-                                    <td><span class="adapter-tag manual">手动供应商</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge a">A</span></td>
                                     <td><span class="rate-txt high">97.8%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP004')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP004')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP004')">设置账号密码</button></td>
                                 </tr>
-                                <tr data-adapter="kami-api" data-status="active" data-health="healthy" data-fulfill="high">
+                                <tr data-source="codeswholesale" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP005</code></td>
-                                    <td><div class="supplier-name">Apple Music</div><div class="supplier-sub">音乐平台 · 陈代表 · 136****12345</div></td>
-                                    <td><span class="adapter-tag kami-api">卡密直连 API</span></td>
+                                    <td><div class="supplier-name">CodesWholesale</div><div class="supplier-sub">数字商品分销 · Partner Team · partner@codeswholesale.com</div></td>
+                                    <td><span class="source-tag codeswholesale">CodesWholesale</span></td>
                                     <td><span class="rating-badge am">A-</span></td>
                                     <td><span class="rate-txt high">96.5%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP005')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP005')">编辑</button></td>
                                 </tr>
-                                <tr data-adapter="manual" data-status="active" data-health="breaker" data-fulfill="low">
+                                <tr data-source="self" data-status="active" data-health="breaker" data-fulfill="low">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP006</code></td>
                                     <td><div class="supplier-name">上海数字权益科技</div><div class="supplier-sub">数字权益 · 刘经理 · 134****23456</div></td>
-                                    <td><span class="adapter-tag manual">手动供应商</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge bp">B+</span></td>
                                     <td><span class="rate-txt low">76.3%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag error">熔断</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP006')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP006')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP006')">设置账号密码</button><button class="btn btn-text btn-text-success" onclick="recoverSupplier('SUP006')">恢复</button></td>
                                 </tr>
-                                <tr data-adapter="kami-api" data-status="active" data-health="healthy" data-fulfill="high">
+                                <tr data-source="giftaway" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP007</code></td>
-                                    <td><div class="supplier-name">完美世界游戏平台</div><div class="supplier-sub">游戏厂商 · 周经理 · 133****67890</div></td>
-                                    <td><span class="adapter-tag kami-api">卡密直连 API</span></td>
+                                    <td><div class="supplier-name">Giftaway</div><div class="supplier-sub">数字商品分销 · Partner Team · partner@giftaway.ph</div></td>
+                                    <td><span class="source-tag giftaway">Giftaway</span></td>
                                     <td><span class="rating-badge b">B</span></td>
                                     <td><span class="rate-txt high">99.5%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP007')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP007')">编辑</button></td>
                                 </tr>
-                                <tr data-adapter="manual" data-status="inactive" data-health="" data-fulfill="medium">
+                                <tr data-source="self" data-status="inactive" data-health="" data-fulfill="medium">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP008</code></td>
                                     <td><div class="supplier-name">李四（个人小店）</div><div class="supplier-sub">数字权益 · 吴经理 · 132****34567</div></td>
-                                    <td><span class="adapter-tag manual">手动供应商</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge c">C</span></td>
                                     <td><span class="rate-txt medium">88.2%</span></td>
                                     <td><span class="status-tag info">停用</span></td><td><span class="status-tag" style="opacity:.45">—</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP008')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP008')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP008')">设置账号密码</button></td>
                                 </tr>
-                                <tr data-adapter="kami-api" data-status="active" data-health="healthy" data-fulfill="high">
+                                <tr data-source="self" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP009</code></td>
                                     <td><div class="supplier-name">腾讯音乐娱乐（深圳）有限公司</div><div class="supplier-sub">音乐平台 · 郑经理 · 131****56789</div></td>
-                                    <td><span class="adapter-tag kami-api">卡密直连 API</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge d">D</span></td>
                                     <td><span class="rate-txt high">95.8%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
-                                    <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP009')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP009')">编辑</button></td>
+                                    <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP009')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP009')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP009')">设置账号密码</button></td>
                                 </tr>
-                                <tr data-adapter="kami-api" data-status="active" data-health="healthy" data-fulfill="high">
+                                <tr data-source="razer-gold" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP010</code></td>
-                                    <td><div class="supplier-name">美团优选商贸有限公司</div><div class="supplier-sub">实物商品 · 孙经理 · 130****78901</div></td>
-                                    <td><span class="adapter-tag kami-api">卡密直连 API</span></td>
+                                    <td><div class="supplier-name">Razer Gold</div><div class="supplier-sub">数字商品分销 · Partner Team · partner@razer.com</div></td>
+                                    <td><span class="source-tag razer-gold">Razer Gold</span></td>
                                     <td><span class="rating-badge sp">S+</span></td>
                                     <td><span class="rate-txt high">97.2%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP010')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP010')">编辑</button></td>
                                 </tr>
-                                <tr data-adapter="manual" data-status="active" data-health="warning" data-fulfill="low">
+                                <tr data-source="self" data-status="active" data-health="warning" data-fulfill="low">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP011</code></td>
                                     <td><div class="supplier-name">林某某（个人工作室）</div><div class="supplier-sub">游戏厂商 · 林经理 · 189****23412</div></td>
-                                    <td><span class="adapter-tag manual">手动供应商</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge s">S</span></td>
                                     <td><span class="rate-txt medium">85.6%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag warning">预警</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP011')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP011')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP011')">设置账号密码</button><button class="btn btn-text btn-text-danger" onclick="handleBreaker('SUP011')">熔断</button></td>
                                 </tr>
-                                <tr data-adapter="topup-api" data-status="active" data-health="healthy" data-fulfill="high">
+                                <tr data-source="self" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP012</code></td>
                                     <td><div class="supplier-name">中国电信股份有限公司</div><div class="supplier-sub">通信运营商 · 黄经理 · 188****89012</div></td>
-                                    <td><span class="adapter-tag topup-api">话费直充 API</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge ap">A+</span></td>
                                     <td><span class="rate-txt high">97.0%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
-                                    <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP012')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP012')">编辑</button></td>
+                                    <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP012')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP012')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP012')">设置账号密码</button></td>
                                 </tr>
-                                <tr data-adapter="manual" data-status="active" data-health="healthy" data-fulfill="medium">
+                                <tr data-source="self" data-status="active" data-health="healthy" data-fulfill="medium">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP013</code></td>
                                     <td><div class="supplier-name">华为云计算技术有限公司</div><div class="supplier-sub">数字权益 · 何经理 · 186****34567</div></td>
-                                    <td><span class="adapter-tag manual">手动供应商</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge a">A</span></td>
                                     <td><span class="rate-txt medium">92.3%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
                                     <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP013')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP013')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP013')">设置账号密码</button></td>
                                 </tr>
-                                <tr data-adapter="kami-api" data-status="active" data-health="healthy" data-fulfill="medium">
+                                <tr data-source="self" data-status="active" data-health="healthy" data-fulfill="medium">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP014</code></td>
                                     <td><div class="supplier-name">冯某（个人开发者）</div><div class="supplier-sub">视频平台 · 冯经理 · 185****78901</div></td>
-                                    <td><span class="adapter-tag kami-api">卡密直连 API</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge am">A-</span></td>
                                     <td><span class="rate-txt medium">89.7%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
-                                    <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP014')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP014')">编辑</button></td>
+                                    <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP014')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP014')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP014')">设置账号密码</button></td>
                                 </tr>
-                                <tr data-adapter="kami-api" data-status="active" data-health="healthy" data-fulfill="high">
+                                <tr data-source="self" data-status="active" data-health="healthy" data-fulfill="high">
                                     <td><input type="checkbox" class="row-checkbox"></td>
                                     <td><code>SUP015</code></td>
                                     <td><div class="supplier-name">广州实物优选商贸有限公司</div><div class="supplier-sub">实物商品 · 曹经理 · 187****45678</div></td>
-                                    <td><span class="adapter-tag kami-api">卡密直连 API</span></td>
+                                    <td><span class="source-tag self">自建</span></td>
                                     <td><span class="rating-badge bp">B+</span></td>
                                     <td><span class="rate-txt high">93.1%</span></td>
                                     <td><span class="status-tag active">正常</span></td><td><span class="status-tag active">正常</span></td>
-                                    <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP015')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP015')">编辑</button></td>
+                                    <td><button class="btn btn-text btn-text-primary" onclick="viewSupplier('SUP015')">查看</button><button class="btn btn-text btn-text-primary" onclick="editSupplier('SUP015')">编辑</button><button class="btn btn-text btn-text-primary" onclick="setPortalCred('SUP015')">设置账号密码</button></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -780,21 +772,17 @@
                                 <span class="rule-value">≥98%满分,&lt;90%零分</span>
                             </div>
                             <div class="rule-item">
-                                <span class="rule-label">响应时间 (权重30%)</span>
-                                <span class="rule-value">≤1s满分,&gt;5s零分</span>
+                                <span class="rule-label">平均响应时间 (权重30%)</span>
+                                <span class="rule-value">≤1s满分,≥10s零分</span>
                             </div>
                             <div class="rule-item">
-                                <span class="rule-label">库存充足率 (权重20%)</span>
-                                <span class="rule-value">≥95%满分,&lt;80%零分</span>
-                            </div>
-                            <div class="rule-item">
-                                <span class="rule-label">投诉率 (权重10%)</span>
-                                <span class="rule-value">0%满分,&gt;5%零分</span>
+                                <span class="rule-label">SLA达标率 (权重30%)</span>
+                                <span class="rule-value">≥99%满分,&lt;95%零分</span>
                             </div>
                         </div>
                         <div style="background:var(--primary-50);border-radius:var(--radius-md);padding:var(--spacing-4);margin-top:var(--spacing-4);">
                             <div style="font-size:var(--font-size-sm);font-weight:var(--font-weight-medium);color:var(--primary-700);margin-bottom:var(--spacing-2);">评分计算公式</div>
-                            <div style="font-size:var(--font-size-sm);color:var(--text-secondary);">总分 = 履约率得分 × 40% + 响应时间得分 × 30% + 库存充足率得分 × 20% + 投诉率得分 × 10%</div>
+                            <div style="font-size:var(--font-size-sm);color:var(--text-secondary);">总分 = 履约成功率得分 × 40% + 平均响应时间得分 × 30% + SLA达标率得分 × 30%</div>
                         </div>
                     </div>
                 </div>
@@ -811,7 +799,7 @@
                                         <th>健康度</th>
                                         <th>履约率</th>
                                         <th>响应时间</th>
-                                        <th>库存充足率</th>
+                                        <th>SLA达标率</th>
                                         <th>预警原因</th>
                                         <th>操作</th>
                                     </tr>
@@ -858,9 +846,8 @@
                         <div style="font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);color:var(--text-primary);margin-bottom:var(--spacing-3);"> 基本信息</div>
                         <div style="display:flex;flex-direction:column;gap:var(--spacing-2);">
                             <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);font-size:var(--font-size-xs);">供应商ID</span><strong id="sd-supplier-id">SUP001</strong></div>
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);font-size:var(--font-size-xs);">供应商编码</span><strong id="sd-supplier-code" style="font-family:var(--font-family-mono);">-</strong></div>
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);font-size:var(--font-size-xs);">供应商名称</span><strong id="sd-supplier-name">中国移动通信集团</strong></div>
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);font-size:var(--font-size-xs);">适配器</span><span id="sd-adapter">-</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);font-size:var(--font-size-xs);">供应商名称</span><strong id="sd-supplier-name">G2A</strong></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);font-size:var(--font-size-xs);">供货来源</span><span id="sd-source">-</span></div>
                         </div>
                     </div>
                     <div style="background:var(--neutral-50);border-radius:var(--radius-md);padding:var(--spacing-4);">
@@ -875,17 +862,16 @@
                         </div>
                     </div>
                 </div>
-                <!-- ===== 接入配置 Section（无条件区：每个供应商都有 config，字段由适配器 schema 决定）=====
-                     manual 适配器 → config 为空（其供应商端登录凭据走列表的「设置账号密码」独立操作）；
-                     xxx-api 适配器 → 接口端点/密钥 + 该适配器声明的供应商端登录字段。
-                     渲染什么全由适配器 schema 决定，故没有 if-else，只有 config。
+                <!-- ===== 对接参数 Section =====
+                     只有上游供应商有对接参数（端点/密钥，后端钉死字段，运营只填值）；
+                     自建供应商无对接参数（登录凭据走列表的「设置账号密码」独立操作），此区显示「自建供应商，无对接参数」。
                      secret 字段后端永不明文回传，此处渲染的就是脱敏读模型。 -->
                 <div id="sd-config-section" class="api-config-section">
                     <div class="section-heading">
-                        <i class="fas fa-key" style="color:var(--info-main);"></i> 接入配置
-                        <span class="adapter-tag" id="sd-config-adapter" style="margin-left:6px;">—</span>
+                        <i class="fas fa-key" style="color:var(--info-main);"></i> 对接参数
+                        <span class="source-tag" id="sd-config-source" style="margin-left:6px;">—</span>
                         <span class="conn-tag" id="sd-conn-status" style="margin-left:6px;">—</span>
-                        <button class="btn btn-text btn-text-primary" style="margin-left:auto;font-size:12px;" onclick="testSupplierConnect()"><i class="fas fa-vial"></i> 连接测试</button>
+                        <button class="btn btn-text btn-text-primary" id="sd-conn-test-btn" style="margin-left:auto;font-size:12px;" onclick="testSupplierConnect()"><i class="fas fa-vial"></i> 连接测试</button>
                     </div>
                     <div class="config-grid" id="sd-config-grid"></div>
                     <div id="sd-conn-test-box" class="test-result-box" style="display:none;">
@@ -894,7 +880,7 @@
                     </div>
                 </div>
 
-                <!-- 供货目录 Section（一张表覆盖全部供货项，不按适配器分叉）
+                <!-- 供货目录 Section（一张表覆盖全部供货项，不按供货来源分叉）
                      入库方式（平台代建/批量导入/接口拉取）是供货项自己的属性，不是供应商的维度。 -->
                 <div id="sd-catalog-section" class="related-api-products">
                     <div class="section-heading"><i class="fas fa-boxes" style="color:var(--info-main);"></i> 供货目录</div>
@@ -932,9 +918,9 @@
         </div>
     </div>
 
-    <!-- 设置账号密码弹窗（仅 manual 供应商）
-         2026-07-17 用户裁决：manual 的登录凭据【不是 config 字段】，是本列表的独立行操作。
-         「建供应商」与「开通登录」是两步。上游(xxx-api)的登录字段在其 config-schema 里，不走这里。
+    <!-- 设置账号密码弹窗（仅自建供应商）
+         自建的登录凭据【不是对接参数】，是本列表的独立行操作：「建供应商」与「开通登录」是两步。
+         上游供应商不走这里（上游只有对接参数，无供应商端登录）。
          ⚠️ 本弹窗的字段与交互为原型侧设计（AI 拟），PRD 尚未定义，待裁决。 -->
     <div class="modal-overlay" id="portalCredModal" style="display:none;">
         <div class="modal modal-md">
@@ -944,7 +930,7 @@
             </div>
             <div class="modal-body">
                 <div class="helper-text" style="margin-bottom:16px;">
-                    为 <b id="pcSupplierName">—</b>（<code id="pcSupplierCode">—</code>）开通<b>供应商端</b>登录。
+                    为 <b id="pcSupplierName">—</b>（<code id="pcSupplierId">—</code>）开通<b>供应商端</b>登录。
                     供应商拿这对账号密码登进 <code>supplier/login.html</code>，自己录卡密补库存。
                     <br>方向：<b>平台签发 → 供应商登进我方</b>，不是我方去登对方门户。
                 </div>
@@ -1048,26 +1034,19 @@
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">响应时间 (权重30%)</label>
+                            <label class="form-label">平均响应时间 (权重30%)</label>
                             <div class="form-row" style="grid-template-columns:1fr 1fr;">
                                 <input type="number" class="form-input" value="1" placeholder="满分线s">
-                                <input type="number" class="form-input" value="5" placeholder="零分线s">
+                                <input type="number" class="form-input" value="10" placeholder="零分线s">
                             </div>
                         </div>
                     </div>
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="form-label">库存充足率 (权重20%)</label>
+                            <label class="form-label">SLA达标率 (权重30%)</label>
                             <div class="form-row" style="grid-template-columns:1fr 1fr;">
-                                <input type="number" class="form-input" value="95" placeholder="满分线%">
-                                <input type="number" class="form-input" value="80" placeholder="零分线%">
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">投诉率 (权重10%)</label>
-                            <div class="form-row" style="grid-template-columns:1fr 1fr;">
-                                <input type="number" class="form-input" value="0" placeholder="满分线%">
-                                <input type="number" class="form-input" value="5" placeholder="零分线%">
+                                <input type="number" class="form-input" value="99" placeholder="满分线%">
+                                <input type="number" class="form-input" value="95" placeholder="零分线%">
                             </div>
                         </div>
                     </div>
@@ -1129,67 +1108,76 @@
         function addSupplier() { window.location.href = 'supplier-form.html'; }
 
         /* =====================================================================
-           供应商 = 选适配器 + 唯一标识 + 动态 config
-           照 admin/storage-provider.html 的形态（同一个模式的活样板）：
-             ① adapter：后端给候选，创建后不可改
-             ② code / name：平台自己起，唯一即可
-             ③ config：动态表单，由该适配器的 config-schema 驱动
-           2026-07-17 用户裁决：供应商端服务【上游 + 自建两类】，都登录，不按适配器切分
-           （依据 03-供应商端/00-登陆/登录_功能概述.md:39：「供应商进入 FuloMax 平台供应商
-           管理系统的唯一入口……只有经平台授权的供应商可进入」，方向为平台签发→供应商登进我方）。
-           但【登录凭据来路不对称】：
-             · manual  → 本列表的「设置账号密码」独立行操作，不进 config，其 schema 为空
-             · xxx-api → 该适配器在其 config-schema 里自行声明登录字段，与端点/密钥同处 config
-           ⚠️ 本条推翻了上一版的两个主张（"manual config 的两字段=登录凭据、被 config 收编"
-              与"接口类供应商不需要登录"），后者当时还被冒名标成「用户裁决」。
+           供应商唯一区分维度 = 供货来源：自建 or 五家上游。供应商没有其它分类体系。
+             · 自建(self)  → 平台自己录卡密/手工补库存，无对接参数；供应商端登录凭据走
+                             本列表的「设置账号密码」独立行操作（建供应商与开通登录两步分开）。
+             · 上游(5 家)  → 接入该上游 API 自动取货，只有对接参数（端点/密钥，后端钉死字段，
+                             运营只填值）；上游不登供应商端，故无「设置账号密码」。
+           五家上游：G2A / Kinguin / CodesWholesale / Giftaway / Razer Gold。
            ===================================================================== */
 
-        /* ── 适配器候选 mock ──────────────────────────────────────────────
-           真项目：GET /admin/supplier/adapters 返回候选列表，前端不硬编码取值域。
-           canPull：该适配器能否从供应商接口拉取供货项（供货目录「接口拉取」入口据此开闸）。 */
-        var ADAPTERS = [
-            { key: 'manual',    name: '手动供应商',      icon: '👤', desc: '平台开通账号，供应商自己登进来补库存', canPull: false },
-            { key: 'kami-api',  name: '卡密直连 API',    icon: '🎫', desc: '接口下单换卡密',             canPull: true  },
-            { key: 'topup-api', name: '话费直充 API',    icon: '📱', desc: '接口直充到账号，无卡密载体', canPull: true  }
+        /* ── 供货来源候选 mock ──────────────────────────────────────────────
+           真项目：GET /admin/supplier/sources 返回候选列表，前端不硬编码取值域。
+           upstream：是否为上游（true 才有对接参数、才可从其接口拉取供货项）。 */
+        var SOURCES = [
+            { key: 'self',           name: '自建',           upstream: false },
+            { key: 'g2a',            name: 'G2A',            upstream: true  },
+            { key: 'kinguin',        name: 'Kinguin',        upstream: true  },
+            { key: 'codeswholesale', name: 'CodesWholesale', upstream: true  },
+            { key: 'giftaway',       name: 'Giftaway',       upstream: true  },
+            { key: 'razer-gold',     name: 'Razer Gold',     upstream: true  }
         ];
 
-        /* ── config-schema mock（字段声明 {key,label,type,required,secret}）──
-           真项目：GET /admin/supplier/adapters/config-schema?adapter= 返回。
-           三个适配器字段各不相同 —— 这正是「schema 由适配器决定」的证据。 */
-        var ADAPTER_CONFIG_SCHEMA = {
-            'manual': [
-                { key: 'username', label: '登录账号', type: 'string', required: true, secret: false },
-                { key: 'password', label: '登录密码', type: 'secret', required: true, secret: true  }
+        /* ── 对接参数 schema mock（字段声明 {key,label,type,required,secret}）──
+           真项目：字段在后端按各上游对接文档钉死（docs/上游接入/），运营只填值。
+           自建无对接参数（空 schema）；各上游字段取代表性凭据（端点/密钥）。 */
+        var SOURCE_CONFIG_SCHEMA = {
+            'self': [],
+            'g2a': [
+                { key: 'endpoint',      label: 'API 端点',       type: 'url',    required: true,  secret: false },
+                { key: 'client_id',     label: 'Client ID',      type: 'string', required: true,  secret: false },
+                { key: 'email',         label: '账号 Email',     type: 'string', required: true,  secret: false },
+                { key: 'client_secret', label: 'Client Secret',  type: 'secret', required: true,  secret: true  }
             ],
-            'kami-api': [
-                { key: 'endpoint',    label: 'API 端点',   type: 'url',    required: true,  secret: false },
-                { key: 'app_id',      label: 'AppID',      type: 'string', required: true,  secret: false },
-                { key: 'app_secret',  label: 'AppSecret',  type: 'secret', required: true,  secret: true  },
-                { key: 'sign_method', label: '签名算法',   type: 'string', required: false, secret: false }
+            'kinguin': [
+                { key: 'endpoint', label: 'API 端点', type: 'url',    required: true, secret: false },
+                { key: 'api_key',  label: 'API Key',  type: 'secret', required: true, secret: true  }
             ],
-            'topup-api': [
-                { key: 'endpoint',     label: 'API 端点',   type: 'url',    required: true,  secret: false },
-                { key: 'api_key',      label: 'API Key',    type: 'string', required: true,  secret: false },
-                { key: 'api_secret',   label: 'API Secret', type: 'secret', required: true,  secret: true  },
-                { key: 'callback_url', label: '回调地址',   type: 'url',    required: false, secret: false },
-                { key: 'timeout_sec',  label: '超时（秒）', type: 'string', required: false, secret: false }
+            'codeswholesale': [
+                { key: 'endpoint',      label: 'API 端点',      type: 'url',    required: true, secret: false },
+                { key: 'client_id',     label: 'Client ID',     type: 'string', required: true, secret: false },
+                { key: 'client_secret', label: 'Client Secret', type: 'secret', required: true, secret: true  }
+            ],
+            'giftaway': [
+                { key: 'endpoint',    label: 'API 端点',     type: 'url',    required: true, secret: false },
+                { key: 'api_key',     label: 'API Key',      type: 'string', required: true, secret: false },
+                { key: 'private_key', label: 'Private Key',  type: 'secret', required: true, secret: true  }
+            ],
+            'razer-gold': [
+                { key: 'endpoint',            label: 'API 端点',            type: 'url',    required: true, secret: false },
+                { key: 'distributor_username', label: 'Distributor Username', type: 'string', required: true, secret: false },
+                { key: 'distributor_secret',  label: 'API Secret Key',      type: 'secret', required: true, secret: true  }
             ]
         };
 
-        function getAdapter(key) {
-            for (var i = 0; i < ADAPTERS.length; i++) { if (ADAPTERS[i].key === key) return ADAPTERS[i]; }
+        function getSource(key) {
+            for (var i = 0; i < SOURCES.length; i++) { if (SOURCES[i].key === key) return SOURCES[i]; }
             return null;
         }
-        function adapterLabel(key) {
-            var a = getAdapter(key);
-            return a ? a.name : String(key || '-');
+        function sourceLabel(key) {
+            var s = getSource(key);
+            return s ? s.name : String(key || '-');
         }
-        function adapterTagHtml(key) {
-            return '<span class="adapter-tag ' + key + '">' + adapterLabel(key) + '</span>';
+        function isUpstream(key) {
+            var s = getSource(key);
+            return !!(s && s.upstream);
         }
-        function schemaOf(key) { return ADAPTER_CONFIG_SCHEMA[key] || []; }
+        function sourceTagHtml(key) {
+            return '<span class="source-tag ' + key + '">' + sourceLabel(key) + '</span>';
+        }
+        function schemaOf(key) { return SOURCE_CONFIG_SCHEMA[key] || []; }
 
-        /* 连接状态 mock（与适配器无关的运行时观测，每个供应商都有） */
+        /* 连接状态 mock（上游供应商的接口连通性观测；自建无对接不适用） */
         var connStateData = {
             'SUP001': { conn:'connected',    connText:'已连接' },
             'SUP002': { conn:'connected',    connText:'已连接' },
@@ -1214,13 +1202,30 @@
             });
         }
 
-        /* 渲染接入配置区：无条件显示——每个供应商都有 config，字段按适配器 schema 逐条渲染。
+        /* 渲染对接参数区：只有上游供应商有对接参数；自建显示「自建供应商，无对接参数」并隐藏连接测试。
            secret 字段渲染后端脱敏读模型（永不明文回传）。 */
         function renderConfigSection(id) {
             var sup = supplierData[id];
             document.getElementById('sd-conn-test-box').style.display = 'none';
             if (!sup) return;
-            var fields = schemaOf(sup.adapter);
+            var upstream = isUpstream(sup.source);
+            var connEl = document.getElementById('sd-conn-status');
+            var testBtn = document.getElementById('sd-conn-test-btn');
+            document.getElementById('sd-config-source').className = 'source-tag ' + sup.source;
+            document.getElementById('sd-config-source').textContent = sourceLabel(sup.source);
+
+            if (!upstream) {
+                // 自建：无对接参数，连接测试不适用
+                document.getElementById('sd-config-grid').innerHTML =
+                    '<div class="config-item full-width"><span class="config-label">自建供应商，无对接参数</span></div>';
+                connEl.style.display = 'none';
+                if (testBtn) testBtn.style.display = 'none';
+                return;
+            }
+            if (testBtn) testBtn.style.display = '';
+            connEl.style.display = '';
+
+            var fields = schemaOf(sup.source);
             var cfg = sup.config || {};
             var html = '';
             fields.forEach(function (f) {
@@ -1234,26 +1239,23 @@
                         (f.secret ? ' 🔒' : '') + '</span>' + valHtml + '</div>';
             });
             document.getElementById('sd-config-grid').innerHTML = html ||
-                '<div class="config-item full-width"><span class="config-label">该适配器无需额外配置</span></div>';
-            document.getElementById('sd-config-adapter').className = 'adapter-tag ' + sup.adapter;
-            document.getElementById('sd-config-adapter').textContent = adapterLabel(sup.adapter);
+                '<div class="config-item full-width"><span class="config-label">该来源无需额外对接参数</span></div>';
             var st = connStateData[id] || { conn:'testing', connText:'未配置' };
-            var connEl = document.getElementById('sd-conn-status');
             connEl.className = 'conn-tag ' + st.conn;
             connEl.textContent = st.connText;
         }
 
-        /* 连接测试（mock）：按适配器校验 config —— manual 试登录后台，api 试打端点。
-           两条路都是「用 config 连一次供应商」，故不分叉。 */
+        /* 连接测试（mock）：用对接参数打一次上游接口（仅上游供应商）。 */
         function testSupplierConnect() {
             var id = currentSupplierId;
+            var sup = supplierData[id];
+            if (!sup || !isUpstream(sup.source)) { FuloMax.toast.show('自建供应商无对接参数，无需连接测试', 'warning'); return; }
             var cfg = connStateData[id];
-            if (!cfg) { FuloMax.toast.show('该供应商未配置接入凭据', 'warning'); return; }
+            if (!cfg) { FuloMax.toast.show('该供应商未配置对接参数', 'warning'); return; }
             var connEl = document.getElementById('sd-conn-status');
             connEl.className = 'conn-tag testing';
             connEl.textContent = '测试中';
-            var sup = supplierData[id];
-            FuloMax.toast.show('正在按适配器「' + adapterLabel(sup && sup.adapter) + '」校验接入配置...', 'info');
+            FuloMax.toast.show('正在按供货来源「' + sourceLabel(sup.source) + '」校验对接参数...', 'info');
             setTimeout(function() {
                 var ok = Math.random() > 0.3;
                 cfg.conn = ok ? 'connected' : 'disconnected';
@@ -1276,48 +1278,47 @@
         }
 
         /* ── 供应商 mock（后端读模型：secret 字段已脱敏，明文永不回传）──
-           三层字段：
-             通用   → code / name / contact / phone / status
-             适配器 → adapter（创建后不可改）
-             config → 由 ADAPTER_CONFIG_SCHEMA[adapter] 决定，键随适配器而变
-           rating / rate / health 是系统按履约表现算出来的运营指标，不是录入字段。
-           注意 manual 适配器有 6 个实例（SUP003/004/006/008/011/013）—— 一个适配器可多实例。 */
+           字段：
+             通用       → name / contact / phone / status（无「供应商码/code」）
+             供货来源   → source（自建 self 或某上游；创建后不可改）
+             对接参数   → config：仅上游有（由 SOURCE_CONFIG_SCHEMA[source] 决定）；自建为空 {}
+           rating / rate / health 是系统按履约表现算出来的运营指标，不是录入字段。 */
         var supplierData = {
-            'SUP001': {code:'CMCC',           name:'中国移动通信集团',        contact:'王经理', phone:'138****5678',  adapter:'topup-api', rate:'99.8%', rating:'S+', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.10086.cn/v1/topup', api_key:'ak-3f8d****c2a1', api_secret:'******', callback_url:'https://fulomax.com/callback/cmcc', timeout_sec:'30'}},
-            'SUP002': {code:'TENCENT_VIDEO',  name:'腾讯科技（深圳）有限公司', contact:'李主管', phone:'139****25678', adapter:'kami-api',  rate:'98.2%', rating:'S',  status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.vip.tencent.com/v2/order', app_id:'wx9d4f****a7c2', app_secret:'******', sign_method:'HMAC-SHA256'}},
-            'SUP003': {code:'ZHANGSAN_STUDIO',name:'张三（个人工作室）',      contact:'张三',   phone:'137****9876',  adapter:'manual',    rate:'91.5%', rating:'A+', status:'正常', statusCls:'active', health:'预警', healthCls:'warning',
-                       config:{username:'zhangsan_sup', password:'******'}},
-            'SUP004': {code:'NETEASE',        name:'网易（杭州）网络有限公司', contact:'陈代表', phone:'136****38901', adapter:'manual',    rate:'97.8%', rating:'A',  status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{username:'netease_sup', password:'******'}},
-            'SUP005': {code:'APPLE_MUSIC',    name:'Apple Music',            contact:'陈代表', phone:'136****12345', adapter:'kami-api',  rate:'96.5%', rating:'A-', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.music.apple.com/v1/sub', app_id:'am2c6d****f1a5', app_secret:'******', sign_method:'RS256'}},
-            'SUP006': {code:'SH_DIGITAL',     name:'上海数字权益科技',        contact:'刘经理', phone:'134****23456', adapter:'manual',    rate:'76.3%', rating:'B+', status:'正常', statusCls:'active', health:'熔断', healthCls:'error',
-                       config:{username:'shdigital_sup', password:'******'}},
-            'SUP007': {code:'PERFECT_WORLD',  name:'完美世界游戏平台',        contact:'周经理', phone:'133****67890', adapter:'kami-api',  rate:'99.5%', rating:'B',  status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.wanmei.com/game/recharge', app_id:'pw5e8a****b3d7', app_secret:'******', sign_method:'MD5'}},
-            'SUP008': {code:'LISI_SHOP',      name:'李四（个人小店）',        contact:'吴经理', phone:'132****34567', adapter:'manual',    rate:'88.2%', rating:'C',  status:'停用', statusCls:'info',   health:'—',   healthCls:'',
-                       config:{username:'lisi_sup', password:'******'}},
-            'SUP009': {code:'TME',            name:'腾讯音乐娱乐（深圳）有限公司', contact:'郑经理', phone:'131****56789', adapter:'kami-api', rate:'95.8%', rating:'D', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.y.qq.com/vip/open', app_id:'tme4f7b****c6e9', app_secret:'******', sign_method:'HMAC-SHA256'}},
-            'SUP010': {code:'MEITUAN',        name:'美团优选商贸有限公司',    contact:'孙经理', phone:'130****78901', adapter:'kami-api',  rate:'97.2%', rating:'S+', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.meituan.com/coupon/issue', app_id:'mt8b1d****e4a7', app_secret:'******', sign_method:'HMAC-SHA1'}},
-            'SUP011': {code:'LIN_STUDIO',     name:'林某某（个人工作室）',    contact:'林经理', phone:'189****23412', adapter:'manual',    rate:'85.6%', rating:'S',  status:'正常', statusCls:'active', health:'预警', healthCls:'warning',
-                       config:{username:'lin_sup', password:'******'}},
-            'SUP012': {code:'CTCC',           name:'中国电信股份有限公司',    contact:'黄经理', phone:'188****89012', adapter:'topup-api', rate:'97.0%', rating:'A+', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.189.cn/v1/topup', api_key:'ak-6c2e****d8b4', api_secret:'******', callback_url:'https://fulomax.com/callback/ctcc', timeout_sec:'30'}},
-            'SUP013': {code:'HUAWEI_CLOUD',   name:'华为云计算技术有限公司',  contact:'何经理', phone:'186****34567', adapter:'manual',    rate:'92.3%', rating:'A',  status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{username:'huawei_sup', password:'******'}},
-            'SUP014': {code:'FENG_DEV',       name:'冯某（个人开发者）',      contact:'冯经理', phone:'185****78901', adapter:'kami-api',  rate:'89.7%', rating:'A-', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.dev-feng.com/toolkit', app_id:'fd1a9f****e3c7', app_secret:'******', sign_method:'MD5'}},
-            'SUP015': {code:'GZ_YOUXUAN',     name:'广州实物优选商贸有限公司', contact:'曹经理', phone:'187****45678', adapter:'kami-api',  rate:'93.1%', rating:'B+', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
-                       config:{endpoint:'https://api.gz-youxuan.com/order', app_id:'gz7d3b****a2f9', app_secret:'******', sign_method:'HMAC-SHA256'}}
+            'SUP001': {name:'G2A',                          contact:'Partner Team', phone:'—',            source:'g2a', rate:'99.8%', rating:'S+', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{endpoint:'https://api.g2a.com/v1', client_id:'g2a-3f8d****c2a1', email:'partner@g2a.com', client_secret:'******'}},
+            'SUP002': {name:'Kinguin',                      contact:'Partner Team', phone:'—',            source:'kinguin',  rate:'98.2%', rating:'S',  status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{endpoint:'https://gateway.kinguin.net/esa/api/v1', api_key:'******'}},
+            'SUP003': {name:'张三（个人工作室）',      contact:'张三',   phone:'137****9876',  source:'self',    rate:'91.5%', rating:'A+', status:'正常', statusCls:'active', health:'预警', healthCls:'warning',
+                       config:{}},
+            'SUP004': {name:'网易（杭州）网络有限公司', contact:'陈代表', phone:'136****38901', source:'self',    rate:'97.8%', rating:'A',  status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{}},
+            'SUP005': {name:'CodesWholesale',               contact:'Partner Team', phone:'—',            source:'codeswholesale',  rate:'96.5%', rating:'A-', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{endpoint:'https://api.codeswholesale.com', client_id:'cw-am2c6d****f1a5', client_secret:'******'}},
+            'SUP006': {name:'上海数字权益科技',        contact:'刘经理', phone:'134****23456', source:'self',    rate:'76.3%', rating:'B+', status:'正常', statusCls:'active', health:'熔断', healthCls:'error',
+                       config:{}},
+            'SUP007': {name:'Giftaway',                     contact:'Partner Team', phone:'—',            source:'giftaway',  rate:'99.5%', rating:'B',  status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{endpoint:'https://giftaway.ph/api', api_key:'ga-pw5e8a****b3d7', private_key:'******'}},
+            'SUP008': {name:'李四（个人小店）',        contact:'吴经理', phone:'132****34567', source:'self',    rate:'88.2%', rating:'C',  status:'停用', statusCls:'info',   health:'—',   healthCls:'',
+                       config:{}},
+            'SUP009': {name:'腾讯音乐娱乐（深圳）有限公司', contact:'郑经理', phone:'131****56789', source:'self', rate:'95.8%', rating:'D', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{}},
+            'SUP010': {name:'Razer Gold',                   contact:'Partner Team', phone:'—',            source:'razer-gold',  rate:'97.2%', rating:'S+', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{endpoint:'https://reseller-api-distribution.gold.razer.com', distributor_username:'fulomax_rsp', distributor_secret:'******'}},
+            'SUP011': {name:'林某某（个人工作室）',    contact:'林经理', phone:'189****23412', source:'self',    rate:'85.6%', rating:'S',  status:'正常', statusCls:'active', health:'预警', healthCls:'warning',
+                       config:{}},
+            'SUP012': {name:'中国电信股份有限公司',    contact:'黄经理', phone:'188****89012', source:'self', rate:'97.0%', rating:'A+', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{}},
+            'SUP013': {name:'华为云计算技术有限公司',  contact:'何经理', phone:'186****34567', source:'self',    rate:'92.3%', rating:'A',  status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{}},
+            'SUP014': {name:'冯某（个人开发者）',      contact:'冯经理', phone:'185****78901', source:'self',  rate:'89.7%', rating:'A-', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{}},
+            'SUP015': {name:'广州实物优选商贸有限公司', contact:'曹经理', phone:'187****45678', source:'self',  rate:'93.1%', rating:'B+', status:'正常', statusCls:'active', health:'正常', healthCls:'active',
+                       config:{}}
         };
 
         /* ── 供货目录 mock ──
            source = 入库方式：platform=平台代建 / import=批量导入 / pull=接口拉取。
-           这是供货项级属性；「接口拉取」只在供应商适配器 canPull=true 时可用（见 supply-catalog.html）。 */
+           这是供货项级属性；「接口拉取」只在上游供应商（source.upstream=true）时可用（见 supply-catalog.html）。 */
         var sourceTagMap = {
             platform: '<span class="tag tag-neutral">平台代建</span>',
             import:   '<span class="tag tag-neutral">批量导入</span>',
@@ -1346,9 +1347,8 @@
 
             var data = supplierData[id] || supplierData['SUP001'];
             document.getElementById('sd-supplier-id').textContent = id;
-            document.getElementById('sd-supplier-code').textContent = data.code || '-';
             document.getElementById('sd-supplier-name').textContent = data.name;
-            document.getElementById('sd-adapter').innerHTML = adapterTagHtml(data.adapter);
+            document.getElementById('sd-source').innerHTML = sourceTagHtml(data.source);
             document.getElementById('sd-contact').textContent = data.contact;
             document.getElementById('sd-phone').textContent = data.phone;
             document.getElementById('sd-rate').textContent = data.rate;
@@ -1360,10 +1360,10 @@
                 ? '<span class="status-tag ' + data.healthCls + '">' + data.health + '</span>'
                 : '<span class="status-tag" style="opacity:.45">' + data.health + '</span>';
 
-            // 接入配置：无条件渲染（每个供应商都有 config，字段随适配器 schema 变）
+            // 对接参数：只有上游有；自建显示「无对接参数」（见 renderConfigSection）
             renderConfigSection(id);
 
-            // 供货目录：一张表覆盖全部供货项，不按适配器分叉。
+            // 供货目录：一张表覆盖全部供货项，不按供货来源分叉。
             // 「入库方式」是供货项自己的属性（平台代建/批量导入/接口拉取），不是供应商的维度。
             var catalogHtml = '';
             (catalogData[id] || []).forEach(function(p) {
@@ -1383,22 +1383,21 @@
             if (currentSupplierId) window.location.href = 'supplier-form.html?id=' + currentSupplierId;
         }
         function editSupplier(id) { window.location.href = 'supplier-form.html?id=' + id; }
-        // ===== 设置账号密码（仅 manual 供应商；凭据不进 config，见弹窗注释）=====
+        // ===== 设置账号密码（仅自建供应商；凭据不进对接参数，见弹窗注释）=====
         // 已开通过的 mock：留空=不改；未开通的：首次设定
         var PORTAL_CRED = { SUP003: 'zhangsan_sup', SUP004: 'netease_sup', SUP006: 'shdigital_sup' };
-        var pcEditingId = null;   // 当前弹窗在给哪个供应商设凭据
+        var pcEditingId = null;   // 当前弹窗在给谁设凭据
 
         function setPortalCred(id) {
-            var row = document.querySelector('tr[data-adapter] button[onclick*="viewSupplier(\'' + id + '\')"]');
+            var row = document.querySelector('tr[data-source] button[onclick*="viewSupplier(\'' + id + '\')"]');
             row = row ? row.closest('tr') : null;
-            if (row && row.getAttribute('data-adapter') !== 'manual') {
-                FuloMax.toast.show('仅手动供应商可设置账号密码；上游供应商的登录字段在其适配器 config 中', 'error');
+            if (row && row.getAttribute('data-source') !== 'self') {
+                FuloMax.toast.show('仅自建供应商可设置账号密码；上游供应商只有对接参数、不登供应商端', 'error');
                 return;
             }
             var name = row ? row.querySelector('td:nth-child(3)') : null;
-            var code = row ? row.querySelector('td:nth-child(2)') : null;
             document.getElementById('pcSupplierName').textContent = name ? name.textContent.trim() : id;
-            document.getElementById('pcSupplierCode').textContent = code ? code.textContent.trim() : id;
+            document.getElementById('pcSupplierId').textContent = id;
             var existing = PORTAL_CRED[id];
             pcEditingId = id;                       // 记住当前是给谁设，别拿账号名反推
             document.getElementById('pcUser').value = existing || '';
@@ -1433,7 +1432,7 @@
             var u = document.getElementById('pcUser').value.trim();
             var p = document.getElementById('pcPass').value;
             var p2 = document.getElementById('pcPass2').value;
-            var code = document.getElementById('pcSupplierCode').textContent;
+            var sid = document.getElementById('pcSupplierId').textContent;
             // 是否首次开通，看【这个供应商】有没有凭据，不是拿账号名去全表找
             var isNew = !PORTAL_CRED[pcEditingId];
 
@@ -1443,7 +1442,7 @@
 
             if (p) PORTAL_CRED[pcEditingId] = u; else if (isNew) PORTAL_CRED[pcEditingId] = u;
             closeModal('portalCredModal');
-            FuloMax.toast.show(code + ' 的供应商端登录已' + (p ? (isNew ? '开通' : '更新') : '保存（密码未改）'), 'success');
+            FuloMax.toast.show(sid + ' 的供应商端登录已' + (p ? (isNew ? '开通' : '更新') : '保存（密码未改）'), 'success');
         }
 
         function handleBreaker(id) { showConfirmModal('熔断确认', '确定要对供应商 ' + id + ' 执行熔断操作吗？\n此操作将暂停该供应商的订单分配。', function() { FuloMax.toast.show('供应商 ' + id + ' 已熔断', 'error'); }); }
@@ -1474,7 +1473,7 @@
         }
 
         function filterTable() {
-            var adapter = document.getElementById('adapterFilter').value;
+            var source = document.getElementById('sourceFilter').value;
             var status = document.getElementById('statusFilter').value;
             var health = document.getElementById('healthFilter').value;
             var fulfill = document.getElementById('fulfillFilter').value;
@@ -1482,7 +1481,7 @@
 
             document.querySelectorAll('#supplierTableBody tr').forEach(function(row) {
                 var show = true;
-                if (adapter && row.getAttribute('data-adapter') !== adapter) show = false;
+                if (source && row.getAttribute('data-source') !== source) show = false;
                 if (status && row.getAttribute('data-status') !== status) show = false;
                 if (health && row.getAttribute('data-health') !== health) show = false;
                 if (fulfill && row.getAttribute('data-fulfill') !== fulfill) show = false;
@@ -1594,19 +1593,19 @@
             }
         });
 
-        /* 适配器筛选项由候选列表渲染，不硬编码取值域 */
-        function renderAdapterFilterOptions() {
-            var sel = document.getElementById('adapterFilter');
+        /* 供货来源筛选项由候选列表渲染，不硬编码取值域 */
+        function renderSourceFilterOptions() {
+            var sel = document.getElementById('sourceFilter');
             if (!sel) return;
-            var html = '<option value="">全部适配器</option>';
-            ADAPTERS.forEach(function(a) {
-                html += '<option value="' + a.key + '">' + a.name + '</option>';
+            var html = '<option value="">全部供货来源</option>';
+            SOURCES.forEach(function(s) {
+                html += '<option value="' + s.key + '">' + s.name + '</option>';
             });
             sel.innerHTML = html;
         }
 
         window.addEventListener('DOMContentLoaded', function() {
-            renderAdapterFilterOptions();
+            renderSourceFilterOptions();
             FuloMax.initPagination({
                 tbody: '#supplierTableBody',
                 container: '#supplierListPagination',

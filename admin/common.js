@@ -1401,8 +1401,8 @@ function initGlobalDataActionHandler() {
                 break;
             default:
                 // 尝试从注册的自定义处理器中查找
-                if (typeof ActionRouter !== 'undefined' && ActionRouter.handlers[action]) {
-                    ActionRouter.handlers[action](btn);
+                if (typeof CommonActionRouter !== 'undefined' && CommonActionRouter.handlers[action]) {
+                    CommonActionRouter.handlers[action](btn);
                 } else {
                     console.warn('[data-action] 未知的 action 类型:', action);
                     showToast('操作类型未实现: ' + action, 'warning');
@@ -1416,10 +1416,12 @@ function initGlobalDataActionHandler() {
 // ============================================
 
 /**
- * 全局 ActionRouter - 允许页面注册自定义 action 处理器
- * 使用方式: ActionRouter.register('myAction', function(btn) { ... });
+ * CommonActionRouter - admin/common.js 局部自定义 action 处理器注册表
+ * （改名避免与 layout/shared-components.js 的全局 ActionRouter(const) 重复声明；
+ *  仅被本文件上方的 [data-action] 兜底分支使用）
+ * 使用方式: CommonActionRouter.register('myAction', function(btn) { ... });
  */
-var ActionRouter = {
+var CommonActionRouter = {
     handlers: {},
     register: function(action, handler) {
         this.handlers[action] = handler;
