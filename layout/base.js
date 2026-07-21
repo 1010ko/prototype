@@ -347,6 +347,9 @@
                     products: ['view', 'create'],
                     reports: ['view', 'export']
                 },
+            };
+            return permissions[role] || {};
+        },
         hasPermission(resource, action) {
             const session = this.getSession();
             if (!session || !session.permissions) return false;
@@ -836,6 +839,7 @@
             if (title) {
                 if (title.textContent.includes('平台端')) {
                     title.textContent = this.lang === 'zh' ? '平台端 - 运营中枢看板' : 'Platform - Operation Hub Dashboard';
+                }
             }
             // 更新页面内容 - 注意：page-title和page-subtitle由各页面自行定义，不在此处统一覆盖
             // this.updateElementByClass('page-title', 'dashboardTitle');

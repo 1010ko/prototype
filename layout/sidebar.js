@@ -21,7 +21,6 @@ const adminSidebarHTML = `
         <div class="menu-group-items">
             <a href="suppliers.html" class="menu-item" data-page="suppliers"><i class="fas fa-building"></i><span>供应商管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#EDE9FE;color:#6D28D9;font-weight:700;">已裁决</span></a>
             <a href="supply-catalog.html" class="menu-item" data-page="supply-catalog"><i class="fas fa-boxes-stacked"></i><span>供货目录</span></a>
-            <a href="supply-mapping.html" class="menu-item" data-page="supply-mapping"><i class="fas fa-project-diagram"></i><span>供货映射</span></a>
             <a href="product-audit.html" class="menu-item" data-page="product-audit"><i class="fas fa-clipboard-check"></i><span>供货变更审核</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#FEF3C7;color:#92400E;font-weight:700;">未裁决</span></a>
             <a href="supplier-allocation.html" class="menu-item" data-page="supplier-allocation"><i class="fas fa-share"></i><span>供应商分配订单</span></a>
             <a href="fulfillment-monitor.html" class="menu-item" data-page="fulfillment-monitor"><i class="fas fa-tasks"></i><span>供应商履约监控</span></a>
@@ -34,10 +33,11 @@ const adminSidebarHTML = `
         <div class="menu-group-title" onclick="toggleMenuGroup(this)"><span>商品管理</span><i class="fas fa-chevron-down menu-group-arrow"></i></div>
         <div class="menu-group-items">
             <a href="product-list.html" class="menu-item" data-page="product-list"><i class="fas fa-box"></i><span>商品列表</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:700;">✓完成</span></a>
+            <a href="supply-mapping.html" class="menu-item" data-page="supply-mapping"><i class="fas fa-project-diagram"></i><span>供货映射</span></a>
             <a href="inventory-management.html" class="menu-item" data-page="inventory-management"><i class="fas fa-warehouse"></i><span>商品库存管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#FEF3C7;color:#92400E;font-weight:700;">待定</span></a>
             <a href="product-sales.html" class="menu-item" data-page="product-sales"><i class="fas fa-chart-line"></i><span>商品销售</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#FEF3C7;color:#92400E;font-weight:700;">待定</span></a>
-            <a href="brand-management.html" class="menu-item" data-page="brand-management"><i class="fas fa-tag"></i><span>品牌管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#FEF3C7;color:#92400E;font-weight:700;">待定</span></a>
             <a href="product-category.html" class="menu-item" data-page="product-category"><i class="fas fa-folder"></i><span>分类管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:700;">✓完成</span></a>
+            <a href="games.html" class="menu-item" data-page="games"><i class="fas fa-gamepad"></i><span>游戏管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#DBEAFE;color:#1E40AF;font-weight:700;">新</span></a>
         </div>
     </div>
 
@@ -50,7 +50,6 @@ const adminSidebarHTML = `
             <a href="mall-orders.html" class="menu-item" data-page="mall-orders"><i class="fas fa-file-invoice-dollar"></i><span>商城订单管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#EDE9FE;color:#6D28D9;font-weight:700;">已裁决</span></a>
             <a href="refund-management.html" class="menu-item" data-page="refund-management"><i class="fas fa-gavel"></i><span>商城争议订单</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#FEF3C7;color:#92400E;font-weight:700;">待定</span></a>
             <a href="user-management.html" class="menu-item" data-page="user-management"><i class="fas fa-users"></i><span>用户管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#EDE9FE;color:#6D28D9;font-weight:700;">已裁决</span></a>
-            <a href="tag-library.html" class="menu-item" data-page="tag-library"><i class="fas fa-tags"></i><span>标签库</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#EDE9FE;color:#6D28D9;font-weight:700;">已裁决</span></a>
             <a href="mall-decoration.html" class="menu-item" data-page="mall-decoration"><i class="fas fa-image"></i><span>首页配置</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#EDE9FE;color:#6D28D9;font-weight:700;">已裁决</span></a>
             <a href="mall-promotion.html" class="menu-item" data-page="mall-promotion"><i class="fas fa-ticket-alt"></i><span>优惠券</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#EDE9FE;color:#6D28D9;font-weight:700;">已裁决</span></a>
             <a href="website-overview.html" class="menu-item" data-page="website-overview"><i class="fas fa-globe"></i><span>网站概览</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#FEF3C7;color:#92400E;font-weight:700;">待定</span></a>
@@ -150,6 +149,7 @@ const adminSidebarHTML = `
             <a href="notification.html" class="menu-item" data-page="notification"><i class="fas fa-bell"></i><span>通知管理</span></a>
             <a href="operation-log.html" class="menu-item" data-page="operation-log"><i class="fas fa-history"></i><span>操作日志</span></a>
             <a href="params.html" class="menu-item" data-page="params"><i class="fas fa-sliders-h"></i><span>系统参数</span></a>
+            <a href="tag-library.html" class="menu-item" data-page="tag-library"><i class="fas fa-tags"></i><span>标签库</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#EDE9FE;color:#6D28D9;font-weight:700;">已裁决</span></a>
             <a href="globalization-config.html" class="menu-item" data-page="globalization-config"><i class="fas fa-globe-americas"></i><span>全球化配置</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:700;">✓完成</span></a>
             <a href="upload-policy.html" class="menu-item" data-page="upload-policy"><i class="fas fa-cloud-upload-alt"></i><span>上传策略</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:700;">✓完成</span></a>
             <a href="storage-provider.html" class="menu-item" data-page="storage-provider"><i class="fas fa-database"></i><span>存储供应商</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:700;">✓完成</span></a>
