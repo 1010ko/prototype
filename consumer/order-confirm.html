@@ -1242,7 +1242,9 @@
         // ==================== 全局状态管理 ====================
 
         let checkoutData = null;
-        let ORDER_TOTAL_USD = 387.00;
+        let ORDER_TOTAL_USD = 0;          // 应付额（USD 基准），供既有折扣逻辑复用
+        let PAYABLE_IN_LISTING = 0;       // 应付额（商品挂牌币）——展示换算的源
+        function currentPayableInListingCurrency() { return PAYABLE_IN_LISTING; }
         // 账户余额（USD）——原型演示值；余额 < 应付金额时余额支付置灰
         let ACCOUNT_BALANCE_USD = 200.00;
         let countdownTimer = null;
@@ -1482,7 +1484,8 @@
                             stockCount: 999,
                             category: item.category || 'other'
                         }));
-                        ORDER_TOTAL_USD = calculateSubtotal(checkoutData.items);
+                        PAYABLE_IN_LISTING = calculateSubtotal(checkoutData.items);
+                        ORDER_TOTAL_USD = convertAmount(PAYABLE_IN_LISTING, orderListingCurrency(), 'USD');
                         renderCheckoutProducts();
                         return true;
                     }
@@ -1550,7 +1553,7 @@
                 availableItems.reduce((sum, item) => sum + item.qty, 0);
 
             const couponDiscount = calculateCouponDiscount(subtotal);
-            const finalPrice = subtotal - couponDiscount;
+            const finalPrice = Math.max(0, subtotal - couponDiscount);   // 应付额不为负（2026-07-22 修复）
 
             document.getElementById('afterDiscountValue').textContent = `¥${finalPrice.toFixed(2)}`;
             document.getElementById('finalPriceValue').textContent = `¥${finalPrice.toFixed(2)}`;
@@ -1561,7 +1564,14 @@
 
             updateCouponDisplay(couponDiscount);
 
-            ORDER_TOTAL_USD = finalPrice / 7.2;
+            // 应付额（挂牌币）→ USD 基准，供支付方式折扣等既有逻辑使用
+            PAYABLE_IN_LISTING = finalPrice;
+            ORDER_TOTAL_USD = convertAmount(finalPrice, orderListingCurrency(), 'USD');
+
+            // 金额一变就刷新「当地价格」——原缺这一步，显示会卡在初始化时的中间值（负数来源）
+            if (typeof selectedCountry !== 'undefined' && selectedCountry) {
+                try { updateSelectedCountryDisplay(); } catch (e) {}
+            }
         }
 
         function renderPriceItemsList(items) {
@@ -1856,10 +1866,13 @@
             document.getElementById('selectedName').textContent = country.name;
             document.getElementById('selectedCurrency').textContent = `${country.currency} (${country.currencyName})`;
 
-            const localPrice = (ORDER_TOTAL_USD * country.rate).toLocaleString('en-US', {
-                minimumFractionDigits: 0,
-                maximumFractionDigits: country.currency === 'VND' ? 0 : 2
-            });
+            // 挂牌币金额 → 所选国家的货币（= 该国支付方式的结算币）
+            const payable = Math.max(0, currentPayableInListingCurrency());
+            const localPrice = convertAmount(payable, orderListingCurrency(), country.currency)
+                .toLocaleString('en-US', {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: (country.currency === 'VND' || country.currency === 'IDR' || country.currency === 'KRW' || country.currency === 'JPY') ? 0 : 2
+                });
 
             const currencySymbol = getCurrencySymbol(country.currency);
             document.getElementById('exchangeRateValue').textContent = `${currencySymbol} ${localPrice}`;
@@ -1959,6 +1972,39 @@
             afterpay: { name: 'Afterpay', desc: '先买后付 BNPL', icon: 'A', color: '#B3F0E0', group: 'bnpl', countries: ['AU'] },
         };
 
+        // ===== 币种换算（2026-07-22 修复）=====
+        // 模型：商品的货币固定（挂牌币，由商品所属地区推导）；
+        //      展示价 = 挂牌币金额 换算成「所选国家的货币」（= 该国支付方式的结算币）。
+        // 汇率表以 USD 为基准（1 USD = rate 单位本币），由 countries 表派生 + USD 自身。
+        function getRateTable() {
+            const t = { USD: 1 };
+            countries.forEach(c => { t[c.currency] = c.rate; });
+            return t;
+        }
+        function convertAmount(amount, from, to) {
+            if (!amount && amount !== 0) return 0;
+            if (from === to) return amount;
+            const t = getRateTable();
+            const rf = t[from], rt = t[to];
+            if (!rf || !rt) return amount;      // 未知币种不瞎换，原样返回
+            return amount / rf * rt;            // from -> USD -> to
+        }
+        // 支付方式折扣（固定额 / 百分比），结果不为负 —— 固定额折扣可能大于订单金额
+        function applyMethodDiscount(amountUsd, pay) {
+            if (!pay || !pay.discount) return amountUsd;
+            const d = (pay.discount.type === 'fixed')
+                ? amountUsd - pay.discount.value
+                : amountUsd * (1 - pay.discount.value / 100);
+            return Math.max(0, d);
+        }
+
+        // 商品挂牌币（原型 mock 统一 CNY；真实由商品所属地区推导）
+        const LISTING_CURRENCY_FALLBACK = 'CNY';
+        function orderListingCurrency() {
+            const it = (checkoutData && checkoutData.items && checkoutData.items[0]) || {};
+            return it.currency || LISTING_CURRENCY_FALLBACK;
+        }
+
         const countries = [
             { code: 'ID', name: '印度尼西亚', flag: '🇮🇩', currency: 'IDR', currencyName: '印尼盾', rate: 15000, region: 'sea' },
             { code: 'PH', name: '菲律宾', flag: '🇵🇭', currency: 'PHP', currencyName: '菲律宾比索', rate: 55, region: 'sea' },
@@ -1991,12 +2037,7 @@
         function isBalanceInsufficient(payCode) {
             const pay = paymentMethods[payCode];
             if (!pay || pay.group !== 'balance') return false;
-            let payable = ORDER_TOTAL_USD;
-            if (pay.discount) {
-                payable = pay.discount.type === 'fixed'
-                    ? ORDER_TOTAL_USD - pay.discount.value
-                    : ORDER_TOTAL_USD * (1 - pay.discount.value / 100);
-            }
+            const payable = applyMethodDiscount(ORDER_TOTAL_USD, pay);   // 带下限，不会为负
             return ACCOUNT_BALANCE_USD < payable;
         }
 
@@ -2136,20 +2177,16 @@
         function updatePriceDisplay(pay) {
             if (selectedCountry) {
                 const country = countries.find(c => c.code === selectedCountry);
-                let localFinalPrice = ORDER_TOTAL_USD * country.rate;
-
-                if (pay.discount) {
-                    if (pay.discount.type === 'fixed') {
-                        localFinalPrice = (ORDER_TOTAL_USD - pay.discount.value) * country.rate;
-                    } else {
-                        localFinalPrice = ORDER_TOTAL_USD * (1 - pay.discount.value / 100) * country.rate;
-                    }
-                }
+                // 2026-07-22 修复：①折扣后不为负（GoPay 固定减 $1.50 而订单仅 $1.39 → 曾算出 -0.1125，
+                //   ×15000 即页面上那个 Rp -1,687.5）②统一走「挂牌币 → 所选国家货币」换算，不再 ORDER_TOTAL_USD × rate
+                const payableUsd = Math.max(0, applyMethodDiscount(ORDER_TOTAL_USD, pay));
+                const payableListing = convertAmount(payableUsd, 'USD', orderListingCurrency());
+                const localFinalPrice = convertAmount(payableListing, orderListingCurrency(), country.currency);
 
                 const currencySymbol = getCurrencySymbol(country.currency);
                 const formattedLocalPrice = localFinalPrice.toLocaleString('en-US', {
                     minimumFractionDigits: 0,
-                    maximumFractionDigits: country.currency === 'VND' ? 0 : 2
+                    maximumFractionDigits: (country.currency === 'VND' || country.currency === 'IDR' || country.currency === 'KRW' || country.currency === 'JPY') ? 0 : 2
                 });
 
                 document.getElementById('exchangeRateValue').textContent = `${currencySymbol} ${formattedLocalPrice}`;
