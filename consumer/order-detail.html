@@ -241,6 +241,15 @@
         </div>
     </div>
 
+    <!-- 下单要素快照（PRD v2.0 / 订单详情 3.3.1）：直充类订单的交付物就是「充进了哪个账号」 -->
+    <div class="card" id="orderElementsCard" style="display:none;">
+        <div class="card-title">🎯 下单信息</div>
+        <div id="orderElementsList" style="padding:4px 0;"></div>
+        <div style="font-size:11.5px;color:#888;margin-top:10px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.12);">
+            📌 以上为下单时提交的信息快照，充值已按此执行；如有异议请发起售后争议
+        </div>
+    </div>
+
     <!-- Card Security -->
     <div class="card-security" id="cardSecArea">
         <div class="cs-header">
@@ -744,6 +753,42 @@ function renderWatermark() {
 function copyText(t) { if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ showToast('已复制', 'success'); }); }
 
 // Init
+// ===== 下单要素快照渲染（PRD v2.0 / 订单详情 3.3.1）=====
+// 数据来自 order_items.element_values 快照（非当前商品配置）——商品表单显式升级后老单照快照
+const ELEMENT_LABELS_DETAIL = {
+    account: '账号', server: '区服', role: '角色', email: '邮箱', phone: '手机号',
+    recipient_name: '收件人姓名', note: '留言',
+    delivery_email: '收件邮箱', contact_email: '联系邮箱'
+};
+// mock：不同交付形态的订单快照（?combo=4 看直充单，默认卡密单不出本区）
+const ORDER_ELEMENT_SNAPSHOTS = {
+    1: null,   // 组合#1 卡密类：无履约层要素，交付物走卡密区
+    4: { deliveryForm: 'top_up', values: { account: '987654321', server: { code: 'ASIA', name: '亚服' }, contact_email: 'buyer@example.com' } },
+    8: { deliveryForm: 'upstream_deliver', values: { recipient_name: 'Alice Wong', phone: '+63 917 1234567', email: 'alice@example.com', note: '生日快乐！' } }
+};
+
+function renderOrderElementsSnapshot(combo) {
+    var card = document.getElementById('orderElementsCard');
+    var list = document.getElementById('orderElementsList');
+    var snap = ORDER_ELEMENT_SNAPSHOTS[combo];
+    if (!card || !list) return;
+    if (!snap || !snap.values) { card.style.display = 'none'; return; }   // 组合#1 不出现
+
+    var html = '';
+    Object.keys(snap.values).forEach(function(k) {
+        var v = snap.values[k];
+        // 选项类字段显示快照里的下单时名称（服列表后来改名也不影响历史单可读）
+        var text = (v && typeof v === 'object') ? (v.name || v.code) : v;
+        var hl = (k === 'account') ? 'color:#ffd700;font-weight:600;' : '';
+        html += '<div class="il-row" style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);">' +
+                  '<span class="il-label" style="color:#888;font-size:12.5px;">' + (ELEMENT_LABELS_DETAIL[k] || k) + '</span>' +
+                  '<span class="il-value" style="font-size:12.5px;' + hl + '">' + text + '</span>' +
+                '</div>';
+    });
+    list.innerHTML = html;
+    card.style.display = '';
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     var up = new URLSearchParams(location.search);
     var vo = localStorage.getItem('fulomax_view_order');
@@ -764,6 +809,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     render(rs);
+    // 下单要素快照：?combo=4 直充单 / ?combo=8 代送单 / 默认 1 卡密单（不出本区）
+    renderOrderElementsSnapshot(parseInt(up.get('combo') || '1', 10));
     renderWatermark();
     initEvidenceUpload();
 

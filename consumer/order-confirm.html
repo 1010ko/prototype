@@ -1040,29 +1040,11 @@
     </header>
 
     <main role="main" class="main">
-        <!-- 充值账号信息 -->
-        <div class="section-card">
-            <div class="section-title">🎮 充值账号信息</div>
+        <!-- 下单要素回显（PRD v2.0）：按 elementValues 动态渲染，逐行分组 -->
+        <div class="section-card" id="orderElementsCard" style="display:none;">
+            <div class="section-title">🎮 <span id="orderElementsTitle">下单信息确认</span></div>
             <div class="account-info-card" id="accountInfoCard">
-                <div class="account-info-row">
-                    <span class="account-label">账号类型</span>
-                    <span class="account-value" id="accountTypeValue">User ID</span>
-                </div>
-                <div class="account-info-row">
-                    <span class="account-label">游戏账号</span>
-                    <span class="account-value account-highlight" id="accountValue">***</span>
-                </div>
-                <div class="account-info-row">
-                    <span class="account-label">充值规格</span>
-                    <span class="account-value" id="specValue">-</span>
-                </div>
-                <div class="account-info-row" id="emailRow" style="display:none;">
-                    <span class="account-label">邮箱地址</span>
-                    <span class="account-value" id="emailValue">-</span>
-                </div>
-                <div class="account-warning">
-                    ⚠️ 请确认账号信息正确，充值将发送至上述账号，无法撤回
-                </div>
+                <!-- 由 renderOrderElementsReview() 动态填充 -->
             </div>
         </div>
 
@@ -1425,27 +1407,65 @@
             `;
         }
 
-        function loadAccountInfoFromURL() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const account = urlParams.get('account') || (checkoutData?.items?.[0]?.account);
-            const accountType = urlParams.get('accountType') || (checkoutData?.items?.[0]?.accountType);
-            const spec = urlParams.get('spec') || (checkoutData?.items?.[0]?.spec);
-            const email = urlParams.get('email') || (checkoutData?.items?.[0]?.email);
-            
-            if (account) {
-                document.getElementById('accountValue').textContent = decodeURIComponent(account);
-            }
-            if (accountType) {
-                document.getElementById('accountTypeValue').textContent = decodeURIComponent(accountType);
-            }
-            if (spec) {
-                document.getElementById('specValue').textContent = decodeURIComponent(spec);
-            }
-            if (email) {
-                document.getElementById('emailValue').textContent = decodeURIComponent(email);
-                document.getElementById('emailRow').style.display = 'flex';
-            }
+        // ===== 下单要素回显（PRD v2.0 / 订单确认 7.1）=====
+        // 逐字段回显买家填的要素值，付款前最后一道人工核对；label 归前端语言包
+        const ELEMENT_LABELS_REVIEW = {
+            account: '账号', server: '区服', role: '角色', email: '邮箱', phone: '手机号',
+            recipient_name: '收件人姓名', note: '留言',
+            delivery_email: '收件邮箱', contact_email: '联系邮箱'
+        };
+        const DELIVERY_FORM_TEXT = {
+            code_to_email:     { title: '发码信息确认', warn: '⚠️ 卡密将发送至下述邮箱，请确认无误' },
+            top_up:            { title: '充值信息确认', warn: '⚠️ 请确认账号信息正确，充值将发送至上述账号，无法撤回' },
+            upstream_deliver:  { title: '收件信息确认', warn: '⚠️ 礼品将按下述收件信息送达，无法撤回' }
+        };
+
+        function renderOrderElementsReview() {
+            const card = document.getElementById('orderElementsCard');
+            const box  = document.getElementById('accountInfoCard');
+            const items = (checkoutData && checkoutData.items) || [];
+            if (!card || !box || !items.length) return;
+
+            const multi = items.length > 1;
+            let html = '';
+            let anyRow = false;
+
+            items.forEach((it, idx) => {
+                const ev = it.elementValues || {};
+                const keys = Object.keys(ev);
+                if (multi && keys.length) {
+                    html += `<div class="account-info-row" style="border-bottom:1px dashed rgba(255,255,255,.15);">
+                                <span class="account-label" style="font-weight:600;">${it.nameZh || it.name}</span>
+                                <span class="account-value">${it.spec || ''}</span>
+                             </div>`;
+                }
+                keys.forEach(k => {
+                    const v = ev[k];
+                    // 选项类字段回显「名称」不回显码
+                    const text = (v && typeof v === 'object') ? (v.name || v.code) : v;
+                    const hl = (k === 'account') ? ' account-highlight' : '';
+                    html += `<div class="account-info-row">
+                                <span class="account-label">${ELEMENT_LABELS_REVIEW[k] || k}</span>
+                                <span class="account-value${hl}">${text}</span>
+                             </div>`;
+                    anyRow = true;
+                });
+            });
+
+            if (!anyRow) { card.style.display = 'none'; return; }
+
+            const form = items[0].deliveryForm || 'top_up';
+            const t = DELIVERY_FORM_TEXT[form] || DELIVERY_FORM_TEXT.top_up;
+            document.getElementById('orderElementsTitle').textContent = t.title;
+            html += `<div class="account-warning">${t.warn}
+                        <a href="javascript:history.back()" style="color:#ffd700;margin-left:8px;text-decoration:underline;">返回修改</a>
+                     </div>`;
+            box.innerHTML = html;
+            card.style.display = '';
         }
+
+        // 兼容旧调用名
+        function loadAccountInfoFromURL() { renderOrderElementsReview(); }
 
         // ==================== 结算数据加载 ====================
 
