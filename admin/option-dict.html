@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 下拉字典</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="../layout/multi-lang.css">
+    <style>
+        .page-header { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5) var(--spacing-6); margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
+        .page-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: var(--spacing-2); }
+        .page-title .badge-anchor { font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); background: #EDE9FE; color: #6D28D9; padding: 2px 9px; border-radius: var(--radius-sm); }
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); max-width: 860px; line-height: 1.5; }
+
+        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-4); }
+        .filter-bar .form-input, .filter-bar .form-select { height: 40px; }
+        .filter-bar .form-input { flex: 1; max-width: 220px; }
+        .filter-bar .form-select { min-width: 140px; }
+        .filter-bar-right { display: flex; gap: var(--spacing-2); margin-left: auto; }
+
+        .content-card { background: var(--bg-primary); border-radius: var(--radius-md); border: 1px solid var(--border-primary); overflow: hidden; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
+        .table-container { overflow-x: auto; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 1px solid var(--border-primary); white-space: nowrap; }
+        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); letter-spacing: 0.05em; }
+        .table td { font-size: var(--font-size-sm); color: var(--text-primary); vertical-align: middle; }
+        .table tr:hover td { background: var(--neutral-50); }
+        .fkey { font-family: var(--font-family-mono); font-size: var(--font-size-xs); color: var(--text-secondary); background: var(--neutral-100); padding: 2px 8px; border-radius: var(--radius-sm); }
+        .refs-num { font-variant-numeric: tabular-nums; }
+        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+        .status-tag.active { background: var(--success-light); color: var(--success-dark); }
+        .status-tag.warn { background: var(--warning-light); color: var(--warning-dark); }
+        .status-tag.muted { background: #F1F5F9; color: #64748B; }
+        .field-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: var(--radius-sm); background: #E0F2FE; color: #0369A1; }
+        .cover-cell { font-size: var(--font-size-xs); color: var(--text-tertiary); }
+        .cover-cell b { color: var(--success-dark); }
+        .cover-cell b.part { color: var(--warning-dark); }
+        .tip { display: flex; gap: 8px; align-items: flex-start; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF; padding: var(--spacing-3) var(--spacing-4); border-radius: var(--radius-md); font-size: var(--font-size-sm); line-height: 1.6; margin-top: var(--spacing-2); }
+
+        .btn-text { background: none; border: none; cursor: pointer; font-size: var(--font-size-sm); padding: 2px 4px; }
+        .btn-text-primary { color: var(--primary-500); }
+        .btn-text-danger { color: #DC2626; }
+        .btn-text-disabled { color: var(--text-quaternary); cursor: not-allowed; }
+
+        /* ===== 右侧抽屉 ===== */
+        .drawer-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 1200; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+        .drawer-overlay.show { opacity: 1; pointer-events: auto; }
+        .drawer-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 620px; max-width: 94vw; background: var(--bg-primary); z-index: 1201; display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(0,0,0,.12); transform: translateX(105%); transition: transform .25s ease; }
+        .drawer-panel.show { transform: translateX(0); }
+        .drawer-head { padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); display: flex; align-items: center; gap: var(--spacing-2); }
+        .drawer-head h3 { margin: 0; font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); flex: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .drawer-head .entry-note { font-size: 11px; font-weight: 400; color: var(--text-tertiary); background: var(--neutral-100); padding: 2px 8px; border-radius: var(--radius-sm); }
+        .drawer-close { background: none; border: none; font-size: 20px; color: var(--text-tertiary); cursor: pointer; line-height: 1; }
+        .drawer-body { flex: 1; overflow-y: auto; padding: var(--spacing-5); }
+        .drawer-foot { padding: var(--spacing-4) var(--spacing-5); border-top: 1px solid var(--border-primary); display: flex; justify-content: flex-end; gap: var(--spacing-2); }
+        .dsec { margin-bottom: var(--spacing-5); }
+        .dsec-t { font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .05em; margin-bottom: var(--spacing-3); }
+
+        .sub-table { border: 1px solid var(--border-primary); border-radius: var(--radius-md); overflow: hidden; }
+        .sub-table .table th, .sub-table .table td { padding: var(--spacing-2) var(--spacing-3); }
+        .cell-inp { border: 1px solid var(--border-secondary); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); padding: 5px 8px; font-size: var(--font-size-xs); width: 100%; min-width: 90px; font-family: inherit; }
+        .cell-inp:focus { outline: 2px solid var(--primary-100); border-color: var(--primary-500); }
+        .cell-inp.mono { font-family: var(--font-family-mono); }
+        .code-locked { display: inline-flex; align-items: center; gap: 6px; }
+        .code-locked .fa-lock { font-size: 10px; color: var(--text-quaternary); }
+        .helper-line { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: var(--spacing-2); line-height: 1.6; }
+
+        .pending-row { display: flex; align-items: center; gap: 10px; background: var(--warning-light); border: 1px solid #FDE68A; border-radius: var(--radius-md); padding: var(--spacing-3) var(--spacing-4); margin-bottom: var(--spacing-2); font-size: var(--font-size-sm); }
+        .pending-row .fkey { background: #fff; }
+
+        .rule-note { background: var(--neutral-50); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-3) var(--spacing-4); font-size: var(--font-size-xs); color: var(--text-secondary); line-height: 1.7; }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../annotation/annotation-engine.css">
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">管</div>
+        </div>
+    </header>
+
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title"><i class="fas fa-list-check"></i> 下拉字典 <span class="badge-anchor">已裁决</span></h1>
+                <p class="page-subtitle">一条字典 = 一组命名的下单选项（如「LOL 区服」= 北美/欧西/韩服…），<strong>去游戏化</strong>——不是游戏实体。平台只维护 <strong>平台码 + 多语言名</strong>，并绑定下单字段语义(server/role)；<strong>各家私有码全归适配器对码表</strong>(enum_map)，履约时反查，新增供应商只动适配器。</p>
+            </div>
+            <div class="page-actions">
+                <button class="btn btn-primary" onclick="openDictForm()"><i class="fas fa-plus"></i> 新建字典</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="filter-bar">
+                <input type="text" class="form-input" id="odKeyword" placeholder="搜字典名 / 平台码..." aria-label="搜字典名或平台码">
+                <select class="form-select" id="odField" aria-label="绑定字段筛选">
+                    <option value="">绑定字段：全部</option>
+                    <option value="server">区服 server</option>
+                    <option value="role">角色 role</option>
+                </select>
+                <select class="form-select" id="odStatus" aria-label="状态筛选">
+                    <option value="">全部状态</option>
+                    <option value="on">启用</option>
+                    <option value="off">停用</option>
+                    <option value="pending">有待确认</option>
+                </select>
+                <div class="filter-bar-right">
+                    <button class="btn btn-primary btn-small" onclick="renderDicts()">查询</button>
+                    <button class="btn btn-default btn-small" onclick="resetDictFilter()">重置</button>
+                </div>
+            </div>
+
+            <div class="content-card">
+                <div class="table-container">
+                    <table class="table">
+                        <thead><tr><th>字典名称</th><th>绑定字段</th><th>选项数</th><th>供应商覆盖</th><th>状态</th><th style="width:170px;">操作</th></tr></thead>
+                        <tbody id="dictRows"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="tip"><i class="fas fa-lightbulb"></i><div><strong>编辑</strong> = 改字典名/选项(平台侧·product 域)；<strong>对码</strong> = 各供应商私有码(适配器域,入口同在《供货目录》供货项行)；<strong>删除</strong> = 被商品引用中置灰不可删,只能停用(软停用)。字典绑定「下单字段语义」非游戏专用——将来运营商/充值区域等任何"下单选一个→映射上游码"的维度同表承接,不新增实体/菜单。</div></div>
+        </div>
+    </main>
+
+    <!-- ========== 抽屉②：新建 / 编辑字典（平台侧 · product 域） ========== -->
+    <div class="drawer-overlay" id="editOverlay" onclick="closeDrawer('edit')"></div>
+    <div class="drawer-panel" id="editDrawer" role="dialog" aria-label="编辑字典抽屉">
+        <div class="drawer-head">
+            <h3><i class="fas fa-pen-to-square"></i> <span id="edTitle">编辑字典</span></h3>
+            <button class="drawer-close" onclick="closeDrawer('edit')" aria-label="关闭">&times;</button>
+        </div>
+        <div class="drawer-body">
+            <div class="dsec">
+                <div class="dsec-t">字典名称（多语言 · MultiLang）</div>
+                <div id="dictLangHost"></div>
+            </div>
+            <div class="dsec">
+                <div class="dsec-t">绑定下单字段</div>
+                <select class="form-select" id="edField" style="max-width:280px;">
+                    <option value="server">区服 server</option>
+                    <option value="role">角色 role</option>
+                </select>
+                <div class="helper-line">绑定的是「下单字段语义」——用到 server 的模板（#4 账号+区服 / #6 +角色）都能挂本字典。</div>
+            </div>
+            <div class="dsec" id="edPendingSec" style="display:none;">
+                <div class="dsec-t">上游 diff 新增项 · 待确认队列</div>
+                <div id="edPending"></div>
+                <div class="helper-line">上游同步 diff 出的新选项先落待确认队列，<strong>人工点确认才入库</strong>；确认后其他家对码覆盖率联动下降并提醒「待补对码」。</div>
+            </div>
+            <div class="dsec">
+                <div class="dsec-t">选项值（option_item：平台码 + 多语言名）</div>
+                <div class="sub-table">
+                    <table class="table">
+                        <thead><tr><th>平台码</th><th>中文名</th><th>English</th><th>状态</th><th style="width:70px;"></th></tr></thead>
+                        <tbody id="edItems"></tbody>
+                    </table>
+                </div>
+                <button class="btn btn-default btn-small" style="margin-top:var(--spacing-3);" onclick="addOptionRow()"><i class="fas fa-plus"></i> 添加选项</button>
+                <div class="helper-line"><i class="fas fa-lock"></i> 平台码<strong>被适配器对码引用后不可改</strong>（带锁图标·置灰）——要改 = 停用旧项 + 新建 + 各家重对。<br><i class="fas fa-ban"></i> 停用 → 消费端<strong>即刻不展示</strong>；<strong>历史订单照下单快照</strong>不受影响。选项不含任何供应商私有码（那些在对码抽屉）。</div>
+            </div>
+            <div class="dsec">
+                <div class="dsec-t">状态</div>
+                <div style="display:flex;gap:16px;font-size:var(--font-size-sm);">
+                    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="edOn" id="edOnTrue"> 启用</label>
+                    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="edOn" id="edOnFalse"> 停用</label>
+                </div>
+                <div class="helper-line" id="edRefHint"></div>
+            </div>
+        </div>
+        <div class="drawer-foot">
+            <button class="btn btn-default" onclick="closeDrawer('edit')">取消</button>
+            <button class="btn btn-primary" onclick="saveDict()">保存</button>
+        </div>
+    </div>
+
+    <!-- ========== 抽屉③：对码（映射侧 · 适配器/procurement 域） ========== -->
+    <div class="drawer-overlay" id="mapOverlay" onclick="closeDrawer('map')"></div>
+    <div class="drawer-panel" id="mapDrawer" role="dialog" aria-label="对码抽屉">
+        <div class="drawer-head">
+            <h3><i class="fas fa-right-left"></i> <span id="mpTitle">对码</span> <span id="mpCover" class="status-tag warn"></span> <span class="entry-note">入口：供货目录·供货项行（此处为字典侧同一抽屉）</span></h3>
+            <button class="drawer-close" onclick="closeDrawer('map')" aria-label="关闭">&times;</button>
+        </div>
+        <div class="drawer-body">
+            <div class="dsec">
+                <div class="dsec-t">供应商</div>
+                <select class="form-select" id="mpSupplier" style="max-width:280px;" onchange="renderMapRows()"></select>
+                <div class="helper-line">对码 = 该字典 × 该供应商，逐选项指认私有码；<strong>无审核流，保存即生效 + 留痕</strong>。数据落适配器域(enum_map)，BFF 跨域调，product 不存私有码。</div>
+            </div>
+            <div class="dsec">
+                <div class="sub-table">
+                    <table class="table">
+                        <thead><tr><th>平台选项</th><th style="width:40%;">私有码</th><th style="width:110px;">状态</th></tr></thead>
+                        <tbody id="mpRows"></tbody>
+                    </table>
+                </div>
+                <div class="helper-line"><i class="fas fa-wand-magic-sparkles"></i> 字面相同的选项<strong>自动同码</strong>（运行时派生，只落人工指认的）。<br><i class="fas fa-forward"></i> 「待补」的选项 → 买家选它时<strong>分配跳过该家、顺延下一优先级</strong>（供货映射判据⑧）。</div>
+            </div>
+        </div>
+        <div class="drawer-foot">
+            <button class="btn btn-default" onclick="closeDrawer('map')">取消</button>
+            <button class="btn btn-primary" onclick="saveMap()">保存对码</button>
+        </div>
+    </div>
+
+    <!-- ========== 确认弹窗 ========== -->
+    <div class="modal-overlay" id="confirmModal" style="display:none;">
+        <div class="modal modal-sm">
+            <div class="modal-header">
+                <h3 class="modal-title" id="confirmTitle">确认操作</h3>
+                <button class="modal-close" onclick="closeModal('confirmModal')">&times;</button>
+            </div>
+            <div class="modal-body"><p id="confirmMessage">确定要执行此操作吗？</p></div>
+            <div class="modal-footer">
+                <button class="btn btn-default" onclick="closeModal('confirmModal')">取消</button>
+                <button class="btn btn-primary" id="confirmBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script src="../layout/multi-lang.js"></script>
+    <script>
+    (function(){
+        function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+        var ALL_LANGS = Object.keys(MultiLang.LANG_CONFIGS);
+        var DEFAULT_LANG = 'zh-CN';
+        var FIELD_LABEL = { server: '区服 server', role: '角色 role' };
+        var SUPPLIERS = ['Razer', 'G2A', 'CW'];
+
+        /* ================================================================
+           option_dict：命名选项列表（product 域，平台统一侧）
+           - items = option_item：平台码 + 多语言名（不含任何供应商私有码）
+           - maps  = 适配器域 enum_map 的原型 mock（人工指认的私有码；字面相同自动同码运行时派生，见 autoSame）
+           - pending = 上游 diff 新增项待确认队列
+           ================================================================ */
+        var DICTS = [
+            { id:'d_lol', key:'lol_server', field:'server', on:true, refProducts:2, refItems:3,
+              displayData:{ 'zh-CN':{name:'LOL 区服'}, 'en-US':{name:'LOL Server'} },
+              items:[
+                  { code:'na',  zh:'北美服', en:'North America', on:true },
+                  { code:'euw', zh:'欧西服', en:'EU West',       on:true },
+                  { code:'kr',  zh:'韩服',   en:'Korea',         on:true }
+              ],
+              pending:[],
+              maps:{ 'Razer':{ na:'NA1', euw:'EUW1', kr:'KR1' }, 'G2A':{ na:'us-west' } },
+              autoSame:{ 'G2A':['euw'] } },
+            { id:'d_genshin', key:'genshin_server', field:'server', on:true, refProducts:1, refItems:2,
+              displayData:{ 'zh-CN':{name:'原神 区服'}, 'en-US':{name:'Genshin Server'} },
+              items:[
+                  { code:'os_usa',  zh:'美服',   en:'America', on:true },
+                  { code:'os_euro', zh:'欧服',   en:'Europe',  on:true },
+                  { code:'os_asia', zh:'亚服',   en:'Asia',    on:true },
+                  { code:'os_cht',  zh:'港澳台', en:'TW/HK/MO', on:true }
+              ],
+              pending:[ { code:'os_nova', label:'America-2', from:'Razer 同步 · 07-22' } ],
+              maps:{ 'Razer':{} },
+              autoSame:{ 'Razer':['os_usa','os_euro','os_asia','os_cht'] } },
+            { id:'d_mlbb', key:'mlbb_server', field:'server', on:false, refProducts:0, refItems:0,
+              displayData:{ 'zh-CN':{name:'MLBB 大区'}, 'en-US':{name:'MLBB Region'} },
+              items:[
+                  { code:'sea', zh:'东南亚区', en:'SEA',   on:true },
+                  { code:'sa',  zh:'拉美区',   en:'LATAM', on:false }
+              ],
+              pending:[], maps:{}, autoSame:{} }
+        ];
+        function dict(id){ return DICTS.filter(function(d){ return d.id === id; })[0]; }
+        function dictName(d){ return (d.displayData[DEFAULT_LANG] || {}).name || d.key; }
+
+        /* 平台码是否被适配器对码引用（引用后不可改） */
+        function codeMapped(d, code){
+            var yes = false;
+            SUPPLIERS.forEach(function(s){
+                if ((d.maps[s] && d.maps[s][code]) || ((d.autoSame[s] || []).indexOf(code) >= 0)) yes = true;
+            });
+            return yes;
+        }
+        function enabledItems(d){ return d.items.filter(function(it){ return it.on; }); }
+        /* 覆盖 n/m：该供应商已对(人工指认 + 自动同码) / 启用选项总数 */
+        function coverage(d, sup){
+            var total = enabledItems(d).length, n = 0;
+            enabledItems(d).forEach(function(it){
+                if ((d.maps[sup] && d.maps[sup][it.code]) || ((d.autoSame[sup] || []).indexOf(it.code) >= 0)) n++;
+            });
+            return { n: n, m: total };
+        }
+        function coverCellHtml(d){
+            var sups = SUPPLIERS.filter(function(s){ return d.maps[s] || d.autoSame[s]; });
+            if (!sups.length) return '<span class="cover-cell" style="color:var(--text-quaternary);">未对码</span>';
+            return '<span class="cover-cell">' + sups.map(function(s){
+                var c = coverage(d, s);
+                return esc(s) + ' <b class="' + (c.n < c.m ? 'part' : '') + '">' + c.n + '/' + c.m + '</b>';
+            }).join(' · ') + '</span>';
+        }
+
+        /* ---- ① 列表 ---- */
+        window.renderDicts = function(){
+            var kw = document.getElementById('odKeyword').value.trim().toLowerCase();
+            var field = document.getElementById('odField').value;
+            var status = document.getElementById('odStatus').value;
+            var rows = DICTS.filter(function(d){
+                if (field && d.field !== field) return false;
+                if (status === 'on' && !d.on) return false;
+                if (status === 'off' && d.on) return false;
+                if (status === 'pending' && !d.pending.length) return false;
+                if (kw) {
+                    var hay = [d.key];
+                    ALL_LANGS.forEach(function(l){ if (d.displayData[l] && d.displayData[l].name) hay.push(d.displayData[l].name); });
+                    d.items.forEach(function(it){ hay.push(it.code, it.zh, it.en); });
+                    if (hay.join(' ').toLowerCase().indexOf(kw) === -1) return false;
+                }
+                return true;
+            });
+            var tb = document.getElementById('dictRows');
+            if (!rows.length) {
+                tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:48px 20px;color:var(--text-tertiary);">暂无匹配的字典</td></tr>';
+                return;
+            }
+            tb.innerHTML = rows.map(function(d){
+                var statusHtml = d.pending.length
+                    ? '<span class="status-tag warn"><i class="fas fa-triangle-exclamation"></i> ' + d.pending.length + ' 待确认</span>'
+                    : (d.on ? '<span class="status-tag active">启用</span>' : '<span class="status-tag muted">停用</span>');
+                var delBtn = d.refProducts > 0
+                    ? '<button class="btn-text btn-text-disabled" title="被 ' + d.refProducts + ' 个商品引用中不可删——请用停用（软停用）" aria-disabled="true">删除</button>'
+                    : '<button class="btn-text btn-text-danger" onclick="deleteDict(\'' + d.id + '\')">删除</button>';
+                return '<tr>' +
+                    '<td><div style="font-weight:var(--font-weight-medium);">' + esc(dictName(d)) + '</div><div class="fkey" style="margin-top:3px;display:inline-block;">' + esc(d.key) + '</div></td>' +
+                    '<td><span class="field-tag">' + esc(FIELD_LABEL[d.field] || d.field) + '</span></td>' +
+                    '<td><span class="refs-num">' + d.items.length + '</span></td>' +
+                    '<td>' + coverCellHtml(d) + '</td>' +
+                    '<td>' + statusHtml + '</td>' +
+                    '<td><button class="btn-text btn-text-primary" onclick="openDictEdit(\'' + d.id + '\')">编辑</button>' +
+                    '<button class="btn-text btn-text-primary" onclick="openMapDrawer(\'' + d.id + '\')">对码</button>' + delBtn + '</td>' +
+                '</tr>';
+            }).join('');
+        };
+        window.resetDictFilter = function(){
+            ['odKeyword','odField','odStatus'].forEach(function(id){ document.getElementById(id).value = ''; });
+            renderDicts();
+            FuloMax.toast.show('已重置筛选条件', 'info');
+        };
+
+        /* ---- 抽屉开关 ---- */
+        function openDrawer(kind){
+            document.getElementById(kind + 'Overlay').classList.add('show');
+            document.getElementById(kind + 'Drawer').classList.add('show');
+        }
+        window.closeDrawer = function(kind){
+            document.getElementById(kind + 'Overlay').classList.remove('show');
+            document.getElementById(kind + 'Drawer').classList.remove('show');
+        };
+        document.addEventListener('keydown', function(e){
+            if (e.key === 'Escape') { closeDrawer('edit'); closeDrawer('map'); }
+        });
+
+        /* ---- ② 新建 / 编辑字典抽屉（平台侧） ---- */
+        var editing = null;      // 编辑中的字典（新建 = 草稿对象）
+        var isNew = false;
+        var dictML = null;
+        window.openDictEdit = function(id){
+            editing = dict(id); isNew = false;
+            document.getElementById('edTitle').textContent = '编辑字典 · ' + dictName(editing);
+            mountEditDrawer();
+        };
+        window.openDictForm = function(){
+            var data = {}; data[DEFAULT_LANG] = { name: '' };
+            editing = { id:'d_new_' + Date.now(), key:'', field:'server', on:true, refProducts:0, refItems:0,
+                        displayData:data, items:[], pending:[], maps:{}, autoSame:{} };
+            isNew = true;
+            document.getElementById('edTitle').textContent = '新建字典';
+            mountEditDrawer();
+        };
+        function mountEditDrawer(){
+            dictML = MultiLang.create({
+                mount: '#dictLangHost', langs: ALL_LANGS, masterLang: DEFAULT_LANG,
+                data: editing.displayData, i18nFields: function(){ return ['name']; },
+                masterRequired: ['name'], masterRequiredLabel: '字典名称',
+                renderContent: function(lang, api){
+                    var d = api.data[lang] || {};
+                    var isMaster = lang === api.masterLang;
+                    var html = '';
+                    if (!isMaster) html += '<div class="ml-tip" style="margin-bottom:12px"><i class="fas fa-info-circle"></i> 选填，留空则消费端降级展示母版名称。</div>';
+                    html += '<div class="form-group"><label class="form-label">字典名称 ' + (isMaster ? '<span class="required">*</span>' : '<span class="ml-optional">(选填)</span>') + ' ' + api.badge('i18n') + '</label>' +
+                        '<input type="text" class="form-input" value="' + esc(d.name) + '" placeholder="' + (isMaster ? '如 LOL 区服（命名的选项列表，非游戏实体）' : MultiLang.langInfo(lang).name + ' 名称(选填)') + '" oninput="odI18n(\'' + lang + '\',this.value)"></div>';
+                    return html;
+                }
+            });
+            document.getElementById('edField').value = editing.field;
+            document.getElementById('edOnTrue').checked = !!editing.on;
+            document.getElementById('edOnFalse').checked = !editing.on;
+            document.getElementById('edRefHint').innerHTML = editing.refProducts > 0
+                ? '被 <strong>' + editing.refProducts + '</strong> 个商品 / ' + editing.refItems + ' 个供货项引用中——<strong>不可删，只能停用（软停用）</strong>；停用后不可被新商品引用，已引用的保持。'
+                : '未被商品引用，可删除；停用为软停用，随时可恢复。';
+            renderPendingSec();
+            renderOptionRows();
+            openDrawer('edit');
+        }
+        window.odI18n = function(lang, val){
+            if (!dictML) return;
+            var was = dictML.isMasterReady();
+            dictML.ensure(lang).name = val;
+            if (!dictML.syncMasterReady(was)) dictML.refreshNav();
+        };
+
+        /* 待确认队列（上游 diff 新增项 → 人工确认才入库） */
+        function renderPendingSec(){
+            var sec = document.getElementById('edPendingSec');
+            if (!editing.pending.length) { sec.style.display = 'none'; return; }
+            sec.style.display = '';
+            document.getElementById('edPending').innerHTML = editing.pending.map(function(p){
+                return '<div class="pending-row"><i class="fas fa-triangle-exclamation" style="color:var(--warning-dark)"></i>' +
+                    '<span>新选项 <span class="fkey">' + esc(p.code) + '</span> ' + esc(p.label) + ' <span style="color:var(--text-tertiary);font-size:var(--font-size-xs)">来自 ' + esc(p.from) + '</span></span>' +
+                    '<span style="margin-left:auto;display:flex;gap:6px">' +
+                    '<button class="btn btn-primary btn-small" type="button" onclick="confirmPending(\'' + esc(p.code) + '\')">确认入库</button>' +
+                    '<button class="btn btn-default btn-small" type="button" onclick="ignorePending(\'' + esc(p.code) + '\')">忽略</button></span></div>';
+            }).join('');
+        }
+        window.confirmPending = function(code){
+            var i = editing.pending.findIndex(function(p){ return p.code === code; });
+            if (i < 0) return;
+            var p = editing.pending.splice(i, 1)[0];
+            editing.items.push({ code: p.code, zh: p.label, en: p.label, on: true });
+            FuloMax.toast.show('「' + p.code + '」已确认入库；其他家对码覆盖率联动下降，已提醒「待补对码」', 'success');
+            renderPendingSec(); renderOptionRows(); renderDicts();
+        };
+        window.ignorePending = function(code){
+            editing.pending = editing.pending.filter(function(p){ return p.code !== code; });
+            FuloMax.toast.show('已忽略该新选项（平台不卖）', 'info');
+            renderPendingSec(); renderDicts();
+        };
+
+        /* 选项子表格：平台码 + 多语言名 + 增/改名/停用 */
+        function renderOptionRows(){
+            var tb = document.getElementById('edItems');
+            if (!editing.items.length) {
+                tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-tertiary);padding:24px;">暂无选项，点下方「添加选项」</td></tr>';
+                return;
+            }
+            tb.innerHTML = editing.items.map(function(it, idx){
+                var locked = codeMapped(editing, it.code);
+                var codeCell = locked
+                    ? '<span class="code-locked" title="平台码已被适配器对码引用，不可修改——要改 = 停用旧项 + 新建 + 各家重对"><span class="fkey">' + esc(it.code) + '</span><i class="fas fa-lock"></i></span>'
+                    : '<input class="cell-inp mono" value="' + esc(it.code) + '" placeholder="平台码(字典内唯一)" oninput="odItem(' + idx + ',\'code\',this.value)">';
+                var toggle = it.on
+                    ? '<button class="btn-text btn-text-danger" onclick="toggleOption(' + idx + ')">停用</button>'
+                    : '<button class="btn-text btn-text-primary" onclick="toggleOption(' + idx + ')">启用</button>';
+                return '<tr>' +
+                    '<td>' + codeCell + '</td>' +
+                    '<td><input class="cell-inp" value="' + esc(it.zh) + '" oninput="odItem(' + idx + ',\'zh\',this.value)"></td>' +
+                    '<td><input class="cell-inp" value="' + esc(it.en) + '" oninput="odItem(' + idx + ',\'en\',this.value)"></td>' +
+                    '<td>' + (it.on ? '<span class="status-tag active">启用</span>' : '<span class="status-tag muted">停用</span>') + '</td>' +
+                    '<td>' + toggle + '</td>' +
+                '</tr>';
+            }).join('');
+        }
+        window.odItem = function(idx, k, v){ editing.items[idx][k] = v; };
+        window.toggleOption = function(idx){
+            var it = editing.items[idx];
+            it.on = !it.on;
+            FuloMax.toast.show(it.on
+                ? '「' + (it.zh || it.code) + '」已启用'
+                : '「' + (it.zh || it.code) + '」已停用：消费端即刻不展示；历史订单照下单快照不受影响', it.on ? 'success' : 'info');
+            renderOptionRows(); renderDicts();
+        };
+        window.addOptionRow = function(){
+            editing.items.push({ code:'', zh:'', en:'', on:true });
+            renderOptionRows();
+        };
+        window.saveDict = function(){
+            var master = editing.displayData[DEFAULT_LANG] || {};
+            if (!master.name || !master.name.trim()) { FuloMax.toast.show('请填写字典名称（母版）', 'error'); return; }
+            var codes = {};
+            for (var i = 0; i < editing.items.length; i++) {
+                var c = (editing.items[i].code || '').trim();
+                if (!c) { FuloMax.toast.show('第 ' + (i + 1) + ' 行选项缺平台码', 'error'); return; }
+                if (codes[c]) { FuloMax.toast.show('平台码「' + c + '」在字典内重复（dict 内 code 唯一）', 'error'); return; }
+                codes[c] = 1;
+                editing.items[i].code = c;
+            }
+            editing.field = document.getElementById('edField').value;
+            editing.on = document.getElementById('edOnTrue').checked;
+            if (isNew) {
+                editing.key = master.name.trim().toLowerCase().replace(/\s+/g, '_') + '_' + editing.field;
+                DICTS.push(editing);
+            }
+            closeDrawer('edit');
+            renderDicts();
+            FuloMax.toast.show('字典「' + master.name + '」已保存' + (isNew ? '（新建）' : ''), 'success');
+        };
+        window.deleteDict = function(id){
+            var d = dict(id);
+            if (!d) return;
+            if (d.refProducts > 0) { FuloMax.toast.show('被商品引用中不可删，请用停用（软停用）', 'error'); return; }
+            document.getElementById('confirmTitle').textContent = '删除字典';
+            document.getElementById('confirmMessage').textContent = '确定删除「' + dictName(d) + '」吗？该字典未被商品引用，删除后不可恢复。';
+            document.getElementById('confirmBtn').onclick = function(){
+                closeModal('confirmModal');
+                DICTS = DICTS.filter(function(x){ return x.id !== id; });
+                renderDicts();
+                FuloMax.toast.show('字典「' + dictName(d) + '」已删除', 'success');
+            };
+            openModal('confirmModal');
+        };
+
+        /* ---- ③ 对码抽屉（适配器/procurement 域；入口同在《供货目录》供货项行） ---- */
+        var mapDict = null;
+        window.openMapDrawer = function(id){
+            mapDict = dict(id);
+            document.getElementById('mpTitle').textContent = '对码 · ' + dictName(mapDict);
+            var sel = document.getElementById('mpSupplier');
+            sel.innerHTML = SUPPLIERS.map(function(s){ return '<option value="' + s + '">' + s + '</option>'; }).join('');
+            var first = SUPPLIERS.filter(function(s){ return mapDict.maps[s] || mapDict.autoSame[s]; })[0];
+            if (first) sel.value = first;
+            renderMapRows();
+            openDrawer('map');
+        };
+        window.renderMapRows = function(){
+            var sup = document.getElementById('mpSupplier').value;
+            var manual = mapDict.maps[sup] || {};
+            var auto = mapDict.autoSame[sup] || [];
+            var tb = document.getElementById('mpRows');
+            tb.innerHTML = enabledItems(mapDict).map(function(it){
+                var isAuto = auto.indexOf(it.code) >= 0 && !manual[it.code];
+                var val = manual[it.code] || (isAuto ? it.code : '');
+                var state = isAuto
+                    ? '<span class="status-tag active">自动同码</span>'
+                    : (val ? '<span class="status-tag active">已对</span>' : '<span class="status-tag warn">待补</span>');
+                var inp = isAuto
+                    ? '<input class="cell-inp mono" value="' + esc(val) + '" readonly style="color:var(--text-quaternary);background:var(--neutral-50);" title="字面相同自动同码：运行时派生，不落库">'
+                    : '<input class="cell-inp mono" data-code="' + esc(it.code) + '" value="' + esc(val) + '" placeholder="填 ' + esc(sup) + ' 私有码…" oninput="mpTyped(this)">';
+                return '<tr>' +
+                    '<td>' + esc(it.zh || it.code) + ' <span class="fkey">' + esc(it.code) + '</span></td>' +
+                    '<td>' + inp + '</td>' +
+                    '<td class="mp-state">' + state + '</td>' +
+                '</tr>';
+            }).join('');
+            updateMapCover();
+        };
+        window.mpTyped = function(inp){
+            var code = inp.getAttribute('data-code');
+            var cell = inp.closest('tr').querySelector('.mp-state');
+            var v = inp.value.trim();
+            cell.innerHTML = !v ? '<span class="status-tag warn">待补</span>'
+                : (v === code ? '<span class="status-tag active">自动同码</span>' : '<span class="status-tag active">已对</span>');
+        };
+        function updateMapCover(){
+            var sup = document.getElementById('mpSupplier').value;
+            var total = enabledItems(mapDict).length, n = 0;
+            document.querySelectorAll('#mpRows .cell-inp').forEach(function(inp){ if (inp.value.trim()) n++; });
+            var el = document.getElementById('mpCover');
+            el.textContent = '覆盖 ' + n + '/' + total;
+            el.className = 'status-tag ' + (n >= total && total > 0 ? 'active' : 'warn');
+        }
+        window.saveMap = function(){
+            var sup = document.getElementById('mpSupplier').value;
+            var manual = {};
+            var auto = mapDict.autoSame[sup] || [];
+            document.querySelectorAll('#mpRows .cell-inp[data-code]').forEach(function(inp){
+                var v = inp.value.trim();
+                var code = inp.getAttribute('data-code');
+                if (!v) return;
+                if (v === code) {                       /* 字面相同 → 归自动同码，不落人工表 */
+                    if (auto.indexOf(code) < 0) auto.push(code);
+                } else {
+                    manual[code] = v;
+                }
+            });
+            mapDict.maps[sup] = manual;
+            mapDict.autoSame[sup] = auto;
+            closeDrawer('map');
+            renderDicts();
+            FuloMax.toast.show('对码已保存：无审核流，即时生效 + 留痕（' + sup + ' × ' + dictName(mapDict) + '）', 'success');
+        };
+
+        /* ---- 初始化 ---- */
+        window.addEventListener('DOMContentLoaded', function(){
+            renderDicts();
+            console.log('option-dict.html 初始化完成（下拉字典）');
+        });
+    })();
+    </script>
+    <script src="../annotation/annotation-engine.js"></script>
+</body>
+</html>
