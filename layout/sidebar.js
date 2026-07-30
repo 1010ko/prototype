@@ -37,7 +37,6 @@ const adminSidebarHTML = `
             <a href="inventory-management.html" class="menu-item" data-page="inventory-management"><i class="fas fa-warehouse"></i><span>商品库存管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#FEF3C7;color:#92400E;font-weight:700;">待定</span></a>
             <a href="product-sales.html" class="menu-item" data-page="product-sales"><i class="fas fa-chart-line"></i><span>商品销售</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#FEF3C7;color:#92400E;font-weight:700;">待定</span></a>
             <a href="product-category.html" class="menu-item" data-page="product-category"><i class="fas fa-folder"></i><span>分类管理</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:700;">✓完成</span></a>
-            <a href="option-dict.html" class="menu-item" data-page="option-dict"><i class="fas fa-list-check"></i><span>下拉字典</span><span style="margin-left:auto;font-size:9px;padding:0 5px;border-radius:8px;background:#EDE9FE;color:#6D28D9;font-weight:700;">已裁决</span></a>
         </div>
     </div>
 

@@ -302,6 +302,27 @@
         </div>
     </div>
 
+    <!-- ========== 对码弹窗（含下拉字段 + 多供应商时把各家原生选项关联起来） ========== -->
+    <div class="modal-overlay" id="matchModal" style="display:none;">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-right-left" style="color:var(--primary-500);margin-right:6px;"></i> <span id="matchTitle">对码</span></h3>
+                <button class="modal-close" onclick="closeModal('matchModal')" aria-label="关闭">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:520px;overflow-y:auto;padding:var(--spacing-5);">
+                <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 12px;line-height:1.7;">
+                    该商品模板含 <strong id="matchField">区服</strong> 下拉字段,且挂了<strong>多个供应商</strong>——把各家的<strong>原生选项</strong>关联到<strong>标准列表</strong>(第一家的原生列表即标准)。同码<strong>自动恒等</strong>,不同码<strong>人工指认</strong>;某家未对上的标准选项,买家选中时<strong>路由跳过该家</strong>。各家原生列表在<a href="supply-catalog.html" style="color:var(--primary-500);">供货目录</a>「下拉数据」维护,本页只做跨家关联。
+                </p>
+                <div id="matchTableWrap"></div>
+                <div id="matchExtraWrap" style="margin-top:16px;"></div>
+            </div>
+            <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;">
+                <button class="btn btn-default" onclick="closeModal('matchModal')">关闭</button>
+                <button class="btn btn-primary" onclick="saveMatch()">保存对码</button>
+            </div>
+        </div>
+    </div>
+
     <script src="common.js"></script>
     <script src="../layout/sidebar.js"></script>
     <script src="../layout/transition.js"></script>
@@ -378,9 +399,10 @@
             return '<span class="status-tag error">已下架</span>';
         }
 
-        /* v2 下单要素:买家表单 = 交付层(按交付形态自动加)+ 履约层(货源声明的组合)。原型按分类派生组合展示(真项目按商品所选游戏/业务条目带出) */
+        /* v3 下单要素:买家表单 = 交付层(按交付形态自动加)+ 履约层(货源声明的组合)。平台商品只选组合,不配下拉选项;含区服的组合下拉选项来自供应商侧。原型按分类派生组合展示 */
         function prodTpl(p) {
             var c = p.category || '';
+            if (c.indexOf('游戏') >= 0) return { name: '账号+区服 · 直充', type: '直充', dropdown: true };
             if (c.indexOf('话费') >= 0 || c.indexOf('流量') >= 0) return { name: '手机号 · 直充', type: '直充' };
             if (c.indexOf('视频') >= 0 || c.indexOf('音乐') >= 0) return { name: '账号 · 直充', type: '直充' };
             return { name: '收件邮箱 · 发码', type: '卡密' };
@@ -390,6 +412,98 @@
             var color = t.type === '直充' ? '#0369A1' : '#7E22CE';
             var bg = t.type === '直充' ? '#E0F2FE' : '#F3E8FF';
             return '<div class="spu-tpl" style="margin-top:3px;font-size:11px;color:var(--text-tertiary);"><i class="fas fa-layer-group" style="opacity:.6;"></i> 下单要素 <span style="background:' + bg + ';color:' + color + ';font-weight:600;padding:1px 6px;border-radius:4px;">' + t.name + '</span></div>';
+        }
+
+        /* ========== 对码:商品→各家原生下拉数据(仅含区服模板 + 多供应商才需要) ==========
+           第一家 std:true = 标准(其原生列表即商品标准);其余家的原生选项对到标准。
+           std 家的原生选项即标准选项;非 std 家:同码自动恒等,不同码需人工指认,多出的码可补录进标准。
+           真项目:标准列表与各家列表来自供货目录「下拉数据」,本页只存跨家关联(对码)结果。 */
+        var PRODUCT_DROPDOWN = {
+            'SPU202604012': { field:'区服', suppliers:[
+                { name:'Razer',              std:true, opts:['os_usa','os_euro','os_asia','os_cht'] },
+                { name:'SupplierB',                    opts:['os_usa','1002'] },
+                { name:'网易游戏充值中心',              opts:['os_usa','os_euro','os_asia','os_beta'] }
+            ] },
+            'SPU202602120': { field:'区服', suppliers:[
+                { name:'完美世界官方', std:true, opts:['pw_s1','pw_s2'] }
+            ] }
+        };
+        /* 是否显示「对码」= 含下拉字段(区服) 且 有≥2 家供应商带下拉数据 */
+        function needMatch(p) {
+            var t = prodTpl(p);
+            if (!t.dropdown) return false;
+            var d = PRODUCT_DROPDOWN[p.id];
+            return !!(d && d.suppliers && d.suppliers.length >= 2);
+        }
+
+        /* ========== 对码弹窗 ========== */
+        var matchTargetId = null;
+        var matchAssigned = {};   // { 供应商名: { 标准选项: 该家原生码 } } —— 本次会话人工指认
+        function openMatch(id) {
+            var p = null;
+            for (var i = 0; i < productListData.length; i++) { if (productListData[i].id === id) { p = productListData[i]; break; } }
+            var d = PRODUCT_DROPDOWN[id];
+            if (!p || !d) return;
+            matchTargetId = id;
+            matchAssigned = {};
+            document.getElementById('matchTitle').textContent = '对码 · ' + p.name + ' · ' + d.field;
+            document.getElementById('matchField').textContent = d.field;
+            renderMatch();
+            openModal('matchModal');
+        }
+        function renderMatch() {
+            var d = PRODUCT_DROPDOWN[matchTargetId];
+            var std = null, others = [];
+            d.suppliers.forEach(function(s) { if (s.std) std = s; else others.push(s); });
+            var stdOpts = std.opts;
+            var head = '<tr><th>标准选项 · ' + std.name + '(首家)</th>' + others.map(function(o) { return '<th>' + o.name + '</th>'; }).join('') + '</tr>';
+            var rows = stdOpts.map(function(opt) {
+                var cells = others.map(function(o) {
+                    if (o.opts.indexOf(opt) >= 0) {
+                        return '<td><code>' + opt + '</code> <span class="status-tag active" style="font-size:10px;">✓ 自动恒等</span></td>';
+                    }
+                    var extras = o.opts.filter(function(c) { return stdOpts.indexOf(c) < 0; });
+                    var cur = (matchAssigned[o.name] || {})[opt] || '';
+                    var sel = '<select class="form-select" style="height:30px;font-size:12px;min-width:130px;" onchange="matchAssign(this,\'' + o.name + '\',\'' + opt + '\')">' +
+                        '<option value="">未覆盖(该家路由跳过)</option>' +
+                        extras.map(function(c) { return '<option value="' + c + '"' + (cur === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') +
+                        '</select>';
+                    return '<td>' + sel + '</td>';
+                }).join('');
+                return '<tr><td><code>' + opt + '</code></td>' + cells + '</tr>';
+            }).join('');
+            document.getElementById('matchTableWrap').innerHTML = '<table class="table" style="font-size:13px;"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>';
+            var extraBlocks = others.map(function(o) {
+                var assignedVals = [];
+                var am = matchAssigned[o.name] || {};
+                for (var k in am) { if (am[k]) assignedVals.push(am[k]); }
+                var extras = o.opts.filter(function(c) { return stdOpts.indexOf(c) < 0 && assignedVals.indexOf(c) < 0; });
+                if (!extras.length) return '';
+                return '<div style="padding:8px 12px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:6px;font-size:12px;color:#9A3412;margin-bottom:8px;">' +
+                    '<i class="fas fa-triangle-exclamation"></i> <strong>' + o.name + '</strong> 多出的原生选项(标准列表没有):' +
+                    extras.map(function(c) { return ' <code>' + c + '</code> <button class="btn btn-outline btn-small" style="font-size:11px;padding:1px 8px;" onclick="matchSupplement(\'' + c + '\')">补录进标准</button>'; }).join('') +
+                    '</div>';
+            }).join('');
+            document.getElementById('matchExtraWrap').innerHTML = extraBlocks
+                ? '<div style="font-size:12px;color:var(--text-secondary);font-weight:600;margin-bottom:6px;">各家多出的原生选项</div>' + extraBlocks
+                : '';
+        }
+        function matchAssign(sel, supplier, stdOpt) {
+            if (!matchAssigned[supplier]) matchAssigned[supplier] = {};
+            matchAssigned[supplier][stdOpt] = sel.value;
+            renderMatch();
+        }
+        function matchSupplement(code) {
+            var d = PRODUCT_DROPDOWN[matchTargetId];
+            var std = null;
+            d.suppliers.forEach(function(s) { if (s.std) std = s; });
+            if (std.opts.indexOf(code) < 0) std.opts.push(code);
+            renderMatch();
+            FuloMax.toast.show('已把「' + code + '」补录进标准列表', 'success');
+        }
+        function saveMatch() {
+            closeModal('matchModal');
+            FuloMax.toast.show('对码已保存(高权限直接生效 + 留痕);未对上的选项该家路由跳过', 'success');
         }
 
         function renderProductList(data) {
@@ -437,6 +551,7 @@
                         '<button class="btn btn-text btn-text-primary" onclick="viewProduct(\'' + p.id + '\')">查看</button>' +
                         '<button class="btn btn-text btn-text-primary" onclick="editProduct(\'' + p.id + '\')">编辑</button>' +
                         '<button class="btn btn-text btn-text-primary" onclick="location.href=\'supply-mapping.html\'">供货映射</button>' +
+                        (needMatch(p) ? '<button class="btn btn-text btn-text-primary" onclick="openMatch(\'' + p.id + '\')">对码</button>' : '') +
                     '</td>' +
                 '</tr>';
                 
