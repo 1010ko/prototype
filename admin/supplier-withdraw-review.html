@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 供应商提现审核</title>
+    <link rel="stylesheet" href="../layout/base.css">
+    <link rel="stylesheet" href="../layout/shared-components.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
+        
+        .filter-section {
+            background: var(--bg-primary); border: 1px solid var(--border-primary);
+            border-radius: var(--radius-lg); padding: var(--spacing-3) var(--spacing-4);
+            margin-bottom: var(--spacing-3);
+        }
+        .filter-row { display: flex; flex-wrap: wrap; gap: var(--spacing-2); align-items: flex-end; }
+        .filter-group { display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
+        .filter-label { font-size: 11px; color: var(--text-quaternary); font-weight: 600; letter-spacing: 0.3px; }
+        .filter-input {
+            height: 34px; padding: 0 10px; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); font-size: 12px; outline: none;
+            transition: border-color 0.15s; background: var(--bg-primary); color: var(--text-primary);
+        }
+        .filter-input:focus { border-color: var(--primary-500); box-shadow: 0 0 0 3px rgba(59,130,246,0.08); }
+        .filter-select {
+            height: 34px; padding: 0 10px; border: 1px solid var(--border-primary);
+            border-radius: var(--radius-md); font-size: 12px; outline: none;
+            transition: border-color 0.15s; background: var(--bg-primary); color: var(--text-primary); cursor: pointer;
+        }
+        .filter-select:focus { border-color: var(--primary-500); }
+        .filter-actions { display: flex; gap: var(--spacing-1); margin-left: auto; }
+
+        .table-section { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-lg); overflow: hidden; }
+        .table-header-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary);
+        }
+        .table-header-left { display: flex; align-items: center; gap: var(--spacing-2); }
+        .table-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+        .table-count { font-size: 11px; color: var(--text-quaternary); background: var(--neutral-50); padding: 2px 8px; border-radius: var(--radius-full); }
+        .table-container { overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table thead th {
+            background: #F8FAFC; font-size: 11px; font-weight: 700; color: #64748B;
+            text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 12px;
+            text-align: left; border-bottom: 1px solid #E2E8F0; white-space: nowrap;
+        }
+        .data-table tbody td {
+            padding: 12px; border-bottom: 1px solid #F1F5F9;
+            font-size: 12px; color: var(--text-primary); vertical-align: middle;
+        }
+        .data-table tbody tr:hover { background: #FAFBFC; }
+
+        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .st-reviewing { background: #FEF3C7; color: #D97706; }
+        .st-approved { background: #ECFDF5; color: #059669; }
+        .st-rejected { background: #FEF2F2; color: #DC2626; }
+        .st-completed { background: #DBEAFE; color: #1D4ED8; }
+
+        .action-cell { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+        .btn-action {
+            padding: 3px 8px; border: none; background: transparent;
+            color: var(--primary-600); font-size: 11px; font-weight: 600;
+            cursor: pointer; border-radius: var(--radius-sm); transition: all 0.1s;
+        }
+        .btn-action:hover { background: #EFF6FF; color: var(--primary-700); }
+        .btn-action-success { color: #16A34A; }
+        .btn-action-success:hover { background: #ECFDF5; color: #15803D; }
+        .btn-action-danger { color: #DC2626; }
+        .btn-action-danger:hover { background: #FEF2F2; color: #B91C1C; }
+
+        .modal-overlay {
+            position: fixed; inset: 0; z-index: 9999;
+            background: rgba(0,0,0,0.50); backdrop-filter: blur(6px);
+            display: none; align-items: center; justify-content: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-box {
+            background: white; border-radius: 16px; width: 92%; max-width: 600px;
+            max-height: 88vh; display: flex; flex-direction: column;
+            box-shadow: 0 24px 64px rgba(0,0,0,0.22);
+        }
+        .modal-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 18px 24px; border-bottom: 1px solid #F1F5F9;
+        }
+        .modal-title { font-size: 15px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 8px; }
+        .modal-close {
+            width: 32px; height: 32px; border: none; background: #F1F5F9;
+            border-radius: 8px; cursor: pointer; display: flex; align-items: center;
+            justify-content: center; font-size: 16px; color: #64748B; transition: all 0.15s;
+        }
+        .modal-close:hover { background: #E2E8F0; color: #1E293B; }
+        .modal-body { flex: 1; overflow-y: auto; padding: 20px 24px; }
+        .modal-footer {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 24px; border-top: 1px solid #E2E8F0; background: #FAFBFC;
+        }
+
+        .mb-btn {
+            height: 34px; padding: 0 16px; border-radius: 8px; font-size: 12px; font-weight: 600;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+            transition: all 0.15s; border: 1px solid transparent; white-space: nowrap;
+        }
+        .mb-default { background: white; border-color: #E2E8F0; color: #64748B; }
+        .mb-default:hover { background: #F8FAFC; }
+        .mb-primary { background: #2563EB; border-color: #2563EB; color: white; }
+        .mb-primary:hover { background: #1D4ED8; }
+        .mb-success { background: #16A34A; border-color: #16A34A; color: white; }
+        .mb-success:hover { background: #15803D; }
+        .mb-danger { background: #EF4444; border-color: #EF4444; color: white; }
+        .mb-danger:hover { background: #DC2626; }
+
+        .detail-card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+        .detail-row { display: flex; justify-content: space-between; padding: 5px 0; }
+        .detail-lbl { font-size: 11px; color: #94A3B8; }
+        .detail-val { font-size: 13px; font-weight: 600; color: #1E293B; }
+        .detail-val.error { color: #DC2626; }
+        .detail-val.success { color: #16A34A; }
+
+        .form-field { margin-bottom: 14px; }
+        .form-field label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 5px; }
+        .form-field textarea {
+            width: 100%; height: 68px; padding: 8px 11px; border: 1px solid #D1D5DB;
+            border-radius: 8px; font-size: 12px; outline: none; resize: vertical;
+            box-sizing: border-box; background: white; color: #1E293B; font-family: inherit;
+        }
+        .form-field textarea:focus { border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37,99,235,0.08); }
+
+        .empty-state { text-align: center; padding: 56px 20px; color: var(--text-quaternary); }
+        .empty-state i { font-size: 44px; margin-bottom: var(--spacing-3); opacity: 0.25; }
+        .empty-state p { font-size: 13px; }
+
+        .pagination-wrap {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: var(--spacing-3) var(--spacing-4); border-top: 1px solid var(--border-primary);
+        }
+        .pagination-info { font-size: 11px; color: var(--text-quaternary); }
+        .pagination-nav { display: flex; gap: 3px; }
+        .pg-btn {
+            min-width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+            border: 1px solid var(--border-primary); border-radius: var(--radius-sm);
+            background: var(--bg-primary); color: var(--text-secondary); font-size: 11px; cursor: pointer;
+        }
+        .pg-btn:hover:not(.disabled) { border-color: var(--primary-500); color: var(--primary-500); }
+        .pg-btn.active { background: var(--primary-500); border-color: var(--primary-500); color: white; }
+        .pg-btn.disabled { opacity: 0.35; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <header class="header" role="banner">
+        <div class="logo">FuloMax</div>
+        <div class="header-right" role="navigation" aria-label="顶部导航">
+            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+            <div class="lang-switch"><span>中文</span></div>
+            <div class="admin-avatar">张</div>
+        </div>
+    </header>
+    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
+
+    <main class="main-content" role="main">
+        <section class="page-header" aria-labelledby="page-title">
+            <div class="page-header-left">
+                <h1 id="page-title" class="page-title">供应商提现审核</h1>
+                <p class="page-subtitle">审核供应商提现申请 · 财务风控管理</p>
+            </div>
+            <div class="page-actions">
+                <button class="btn btn-default" onclick="exportReport()"><i class="fas fa-file-export"></i> 导出报表</button>
+            </div>
+        </section>
+
+        <div class="filter-section">
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label class="filter-label">申请编号</label>
+                    <input type="text" class="filter-input" placeholder="搜索编号..." id="fSearch" onkeyup="if(event.key==='Enter')doFilter()">
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">供应商</label>
+                    <select class="filter-select" id="fSupplier">
+                        <option value="">全部供应商</option>
+                        <option value="网易游戏充值中心">网易游戏充值中心</option>
+                        <option value="腾讯游戏">腾讯游戏</option>
+                        <option value="米哈游">米哈游</option>
+                        <option value="MoMo Vietnam">MoMo Vietnam</option>
+                        <option value="GCash Partner">GCash Partner</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">状态</label>
+                    <select class="filter-select" id="fStatus">
+                        <option value="">全部状态</option>
+                        <option value="reviewing">审核中</option>
+                        <option value="approved">已通过</option>
+                        <option value="rejected">已拒绝</option>
+                        <option value="completed">已到账</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">申请日期</label>
+                    <input type="date" class="filter-input" id="fDateStart">
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">至</label>
+                    <input type="date" class="filter-input" id="fDateEnd">
+                </div>
+                <div class="filter-actions">
+                    <button class="btn btn-default" style="height:34px;padding:0 12px;" onclick="resetFilter()"><i class="fas fa-rotate-left"></i> 重置</button>
+                    <button class="btn btn-primary" style="height:34px;padding:0 16px;" onclick="doFilter()"><i class="fas fa-magnifying-glass"></i> 查询</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-section">
+            <div class="table-header-row">
+                <div class="table-header-left">
+                    <span class="table-title">提现申请列表</span>
+                    <span class="table-count" id="tblCount">共 0 条</span>
+                </div>
+            </div>
+            <div class="table-container">
+                <table class="data-table" id="dataTable">
+                    <thead>
+                        <tr>
+                            <th style="width:120px;">申请编号</th>
+                            <th style="width:150px;">供应商</th>
+                            <th style="width:120px;text-align:right;">提现金额</th>
+                            <th style="width:80px;text-align:right;">手续费</th>
+                            <th style="width:120px;text-align:right;">实际到账</th>
+                            <th style="width:140px;">收款账户</th>
+                            <th style="width:130px;">申请时间</th>
+                            <th style="width:80px;text-align:center;">状态</th>
+                            <th style="width:180px;text-align:center;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody"></tbody>
+                </table>
+            </div>
+            <div class="pagination-wrap">
+                <div class="pagination-info" id="pageInfo">共 0 条</div>
+                <div class="pagination-nav" id="pageNav"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 详情弹窗 -->
+    <div class="modal-overlay" id="detailOverlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title"><i class="fas fa-info-circle" style="color:#2563EB;"></i> 提现详情</div>
+                <button class="modal-close" onclick="closeDetail()">&times;</button>
+            </div>
+            <div class="modal-body" id="detailBody"></div>
+            <div class="modal-footer">
+                <div class="modal-footer-left">
+                    <button class="mb-btn mb-default" onclick="closeDetail()">关闭</button>
+                </div>
+                <div class="modal-footer-right" id="detailActions"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 审核弹窗 -->
+    <div class="modal-overlay" id="reviewOverlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title"><i class="fas fa-user-shield" style="color:#F59E0B;"></i> 提现审核</div>
+                <button class="modal-close" onclick="closeReview()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-card">
+                    <div class="detail-row"><span class="detail-lbl">申请编号</span><span class="detail-val" id="rvId">--</span></div>
+                    <div class="detail-row"><span class="detail-lbl">供应商</span><span class="detail-val" id="rvSupplier">--</span></div>
+                    <div class="detail-row"><span class="detail-lbl">提现金额</span><span class="detail-val error" id="rvAmount">--</span></div>
+                    <div class="detail-row"><span class="detail-lbl">实际到账</span><span class="detail-val" id="rvActual">--</span></div>
+                    <div class="detail-row"><span class="detail-lbl">收款账户</span><span class="detail-val" id="rvAccount">--</span></div>
+                </div>
+                <div class="form-field">
+                    <label>审核备注</label>
+                    <textarea id="rvNote" placeholder="请输入审核备注（拒绝时必填）"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="modal-footer-left">
+                    <button class="mb-btn mb-default" onclick="closeReview()">取消</button>
+                </div>
+                <div class="modal-footer-right">
+                    <button class="mb-btn mb-danger" onclick="rejectWithdraw()">拒绝</button>
+                    <button class="mb-btn mb-success" onclick="approveWithdraw()">审核通过</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 脚本 -->
+    <script src="../common.js"></script>
+    <script src="../layout/sidebar.js"></script>
+    <script src="../layout/transition.js"></script>
+    <script src="../layout/header-enhanced.js"></script>
+    <script src="../layout/shared-components.js"></script>
+    <script>
+        var withdrawList = [
+            { id:'WD-202606-001', supplier:'网易游戏充值中心', supplierId:'SUP-001',
+              amount:50000, fee:300, actual:49700, bank:'招商银行', bankNo:'****1234',
+              applyTime:'2026-06-12 10:30', status:'reviewing', note:'' },
+            { id:'WD-202606-002', supplier:'腾讯游戏', supplierId:'SUP-002',
+              amount:80000, fee:480, actual:79520, bank:'工商银行', bankNo:'****5678',
+              applyTime:'2026-06-11 15:45', status:'reviewing', note:'' },
+            { id:'WD-202606-003', supplier:'米哈游', supplierId:'SUP-003',
+              amount:30000, fee:180, actual:29820, bank:'招商银行', bankNo:'****9012',
+              applyTime:'2026-06-10 09:20', status:'approved', note:'审核通过，待打款' },
+            { id:'WD-202606-004', supplier:'MoMo Vietnam', supplierId:'SUP-004',
+              amount:10000000, fee:60000, actual:9940000, bank:'Vietcombank', bankNo:'****8888',
+              applyTime:'2026-06-09 14:00', status:'completed', note:'已打款完成' },
+            { id:'WD-202606-005', supplier:'GCash Partner', supplierId:'SUP-005',
+              amount:500000, fee:3000, actual:497000, bank:'BDO Unibank', bankNo:'****5555',
+              applyTime:'2026-06-08 11:30', status:'completed', note:'已打款完成' },
+            { id:'WD-202606-006', supplier:'网易游戏充值中心', supplierId:'SUP-001',
+              amount:200000, fee:1200, actual:198800, bank:'招商银行', bankNo:'****1234',
+              applyTime:'2026-06-07 16:00', status:'rejected', note:'提现金额超限，需分批次提现' },
+            { id:'WD-202606-007', supplier:'米哈游', supplierId:'SUP-003',
+              amount:15000, fee:90, actual:14910, bank:'工商银行', bankNo:'****3456',
+              applyTime:'2026-06-06 10:15', status:'reviewing', note:'' },
+            { id:'WD-202606-008', supplier:'腾讯游戏', supplierId:'SUP-002',
+              amount:120000, fee:720, actual:119280, bank:'招商银行', bankNo:'****7890',
+              applyTime:'2026-06-05 09:00', status:'approved', note:'审核通过' },
+        ];
+
+        var STATUS_MAP = {
+            reviewing: { cls:'st-reviewing', icon:'fa-clock', label:'审核中' },
+            approved:  { cls:'st-approved', icon:'fa-check-circle', label:'已通过' },
+            rejected:  { cls:'st-rejected', icon:'fa-xmark-circle', label:'已拒绝' },
+            completed: { cls:'st-completed', icon:'fa-money-bill-transfer', label:'已到账' }
+        };
+
+        var currentId = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            renderTable(withdrawList);
+            var overlays = ['detailOverlay', 'reviewOverlay'];
+            overlays.forEach(function(oid) {
+                var el = document.getElementById(oid);
+                if (el) el.addEventListener('click', function(e) { if (e.target === el) closeModal(el); });
+            });
+        });
+
+        function closeModal(el) { el.classList.remove('show'); document.body.style.overflow = ''; }
+
+        function renderTable(data) {
+            var tbody = document.getElementById('tbody');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state"><i class="fas fa-inbox"></i><p>暂无数据</p></div></td></tr>';
+                document.getElementById('tblCount').textContent = '共 0 条';
+                document.getElementById('pageInfo').textContent = '共 0 条';
+                renderPageNav(0); return;
+            }
+            var html = '';
+            for (var i = 0; i < data.length; i++) {
+                var d = data[i];
+                var s = STATUS_MAP[d.status];
+                var actions = getActionButtons(d);
+                html += '<tr>' +
+                    '<td><span class="rec-no" onclick="openDetail(\'' + d.id + '\')">' + d.id + '</span></td>' +
+                    '<td><span class="supplier-name">' + d.supplier + '</span></td>' +
+                    '<td style="text-align:right;"><span style="color:#DC2626;font-weight:600;">-¥' + formatMoney(d.amount) + '</span></td>' +
+                    '<td style="text-align:right;">¥' + formatMoney(d.fee) + '</td>' +
+                    '<td style="text-align:right;"><span style="color:#16A34A;font-weight:600;">¥' + formatMoney(d.actual) + '</span></td>' +
+                    '<td>' + d.bank + ' ' + d.bankNo + '</td>' +
+                    '<td>' + d.applyTime + '</td>' +
+                    '<td style="text-align:center;"><span class="status-tag ' + s.cls + '"><i class="fas ' + s.icon + '"></i> ' + s.label + '</span></td>' +
+                    '<td><div class="action-cell">' + actions + '</div></td>' +
+                '</tr>';
+            }
+            tbody.innerHTML = html;
+            document.getElementById('tblCount').textContent = '共 ' + data.length + ' 条';
+            document.getElementById('pageInfo').textContent = '显示 1-' + data.length + ' 条';
+            renderPageNav(data.length);
+        }
+
+        function getActionButtons(d) {
+            var btns = '';
+            btns += '<button class="btn-action" onclick="openDetail(\'' + d.id + '\')">详情</button>';
+            if (d.status === 'reviewing') {
+                btns += '<button class="btn-action btn-action-success" onclick="openReview(\'' + d.id + '\')">审核</button>';
+            }
+            if (d.status === 'approved') {
+                btns += '<button class="btn-action btn-action-success" onclick="confirmPayment(\'' + d.id + '\')">确认打款</button>';
+            }
+            return btns;
+        }
+
+        function getFilteredData() {
+            var kw = document.getElementById('fSearch').value.trim().toLowerCase();
+            var sup = document.getElementById('fSupplier').value;
+            var st = document.getElementById('fStatus').value;
+            var ds = document.getElementById('fDateStart').value;
+            var de = document.getElementById('fDateEnd').value;
+
+            return withdrawList.filter(function(d) {
+                if (kw && d.id.toLowerCase().indexOf(kw) === -1 && d.supplier.toLowerCase().indexOf(kw) === -1) return false;
+                if (sup && d.supplier !== sup) return false;
+                if (st && d.status !== st) return false;
+                if (ds && d.applyTime < ds) return false;
+                if (de && d.applyTime > de) return false;
+                return true;
+            });
+        }
+
+        function doFilter() { renderTable(getFilteredData()); }
+
+        function resetFilter() {
+            ['fSearch','fSupplier','fStatus','fDateStart','fDateEnd'].forEach(function(id) {
+                var el = document.getElementById(id); if (el) el.value = '';
+            });
+            renderTable(withdrawList);
+        }
+
+        function renderPageNav(total) {
+            var nav = document.getElementById('pageNav');
+            if (total === 0) { nav.innerHTML = ''; return; }
+            nav.innerHTML =
+                '<button class="pg-btn disabled"><i class="fas fa-chevron-left"></i></button>' +
+                '<button class="pg-btn active">1</button>' +
+                (total > 10 ? '<button class="pg-btn">2</button>' : '') +
+                '<button class="pg-btn disabled"><i class="fas fa-chevron-right"></i></button>';
+        }
+
+        function openDetail(id) {
+            currentId = id;
+            var item = withdrawList.find(function(d) { return d.id === id; });
+            if (!item) return;
+            var s = STATUS_MAP[item.status];
+            
+            document.getElementById('detailBody').innerHTML =
+                '<div class="detail-card">' +
+                    '<div class="detail-row"><span class="detail-lbl">申请编号</span><span class="detail-val">' + item.id + '</span></div>' +
+                    '<div class="detail-row"><span class="detail-lbl">供应商</span><span class="detail-val">' + item.supplier + '</span></div>' +
+                    '<div class="detail-row"><span class="detail-lbl">提现金额</span><span class="detail-val error">-¥' + formatMoney(item.amount) + '</span></div>' +
+                    '<div class="detail-row"><span class="detail-lbl">手续费（0.6%）</span><span class="detail-val">-¥' + formatMoney(item.fee) + '</span></div>' +
+                    '<div class="detail-row"><span class="detail-lbl">实际到账</span><span class="detail-val success">¥' + formatMoney(item.actual) + '</span></div>' +
+                    '<div class="detail-row"><span class="detail-lbl">收款银行</span><span class="detail-val">' + item.bank + '</span></div>' +
+                    '<div class="detail-row"><span class="detail-lbl">银行账号</span><span class="detail-val">' + item.bankNo + '</span></div>' +
+                    '<div class="detail-row"><span class="detail-lbl">申请时间</span><span class="detail-val">' + item.applyTime + '</span></div>' +
+                    '<div class="detail-row"><span class="detail-lbl">当前状态</span><span class="detail-val"><span class="status-tag ' + s.cls + '"><i class="fas ' + s.icon + '"></i> ' + s.label + '</span></span></div>' +
+                    (item.note ? '<div class="detail-row"><span class="detail-lbl">审核备注</span><span class="detail-val">' + item.note + '</span></div>' : '') +
+                '</div>';
+
+            var actions = '';
+            if (item.status === 'reviewing') {
+                actions = '<button class="mb-btn mb-success" onclick="openReview(\'' + id + '\')"><i class="fas fa-user-shield"></i> 审核此申请</button>';
+            } else if (item.status === 'approved') {
+                actions = '<button class="mb-btn mb-primary" onclick="confirmPayment(\'' + id + '\')"><i class="fas fa-check-circle"></i> 确认打款</button>';
+            }
+            document.getElementById('detailActions').innerHTML = actions;
+            
+            document.getElementById('detailOverlay').classList.add('show');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeDetail() { closeModal(document.getElementById('detailOverlay')); }
+
+        function openReview(id) {
+            currentId = id;
+            var item = withdrawList.find(function(d) { return d.id === id; });
+            if (!item) return;
+            
+            document.getElementById('rvId').textContent = item.id;
+            document.getElementById('rvSupplier').textContent = item.supplier;
+            document.getElementById('rvAmount').textContent = '-¥' + formatMoney(item.amount);
+            document.getElementById('rvActual').textContent = '¥' + formatMoney(item.actual);
+            document.getElementById('rvAccount').textContent = item.bank + ' ' + item.bankNo;
+            document.getElementById('rvNote').value = '';
+            
+            document.getElementById('reviewOverlay').classList.add('show');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeReview() { closeModal(document.getElementById('reviewOverlay')); }
+
+        function approveWithdraw() {
+            var note = document.getElementById('rvNote').value.trim();
+            var item = withdrawList.find(function(d) { return d.id === currentId; });
+            if (!item) return;
+            
+            item.status = 'approved';
+            item.note = note || '审核通过';
+            
+            closeReview(); closeDetail();
+            renderTable(getFilteredData());
+            showToast('审核通过，等待打款', 'success');
+        }
+
+        function rejectWithdraw() {
+            var note = document.getElementById('rvNote').value.trim();
+            if (!note) { showToast('请输入拒绝原因', 'error'); return; }
+            
+            var item = withdrawList.find(function(d) { return d.id === currentId; });
+            if (!item) return;
+            
+            item.status = 'rejected';
+            item.note = note;
+            
+            closeReview(); closeDetail();
+            renderTable(getFilteredData());
+            showToast('已拒绝提现申请', 'warning');
+        }
+
+        function confirmPayment(id) {
+            var item = withdrawList.find(function(d) { return d.id === id; });
+            if (!item) return;
+            
+            confirm('确认已完成打款？此操作不可撤销。', function() {
+                item.status = 'completed';
+                closeDetail();
+                renderTable(getFilteredData());
+                showToast('打款确认完成', 'success');
+            });
+        }
+
+        function exportReport() {
+            showToast('报表导出功能（原型演示）', 'info');
+        }
+
+        function formatMoney(num) {
+            return num.toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        function showToast(msg, type) {
+            var toast = document.createElement('div');
+            toast.style.cssText = 'position:fixed;top:20px;right:20px;z-index:99999;padding:12px 20px;border-radius:8px;font-size:13px;font-weight:600;color:white;box-shadow:0 4px 16px rgba(0,0,0,0.15);animation:slideIn 0.3s ease-out;';
+            var colors = { success:'#16A34A', error:'#DC2626', warning:'#F59E0B', info:'#2563EB' };
+            toast.style.background = colors[type] || colors.info;
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(function() { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(function() { toast.remove(); }, 300); }, 2500);
+        }
+
+        function confirm(msg, callback) {
+            if (window.confirm(msg)) callback();
+        }
+    </script>
+</body>
+</html>
