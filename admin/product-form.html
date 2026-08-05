@@ -1,1523 +1,1237 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 创建商品</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <link rel="stylesheet" href="../layout/multi-lang.css">
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="../layout/multi-lang.js"></script>
-    <style>
-        .form-container { max-width: 1200px; margin: 0 auto; }
-        
-        /* ===== 步骤指示器 ===== */
-        .wizard-steps { display: flex; justify-content: center; gap: 0; margin-bottom: 32px; background: var(--bg-primary); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-sm); }
-        .wizard-step { flex: 1; text-align: center; position: relative; padding: 12px 16px; cursor: pointer; transition: all 0.3s; }
-        .wizard-step.active { background: rgba(37,99,235,0.05); border-radius: var(--radius-md); }
-        .wizard-step.completed { background: rgba(22,163,74,0.05); border-radius: var(--radius-md); }
-        .step-number { width: 36px; height: 36px; border-radius: 50%; background: #e5e7eb; color: #4b5563; font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; transition: all 0.3s; border: 1px solid #d1d5db; }
-        .wizard-step.active .step-number { background: var(--primary-600); color: white; box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
-        .wizard-step.completed .step-number { background: var(--success-600); color: white; }
-        .step-label { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
-        .wizard-step.active .step-label { color: var(--primary-600); font-weight: 600; }
-        .wizard-step.completed .step-label { color: var(--success-600); }
-
-        /* ===== 表单区域 ===== */
-        .form-section { display: none; animation: fadeInUp 0.4s ease; }
-        .form-section.active { display: block; }
-        @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .form-card { background: var(--bg-primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 28px; margin-bottom: 24px; }
-        .form-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-primary); }
-        .form-card-title { font-size: 17px; font-weight: 600; color: var(--text-primary); }
-        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
-
-        /* ===== 目标市场选择 ===== */
-        .market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 16px; }
-        .market-item { border: 2px solid var(--border-primary); border-radius: var(--radius-md); padding: 16px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; }
-        .market-item:hover { border-color: var(--primary-300); transform: translateY(-2px); }
-        .market-item.selected { border-color: var(--primary-600); background: rgba(37,99,235,0.04); }
-        .market-flag { font-size: 32px; margin-bottom: 8px; }
-        .market-name { font-size: 13px; font-weight: 500; color: var(--text-primary); }
-        .market-check { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-600); color: white; display: none; align-items: center; justify-content: center; font-size: 12px; }
-        .market-item.selected .market-check { display: flex; }
-
-        /* ===== 卡片选择（原模板卡片样式，借用于下单要素组合 8 选 1） ===== */
-        .template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
-        .template-card { border: 2px solid var(--border-primary); border-radius: var(--radius-lg); padding: 20px; text-align: center; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s; background: var(--bg-primary); position: relative; }
-        .template-card:hover { border-color: var(--primary-300); box-shadow: var(--shadow-md); transform: translateY(-2px); }
-        .template-card.selected { border-color: var(--primary-600); background: rgba(37,99,235,0.04); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
-        .template-card .template-check { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--primary-600); color: white; display: none; align-items: center; justify-content: center; font-size: 12px; }
-        .template-card.selected .template-check { display: flex; }
-        .template-icon { width: 56px; height: 56px; border-radius: var(--radius-md); background: var(--bg-secondary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; color: var(--primary-600); font-size: 24px; }
-        .template-name { font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
-        .template-desc { font-size: 12px; color: var(--text-tertiary); line-height: 1.5; min-height: 36px; }
-
-        /* ===== 多语言 =====
-           样式与实现均取自共享组件 layout/multi-lang.css + layout/multi-lang.js（.ml-* 类），
-           本页不再自带一套。挂载点见 #langHost，字段角标用 .ml-fb global / .ml-fb i18n */
-        #langHost { margin-top: 16px; }
-
-        /* ===== 旧版语言勾选卡片（已废弃，保留样式以防其他区块引用）===== */
-        .lang-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin-top: 16px; }
-        .lang-item { border: 2px solid var(--border-primary); border-radius: var(--radius-md); padding: 12px 8px; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; position: relative; }
-        .lang-item:hover { border-color: var(--primary-300); }
-        .lang-item.selected { border-color: var(--primary-600); background: rgba(37,99,235,0.04); }
-        .lang-flag { font-size: 22px; margin-bottom: 4px; }
-        .lang-name { font-size: 12px; font-weight: 500; color: var(--text-primary); }
-        .lang-check { position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--primary-600); color: white; display: none; align-items: center; justify-content: center; font-size: 10px; }
-        .lang-item.selected .lang-check { display: flex; }
-
-        /* ===== Tab切换（按地区配置）===== */
-        .region-tabs { display: flex; gap: 4px; background: var(--bg-secondary); padding: 4px; border-radius: var(--radius-md); margin-bottom: 20px; overflow-x: auto; }
-        .region-tab { padding: 10px 20px; border-radius: 6px; font-size: 14px; font-weight: 500; color: var(--text-tertiary); white-space: nowrap; cursor: pointer; transition: all 0.2s; border: none; background: transparent; }
-        .region-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.5); }
-        .region-tab.active { background: var(--bg-primary); color: var(--primary-600); font-weight: 600; box-shadow: var(--shadow-sm); }
-
-        .region-content { display: none; }
-        .region-content.active { display: block; animation: fadeInUp 0.3s ease; }
-
-        /* ===== SKU卡片 ===== */
-        .sku-list { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
-        .sku-card { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); overflow: hidden; transition: all 0.3s; }
-        .sku-card:hover { border-color: var(--primary-300); box-shadow: var(--shadow-md); }
-        .sku-card-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(37,99,235,0.02)); border-bottom: 1px solid var(--border-primary); }
-        .sku-index { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--primary-700); }
-        .sku-card-body { padding: 18px; }
-
-        /* 字段标签样式 */
-        .field-with-badge { position: relative; }
-        .field-with-badge input { padding-right: 110px; }
-        .field-badge { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; white-space: nowrap; }
-        .field-badge-primary { background: #eff6ff; color: #1e40af; }
-        .field-badge-warning { background: #fffbeb; color: #92400e; }
-        .field-badge-info { background: #eff6ff; color: #1e40af; }
-
-        /* 弹窗样式 */
-        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: 1000; display: none; align-items: center; justify-content: center; }
-        .modal-overlay.show { display: flex; }
-        .modal { background: var(--bg-primary); border-radius: var(--radius-lg); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); width: 90%; max-width: 450px; animation: slideUp 0.3s ease; }
-        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-        .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; }
-        .modal-title { font-size: 16px; font-weight: 600; margin: 0; }
-        .modal-close { background: none; border: none; font-size: 22px; color: var(--text-tertiary); cursor: pointer; line-height: 1; }
-        .modal-body { padding: 24px; }
-        .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border-primary); display: flex; justify-content: flex-end; gap: 12px; }
-
-        /* 底部操作栏 */
-        .wizard-footer { display: flex; justify-content: space-between; align-items: center; padding: 24px 0; background: var(--bg-primary); border-top: 1px solid var(--border-primary); margin-top: 24px; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
-        
-        .hidden { display: none !important; }
-
-        /* ===== 标签选择增强 ===== */
-        .tag-pick-item:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        .tag-selected-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-        .tag-selected-item .tag-remove-x { margin-left: 4px; font-size: 14px; line-height: 1; opacity: 0.6; transition: opacity 0.15s; }
-        .tag-selected-item:hover .tag-remove-x { opacity: 1; }
-
-        /* ===== 语言选择动画 ===== */
-        .lang-item { transition: border-color 0.2s, background 0.2s, transform 0.15s; }
-        .lang-item:hover { transform: translateY(-2px); }
-        .lang-item.selected { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(37,99,235,0.15); }
-
-        /* ===== 市场选择动画 ===== */
-        .market-item { transition: all 0.25s ease; }
-        .market-item.selected { transform: translateY(-1px); box-shadow: 0 2px 10px rgba(37,99,235,0.15); }
-
-        /* ===== 组合卡片选择动画 ===== */
-        .template-card { transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s; }
-
-        /* ===== 步骤切换平滑过渡 ===== */
-        .wizard-step { transition: all 0.35s ease; }
-
-        /* ===== 图片上传 ===== */
-        .image-upload-area {
-            border: 2px dashed var(--border-primary);
-            border-radius: var(--radius-lg);
-            padding: 24px;
-            background: var(--bg-secondary);
-            transition: border-color 0.2s;
-        }
-        .image-upload-area:hover { border-color: var(--primary-400); }
-        .image-upload-trigger {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            padding: 20px;
-            cursor: pointer;
-            color: var(--text-tertiary);
-            transition: color 0.2s;
-        }
-        .image-upload-trigger:hover { color: var(--primary-600); }
-        .image-upload-trigger i { font-size: 36px; color: var(--primary-400); }
-        .image-upload-trigger span { font-size: 14px; font-weight: 500; }
-        .upload-hint { font-size: 12px; color: var(--text-quaternary); }
-        .image-preview-list {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-top: 16px;
-        }
-        .image-preview-item {
-            position: relative;
-            width: 120px;
-            height: 120px;
-            border-radius: var(--radius-md);
-            overflow: hidden;
-            border: 1px solid var(--border-primary);
-            background: var(--bg-primary);
-        }
-        .image-preview-item img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-        .image-remove-btn {
-            position: absolute;
-            top: 4px;
-            right: 4px;
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            background: rgba(0,0,0,0.6);
-            color: white;
-            border: none;
-            font-size: 14px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            opacity: 0;
-            transition: opacity 0.2s;
-        }
-        .image-preview-item:hover .image-remove-btn { opacity: 1; }
-    </style>  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>新增商品 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .form-steps { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:24px 32px; margin-bottom:16px; }
+    .form-steps .steps { justify-content:center; }
+    .form-steps .steps__line { width:80px; }
+    .step-panel { display:none; }
+    .step-panel.active { display:block; }
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px 24px; }
+    .form-grid .field-full { grid-column:1 / -1; }
+    .sku-table-wrap { border:1px solid var(--border-color-secondary); border-radius:var(--radius-md); overflow-x:auto; }
+    .upload-box { display:flex; gap:12px; flex-wrap:wrap; }
+    .upload-item { width:100px; height:100px; border:1px dashed var(--border-color); border-radius:var(--radius-md); display:flex; align-items:center; justify-content:center; color:var(--text-tertiary); cursor:pointer; background:var(--neutral-3); }
+    .upload-item:hover { border-color:var(--primary-color); color:var(--primary-color); }
+    .upload-item--filled { background:linear-gradient(135deg,#e6f0ff,#f0f5ff); border-style:solid; color:var(--primary-color); }
+    .combo-card { display:flex; align-items:center; gap:12px; padding:16px; border:1px solid var(--border-color); border-radius:var(--radius-md); cursor:pointer; transition:all 0.2s; background:var(--bg-container); }
+    .combo-card:hover { border-color:var(--primary-color); }
+    .combo-card.selected { border-color:var(--primary-color); background:var(--primary-color-light); }
+    .combo-card__icon { width:36px; height:36px; border-radius:8px; background:var(--neutral-3); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .combo-card.selected .combo-card__icon { background:var(--primary-color); color:#fff; }
+    .combo-card__name { font-weight:500; }
+    .combo-card__desc { font-size:12px; color:var(--text-tertiary); margin-top:2px; }
+    .combo-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+    .footer-actions { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); }
+    .section-title { font-size:15px; font-weight:600; color:var(--text-primary); margin:0 0 16px; padding-left:10px; border-left:3px solid var(--primary-color); }
+    .i18n-field-group { margin-bottom:16px; }
+    .i18n-field-group:last-child { margin-bottom:0; }
+    .i18n-field-group__header { display:flex; align-items:center; justify-content:space-between; margin-bottom:var(--space-sm); }
+    .i18n-field-group__title { font-size:var(--font-size-base); font-weight:var(--font-weight-medium); color:var(--text-primary); }
+    .i18n-field-group__title::before { content:'🌐'; margin-right:4px; }
+    .lang-switch { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-container); font-size:var(--font-size-sm); color:var(--text-secondary); cursor:pointer; }
+    .lang-switch:hover { border-color:var(--primary-color); color:var(--primary-color); }
+    .lang-switch__flag { font-size:14px; }
+    /* 商品模版-下单前信息填写：左选择右预览 */
+    .combo-layout { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; align-items:start; }
+    .combo-layout__right { position:sticky; top:8px; }
+    .buyer-preview { background:var(--neutral-3); border-radius:var(--radius-md); padding:14px; }
+    .buyer-preview__device { background:var(--bg-container); border-radius:var(--radius-md); box-shadow:var(--shadow-card); overflow:hidden; border:1px solid var(--border-color-secondary); }
+    .buyer-preview__header { padding:10px 14px; background:linear-gradient(135deg,var(--primary-color),#7c3aed); color:#fff; display:flex; align-items:center; justify-content:space-between; }
+    .buyer-preview__header-title { font-size:13px; font-weight:600; }
+    .buyer-preview__header-lang { font-size:11px; opacity:.85; background:rgba(255,255,255,.2); padding:2px 8px; border-radius:10px; }
+    .buyer-preview__body { padding:14px; }
+    .buyer-preview__product { display:flex; gap:10px; padding-bottom:10px; border-bottom:1px dashed var(--border-color); margin-bottom:12px; }
+    .buyer-preview__thumb { width:60px; height:60px; border-radius:8px; background:linear-gradient(135deg,#fde68a,#fca5a5); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:26px; }
+    .buyer-preview__pname { font-size:13px; font-weight:600; color:var(--text-primary); line-height:1.4; margin-bottom:4px; }
+    .buyer-preview__pdesc { font-size:11px; color:var(--text-tertiary); line-height:1.4; }
+    .buyer-preview__price-row { display:flex; align-items:baseline; gap:6px; margin-top:6px; }
+    .buyer-preview__price { color:var(--color-danger); font-weight:700; font-size:18px; }
+    .buyer-preview__price-orig { font-size:11px; color:var(--text-tertiary); text-decoration:line-through; }
+    .buyer-preview__layer { margin-bottom:12px; }
+    .buyer-preview__layer-title { font-size:11px; font-weight:600; padding:3px 8px; border-radius:4px; display:inline-block; margin-bottom:8px; }
+    .buyer-preview__layer--deliver .buyer-preview__layer-title { background:#E0F2FE; color:#0369A1; }
+    .buyer-preview__layer--fulfill .buyer-preview__layer-title { background:#f5f3ff; color:#6d28d9; }
+    .buyer-preview__field { margin-bottom:8px; }
+    .buyer-preview__label { font-size:12px; color:var(--text-secondary); margin-bottom:3px; display:flex; align-items:center; gap:4px; }
+    .buyer-preview__required { color:var(--color-danger); }
+    .buyer-preview__input { height:30px; border:1px solid var(--border-color); border-radius:6px; background:var(--bg-page); font-size:12px; color:var(--text-tertiary); padding:0 10px; display:flex; align-items:center; }
+    .buyer-preview__select { height:30px; border:1px solid var(--border-color); border-radius:6px; background:var(--bg-page); font-size:12px; color:var(--text-tertiary); padding:0 10px; display:flex; align-items:center; justify-content:space-between; }
+    .buyer-preview__hint { font-size:11px; color:var(--text-tertiary); margin-top:3px; }
+    .buyer-preview__submit { margin-top:14px; height:36px; border-radius:18px; background:var(--primary-color); color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; }
+    .buyer-preview__footnote { margin-top:10px; font-size:11px; color:var(--text-quaternary); line-height:1.5; }
+    @media (max-width:1100px) { .combo-layout { grid-template-columns:1fr; } .combo-layout__right { position:static; } }
+  </style>
 </head>
-<body>
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar avatar-blue">管</div>
+<body data-page="product-form" data-parent-key="product-list">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">F</div>
+      <span class="sidebar-logo-text">FuloMa 管理平台</span>
+    </div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="product-list.html">商品管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">新增商品</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
         </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
     </header>
 
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
-
-    <main class="main-content">
-        <div class="page-header">
-            <div class="page-header-left">
-                <a href="product-list.html" class="btn btn-default btn-sm" style="margin-right: 12px;">
-                    返回列表
-                </a>
-                <div class="page-title" id="pageTitleText">
-                    创建商品
-                </div>
-                <div class="page-subtitle">四步创建：基础属性 → 下单要素(选组合) → 市场SKU → 关联货源</div>
-            </div>
-            <div class="page-actions">
-            </div>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
-
-        <div class="form-container">
-            <!-- 步骤指示器 -->
-            <div class="wizard-steps">
-                <div class="wizard-step active" id="step1Indicator" onclick="goStep(1)">
-                    <div class="step-number">1</div>
-                    <div class="step-label">基础属性与多语言</div>
-                </div>
-                <div class="wizard-step" id="step2Indicator" onclick="goStep(2)">
-                    <div class="step-number">2</div>
-                    <div class="step-label">下单要素</div>
-                </div>
-                <div class="wizard-step" id="step3Indicator" onclick="goStep(3)">
-                    <div class="step-number">3</div>
-                    <div class="step-label">目标市场与SKU</div>
-                </div>
-                <div class="wizard-step" id="step4Indicator" onclick="goStep(4)">
-                    <div class="step-number">4</div>
-                    <div class="step-label">关联货源</div>
-                </div>
-            </div>
-
-            <!-- Step 1: 基础信息 -->
-            <div class="form-section active" id="step1Content">
-                <!-- 全局字段值的承载(隐藏,供校验/提交/预选等旧引用读写;可见控件在 MultiLang 母版面板内渲染) -->
-                <input type="hidden" id="spuCode">
-                <input type="hidden" id="category">
-
-                <!-- 商品信息(多语言)——共享组件 layout/multi-lang.js 渲染:
-                     左侧语言导航 + 右侧内容面板。规范:母版视图 = 全部字段(G 全局 + i 国际化);
-                     翻译语言视图 = 只有 i 字段。全局字段(SPU编号/所属分类)在母版面板内渲染,各语言共用一份 -->
-                <div class="form-card">
-                    <div class="form-card-header">
-                        <span class="form-card-title">商品信息 <span class="required">*</span></span>
-                        <span style="font-size:13px;color:var(--text-tertiary);">母版=全部字段(G+i);母版填完后方可编辑其他语言</span>
-                    </div>
-
-                    <div id="langHost"><!-- MultiLang.create({ mount: '#langHost' }) --></div>
-                </div>
-
-                <!-- 下一步按钮 -->
-                <div style="text-align:right;margin-top:24px;">
-                    <button class="btn btn-primary btn-lg" onclick="nextStep()" style="transition:all 0.2s;">
-                        <i class="fas fa-arrow-right" style="margin-right:6px;"></i>下一步：下单要素(选组合)</button>
-                </div>
-            </div>
-
-            <!-- Step 2: 下单要素 = 组合 8 选 1(卡片式,按分类预选;含区服的组合再选游戏) -->
-            <div class="form-section" id="step2Content">
-                <div class="form-card">
-                    <div class="form-card-header">
-                        <span class="form-card-title">下单要素：组合 8 选 1 <span class="required">*</span> <span class="ml-fb global" title="全局字段：各语言共用一份">G</span></span>
-                        <span style="font-size:13px;color:var(--text-tertiary);">买家表单 = 交付层(平台自动加) + 履约层(所选组合)</span>
-                    </div>
-                    <div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:6px;margin-bottom:16px;font-size:12px;color:#6d28d9;line-height:1.6;">
-                        <i class="fas fa-info-circle" style="margin-top:2px;"></i>
-                        <div>下单要素由 <strong>7 个原子字段</strong>拼成 <strong>8 种内置组合</strong>——选一张卡即定买家表单;所属分类无歧义时系统已<strong>预选</strong>好,确认即可。<strong>平台商品只选组合,不选游戏、不配下拉选项</strong>——含区服等下拉字段的<strong>选项来源在供应商侧</strong>(挂货源时由第一家带出为标准,多家由商品列表「对码」关联)。字段措辞由前端语言包按语义+品类渲染,<strong>后台不配</strong>。</div>
-                    </div>
-                    <!-- template2 存所选下单要素组合 id(c1~c8) -->
-                    <input type="hidden" id="template2" value="">
-                    <div style="display:grid;grid-template-columns:1fr 300px;gap:20px;">
-                        <div id="dtGrid"></div>
-                        <div style="background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:var(--radius-md);padding:16px;">
-                            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-quaternary);font-weight:600;margin-bottom:12px;"><i class="fas fa-eye"></i> 买家表单预览(消费端 guest 视角)</div>
-                            <div id="dtPreview"></div>
-                        </div>
-                    </div>
-                </div>
-                <div style="display:flex;justify-content:space-between;margin-top:24px;">
-                    <button class="btn btn-default" onclick="prevStep()" style="transition:all 0.2s;"><i class="fas fa-arrow-left" style="margin-right:6px;"></i>返回上一步</button>
-                    <button class="btn btn-primary btn-lg" onclick="nextStep()" style="transition:all 0.2s;"><i class="fas fa-arrow-right" style="margin-right:6px;"></i>下一步：目标市场与SKU</button>
-                </div>
-            </div>
-
-            <!-- Step 3: 目标市场与SKU配置 -->
-            <div class="form-section" id="step3Content">
-                <!-- 目标市场选择 -->
-                <div class="form-card">
-                    <div class="form-card-header">
-                        <span class="form-card-title">选择目标市场 <span class="required">*</span> <span class="ml-fb global" title="全局字段：各语言共用一份">G</span></span>
-                        <span style="font-size:13px;color:var(--text-tertiary);">选中后将为该市场生成独立的SKU配置</span>
-                    </div>
-                    <p style="font-size:13px;color:var(--text-tertiary);margin-bottom:12px;">点击卡片选择目标市场（<strong>仅可选 1 个</strong>——每件商品只属于一个地区）</p>
-                    <div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:#e6f7ff;border:1px solid #91d5ff;border-radius:6px;margin-bottom:16px;font-size:12px;color:#0958d9;line-height:1.6;">
-                        <i class="fas fa-info-circle" style="margin-top:2px;"></i>
-                        <span>币种由所选地区的默认币种<strong>自动推导</strong>，只读展示、不单独提交（对应真项目：币种由 region 的 defaultCurrency 推导，不入 SKU 提交体）。<br>
-                        切换地区 = 换一件<strong>独立商品</strong>，不是同一商品按汇率换算价格。</span>
-                    </div>
-                    <div class="market-grid" id="marketGrid">
-                        <div class="market-item" data-market="cn" onclick="toggleMarket(this)">
-                            <div class="market-check"></div>
-                            <div class="market-flag">🇨🇳</div>
-                            <div class="market-name">中国大陆</div>
-                        </div>
-                        <div class="market-item" data-market="us" onclick="toggleMarket(this)">
-                            <div class="market-check"></div>
-                            <div class="market-flag">🇺🇸</div>
-                            <div class="market-name">美国</div>
-                        </div>
-                        <div class="market-item" data-market="jp" onclick="toggleMarket(this)">
-                            <div class="market-check"></div>
-                            <div class="market-flag">🇯🇵</div>
-                            <div class="market-name">日本</div>
-                        </div>
-                        <div class="market-item" data-market="eu" onclick="toggleMarket(this)">
-                            <div class="market-check"></div>
-                            <div class="market-flag">🇪🇺</div>
-                            <div class="market-name">欧洲</div>
-                        </div>
-                        <div class="market-item" data-market="kr" onclick="toggleMarket(this)">
-                            <div class="market-check"></div>
-                            <div class="market-flag">🇰🇷</div>
-                            <div class="market-name">韩国</div>
-                        </div>
-                        <div class="market-item" data-market="sea" onclick="toggleMarket(this)">
-                            <div class="market-check"></div>
-                            <div class="market-flag">🌏</div>
-                            <div class="market-name">东南亚</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- SKU配置区（选中市场后动态生成） -->
-                <div id="regionTabsContainer"></div>
-
-                <div style="display:flex;justify-content:space-between;margin-top:24px;">
-                    <button class="btn btn-default" onclick="prevStep()" style="transition:all 0.2s;">
-                        <i class="fas fa-arrow-left" style="margin-right:6px;"></i>返回上一步
-                    </button>
-                    <button class="btn btn-primary btn-lg" onclick="nextStep()" style="transition:all 0.2s;">
-                        <i class="fas fa-arrow-right" style="margin-right:6px;"></i>下一步：关联货源</button>
-                </div>
-            </div>
-
-            <!-- Step 4: 关联货源(挂载校验:该家声明 ⊆ 商品表单 且 价差正常;含下拉字段由首家带出为标准,多家去商品列表对码) -->
-            <div class="form-section" id="step4Content">
-                <div class="form-card">
-                    <div class="form-card-header">
-                        <span class="form-card-title">关联货源 <span class="ml-fb global" title="全局字段：各语言共用一份">G</span></span>
-                        <span style="font-size:13px;color:var(--text-tertiary);">只列挂载校验通过的供货项</span>
-                    </div>
-                    <div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;margin-bottom:16px;font-size:12px;color:#1e40af;line-height:1.6;">
-                        <i class="fas fa-link" style="margin-top:2px;"></i>
-                        <div>挂载自动校验:<strong>该家声明 ⊆ 商品表单</strong>(缺料拒绝)· <strong>价差正常</strong>(面额错挂阻断)。含下拉字段(区服等)由第一家带出选项为标准,多家在商品列表<strong>「对码」</strong>关联;买家所选选项该家未对上 → 路由跳过该家。设优先级(自营优先、缺货切上游)。<strong>至少一个可绑才能上架。</strong></div>
-                    </div>
-                    <div id="sourceList"></div>
-                </div>
-                <div style="display:flex;justify-content:space-between;margin-top:24px;">
-                    <button class="btn btn-default" onclick="prevStep()" style="transition:all 0.2s;">
-                        <i class="fas fa-arrow-left" style="margin-right:6px;"></i>返回上一步
-                    </button>
-                    <button class="btn btn-success btn-lg" onclick="submitForm()" style="transition:all 0.2s;">
-                        <i class="fas fa-paper-plane" style="margin-right:6px;"></i>提交发布</button>
-                </div>
-            </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         </div>
-
-    <!-- 确认弹窗 -->
-    <div class="modal-overlay" id="confirmModal" aria-hidden="true">
-        <div class="modal">
-            <div class="modal-header">
-                <h3 class="modal-title" id="confirmTitle">确认操作</h3>
-                <button class="modal-close" onclick="closeModal('confirmModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p id="confirmMessage" style="color:var(--text-secondary);line-height:1.7;"></p>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('confirmModal')">取消</button>
-                <button class="btn btn-primary" id="confirmBtn">确认</button>
-            </div>
-        </div>
+      </div>
     </div>
 
-    <!-- 上游商品选择弹窗 -->
-    <div class="modal-overlay" id="upstreamProductPickerModal" aria-hidden="true">
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- Steps Indicator -->
+      <div class="form-steps">
+        <div class="steps">
+          <div class="steps__item steps__item--active" data-step="1">
+            <div class="steps__dot">1</div>
+            <span>基本信息</span>
+          </div>
+          <div class="steps__line"></div>
+          <div class="steps__item" data-step="2">
+            <div class="steps__dot">2</div>
+            <span>SKU与价格</span>
+          </div>
+          <div class="steps__line"></div>
+          <div class="steps__item" data-step="3">
+            <div class="steps__dot">3</div>
+            <span>供货映射</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 1: 基本信息 -->
+      <div class="step-panel active" data-panel="1">
+        <div class="card">
+          <h3 class="section-title">SPU 基础属性</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label class="field-label field-required">商品名称（默认语言）</label>
+              <input class="fl-input" type="text" placeholder="请输入商品名称，最多80字符" maxlength="80">
+              <div class="field-help">面向消费者的展示名称</div>
+            </div>
+            <div class="field">
+              <label class="field-label field-required">所属分类</label>
+              <select class="fl-select" style="width:100%;">
+                <option value="">请选择分类</option>
+                <option>直充</option>
+                <option>电子卡密</option>
+                <option>礼品卡</option>
+                <option>游戏货币</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label">副标题</label>
+              <input class="fl-input" type="text" placeholder="商品副标题，最多60字符" maxlength="60">
+            </div>
+            <div class="field">
+              <label class="field-label field-required">所属地区</label>
+              <select class="fl-select" style="width:100%;">
+                <option value="">请选择销售地区</option>
+                <option value="cn">中国大陆 (CNY ¥)</option>
+                <option value="us">美国 (USD $)</option>
+                <option value="jp">日本 (JPY ¥)</option>
+                <option value="eu">欧洲 (EUR €)</option>
+                <option value="kr">韩国 (KRW ₩)</option>
+                <option value="sea">东南亚 (THB ฿)</option>
+              </select>
+              <div class="field-help">单地区模型：币种由地区自动推导</div>
+            </div>
+            <div class="field field-full">
+              <label class="field-label">商品标签</label>
+              <input class="fl-input" type="text" placeholder="从标签库选择，可多选" value="热销, 新品">
+            </div>
+          </div>
+        </div>
+        <div class="card card--i18n">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 class="section-title" style="margin:0;">多语言展示配置</h3>
+            <div class="dropdown">
+              <button class="lang-switch" data-dropdown-trigger>
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M2 10h16M10 2c2.5 2 4 4.5 4 8s-1.5 6-4 8c-2.5-2-4-4.5-4-8s1.5-6 4-8z" stroke="currentColor" stroke-width="1.5"/></svg>
+                <span id="currentLangLabel">简体中文</span>
+                <svg width="12" height="12" viewBox="0 0 20 20" fill="none"><path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="dropdown__menu" id="langSwitchMenu" style="min-width:140px;"></div>
+            </div>
+          </div>
+          <div class="lang-tabs" id="langTabs"></div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">商品名称</span>
+              <span class="field-help">面向消费者的展示名称</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <input class="fl-input" type="text" data-i18n-value="name" data-i18n-lang="zh-CN" placeholder="请输入商品名称，最多80字符" maxlength="80">
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <input class="fl-input" type="text" data-i18n-value="name" data-i18n-lang="en-US" placeholder="Product name, max 80 chars" maxlength="80">
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <input class="fl-input" type="text" data-i18n-value="name" data-i18n-lang="zh-TW" placeholder="請輸入商品名稱，最多80字元" maxlength="80">
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <input class="fl-input" type="text" data-i18n-value="name" data-i18n-lang="ja-JP" placeholder="商品名を入力、最大80文字" maxlength="80">
+              </div>
+            </div>
+          </div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">商品短描述</span>
+              <span class="field-help">列表页/卡片展示用，建议30字以内</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <input class="fl-input" type="text" data-i18n-value="shortDesc" data-i18n-lang="zh-CN" placeholder="短描述，最多30字符" maxlength="30">
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <input class="fl-input" type="text" data-i18n-value="shortDesc" data-i18n-lang="en-US" placeholder="Short description, max 30 chars" maxlength="30">
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <input class="fl-input" type="text" data-i18n-value="shortDesc" data-i18n-lang="zh-TW" placeholder="短描述，最多30字元" maxlength="30">
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <input class="fl-input" type="text" data-i18n-value="shortDesc" data-i18n-lang="ja-JP" placeholder="短説明、最大30文字" maxlength="30">
+              </div>
+            </div>
+          </div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">商品完整描述</span>
+              <span class="field-help">详情页展示，最多200字符</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <textarea class="fl-textarea" data-i18n-value="desc" data-i18n-lang="zh-CN" placeholder="请输入商品详细描述，最多200字符" maxlength="200"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <textarea class="fl-textarea" data-i18n-value="desc" data-i18n-lang="en-US" placeholder="Full description, max 200 chars" maxlength="200"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <textarea class="fl-textarea" data-i18n-value="desc" data-i18n-lang="zh-TW" placeholder="請輸入詳細描述，最多200字元" maxlength="200"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <textarea class="fl-textarea" data-i18n-value="desc" data-i18n-lang="ja-JP" placeholder="詳細説明、最大200文字" maxlength="200"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">购买须知</span>
+              <span class="field-help">如充值规则、有效期说明等，默认语言必填，其他语言缺失时降级显示默认语言</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <textarea class="fl-textarea" style="min-height:120px;" data-i18n-value="notice" data-i18n-lang="zh-CN" placeholder="请输入购买须知，如充值规则、有效期说明等"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <textarea class="fl-textarea" style="min-height:120px;" data-i18n-value="notice" data-i18n-lang="en-US" placeholder="Purchase notice, e.g. recharge rules, validity period"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <textarea class="fl-textarea" style="min-height:120px;" data-i18n-value="notice" data-i18n-lang="zh-TW" placeholder="請輸入購買須知，如充值規則、有效期說明等"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <textarea class="fl-textarea" style="min-height:120px;" data-i18n-value="notice" data-i18n-lang="ja-JP" placeholder="購入上の注意、チャージルールや有効期限など"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">商品图片</span>
+              <span class="field-help">主图必填，建议尺寸 800×800，支持 JPG/PNG/WebP，最多 5 张</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <div class="field" style="margin-bottom:12px;">
+                  <label class="field-label field-required">商品主图（默认语言）</label>
+                  <div class="upload-box">
+                    <div class="upload-item upload-item--filled">
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                    </div>
+                    <div class="upload-item">
+                      <div style="text-align:center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        <div style="font-size:12px;margin-top:4px;">上传图片</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label">商品详情图（可选）</label>
+                  <div class="upload-box">
+                    <div class="upload-item">
+                      <div style="text-align:center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        <div style="font-size:12px;margin-top:4px;">上传图片</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <div class="field" style="margin-bottom:12px;">
+                  <label class="field-label field-required">Main Image (Default Language)</label>
+                  <div class="upload-box">
+                    <div class="upload-item">
+                      <div style="text-align:center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        <div style="font-size:12px;margin-top:4px;">Upload</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label">Detail Images (Optional)</label>
+                  <div class="upload-box">
+                    <div class="upload-item">
+                      <div style="text-align:center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        <div style="font-size:12px;margin-top:4px;">Upload</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <div class="field" style="margin-bottom:12px;">
+                  <label class="field-label field-required">商品主圖（預設語言）</label>
+                  <div class="upload-box">
+                    <div class="upload-item">
+                      <div style="text-align:center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        <div style="font-size:12px;margin-top:4px;">上傳圖片</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label">商品詳情圖（可選）</label>
+                  <div class="upload-box">
+                    <div class="upload-item">
+                      <div style="text-align:center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        <div style="font-size:12px;margin-top:4px;">上傳圖片</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <div class="field" style="margin-bottom:12px;">
+                  <label class="field-label field-required">商品メイン画像（デフォルト言語）</label>
+                  <div class="upload-box">
+                    <div class="upload-item">
+                      <div style="text-align:center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        <div style="font-size:12px;margin-top:4px;">アップロード</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label">商品詳細画像（任意）</label>
+                  <div class="upload-box">
+                    <div class="upload-item">
+                      <div style="text-align:center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        <div style="font-size:12px;margin-top:4px;">アップロード</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: SKU与价格 -->
+      <div class="step-panel" data-panel="2">
+        <div class="card">
+          <h3 class="section-title">商品模版 - 下单前信息填写</h3>
+          <div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:var(--radius-md);margin-bottom:16px;font-size:12px;color:#6d28d9;line-height:1.6;">
+            <span style="font-weight:600;margin-right:4px;">ⓘ</span>
+            <div>买家表单 = <strong>交付层</strong>（平台按交付形态自动加，含 guest 必填联系邮箱）+ <strong>履约层</strong>（8 种内置组合选 1）。<strong>平台商品只选组合，不选游戏、不配下拉选项</strong>——含区服等下拉字段的选项来源在供应商侧。字段措辞由前端语言包按语义+品类渲染，后台不配。左侧选择组合，右侧实时预览消费端真实下单表单排版。</div>
+          </div>
+          <div class="combo-layout">
+            <div class="combo-layout__left">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">选择履约组合（8 选 1）</div>
+              <div class="combo-grid">
+                <div class="combo-card" data-combo-id="c1">
+                  <div class="combo-card__icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>
+                  </div>
+                  <div>
+                    <div class="combo-card__name">#1 零字段</div>
+                    <div class="combo-card__desc">卡密/key/PIN 类：买家不填履约信息，发码到邮箱</div>
+                  </div>
+                </div>
+                <div class="combo-card" data-combo-id="c2">
+                  <div class="combo-card__icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 7l9 6 9-6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                  </div>
+                  <div>
+                    <div class="combo-card__name">#2 邮箱</div>
+                    <div class="combo-card__desc">充值到邮箱账号，如 Razer Gold</div>
+                  </div>
+                </div>
+                <div class="combo-card" data-combo-id="c3">
+                  <div class="combo-card__icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.5"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </div>
+                  <div>
+                    <div class="combo-card__name">#3 账号</div>
+                    <div class="combo-card__desc">无服直充：视频会员 / 无服游戏</div>
+                  </div>
+                </div>
+                <div class="combo-card selected" data-combo-id="c4">
+                  <div class="combo-card__icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="6" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="7" r="0.8" fill="currentColor"/><circle cx="6" cy="17" r="0.8" fill="currentColor"/></svg>
+                  </div>
+                  <div>
+                    <div class="combo-card__name">#4 账号+区服</div>
+                    <div class="combo-card__desc">有服游戏直充主力</div>
+                  </div>
+                </div>
+                <div class="combo-card" data-combo-id="c5">
+                  <div class="combo-card__icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.5"/><path d="M12 12v4M9 19h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </div>
+                  <div>
+                    <div class="combo-card__name">#5 账号+角色</div>
+                    <div class="combo-card__desc">无服但按角色充值</div>
+                  </div>
+                </div>
+                <div class="combo-card" data-combo-id="c6">
+                  <div class="combo-card__icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 9h18M3 15h18M9 3v18" stroke="currentColor" stroke-width="1.5"/></svg>
+                  </div>
+                  <div>
+                    <div class="combo-card__name">#6 账号+区服+角色</div>
+                    <div class="combo-card__desc">区服+角色双选</div>
+                  </div>
+                </div>
+                <div class="combo-card" data-combo-id="c7">
+                  <div class="combo-card__icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="7" y="2" width="10" height="20" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M11 18h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </div>
+                  <div>
+                    <div class="combo-card__name">#7 手机号</div>
+                    <div class="combo-card__desc">话费/电信直充</div>
+                  </div>
+                </div>
+                <div class="combo-card" data-combo-id="c8">
+                  <div class="combo-card__icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 8l9-5 9 5-9 5-9-5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 8v4l9 5 9-5V8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 13v8" stroke="currentColor" stroke-width="1.5"/></svg>
+                  </div>
+                  <div>
+                    <div class="combo-card__name">#8 收件人套装</div>
+                    <div class="combo-card__desc">eGift 代送：姓名/手机号/邮箱/留言</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="combo-layout__right">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/></svg>
+                买家表单实时预览（消费端 guest 视角·真实商品信息排版）
+              </div>
+              <div class="buyer-preview">
+                <div class="buyer-preview__device">
+                  <div class="buyer-preview__header">
+                    <span class="buyer-preview__header-title">下单确认</span>
+                    <span class="buyer-preview__header-lang" id="comboPreviewLang">简体中文</span>
+                  </div>
+                  <div class="buyer-preview__body" id="comboPreview"><!-- JS render --></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+            <h3 class="section-title" style="margin:0;">SKU 规格列表</h3>
+            <button class="btn btn-primary btn-sm" id="addSkuBtn">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              添加 SKU
+            </button>
+          </div>
+          <div class="sku-table-wrap">
+            <table class="fl-table">
+              <thead>
+                <tr>
+                  <th>规格名称</th>
+                  <th>SKU编码</th>
+                  <th>商城售价(含税) <span style="color:var(--color-warning);cursor:help;" title="含税售价需包含对应国家VAT/GST，请注意将支付手续费平摊进含税售价">(!)</span></th>
+                  <th>采购价（企业）</th>
+                  <th>成本价</th>
+                  <th>库存预警</th>
+                  <th>限购</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><input class="fl-input fl-input--sm" value="13+1 Diamonds" style="width:80px;"></td>
+                  <td><span style="color:var(--text-tertiary);">RG-GM-MLBB-13</span></td>
+                  <td><input class="fl-input fl-input--sm" value="1.18" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="1.10" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="1.00" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="100" style="width:70px;"></td>
+                  <td><input class="fl-input fl-input--sm" placeholder="不限" style="width:70px;"></td>
+                  <td><a class="action-link action-link-danger" data-act="delete-sku">删除</a></td>
+                </tr>
+                <tr>
+                  <td><input class="fl-input fl-input--sm" value="50+5 Diamonds" style="width:80px;"></td>
+                  <td><span style="color:var(--text-tertiary);">RG-GM-MLBB-50</span></td>
+                  <td><input class="fl-input fl-input--sm" value="4.63" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="4.30" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="3.90" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="50" style="width:70px;"></td>
+                  <td><input class="fl-input fl-input--sm" placeholder="不限" style="width:70px;"></td>
+                  <td><a class="action-link action-link-danger" data-act="delete-sku">删除</a></td>
+                </tr>
+                <tr>
+                  <td><input class="fl-input fl-input--sm" value="500+65 Diamonds (US)" style="width:80px;"></td>
+                  <td><span style="color:var(--text-tertiary);">RG-GM-MLBB-US-500</span></td>
+                  <td><input class="fl-input fl-input--sm" value="9.99" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="9.20" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="8.40" style="width:90px;"></td>
+                  <td><input class="fl-input fl-input--sm" value="30" style="width:70px;"></td>
+                  <td><input class="fl-input fl-input--sm" placeholder="不限" style="width:70px;"></td>
+                  <td><a class="action-link action-link-danger" data-act="delete-sku">删除</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="field-help" style="margin-top:12px;">库存数量为只读派生值（由供货项汇总），运营不填。上架前置：至少 1 条 active 供货映射。</div>
+        </div>
+      </div>
+
+      <!-- Step 3: 供货映射 -->
+      <div class="step-panel" data-panel="3">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+            <h3 class="section-title" style="margin:0;">按 SKU 挂供货项</h3>
+            <button class="btn btn-primary btn-sm" id="linkSupplyBtn">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              关联供货项
+            </button>
+          </div>
+          <div style="margin-bottom:16px;padding:12px 16px;background:var(--color-warning-bg);border:1px solid var(--color-warning-border);border-radius:var(--radius-md);font-size:13px;color:var(--color-warning);">
+            <strong>挂载校验：</strong>供货项的下单要素必须与商品选定组合一致或更少；字典标签需匹配。上架前置：每个 SKU 至少 1 条 active 供货映射。
+          </div>
+          <div class="sku-table-wrap">
+            <table class="fl-table">
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>已挂供货项</th>
+                  <th>优先级</th>
+                  <th>供货价</th>
+                  <th>供应商</th>
+                  <th>库存来源</th>
+                  <th>映射状态</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>13+1 Diamonds</td>
+                  <td>
+                    <div>MOL Accessportal 直供</div>
+                    <div style="font-size:12px;color:var(--text-tertiary);">SUP002 · MOLAP_MLBB</div>
+                  </td>
+                  <td><span class="tag tag--primary">0</span></td>
+                  <td>RM1.10</td>
+                  <td>MOL Accessportal Sdn Bhd</td>
+                  <td><span class="tag tag--info">接口</span></td>
+                  <td><span class="tag tag--success">active</span></td>
+                  <td><a class="action-link" data-act="edit-mapping">编辑</a><a class="action-link action-link-danger" data-act="unbind-mapping">解绑</a></td>
+                </tr>
+                <tr>
+                  <td>13+1 Diamonds</td>
+                  <td>
+                    <div>Razer Online 备用渠道</div>
+                    <div style="font-size:12px;color:var(--text-tertiary);">SUP009 · ROPL_MLBB_BAK</div>
+                  </td>
+                  <td><span class="tag tag--default">1</span></td>
+                  <td>RM1.05</td>
+                  <td>Razer Online Pte Ltd</td>
+                  <td><span class="tag tag--default">卡密库</span></td>
+                  <td><span class="tag tag--success">active</span></td>
+                  <td><a class="action-link" data-act="edit-mapping">编辑</a><a class="action-link action-link-danger" data-act="unbind-mapping">解绑</a></td>
+                </tr>
+                <tr>
+                  <td>50+5 Diamonds</td>
+                  <td>
+                    <div>MOL Accessportal 直供</div>
+                    <div style="font-size:12px;color:var(--text-tertiary);">SUP002 · MOLAP_MLBB</div>
+                  </td>
+                  <td><span class="tag tag--primary">0</span></td>
+                  <td>RM4.30</td>
+                  <td>MOL Accessportal Sdn Bhd</td>
+                  <td><span class="tag tag--info">接口</span></td>
+                  <td><span class="tag tag--success">active</span></td>
+                  <td><a class="action-link" data-act="edit-mapping">编辑</a><a class="action-link action-link-danger" data-act="unbind-mapping">解绑</a></td>
+                </tr>
+                <tr>
+                  <td>500+65 Diamonds (US)</td>
+                  <td style="color:var(--text-tertiary);">— 暂未关联供货项 —</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td><span class="tag tag--warning">待挂载</span></td>
+                  <td><a class="action-link" data-act="link-supply">关联</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="footer-actions">
+        <a class="btn" href="product-list.html">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          返回列表
+        </a>
+        <div style="display:flex;gap:8px;">
+          <button class="btn">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 3h10v10H3z" stroke="currentColor" stroke-width="1.5"/><path d="M3 8h10" stroke="currentColor" stroke-width="1.5"/></svg>
+            保存草稿
+          </button>
+          <button class="btn" id="prevStep" style="display:none;">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            上一步
+          </button>
+          <button class="btn btn-primary" id="nextStep">
+            下一步
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="btn btn-primary" id="submitBtn" style="display:none;">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8l4 4 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            提交发布
+          </button>
+        </div>
+      </div>
+
     </div>
-
-    <script src="../layout/base.js"></script>
-    <script src="../common.js"></script>
-    <script src="../data/product-business-loop.js"></script>
-    <script>
-        // ===== 全局变量 =====
-        var currentStep = 1;
-        var selectedMarkets = [];
-        // 已废弃：语言不再靠勾选（ALL_LANGS 全量常驻导航）。提交时由 ml.filledLangs() 现算
-        var displayData = {};
-        var skuCounter = {};
-        var formDirty = false;
-
-        const DEFAULT_LANG = 'zh-CN';
-
-        const MARKET_CONFIGS = {
-            cn: { name: '中国大陆', flag: '🇨🇳', currency: 'CNY', symbol: '¥' },
-            us: { name: '美国', flag: '🇺🇸', currency: 'USD', symbol: '$' },
-            jp: { name: '日本', flag: '🇯🇵', currency: 'JPY', symbol: '¥' },
-            eu: { name: '欧洲', flag: '🇪🇺', currency: 'EUR', symbol: '€' },
-            kr: { name: '韩国', flag: '🇰🇷', currency: 'KRW', symbol: '₩' },
-            sea: { name: '东南亚', flag: '🌏', currency: 'THB', symbol: '฿' }
-        };
-
-        // 平台支持的语言全集（真项目由「全球化配置 → 语言管理」维护，此处为原型演示值）
-        // 国旗/语言名由共享组件 MultiLang.langInfo() 提供，本页不再自维护一份 LANG_CONFIGS
-        const ALL_LANGS = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'es-ES', 'fr-FR', 'de-DE', 'pt-PT', 'ru-RU', 'ar-SA'];
-
-        // ===== 步骤导航 =====
-        function goStep(step) {
-            // 前进时校验途经的前序步骤(基础属性 / 下单要素组合 / 目标市场)
-            if (step > currentStep) {
-                for (var s = 1; s < step; s++) { if (!validateStep(s)) return; }
-                if (currentStep === 3 && step > 3 && !validateSKUPriceRange()) return;
-            }
-
-            currentStep = step;
-
-            document.querySelectorAll('.wizard-step').forEach(function(el, idx) {
-                el.classList.remove('active');
-                el.classList.remove('completed');
-                if (idx + 1 < step) el.classList.add('completed');
-                if (idx + 1 === step) el.classList.add('active');
-            });
-
-            // 先隐藏所有 section，再显示目标 section（带动画）
-            document.querySelectorAll('.form-section').forEach(function(el) {
-                el.classList.remove('active');
-            });
-            var targetSection = document.getElementById('step' + step + 'Content');
-            if (targetSection) {
-                targetSection.classList.add('active');
-            }
-
-            if (step === 2) renderComboStep();
-            if (step === 3 && selectedMarkets.length > 0) {
-                buildRegionTabs();
-            }
-            if (step === 4) renderSourceStep();
-
-            // 滚动到页面顶部
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        function nextStep() { goStep(currentStep + 1); }
-        function prevStep() { goStep(currentStep - 1); }
-
-        // ===== Step 2 下单要素(组合 8 选 1,卡片式) + Step 4 关联货源 =====
-        /* 终拍(2026-07-23):买家表单 = 交付层(平台按交付形态自动加) + 履约层(8 种内置组合选 1)。
-           无模板实体、无字段库、无游戏条目;字段措辞由前端语言包按「语义+品类」渲染,后台不配——预览里的字段名是语义默认词示意。
-           平台商品只选组合,不选游戏、不配下拉选项;含区服等下拉字段的选项来源在供应商侧(挂货源时第一家带出为标准);选定即"第一个定死"。 */
-        var COMBOS = [
-            { id:'c1', no:'#1', name:'零字段',         icon:'fa-key',        atoms:[],                                    desc:'卡密/key/PIN 类:买家不填履约信息,发码到邮箱' },
-            { id:'c2', no:'#2', name:'邮箱',           icon:'fa-envelope',   atoms:['邮箱'],                              desc:'充值到邮箱账号(如 Razer Gold 自家充值)' },
-            { id:'c3', no:'#3', name:'账号',           icon:'fa-user',       atoms:['账号'],                              desc:'无服直充:视频会员 / 一大批无服游戏' },
-            { id:'c4', no:'#4', name:'账号+区服',      icon:'fa-server',     atoms:['账号','区服'],                       desc:'有服游戏直充主力' },
-            { id:'c5', no:'#5', name:'账号+角色',      icon:'fa-user-tag',   atoms:['账号','角色'],                       desc:'无服但按角色充值的少数游戏' },
-            { id:'c6', no:'#6', name:'账号+区服+角色', icon:'fa-gamepad',    atoms:['账号','区服','角色'],                desc:'区服+角色双选(Ragnarok 系等有服游戏)' },
-            { id:'c7', no:'#7', name:'手机号',         icon:'fa-mobile-alt', atoms:['手机号'],                            desc:'话费/电信直充' },
-            { id:'c8', no:'#8', name:'收件人套装',     icon:'fa-gift',       atoms:['收件人姓名','手机号','邮箱','留言'], desc:'eGift 代送:上游直接发给收件人' }
-        ];
-        /* 语义默认词(仅预览示意)——真实措辞由前端语言包按语义+品类渲染,后台不配 */
-        var ATOM_WORDS = { '账号':'游戏UID / 账号', '区服':'服务器', '角色':'角色', '邮箱':'接收邮箱', '手机号':'手机号', '收件人姓名':'收礼人姓名', '留言':'祝福留言' };
-        /* Step1 分类无歧义 → 预选组合(话费→#7 / 视频会员→#3 / 电商卡券→#1);游戏充值等有歧义 → 不预选 */
-        var CATEGORY_PRESELECT = { phone:'c7', video:'c3', giftcard:'c1' };
-        window._comboPreselected = false;
-        function comboById(id) { for (var i=0;i<COMBOS.length;i++){ if(COMBOS[i].id===id) return COMBOS[i]; } return null; }
-        /* 含下拉(区服)的组合——平台商品不配选项,仅用于预览提示「选项来自所挂供应商」 */
-        function comboHasDropdown(c) { return !!c && c.atoms.indexOf('区服') >= 0; }
-        function comboDelivery(c) { return c.id === 'c1' ? '发码' : (c.id === 'c8' ? '代送' : '直充'); }
-        /* 母版面板里的分类控件 → 写回隐藏 input(旧引用不动)+ 触发预选重算 */
-        function setGlobalCategory(v) {
-            document.getElementById('category').value = v;
-            onCategoryChange();
-        }
-        function onCategoryChange() {
-            /* 分类变更时,组合若还处于"预选未确认"状态 → 清掉,进 Step2 时按新分类重算预选 */
-            if (window._comboPreselected) {
-                document.getElementById('template2').value = '';
-                window._comboPreselected = false;
-            }
-        }
-        function buyerFormHtml(c) {
-            if (!c) return '<div style="color:var(--text-quaternary);font-size:13px;">选一个下单要素组合看预览</div>';
-            var body = '';
-            // 履约层:所选组合的原子字段
-            c.atoms.forEach(function(atom) {
-                var word = escapeAttr(ATOM_WORDS[atom] || atom);
-                var isSelect = atom === '区服';
-                var isRole = atom === '角色';
-                var optional = atom === '留言';
-                var ph = isSelect ? '请选择(选项来自所挂供应商)' : (isRole ? '按需出现' : '请输入' + word);
-                body += '<div style="margin-bottom:13px;' + (isRole ? 'opacity:.8;' : '') + '">' +
-                    '<label style="display:block;font-size:13px;font-weight:500;margin-bottom:5px;color:var(--text-primary);">' + word + (optional ? '<span style="color:var(--text-quaternary);font-size:11px;"> (选填)</span>' : '<span style="color:#EF4444;"> *</span>') + '</label>' +
-                    '<div style="height:36px;border:1px ' + (isRole ? 'dashed' : 'solid') + ' var(--border-secondary);border-radius:6px;background:var(--bg-secondary);padding:0 11px;font-size:13px;color:var(--text-tertiary);display:flex;align-items:center;">' + ph + (isSelect ? '<span style="margin-left:auto;">▾</span>' : '') + '</div>' +
-                    (isSelect ? '<div style="font-size:11px;color:#0369A1;margin-top:3px;">选项来自所挂供应商(第一家为标准),平台商品不配——消费端只展示有货源覆盖的选项</div>' : '') +
-                    (isRole ? '<div style="font-size:11px;color:#B45309;margin-top:3px;">按预路由动态出现(presence: provider)——选完区服定了候选家,该家要才显示</div>' : '') +
-                '</div>';
-            });
-            if (c.atoms.length === 0) {
-                body += '<div style="margin-bottom:13px;padding:10px 12px;border:1px dashed var(--border-secondary);border-radius:6px;font-size:12px;color:var(--text-tertiary);">履约层零字段——买家不填任何履约信息</div>';
-            }
-            // 交付层:平台按交付形态自动加(组合派生,运营不配)
-            var d = comboDelivery(c);
-            if (d === '发码') {
-                body += '<div style="margin-bottom:13px;padding-top:10px;border-top:1px dashed var(--border-secondary);">' +
-                    '<label style="display:block;font-size:13px;font-weight:500;margin-bottom:5px;color:var(--text-primary);">收件邮箱<span style="color:#EF4444;"> *</span> <span style="font-size:10px;background:#F3E8FF;color:#7E22CE;padding:1px 6px;border-radius:4px;">交付层·自动加</span></label>' +
-                    '<div style="height:36px;border:1px solid var(--border-secondary);border-radius:6px;background:var(--bg-secondary);padding:0 11px;font-size:13px;color:var(--text-tertiary);display:flex;align-items:center;">you@example.com(登录预填,可改)</div></div>';
-            } else if (d === '代送') {
-                body += '<div style="margin-bottom:13px;padding-top:10px;border-top:1px dashed var(--border-secondary);font-size:12px;color:#0369A1;background:#E0F2FE;border-radius:6px;padding:8px 12px;"><i class="fas fa-truck"></i> 上游代送:交付层与收件人套装重合,不再加字段——上游直接发给收件人</div>';
-            } else {
-                body += '<div style="margin-bottom:13px;padding-top:10px;border-top:1px dashed var(--border-secondary);">' +
-                    '<label style="display:block;font-size:13px;font-weight:500;margin-bottom:5px;color:var(--text-primary);">联系邮箱<span style="color:#EF4444;"> *</span> <span style="font-size:10px;background:#E0F2FE;color:#0369A1;padding:1px 6px;border-radius:4px;">交付层·guest 自动加</span></label>' +
-                    '<div style="height:36px;border:1px solid var(--border-secondary);border-radius:6px;background:var(--bg-secondary);padding:0 11px;font-size:13px;color:var(--text-tertiary);display:flex;align-items:center;">订单通知 / guest 查单用(登录后不出现)</div></div>';
-            }
-            body += '<div style="font-size:10.5px;color:var(--text-quaternary);line-height:1.6;">字段名为语义默认词示意——实际措辞由前端语言包按<strong>语义+品类</strong>渲染(同是「账号」,奈飞商品显示「奈飞账号」、Steam 商品显示「Steam 账号」),后台不配。</div>';
-            return '<div style="background:var(--bg-primary);border:1px solid var(--border-primary);border-radius:12px;padding:14px;"><div style="font-size:12px;color:var(--text-tertiary);margin-bottom:12px;font-weight:500;">🛒 下单信息(guest 未登录视角)</div>' + body + '</div>';
-        }
-        function renderComboStep() {
-            var el = document.getElementById('template2');
-            // 预选:未选过且 Step1 分类无歧义 → 预选好供确认
-            if (!el.value) {
-                var pre = CATEGORY_PRESELECT[document.getElementById('category').value];
-                if (pre) { el.value = pre; window._comboPreselected = true; }
-            }
-            var cur = el.value;
-            var c = comboById(cur);
-            var html = '';
-            if (window._comboPreselected && c) {
-                html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:6px;margin-bottom:4px;font-size:12px;color:#047857;"><i class="fas fa-wand-magic-sparkles"></i> 已按所属分类预选「' + c.no + ' ' + c.name + '」——确认即可,也可改选其他组合。</div>';
-            }
-            html += '<div class="template-grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px;">';
-            html += COMBOS.map(function(x) {
-                var on = x.id === cur;
-                return '<div class="template-card' + (on ? ' selected' : '') + '" onclick="selectCombo(\'' + x.id + '\')" style="padding:16px 12px;">' +
-                    '<div class="template-check"><i class="fas fa-check"></i></div>' +
-                    '<div class="template-icon" style="width:44px;height:44px;font-size:19px;margin-bottom:8px;"><i class="fas ' + x.icon + '"></i></div>' +
-                    '<div class="template-name">' + x.no + ' ' + x.name + '</div>' +
-                    '<div class="template-desc">' + x.desc + '</div>' +
-                '</div>';
-            }).join('');
-            html += '</div>';
-            html += '<div style="font-size:12px;color:var(--text-tertiary);margin-top:10px;">组合系统内置(7 原子拼 8 种),运营不可增删改;从供货目录「按此货建商品」进入时按该货声明预选。<strong>选定即"第一个定死"</strong>——后续货源要得一样或更少直接挂,要得更多须显式升级表单(只影响新单,老单照快照)。上架仍需 ≥1 条 active 映射。</div>';
-            if (c) {
-                var chips = (c.atoms.length ? c.atoms : ['零字段']).map(function(atom) {
-                    return '<span style="display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;background:#EDE9FE;color:#6D28D9;font-size:12px;font-weight:600;">' + atom + '</span>';
-                }).join('');
-                var deliveryType = comboDelivery(c);
-                var deliveryBar = deliveryType === '发码'
-                    ? '<div style="margin-top:10px;padding:8px 12px;background:#F3E8FF;border:1px solid #E9D5FF;border-radius:6px;font-size:12px;color:#7E22CE;"><i class="fas fa-envelope"></i> 卡密/发码类:系统自动加「收件邮箱」(必填,登录预填账号邮箱可改)——交付层,运营不配</div>'
-                    : (deliveryType === '代送'
-                        ? '<div style="margin-top:10px;padding:8px 12px;background:#E0F2FE;border:1px solid #BAE6FD;border-radius:6px;font-size:12px;color:#0369A1;"><i class="fas fa-truck"></i> 上游代送:交付层与收件人套装重合,不再加字段——交付层,运营不配</div>'
-                        : '<div style="margin-top:10px;padding:8px 12px;background:#E0F2FE;border:1px solid #BAE6FD;border-radius:6px;font-size:12px;color:#0369A1;"><i class="fas fa-envelope"></i> 直充类:未登录购买将自动加「联系邮箱」(必填)——订单通知 / guest 查单;交付层,运营不配</div>');
-                var dropdownRow = '';
-                if (comboHasDropdown(c)) {
-                    dropdownRow = '<div style="margin-top:12px;padding:10px 12px;background:#E0F2FE;border:1px solid #BAE6FD;border-radius:6px;font-size:12px;color:#0369A1;">' +
-                        '<i class="fas fa-server"></i> 本组合含<strong>区服</strong>等下拉字段——<strong>平台商品不选游戏、不配选项</strong>。选项来源在<strong>供应商侧</strong>:挂第一家货源时由该家带出为标准列表;多家时在<a href="product-list.html" style="color:var(--primary-600);">商品列表</a>用<strong>「对码」</strong>把各家下拉数据关联起来。消费端只展示有货源覆盖的选项。' +
-                    '</div>';
-                }
-                html += '<div style="margin-top:16px;border:1px solid var(--border-primary);border-radius:var(--radius-md);padding:14px 16px;background:var(--bg-primary);">' +
-                    '<div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">所选组合(履约层 ' + c.no + ' · ' + c.name + ')</div>' +
-                    '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + chips + '</div>' +
-                    dropdownRow +
-                    deliveryBar +
-                    '<div style="font-size:11px;color:var(--text-quaternary);margin-top:10px;">字段措辞由前端语言包按语义+品类渲染,加语言只改前端,后台不配置。</div>' +
-                '</div>';
-            }
-            document.getElementById('dtGrid').innerHTML = html;
-            document.getElementById('dtPreview').innerHTML = buyerFormHtml(c);
-        }
-        function selectCombo(id) {
-            var el = document.getElementById('template2');
-            el.value = id;   // 存所选组合 id
-            window._comboPreselected = false;        // 手点即确认,不再是预选态
-            renderComboStep();
-        }
-        function renderSourceStep() {
-            var c = comboById(document.getElementById('template2').value);
-            if (!c) { document.getElementById('sourceList').innerHTML = '<div style="color:var(--text-quaternary);padding:12px;">请先在第 2 步选择下单要素组合</div>'; return; }
-            // 演示:候选按组合取——挂载校验通过的供货项(该家声明 ⊆ 商品 · 价差正常)。含下拉的组合:第一家带出选项为标准,多家由「对码」关联
-            var SRC = {
-                /* 与「供货目录」同一批供货项:SI021 Razer / SI022 SupplierB / SI006 网易(原神点卡直充) */
-                'c4': [['Razer','原神创世结晶 60','标准(首家)','active'],['SupplierB','原神创世结晶 60','待对码','warning'],['网易游戏充值中心','原神点卡直充','待对码','warning']],
-                'c6': [['Razer','原神创世结晶 60','标准(首家)','active'],['SupplierB','原神创世结晶 60','待对码','warning']],
-                'c3': [['Giftaway','Netflix Gift','无下拉','active']],
-                'c1': [['自营(内部)','Steam Key 卡密','无下拉','active'],['Kinguin','Steam Key','无下拉','active']],
-                'c7': [['中国移动官方旗舰店','话费直充','无下拉','active']]
-            };
-            var rows = (SRC[c.id]||[]).map(function(s){
-                return '<label style="display:flex;align-items:center;gap:12px;border:1px solid var(--border-primary);border-radius:var(--radius-md);padding:12px 16px;margin-bottom:10px;cursor:pointer;background:#F5F3FF;">' +
-                    '<input type="checkbox" checked style="accent-color:var(--primary-600);">' +
-                    '<div style="flex:1;"><div style="font-weight:600;color:var(--text-primary);">' + s[0] + ' · ' + s[1] + '</div><div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;">该家声明 ⊆ 商品 ✓ · 价差正常 ✓' + (comboHasDropdown(c) ? ' · 下拉选项由该家提供' : '') + '</div></div>' +
-                    '<span class="status-tag ' + s[3] + '" style="font-size:11px;padding:3px 10px;border-radius:999px;font-weight:600;">' + s[2] + '</span></label>';
-            }).join('') || '<div style="color:var(--text-quaternary);padding:12px;">该组合暂无挂载校验通过的供货项——先去<a href="supply-catalog.html" style="color:var(--primary-500);">供货目录</a>建/导入。</div>';
-            rows += '<div style="margin-top:12px;padding:10px 12px;background:var(--neutral-50);border:1px solid var(--border-primary);border-radius:var(--radius-md);font-size:12px;color:var(--text-tertiary);line-height:1.6;">' +
-                '<i class="fas fa-diagram-project"></i> 提交后,这里勾选的货源关系会写入「<a href="supply-mapping.html" style="color:var(--primary-500);">供货映射</a>」(<strong>待审核</strong>,审核通过参与分配)——初挂按 <strong>SKU 逐档</strong>落映射(供货项=上游 SKU 面额级:60钻SKU↔创世结晶60);日常管理在供货映射页。' +
-                (comboHasDropdown(c) ? '<br><i class="fas fa-right-left"></i> <strong>含下拉字段</strong>:第一家的选项列表即商品标准;挂多家后去<a href="product-list.html" style="color:var(--primary-500);">商品列表</a>的<strong>「对码」</strong>把各家下拉数据关联起来,未对上的选项该家路由跳过。' : '') +
-                '<br><i class="fas fa-lock"></i> <strong>上架前置:≥1 条 active(审核通过)映射</strong>——审核通过前商品可保存/提交,上架按钮置灰提示「货源映射审核中」。</div>';
-            document.getElementById('sourceList').innerHTML = rows;
-        }
-
-        function validateStep(step) {
-            if (step === 1) {
-                var category = document.getElementById('category').value;
-
-                if (!category) {
-                    showToast('请选择商品分类', 'error');
-                    return false;
-                }
-                // 验证默认语言的必填字段
-                var fields = getDisplayFields();
-                var defaultData = displayData[DEFAULT_LANG] || {};
-                for (var i = 0; i < fields.length; i++) {
-                    var f = fields[i];
-                    if (!f.required) continue;
-                    if (f.type === 'image') {
-                        if (!defaultData.images || defaultData.images.length === 0) {
-                            showToast('请上传默认语言（简体中文）的' + f.label, 'error');
-                            if (ml) ml.selectLang(DEFAULT_LANG);
-                            return false;
-                        }
-                    } else {
-                        if (!defaultData[f.key] || !defaultData[f.key].trim()) {
-                            showToast('请填写默认语言（简体中文）的' + f.label, 'error');
-                            if (ml) ml.selectLang(DEFAULT_LANG);
-                            var el = document.getElementById('dispField_zh-CN_' + f.key);
-                            if (el) el.focus();
-                            return false;
-                        }
-                    }
-                }
-                return true;
-            }
-            if (step === 2) {
-                var comboId = document.getElementById('template2').value;
-                if (!comboId) {
-                    showToast('请选择下单要素组合', 'error');
-                    return false;
-                }
-            }
-            if (step === 3) {
-                if (selectedMarkets.length === 0) {
-                    showToast('请选择目标市场', 'error');
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        function validateSKUPriceRange() {
-            if (currentStep !== 3 || selectedMarkets.length === 0) return true;
-            for (var m = 0; m < selectedMarkets.length; m++) {
-                var market = selectedMarkets[m];
-                var skuCards = document.querySelectorAll('#skuList_' + market + ' .sku-card');
-                for (var s = 0; s < skuCards.length; s++) {
-                    var cardId = skuCards[s].id.replace('skuCard_', '');
-                    var mallPriceEl = document.getElementById('skuMallPrice_' + cardId);
-                    var costEl = document.getElementById('skuCost_' + cardId);
-                    var priceEl = document.getElementById('skuPrice_' + cardId);
-                    var stockEl = document.getElementById('skuStock_' + cardId);
-
-                    if (mallPriceEl && parseFloat(mallPriceEl.value) <= 0) {
-                        showToast('SKU商城售价(含税)必须大于0', 'error');
-                        mallPriceEl.focus();
-                        return false;
-                    }
-                    if (costEl && parseFloat(costEl.value) <= 0) {
-                        showToast('SKU成本价必须大于0', 'error');
-                        costEl.focus();
-                        return false;
-                    }
-                    if (priceEl && parseFloat(priceEl.value) <= 0) {
-                        showToast('SKU渠道价必须大于0', 'error');
-                        priceEl.focus();
-                        return false;
-                    }
-                    if (stockEl && parseInt(stockEl.value) <= 0) {
-                        showToast('SKU库存数量必须大于0', 'error');
-                        stockEl.focus();
-                        return false;
-                    }
-
-                    // 价格关系校验：成本价 <= 渠道价 <= 商城售价(含税)
-                    var mallPriceVal = mallPriceEl ? parseFloat(mallPriceEl.value) : 0;
-                    var costVal = costEl ? parseFloat(costEl.value) : 0;
-                    var priceVal = priceEl ? parseFloat(priceEl.value) : 0;
-
-                    if (costVal > 0 && priceVal > 0 && costVal > priceVal) {
-                        showToast('成本价不能大于渠道价', 'error');
-                        if (costEl) costEl.focus();
-                        return false;
-                    }
-                    if (priceVal > 0 && mallPriceVal > 0 && priceVal > mallPriceVal) {
-                        showToast('渠道价不能大于商城售价(含税)', 'error');
-                        if (priceEl) priceEl.focus();
-                        return false;
-                    }
-                }
-            }
-            return true;
-        }
-
-        // ===== 图片上传处理 =====
-        // 多语言展示图片 - 按语言管理
-        function ensureDisplayData(lang) {
-            if (!displayData[lang]) {
-                displayData[lang] = { images: [] };
-            }
-            if (!displayData[lang].images) displayData[lang].images = [];
-        }
-
-        function updateDisplayField(lang, key, value) {
-            ensureDisplayData(lang);
-            var wasMasterReady = ml ? ml.isMasterReady() : true;
-            displayData[lang][key] = value;
-            formDirty = true;
-
-            // 状态图标 / 母版锁 / 翻译进度 实时联动（对应真项目 watch(i18nData, deep)）
-            if (!ml) return;
-            // 母版就绪翻转 → 组件负责把用户弹回母版；没弹回就只重画导航（保输入焦点）
-            if (lang === DEFAULT_LANG && ml.syncMasterReady(wasMasterReady)) return;
-            ml.refreshNav();
-        }
-
-        function handleDisplayImageUpload(input, lang) {
-            var files = Array.from(input.files);
-            if (files.length === 0) return;
-
-            ensureDisplayData(lang);
-            files.forEach(function(file) {
-                if (!file.type.match('image.*')) return;
-                var reader = new FileReader();
-                reader.onload = function(e) {
-                    displayData[lang].images.push(e.target.result);
-                    renderDisplayImagePreviews(lang);
-                };
-                reader.readAsDataURL(file);
-            });
-
-            input.value = '';
-        }
-
-        // 预览 HTML 单独抽出：渲染语言面板时内联输出（组件 refresh() 会重建 DOM，
-        // 无渲染后回调，故初始预览必须随面板一起产出），增删图片时再增量刷新
-        function displayImagePreviewHtml(lang) {
-            var images = (displayData[lang] || {}).images || [];
-            return images.map(function(src, index) {
-                return '<div class="image-preview-item" data-index="' + index + '">' +
-                           '<img src="' + src + '">' +
-                           '<button class="image-remove-btn" onclick="removeDisplayImage(' + index + ', \'' + lang + '\')" aria-label="删除图片">&times;</button>' +
-                       '</div>';
-            }).join('');
-        }
-
-        function renderDisplayImagePreviews(lang) {
-            var list = document.getElementById('displayImagePreviewList_' + lang);
-            if (!list) return;
-            ensureDisplayData(lang);
-            list.innerHTML = displayImagePreviewHtml(lang);
-        }
-
-        function removeDisplayImage(index, lang) {
-            ensureDisplayData(lang);
-            displayData[lang].images.splice(index, 1);
-            renderDisplayImagePreviews(lang);
-        }
-
-        // 本地化图片 - 按市场管理
-        var localImages = {};
-
-        function handleLocalImageUpload(input, market) {
-            var files = Array.from(input.files);
-            if (files.length === 0) return;
-
-            if (!localImages[market]) localImages[market] = [];
-
-            files.forEach(function(file) {
-                if (!file.type.match('image.*')) return;
-                var reader = new FileReader();
-                reader.onload = function(e) {
-                    localImages[market].push(e.target.result);
-                    renderLocalImagePreviews(market);
-                };
-                reader.readAsDataURL(file);
-            });
-
-            input.value = '';
-        }
-
-        function renderLocalImagePreviews(market) {
-            var list = document.getElementById('localImagePreviewList_' + market);
-            if (!list) return;
-            var images = localImages[market] || [];
-            var html = '';
-            images.forEach(function(src, index) {
-                html += '<div class="image-preview-item" data-index="' + index + '">' +
-                            '<img src="' + src + '">' +
-                            '<button class="image-remove-btn" onclick="removeLocalImage(' + index + ', \'' + market + '\')" aria-label="删除图片">&times;</button>' +
-                        '</div>';
-            });
-            list.innerHTML = html;
-        }
-
-        function removeLocalImage(index, market) {
-            if (localImages[market]) {
-                localImages[market].splice(index, 1);
-                renderLocalImagePreviews(market);
-            }
-        }
-
-        // ===== 目标市场选择（单选模式）=====
-        function toggleMarket(el) {
-            var market = el.dataset.market;
-
-            // 单选模式：点击已选项则取消选中
-            if (el.classList.contains('selected')) {
-                el.classList.remove('selected');
-                selectedMarkets = [];
-            } else {
-                // 先取消其他选中项
-                document.querySelectorAll('.market-item.selected').forEach(function(item) {
-                    item.classList.remove('selected');
-                });
-                el.classList.add('selected');
-                selectedMarkets = [market];
-            }
-
-            // 在市场SKU步(Step3)中，切换市场后自动重建SKU配置区
-            if (currentStep === 3) {
-                if (selectedMarkets.length > 0) {
-                    buildRegionTabs();
-                } else {
-                    // 取消选中所有市场时清空配置区
-                    var container = document.getElementById('regionTabsContainer');
-                    if (container) container.innerHTML = '';
-                }
-            }
-        }
-
-        // ===== 展示属性字段（固定集——模板实体已砍(终拍 #3)，字段不再随模板变） =====
-        var DISPLAY_FIELDS = [
-            { key: 'name', label: '商品名称', type: 'text', required: true, placeholder: '输入商品名称', maxlength: 80 },
-            { key: 'subtitle', label: '副标题', type: 'text', required: false, placeholder: '输入副标题（选填）', maxlength: 60 },
-            { key: 'brief', label: '商品详情', type: 'textarea', required: false, placeholder: '输入商品详情、亮点说明', maxlength: 200 },
-            { key: 'images', label: '商品图片', type: 'image', required: true }
-        ];
-        function getDisplayFields() { return DISPLAY_FIELDS; }
-
-        // ===================================================================
-        // 展示属性配置（多语言）—— 接共享组件 layout/multi-lang.js
-        //  组件内建：状态四态自动算 / 母版锁 / 母版失效弹回 / 套用母版 /
-        //            翻译进度 / G-i 图例 / filledLangs()，本页不再自实现。
-        //  本页只负责：国际化字段集（固定集）+ 右侧面板 HTML（renderContent）。
-        //  只有「国际化字段(i)」逐语言存；全局字段(G)各语言共用一份，在本组件之外。
-        // ===================================================================
-        var ml = null;   // MultiLang 实例
-
-        // 该语言参与统计的国际化字段全集（固定集）
-        function i18nFieldKeys() {
-            return getDisplayFields()
-                .filter(function(f) { return f.type !== 'image'; })
-                .map(function(f) { return f.key; });
-        }
-
-        function escapeAttr(s) {
-            return String(s == null ? '' : s)
-                .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-                .replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        }
-
-        function initMultiLang() {
-            ensureDisplayData(DEFAULT_LANG);
-            ml = MultiLang.create({
-                mount: '#langHost',
-                langs: ALL_LANGS,
-                masterLang: DEFAULT_LANG,
-                data: displayData,                 // 组件直接读写这个对象
-                i18nFields: i18nFieldKeys,         // 固定字段集（传函数保持组件契约）
-                masterRequired: ['name'],          // 母版就绪 = 母版语言商品名非空
-                masterRequiredLabel: '商品名称',
-                renderContent: renderLangPanel
-            });
-            return ml;
-        }
-
-        // 右侧面板:母版语言 = 全部字段(G 全局 + i 国际化);翻译语言 = 只出 i 字段且全部选填
-        function renderLangPanel(lang, api) {
-            var isDefault = lang === api.masterLang;
-            var c = MultiLang.langInfo(lang);
-            var fields = getDisplayFields();
-            var d = displayData[lang] || {};
-
-            var html = '<div class="form-card" style="margin-bottom:0;">' +
-                    '<div class="form-card-header">' +
-                        '<span class="form-card-title">' + c.flag + ' ' + c.name + (isDefault ? ' · 全部字段 <span class="required">*</span>' : ' 展示属性') + '</span>' +
-                    '</div>';
-
-            /* ===== 全局字段(G):仅母版视图渲染,各语言共用一份;值承载在隐藏 input,旧引用(校验/提交/预选)不变 ===== */
-            if (isDefault) {
-                var catVal = document.getElementById('category') ? document.getElementById('category').value : '';
-                var spuVal = document.getElementById('spuCode') ? document.getElementById('spuCode').value : '';
-                var CAT_OPTS = [['','请选择分类'],['phone','话费充值'],['giftcard','电商卡券'],['video','视频会员'],['music','音乐娱乐'],['game','游戏充值'],['other','其他']];
-                html += '<div class="form-row" style="margin-bottom:20px;padding-bottom:16px;border-bottom:1px dashed var(--border-primary);">' +
-                    '<div class="form-group">' +
-                        '<label class="form-label">SPU编号 ' + api.badge('global') + '</label>' +
-                        '<input type="text" class="form-input" readonly value="' + escapeAttr(spuVal) + '" placeholder="自动生成" style="background:var(--neutral-100);">' +
-                    '</div>' +
-                    '<div class="form-group">' +
-                        '<label class="form-label">所属分类 <span class="required">*</span> ' + api.badge('global') + '</label>' +
-                        '<select class="form-input" onchange="setGlobalCategory(this.value)">' +
-                            CAT_OPTS.map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === catVal ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
-                        '</select>' +
-                    '</div>' +
-                '</div>';
-            }
-
-            var hasTextFields = fields.some(function(f) { return f.type !== 'image'; });
-            if (hasTextFields) {
-                html += '<div class="form-row" style="margin-bottom:20px;">';
-                fields.forEach(function(field) {
-                    if (field.type === 'image') return;
-                    // 必填星号只在母版语言给：翻译语言字段全部选填，允许空/半填，不阻塞提交
-                    var requiredMark = (field.required && isDefault) ? ' <span class="required">*</span>' : '';
-                    var val = escapeAttr(d[field.key] || '');
-                    html += '<div class="form-group">' +
-                        '<label class="form-label">' + field.label + requiredMark + ' ' + api.badge('i18n') + '</label>';
-                    if (field.type === 'textarea') {
-                        html += '<textarea class="form-input" id="dispField_' + lang + '_' + field.key + '" rows="3" placeholder="' + field.placeholder + '" maxlength="' + (field.maxlength || 200) + '" oninput="updateDisplayField(\'' + lang + '\', \'' + field.key + '\', this.value)">' + val + '</textarea>';
-                    } else {
-                        html += '<input type="text" class="form-input" id="dispField_' + lang + '_' + field.key + '" placeholder="' + field.placeholder + '" maxlength="' + (field.maxlength || 80) + '" value="' + val + '" oninput="updateDisplayField(\'' + lang + '\', \'' + field.key + '\', this.value)">';
-                    }
-                    html += '</div>';
-                });
-                html += '</div>';
-            }
-
-            fields.forEach(function(field) {
-                if (field.type !== 'image') return;
-                var requiredMark = (field.required && isDefault) ? ' <span class="required">*</span>' : '';
-                html += '<div class="form-group">' +
-                    '<label class="form-label">' + field.label + requiredMark + ' ' + api.badge('i18n') + '</label>' +
-                    '<div class="image-upload-area" id="displayImageUpload_' + lang + '">' +
-                        '<div class="image-upload-trigger" onclick="document.getElementById(\'displayImageInput_' + lang + '\').click()">' +
-                            '<span>点击上传图片</span>' +
-                            '<span class="upload-hint">支持 JPG/PNG/WebP，建议尺寸 800×800px</span>' +
-                        '</div>' +
-                        '<input type="file" id="displayImageInput_' + lang + '" accept="image/jpeg,image/png,image/webp" multiple style="display:none;" onchange="handleDisplayImageUpload(this, \'' + lang + '\')">' +
-                        '<div class="image-preview-list" id="displayImagePreviewList_' + lang + '">' + displayImagePreviewHtml(lang) + '</div>' +
-                    '</div>' +
-                '</div>';
-            });
-
-            return html + '</div>';
-        }
-
-        // ===== 构建地区Tab =====
-        function buildRegionTabs() {
-            var container = document.getElementById('regionTabsContainer');
-            var html = '<div class="region-tabs">';
-            
-            selectedMarkets.forEach(function(market, index) {
-                var config = MARKET_CONFIGS[market];
-                var isActive = index === 0 ? ' active' : '';
-                html += '<button class="region-tab' + isActive + '" onclick="switchRegion(\'' + market + '\', this)">' +
-                    config.flag + ' ' + config.name +
-                    '</button>';
-            });
-            
-            html += '</div>';
-
-            selectedMarkets.forEach(function(market, index) {
-                var config = MARKET_CONFIGS[market];
-                var isActive = index === 0 ? ' active' : '';
-                html += buildRegionContent(market, config, isActive);
-            });
-
-            container.innerHTML = html;
-
-            // 初始化每个市场的SKU计数器
-            selectedMarkets.forEach(function(market) {
-                skuCounter[market] = 1;
-                var cfg = MARKET_CONFIGS[market];
-                addDefaultSKUCard(market, cfg);
-            });
-        }
-
-        function switchRegion(market, tabEl) {
-            document.querySelectorAll('.region-tab').forEach(t => t.classList.remove('active'));
-            tabEl.classList.add('active');
-            
-            document.querySelectorAll('.region-content').forEach(c => c.classList.remove('active'));
-            document.getElementById('regionContent_' + market).classList.add('active');
-        }
-
-        function buildRegionContent(market, config, isActive) {
-            return '<div class="region-content' + isActive + '" id="regionContent_' + market + '">' +
-
-                // SKU 列表
-                '<div class="form-card">' +
-                    '<div class="form-card-header">' +
-                        '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;">' +
-                            '<div style="display:flex;align-items:center;gap:10px;">' +
-                                '' +
-                                '<span class="form-card-title">SKU列表</span>' +
-                                '<span style="font-size:13px;color:var(--text-tertiary);">(共 <strong id="skuCount_' + market + '">1</strong> 个)</span>' +
-                            '</div>' +
-                            '<button class="btn btn-default btn-sm" onclick="addSKURow(\'' + market + '\')">' +
-                                '添加SKU' +
-                            '</button>' +
-                        '</div>' +
-                    '</div>' +
-                    '<div class="sku-list" id="skuList_' + market + '">' +
-                    '</div>' +
-                '</div>' +
-
-                // 上架设置
-                '<div class="form-card">' +
-                    '<div class="form-card-header">' +
-                        '' +
-                        '<span class="form-card-title">上架设置</span>' +
-                    '</div>' +
-                    '<div id="listingSection_' + market + '">' +
-                        '<label style="display:flex;align-items:center;gap:12px;margin-bottom:12px;cursor:pointer;" onclick="this.querySelector(\'input\').click();">' +
-                            '<input type="radio" name="listing_' + market + '" value="listed" checked style="width:18px;height:18px;">' +
-                            '<span style="font-weight:500;">立即上架</span>' +
-                            '<span style="font-size:12px;color:var(--text-tertiary);">审核通过后自动上架</span>' +
-                        '</label>' +
-                        '<label style="display:flex;align-items:center;gap:12px;margin-bottom:12px;cursor:pointer;" onclick="this.querySelector(\'input\').click();">' +
-                            '<input type="radio" name="listing_' + market + '" value="unlisted" style="width:18px;height:18px;">' +
-                            '<span style="font-weight:500;">暂不上架</span>' +
-                            '<span style="font-size:12px;color:var(--text-tertiary);">仅保存到资源库</span>' +
-                        '</label>' +
-                    '</div>' +
-                '</div>' +
-            '</div>';
-        }
-
-        function addDefaultSKUCard(market, config) {
-            var container = document.getElementById('skuList_' + market);
-            if (!container) return;
-
-            var cardId = market + '_1';
-            var cardHtml = buildSKUCardHTML(cardId, market, config);
-            container.insertAdjacentHTML('beforeend', cardHtml);
-            updateSKUCount(market);
-        }
-
-        function buildSKUCardHTML(cardId, market, config) {
-            var idx = cardId.split('_')[1] || '1';
-            return '<div class="sku-card" id="skuCard_' + cardId + '">' +
-                '<div class="sku-card-header">' +
-                    '<span class="sku-index">SKU #' + idx + '</span>' +
-                    '<button class="btn btn-text btn-text-danger" onclick="removeSKUCard(\'' + cardId + '\')" style="font-size:13px;padding:4px 10px;">' +
-                        '删除' +
-                    '</button>' +
-                '</div>' +
-                '<div class="sku-card-body">' +
-                    // 第一行：规格名称 + SKU编码
-                    '<div class="form-row" style="gap:16px;">' +
-                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
-                            '<label class="form-label" style="font-size:13px;">规格名称 <span class="required">*</span></label>' +
-                            '<input type="text" class="form-input" id="skuSpec_' + cardId + '" placeholder="如：月卡、季卡、年卡" style="min-height:38px;">' +
-                        '</div>' +
-                        '<div class="form-group" style="margin-bottom:0;width:170px;">' +
-                            '<label class="form-label" style="font-size:13px;">SKU编码</label>' +
-                            '<input type="text" class="form-input" id="skuCode_' + cardId + '" value="SKU-' + market + '-' + (1000 + parseInt(idx)) + '" readonly style="min-height:38px;font-size:13px;">' +
-                        '</div>' +
-                    '</div>' +
-
-                    // 第二行：商城售价(含税) + 平台成本价 + 销售价(渠道)
-                    '<div class="form-row" style="gap:16px;margin-top:12px;">' +
-                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
-                            '<label class="form-label" style="font-size:13px;">商城售价(含税) <span class="required">*</span></label>' +
-                            '<div class="field-with-badge">' +
-                                '<span style="font-size:14px;font-weight:600;position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#374151;">' + config.symbol + '</span>' +
-                                '<input type="number" class="form-input" id="skuMallPrice_' + cardId + '" placeholder="0.00" step="0.01" style="min-height:38px;padding-left:28px;">' +
-                                '<span class="field-badge field-badge-info">面向消费者</span>' +
-                            '</div>' +
-                            '<div style="font-size:11px;color:var(--text-tertiary);margin-top:4px;line-height:1.5;">含税售价需包含对应国家VAT/GST，请注意将支付手续费平摊进含税售价</div>' +
-                        '</div>' +
-                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
-                            '<label class="form-label" style="font-size:13px;">平台成本价 <span class="required">*</span></label>' +
-                            '<div class="field-with-badge">' +
-                                '<input type="number" class="form-input" id="skuCost_' + cardId + '" placeholder="0.00" step="0.01" style="min-height:38px;">' +
-                                '<span class="field-badge field-badge-warning">仅平台可见</span>' +
-                            '</div>' +
-                        '</div>' +
-                    '</div>' +
-                    '<div class="form-row" style="gap:16px;margin-top:12px;">' +
-                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
-                            '<label class="form-label" style="font-size:13px;">销售价(渠道) <span class="required">*</span></label>' +
-                            '<div class="field-with-badge">' +
-                                '<input type="number" class="form-input" id="skuPrice_' + cardId + '" placeholder="0.00" step="0.01" style="min-height:38px;">' +
-                                '<span class="field-badge field-badge-primary">面向经营方</span>' +
-                            '</div>' +
-                        '</div>' +
-
-                        // 库存、预警、限购
-                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
-                            '<label class="form-label" style="font-size:13px;">库存数量 <span class="required">*</span></label>' +
-                            '<input type="number" class="form-input" id="skuStock_' + cardId + '" placeholder="0" min="0" style="min-height:38px;">' +
-                        '</div>' +
-                        '<div class="form-group" style="margin-bottom:0;flex:1;">' +
-                            '<label class="form-label" style="font-size:13px;">库存预警 / 限购</label>' +
-                            '<div class="form-row" style="gap:8px;">' +
-                                '<input type="number" class="form-input" id="skuWarningThreshold_' + cardId + '" placeholder="预警阈值" min="0" style="min-height:38px;flex:1;font-size:12px;">' +
-                                '<input type="number" class="form-input" id="skuLimit_' + cardId + '" placeholder="限购数" min="0" style="min-height:38px;flex:1;font-size:12px;">' +
-                            '</div>' +
-                        '</div>' +
-                    '</div>' +
-                '</div>' +
-            '</div>';
-        }
-
-        function addSKURow(market) {
-            var container = document.getElementById('skuList_' + market);
-            if (!container) return;
-
-            skuCounter[market]++;
-            var newIdx = skuCounter[market];
-            var cardId = market + '_' + newIdx;
-            var config = MARKET_CONFIGS[market];
-
-            container.insertAdjacentHTML('beforeend', buildSKUCardHTML(cardId, market, config));
-
-            updateSKUCount(market);
-            showToast('已添加新SKU卡片 #' + newIdx, 'success');
-        }
-
-        function removeSKUCard(id) {
-            var el = document.getElementById('skuCard_' + id);
-            if (el) {
-                var parts = id.split('_');
-                var market = parts.slice(0, -1).join('_');
-                showConfirmModal('删除确认', '确定要删除这个SKU吗？删除后数据将无法恢复。', function() {
-                    el.remove();
-                    updateSKUCount(market);
-                    if (typeof App !== 'undefined' && App.toast) {
-                        App.toast('已删除SKU卡片', 'info');
-                    }
-                });
-            }
-        }
-
-        function updateSKUCount(market) {
-            var container = document.getElementById('skuList_' + market);
-            var countEl = document.getElementById('skuCount_' + market);
-            if (container && countEl) {
-                countEl.textContent = container.querySelectorAll('.sku-card').length;
-            }
-        }
-
-        // ===== 提交 =====
-        function submitForm() {
-            for (var s = 1; s <= 3; s++) { if (!validateStep(s)) { goStep(s); return; } }
-            var _cs = currentStep; currentStep = 3;
-            if (!validateSKUPriceRange()) { currentStep = _cs; return; }
-            currentStep = _cs;
-
-            showConfirmModal('提交发布', '即将提交商品信息进行审核。\n请确认所有信息填写无误。', function() {
-                formDirty = false;
-                var productId = generateProductId();
-                var productData = collectFormData(productId, 'pending');
-                saveProductToStorage(productData);
-                
-                showToast('提交成功！等待审核中... 正在跳转到详情页', 'success');
-                
-                setTimeout(function() {
-                    window.location.href = 'product-detail.html?id=' + productId + '&mode=pending';
-                }, 1500);
-            });
-        }
-
-        function generateProductId() {
-            var params = new URLSearchParams(window.location.search);
-            var existingId = params.get('id');
-            if (existingId) return existingId;
-            return 'SPU-' + new Date().toISOString().slice(0,19).replace(/[-:T]/g,'') + '-' + Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-        }
-
-        function collectFormData(productId, status) {
-            var defaultDisplay = displayData[DEFAULT_LANG] || {};
-
-            var data = {
-                id: productId,
-                spuCode: document.getElementById('spuCode').value || productId,
-                name: defaultDisplay.name || '',
-                category: document.getElementById('category').value,
-                combo: document.getElementById('template2').value,   // 下单要素组合 id(c1~c8)
-                description: defaultDisplay.brief || '',
-                tags: (window._selectedTags || []).map(function(t) { return t.name; }),
-                mainImages: defaultDisplay.images || [],
-                displayLangs: ml ? ml.filledLangs() : [DEFAULT_LANG],
-                displayData: JSON.parse(JSON.stringify(displayData)),
-                targetMarkets: selectedMarkets,
-                status: status,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-                regions: {},
-                skus: []
-            };
-
-            if (defaultDisplay.name) data.name = defaultDisplay.name;
-            if (defaultDisplay.brief) data.description = defaultDisplay.brief;
-            data.mainImages = defaultDisplay.images || [];
-
-            selectedMarkets.forEach(function(market) {
-                var regionData = {};
-                regionData.listingStatus = document.querySelector('#listingSection_' + market + ' input[type="radio"]:checked')?.value || 'unlisted';
-
-                var skuCards = document.querySelectorAll('#skuList_' + market + ' .sku-card');
-                var skuList = [];
-                skuCards.forEach(function(card) {
-                    var cardId = card.id.replace('skuCard_', '');
-                    var skuItem = {
-                        specName: document.getElementById('skuSpec_' + cardId)?.value || '',
-                        skuCode: document.getElementById('skuCode_' + cardId)?.value || '',
-                        mallPrice: parseFloat(document.getElementById('skuMallPrice_' + cardId)?.value) || 0,
-                        costPrice: parseFloat(document.getElementById('skuCost_' + cardId)?.value) || 0,
-                        channelPrice: parseFloat(document.getElementById('skuPrice_' + cardId)?.value) || 0,
-                        stock: parseInt(document.getElementById('skuStock_' + cardId)?.value) || 0,
-                        warningThreshold: parseInt(document.getElementById('skuWarningThreshold_' + cardId)?.value) || 0,
-                        limit: parseInt(document.getElementById('skuLimit_' + cardId)?.value) || 0
-                    };
-                    skuList.push(skuItem);
-                });
-                regionData.skus = skuList;
-                data.regions[market] = regionData;
-                data.skus = data.skus.concat(skuList);
-            });
-
-            console.log('📦 收集的商品数据:', data);
-            return data;
-        }
-
-        function saveProductToStorage(productData) {
-            try {
-                var products = JSON.parse(localStorage.getItem('fulomax_products') || '[]');
-                var existingIndex = products.findIndex(p => p.id === productData.id);
-                if (existingIndex >= 0) {
-                    products[existingIndex] = productData;
-                } else {
-                    products.unshift(productData);
-                }
-                localStorage.setItem('fulomax_products', JSON.stringify(products));
-                console.log('✅ 商品数据已保存:', productData.id);
-            } catch(e) {
-                console.error('❌ 保存失败:', e);
-            }
-        }
-
-        // ===== 初始化 =====
-        window.addEventListener('DOMContentLoaded', function() {
-            var spuInput = document.getElementById('spuCode');
-            if (spuInput) {
-                spuInput.value = 'SPU-' + Date.now().toString(36).toUpperCase();
-            }
-
-            var params = new URLSearchParams(window.location.search);
-            var id = params.get('id');
-
-            if (id) {
-                // 编辑模式：加载现有商品数据
-                document.getElementById('pageTitleText').innerHTML = '编辑商品 - ' + id;
-                loadExistingProduct(id);
-            } else {
-                // 新建模式：初始化展示属性配置面板
-                // 语言不再靠勾选（旧 .lang-item 卡片已废弃）——ALL_LANGS 全量常驻左侧导航，
-                // 母版未就绪时其余语言自动锁定，与 platform-front MultiLang.vue 一致
-                initMultiLang();
-            }
-
-            console.log('✅ product-form.html 页面初始化完成');
+  </div>
+</div>
+
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  FuloMaTabs.register('product-form', '商品表单', '商品管理', 'product-form.html');
+  FuloMaTabs.openTab('product-form');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'product-form');
+
+  FuloMaI18n.init({
+    'zh-CN': { name: '商品名称示例', shortDesc: '短描述示例', desc: '详细描述...', notice: '' },
+    'en-US': { name: 'Product Name Example', shortDesc: 'Short desc', desc: 'Full description...', notice: '' },
+    'zh-TW': { name: '商品名稱範例', shortDesc: '短描述範例', desc: '詳細描述...', notice: '' },
+    'ja-JP': { name: '商品名サンプル', shortDesc: '短説明', desc: '詳細説明...', notice: '' }
+  });
+
+  FuloMaI18n.renderLangTabs('#langTabs', 'zh-CN');
+
+  (function() {
+    var self = FuloMaI18n;
+    var currentLang = 'zh-CN';
+
+    function renderLangSwitchMenu() {
+      var menu = document.getElementById('langSwitchMenu');
+      if (!menu) return;
+      menu.innerHTML = '';
+      Object.keys(self.LANGUAGES).forEach(function(code) {
+        var lang = self.LANGUAGES[code];
+        var item = document.createElement('div');
+        item.className = 'dropdown__item';
+        item.innerHTML = '<span>' + lang.flag + '</span>' + lang.name;
+        item.addEventListener('click', function() {
+          switchLang(code);
         });
+        menu.appendChild(item);
+      });
+    }
 
-        function loadExistingProduct(id) {
-            try {
-                var products = JSON.parse(localStorage.getItem('fulomax_products') || '[]');
-                var product = products.find(function(p) { return p.id === id; });
-                if (product) {
-                    document.getElementById('spuCode').value = product.spuCode || id;
-                    document.getElementById('category').value = product.category || '';
-
-                    // 回显下单要素组合(进入 Step2 时由 renderComboStep 高亮卡片)
-                    if (product.combo) {
-                        document.getElementById('template2').value = product.combo;
-                    }
-
-                    // 回显多语言数据
-                    if (product.displayData && Object.keys(product.displayData).length > 0) {
-                        displayData = JSON.parse(JSON.stringify(product.displayData));
-                    } else {
-                        // 兼容旧数据：将旧的 name/description/mainImages 迁移到默认语言
-                        displayData[DEFAULT_LANG] = {
-                            name: product.name || '',
-                            brief: product.description || '',
-                            images: product.mainImages || []
-                        };
-                    }
-                    // displayData 已就位，再建组件（组件持有该对象引用，故必须建在赋值之后）
-                    initMultiLang();
-
-                    // 回显目标市场
-                    if (product.targetMarkets) {
-                        selectedMarkets = product.targetMarkets;
-                        product.targetMarkets.forEach(function(market) {
-                            var item = document.querySelector('.market-item[data-market="' + market + '"]');
-                            if (item) item.classList.add('selected');
-                        });
-                    }
-
-                    console.log('✅ 已加载现有商品数据:', id);
-                }
-            } catch(e) {
-                console.error('❌ 加载商品数据失败:', e);
-            }
-        }
-
-        // 键盘事件
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                document.querySelectorAll('.modal-overlay.show').forEach(function(m) {
-                    m.classList.remove('show');
-                    m.setAttribute('aria-hidden', 'true');
-                });
-            }
-            // 回车/空格键打开标签选择器
-            if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.id === 'tagSelector') {
-                e.preventDefault();
-                openTagPicker();
-            }
+    function switchLang(lang) {
+      currentLang = lang;
+      self.setCurrentLang(lang);
+      self.switchLang(lang);
+      document.getElementById('currentLangLabel').textContent = self.LANGUAGES[lang].name;
+      document.querySelectorAll('.lang-tabs').forEach(function(tabsEl) {
+        var tabs = tabsEl.querySelectorAll('.lang-tab');
+        tabs.forEach(function(t) {
+          t.classList.toggle('active', t.getAttribute('data-lang') === lang);
         });
+      });
+    }
 
-        /* ========== 标签选择器（与tag-library统一数据源） ========== */
-        window._selectedTags = window._selectedTags || [];
+    renderLangSwitchMenu();
 
-        /* 标签颜色预设 — 与 tag-library.html 保持一致 */
-        var _TAG_COLORS = [
-            { name: '红色', bg: '#FEF2F2', text: '#DC2626', border: '#FECACA' },
-            { name: '橙色', bg: '#FFF7ED', text: '#EA580C', border: '#FED7AA' },
-            { name: '黄色', bg: '#FFFBEB', text: '#D97706', border: '#FDE68A' },
-            { name: '绿色', bg: '#ECFDF5', text: '#059669', border: '#A7F3D0' },
-            { name: '蓝色', bg: '#EFF6FF', text: '#2563EB', border: '#BFDBFE' },
-            { name: '紫色', bg: '#F5F3FF', text: '#7C3AED', border: '#C4B5FD' },
-            { name: '粉色', bg: '#FDF2F8', text: '#DB2777', border: '#FBCFE8' },
-            { name: '灰色', bg: '#F9FAFB', text: '#4B5563', border: '#D1D5DB' }
-        ];
+    document.querySelectorAll('.i18n-fields input, .i18n-fields textarea').forEach(function(el) {
+      el.addEventListener('input', function() {
+        var lang = el.getAttribute('data-i18n-lang') || currentLang;
+        var key = el.getAttribute('data-i18n-value');
+        self.set(lang, key, el.value);
+      });
+    });
 
-        /* 商品可用标签数据（排除用户标签组 GRP006，只保留商品相关5组）
-         * 数据结构与 tag-library.html 的 tagData 保持一致 */
-        var _PRODUCT_TAG_DATA = [
-            // 运营标签
-            { id: 'TAG001', groupId: 'GRP001', name: '热门',   colorIndex: 0, icon: 'fa-fire',         sort: 1, status: 'active', refCount: 28 },
-            { id: 'TAG002', groupId: 'GRP001', name: '新品',   colorIndex: 2, icon: 'fa-clock',        sort: 2, status: 'active', refCount: 15 },
-            { id: 'TAG003', groupId: 'GRP001', name: '限时',   colorIndex: 1, icon: 'fa-bolt',         sort: 3, status: 'active', refCount: 8  },
-            { id: 'TAG004', groupId: 'GRP001', name: '推荐',   colorIndex: 4, icon: 'fa-star',         sort: 4, status: 'active', refCount: 22 },
-            { id: 'TAG005', groupId: 'GRP001', name: '爆款',   colorIndex: 6, icon: 'fa-crown',        sort: 5, status: 'active', refCount: 12 },
-            // 场景标签
-            { id: 'TAG006', groupId: 'GRP002', name: '生日礼物',colorIndex: 6, icon: 'fa-gift',         sort: 1, status: 'active', refCount: 6  },
-            { id: 'TAG007', groupId: 'GRP002', name: '节日特供',colorIndex: 0, icon: '',               sort: 2, status: 'active', refCount: 4  },
-            { id: 'TAG008', groupId: 'GRP002', name: '企业采购',colorIndex: 7, icon: '',               sort: 3, status: 'active', refCount: 3  },
-            // 品质标签
-            { id: 'TAG009', groupId: 'GRP003', name: '官方直充',colorIndex: 4, icon: 'fa-shield-alt',   sort: 1, status: 'active', refCount: 35 },
-            { id: 'TAG010', groupId: 'GRP003', name: '秒到账',  colorIndex: 3, icon: 'fa-truck',        sort: 2, status: 'active', refCount: 30 },
-            { id: 'TAG011', groupId: 'GRP003', name: '包售后',  colorIndex: 4, icon: 'fa-shield-alt',   sort: 3, status: 'active', refCount: 18 },
-            // 分类标签
-            { id: 'TAG012', groupId: 'GRP004', name: '话费',    colorIndex: 4, icon: '',               sort: 1, status: 'active', refCount: 20 },
-            { id: 'TAG013', groupId: 'GRP004', name: '流量',    colorIndex: 3, icon: '',               sort: 2, status: 'active', refCount: 14 },
-            { id: 'TAG014', groupId: 'GRP004', name: '视频',    colorIndex: 5, icon: '',               sort: 3, status: 'active', refCount: 16 },
-            { id: 'TAG015', groupId: 'GRP004', name: '音乐',    colorIndex: 5, icon: '',               sort: 4, status: 'active', refCount: 10 },
-            { id: 'TAG016', groupId: 'GRP004', name: '游戏',    colorIndex: 1, icon: '',               sort: 5, status: 'active', refCount: 12 },
-            // 促销标签
-            { id: 'TAG017', groupId: 'GRP005', name: '折扣',    colorIndex: 0, icon: '',               sort: 1, status: 'active', refCount: 9  },
-            { id: 'TAG018', groupId: 'GRP005', name: '满减',    colorIndex: 1, icon: '',               sort: 2, status: 'active', refCount: 7  },
-            { id: 'TAG019', groupId: 'GRP005', name: '买赠',    colorIndex: 6, icon: 'fa-gift',         sort: 3, status: 'disabled',refCount: 2  }
-        ];
+    self.switchLang('zh-CN');
+  })();
 
-        /* 标签组定义（仅商品相关5组） */
-        var _PRODUCT_GROUPS = [
-            { id: 'GRP001', name: '运营标签' },
-            { id: 'GRP002', name: '场景标签' },
-            { id: 'GRP003', name: '品质标签' },
-            { id: 'GRP004', name: '分类标签' },
-            { id: 'GRP005', name: '促销标签' }
-        ];
+  var COMBOS = [
+    { id:'c1', no:'#1', name:'零字段', atoms:[], delivery:'发码' },
+    { id:'c2', no:'#2', name:'邮箱', atoms:['邮箱'], delivery:'直充' },
+    { id:'c3', no:'#3', name:'账号', atoms:['账号'], delivery:'直充' },
+    { id:'c4', no:'#4', name:'账号+区服', atoms:['账号','区服'], delivery:'直充' },
+    { id:'c5', no:'#5', name:'账号+角色', atoms:['账号','角色'], delivery:'直充' },
+    { id:'c6', no:'#6', name:'账号+区服+角色', atoms:['账号','区服','角色'], delivery:'直充' },
+    { id:'c7', no:'#7', name:'手机号', atoms:['手机号'], delivery:'直充' },
+    { id:'c8', no:'#8', name:'收件人套装', atoms:['收件人姓名','手机号','邮箱','留言'], delivery:'代送' }
+  ];
 
-        function renderTagSelector() {
-            var container = document.getElementById('tagSelector');
-            var placeholder = document.getElementById('tagSelectorPlaceholder');
-            if (!container) return;
-            // 清除已有标签（保留placeholder）
-            var children = container.querySelectorAll('.tag-selected-item');
-            children.forEach(function(c) { c.remove(); });
-            if (window._selectedTags.length === 0) {
-                if (placeholder) placeholder.style.display = '';
-                document.getElementById('tags').value = '';
-            } else {
-                if (placeholder) placeholder.style.display = 'none';
-                var valArr = [];
-                for (var i = 0; i < window._selectedTags.length; i++) {
-                    var t = window._selectedTags[i];
-                    valArr.push(t.name);
-                    var c = _TAG_COLORS[t.colorIndex] || _TAG_COLORS[4];
-                    var span = document.createElement('span');
-                    span.className = 'tag-selected-item';
-                    span.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:500;background:' + c.bg + ';color:' + c.text + ';border:1px solid ' + c.border + ';transition:box-shadow 0.15s;';
-                    var iconHtml = t.icon ? '<i class="fas ' + t.icon + '" style="font-size:10px;"></i> ' : '';
-                    span.innerHTML = iconHtml + t.name + '<span class="tag-remove-x" style="cursor:pointer;font-size:14px;line-height:1;" onclick="event.stopPropagation();removeSelectedTag(\'' + t.id + '\')">&times;</span>';
-                    container.insertBefore(span, placeholder);
-                }
-                document.getElementById('tags').value = valArr.join(', ');
-            }
+  // 各组合下，履约层每个 atom 对应的字段类型与消费端语言包措辞（示例）
+  var ATOM_FIELD_META = {
+    '邮箱':       { type:'text',     label:'充值邮箱',   placeholder:'请输入充值邮箱', required:true,  hint:'充值将发送到此邮箱' },
+    '账号':       { type:'text',     label:'游戏账号',   placeholder:'请输入游戏账号', required:true,  hint:'' },
+    '区服':       { type:'select',   label:'服务器',     placeholder:'请选择服务器',   required:true,  hint:'选项来自供应商', options:['亚洲服 ASIA-01','欧美服 EU-01','国服 CN-01'] },
+    '角色':       { type:'text',     label:'角色名',     placeholder:'请输入角色名',   required:true,  hint:'' },
+    '手机号':     { type:'text',     label:'充值手机号', placeholder:'请输入手机号',   required:true,  hint:'支持国际号码' },
+    '收件人姓名': { type:'text',     label:'收件人姓名', placeholder:'请输入收件人姓名', required:true,  hint:'' },
+    '留言':       { type:'textarea', label:'给收件人留言', placeholder:'（可选）留言内容', required:false, hint:'' }
+  };
+
+  function fieldHtml(meta) {
+    var requiredMark = meta.required ? '<span class="buyer-preview__required">*</span>' : '';
+    var labelHtml = '<div class="buyer-preview__label">' + meta.label + ' ' + requiredMark + '</div>';
+    var controlHtml = '';
+    if (meta.type === 'select') {
+      var opts = (meta.options || []).map(function(o){ return '<option>'+o+'</option>'; }).join('');
+      controlHtml = '<div class="buyer-preview__select"><span style="color:var(--text-tertiary);">'+meta.placeholder+'</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+    } else if (meta.type === 'textarea') {
+      controlHtml = '<div class="buyer-preview__input" style="height:48px;align-items:flex-start;padding:8px 10px;">'+meta.placeholder+'</div>';
+    } else {
+      controlHtml = '<div class="buyer-preview__input">'+meta.placeholder+'</div>';
+    }
+    var hintHtml = meta.hint ? '<div class="buyer-preview__hint">'+meta.hint+'</div>' : '';
+    return '<div class="buyer-preview__field">'+labelHtml+controlHtml+hintHtml+'</div>';
+  }
+
+  function updateComboPreview(comboId) {
+    var c = COMBOS.find(function(x){ return x.id === comboId; });
+    var preview = document.getElementById('comboPreview');
+    var langEl = document.getElementById('comboPreviewLang');
+    if (!c || !preview) return;
+
+    // 当前 i18n 语言 → 消费端预览语言
+    var curLang = (window.FuloMaI18n && FuloMaI18n.getCurrentLang) ? FuloMaI18n.getCurrentLang() : 'zh-CN';
+    var langName = (window.FuloMaI18n && FuloMaI18n.LANGUAGES && FuloMaI18n.LANGUAGES[curLang]) ? FuloMaI18n.LANGUAGES[curLang].name : '简体中文';
+    if (langEl) langEl.textContent = langName;
+
+    // 商品信息（取 SPU 名称/短描述示例，未填则用占位）
+    var pName = (window.FuloMaI18n && FuloMaI18n.get) ? (FuloMaI18n.get(curLang, 'name') || 'Mobile Legends 13+1 Diamonds') : 'Mobile Legends 13+1 Diamonds';
+    var pDesc = (window.FuloMaI18n && FuloMaI18n.get) ? (FuloMaI18n.get(curLang, 'shortDesc') || '官方直充 · 即时到账') : '官方直充 · 即时到账';
+
+    // 交付层字段
+    var deliverLayerHtml = '';
+    if (c.delivery === '代送') {
+      deliverLayerHtml = '<div class="buyer-preview__layer buyer-preview__layer--deliver"><span class="buyer-preview__layer-title">交付层 · 代送</span><div class="buyer-preview__hint">上游直接发给收件人，与下方收件人套装字段重合，平台不再额外加字段</div></div>';
+    } else if (c.delivery === '发码') {
+      deliverLayerHtml = '<div class="buyer-preview__layer buyer-preview__layer--deliver"><span class="buyer-preview__layer-title">交付层 · 自动加</span>'
+        + fieldHtml({ type:'text', label:'收件邮箱', placeholder:'请输入收件邮箱', required:true, hint:'登录预填账号邮箱，可修改' })
+        + '</div>';
+    } else {
+      deliverLayerHtml = '<div class="buyer-preview__layer buyer-preview__layer--deliver"><span class="buyer-preview__layer-title">交付层 · 自动加（guest 必填）</span>'
+        + fieldHtml({ type:'text', label:'联系邮箱', placeholder:'请输入联系邮箱', required:true, hint:'未登录时出现，用于订单通知 / guest 查单' })
+        + '</div>';
+    }
+
+    // 履约层字段（来自所选组合）
+    var fulfillFieldsHtml = '';
+    if (c.atoms.length === 0) {
+      fulfillFieldsHtml = '<div class="buyer-preview__hint">零字段——买家不填任何履约信息</div>';
+    } else {
+      fulfillFieldsHtml = c.atoms.map(function(atom){
+        var meta = ATOM_FIELD_META[atom] || { type:'text', label:atom, placeholder:'请输入'+atom, required:true, hint:'' };
+        return fieldHtml(meta);
+      }).join('');
+    }
+    var fulfillLayerHtml = '<div class="buyer-preview__layer buyer-preview__layer--fulfill"><span class="buyer-preview__layer-title">履约层 · 所选组合 '+c.no+' '+c.name+'</span>'+fulfillFieldsHtml+'</div>';
+
+    preview.innerHTML =
+        '<div class="buyer-preview__product">'
+        + '<div class="buyer-preview__thumb">🎮</div>'
+        + '<div style="flex:1;min-width:0;">'
+        +   '<div class="buyer-preview__pname">'+pName+'</div>'
+        +   '<div class="buyer-preview__pdesc">'+pDesc+'</div>'
+        +   '<div class="buyer-preview__price-row"><span class="buyer-preview__price">¥1.18</span><span class="buyer-preview__price-orig">¥1.50</span></div>'
+        + '</div>'
+        + '</div>'
+        + deliverLayerHtml
+        + fulfillLayerHtml
+        + '<div class="buyer-preview__submit">立即支付 ¥1.18</div>'
+        + '<div class="buyer-preview__footnote">字段名为语义默认词示意——实际措辞由前端语言包按「语义+品类」渲染，后台不配置。</div>';
+  }
+
+  (function(){
+    var current = 1;
+    var total = 3;
+    var prevBtn = document.getElementById('prevStep');
+    var nextBtn = document.getElementById('nextStep');
+    var submitBtn = document.getElementById('submitBtn');
+
+    function render(){
+      document.querySelectorAll('.step-panel').forEach(function(p){ p.classList.remove('active'); });
+      var panel = document.querySelector('.step-panel[data-panel="'+current+'"]');
+      if (panel) panel.classList.add('active');
+      document.querySelectorAll('.steps__item').forEach(function(it){
+        var s = parseInt(it.getAttribute('data-step'),10);
+        it.classList.remove('steps__item--active','steps__item--done');
+        if (s < current) it.classList.add('steps__item--done');
+        else if (s === current) it.classList.add('steps__item--active');
+      });
+      document.querySelectorAll('.steps__line').forEach(function(line, idx){
+        if (idx < current - 1) line.classList.add('steps__line--done');
+        else line.classList.remove('steps__line--done');
+      });
+      prevBtn.style.display = current > 1 ? 'inline-flex' : 'none';
+      nextBtn.style.display = current < total ? 'inline-flex' : 'none';
+      submitBtn.style.display = current === total ? 'inline-flex' : 'none';
+    }
+
+    nextBtn.addEventListener('click', function(){ if (current < total) { current++; render(); window.scrollTo({top:0,behavior:'smooth'}); } });
+    prevBtn.addEventListener('click', function(){ if (current > 1) { current--; render(); window.scrollTo({top:0,behavior:'smooth'}); } });
+
+    document.querySelectorAll('.combo-card').forEach(function(card){
+      card.addEventListener('click', function(){
+        document.querySelectorAll('.combo-card').forEach(function(c){ c.classList.remove('selected'); });
+        card.classList.add('selected');
+        var comboId = card.getAttribute('data-combo-id');
+        if (comboId) updateComboPreview(comboId);
+      });
+    });
+
+    updateComboPreview('c4');
+  })();
+
+  // 语言切换时同步刷新消费端表单预览
+  (function() {
+    if (!window.FuloMaI18n) return;
+    var orig = FuloMaI18n.switchLang.bind(FuloMaI18n);
+    FuloMaI18n.switchLang = function(lang) {
+      orig(lang);
+      var sel = document.querySelector('.combo-card.selected');
+      if (sel) updateComboPreview(sel.getAttribute('data-combo-id'));
+    };
+  })();
+
+  // ── 添加 SKU：动态插入一行 ──
+  (function() {
+    var btn = document.getElementById('addSkuBtn');
+    if (!btn) return;
+    var seq = 1000;
+    btn.addEventListener('click', function() {
+      var tbody = document.querySelector('.step-panel[data-panel="2"] .sku-table-wrap tbody');
+      if (!tbody) return;
+      seq += 1;
+      var code = 'RG-GM-NEW-' + seq;
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+          '<td><input class="fl-input fl-input--sm" placeholder="规格名称" style="width:80px;"></td>'
+        + '<td><span style="color:var(--text-tertiary);">' + code + '</span></td>'
+        + '<td><input class="fl-input fl-input--sm" placeholder="0.00" style="width:90px;"></td>'
+        + '<td><input class="fl-input fl-input--sm" placeholder="0.00" style="width:90px;"></td>'
+        + '<td><input class="fl-input fl-input--sm" placeholder="0.00" style="width:90px;"></td>'
+        + '<td><input class="fl-input fl-input--sm" placeholder="0" style="width:70px;"></td>'
+        + '<td><input class="fl-input fl-input--sm" placeholder="不限" style="width:70px;"></td>'
+        + '<td><a class="action-link action-link-danger" data-act="delete-sku">删除</a></td>';
+      tbody.appendChild(tr);
+      // 聚焦新行规格名输入框
+      var firstInput = tr.querySelector('input');
+      if (firstInput) firstInput.focus();
+      FuloMaToast.success('已新增 SKU 行，请填写规格与价格');
+    });
+  })();
+
+  // ── 关联供货项（顶部按钮）：Drawer 选 SKU + 选供货项 → 回填新增映射行 ──
+  (function() {
+    var btn = document.getElementById('linkSupplyBtn');
+    if (!btn) return;
+
+    // 候选供货项（要素匹配的候选列表）
+    var SUPPLY_CANDIDATES = [
+      { name: 'MOL Accessportal 直供',     code: 'SUP002 · MOLAP_MLBB',      price: 'RM1.10', supplier: 'MOL Accessportal Sdn Bhd', stockType: '接口' },
+      { name: 'Razer Online 备用渠道',     code: 'SUP009 · ROPL_MLBB_BAK',   price: 'RM1.05', supplier: 'Razer Online Pte Ltd',     stockType: '卡密库' },
+      { name: 'G2A 直供通道',             code: 'SUP004 · G2A_MLBB',        price: '$0.95', supplier: 'G2A 全球数字商品',           stockType: '接口' },
+      { name: 'OffGamblers 批发渠道',     code: 'SUP011 · OG_MLBB_BULK',    price: '$0.92', supplier: 'OffGamblers Pte Ltd',       stockType: '卡密库' }
+    ];
+
+    function collectSkus() {
+      // 从 step 2 SKU 表收集 (规格名, SKU编码)
+      var skus = [];
+      document.querySelectorAll('.step-panel[data-panel="2"] .sku-table-wrap tbody tr').forEach(function(tr) {
+        var tds = tr.querySelectorAll('td');
+        if (tds.length !== 8) return;
+        var nameInput = tds[0].querySelector('input');
+        var name = nameInput ? (nameInput.value || nameInput.placeholder) : tds[0].textContent.trim();
+        var code = tds[1].textContent.trim();
+        if (name && code) skus.push({ name: name, code: code });
+      });
+      return skus;
+    }
+
+    btn.addEventListener('click', function() {
+      var skus = collectSkus();
+      if (!skus.length) {
+        FuloMaToast.error('请先在「SKU与价格」步骤添加至少 1 个 SKU');
+        return;
+      }
+
+      var skuOptionsHtml = skus.map(function(s, i) {
+        return '<option value="' + i + '">' + s.name + ' （' + s.code + '）</option>';
+      }).join('');
+
+      var candidatesHtml = SUPPLY_CANDIDATES.map(function(c, idx) {
+        return '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--border-color);border-radius:var(--radius-md);margin-bottom:8px;cursor:pointer;transition:all .15s;" data-pick="' + idx + '">'
+          + '<div style="display:flex;align-items:center;gap:10px;">'
+          +   '<div style="width:18px;height:18px;border-radius:50%;border:2px solid var(--border-color);flex-shrink:0;" data-pick-radio></div>'
+          +   '<div><div style="font-weight:500;font-size:13px;">' + c.name + '</div><div style="font-size:12px;color:var(--text-tertiary);">' + c.code + ' · ' + c.supplier + '</div></div>'
+          + '</div>'
+          + '<div style="color:var(--primary-color);font-weight:600;font-size:13px;">' + c.price + '</div>'
+          + '</div>';
+      }).join('');
+
+      var drawerInst = FuloMaDrawer.open({
+        title: '关联供货项',
+        body:
+            '<div class="form-item"><label class="form-item__label">选择 SKU *</label>'
+          + '<select class="fl-select" id="linkSkuSelect" style="width:100%;">' + skuOptionsHtml + '</select>'
+          + '<div class="field-help">仅显示当前商品下已添加的 SKU</div></div>'
+          + '<div class="form-item" style="margin-bottom:8px;"><label class="form-item__label">选择供货项 *（仅显示要素匹配的候选）</label></div>'
+          + '<div id="linkSupplyList">' + candidatesHtml + '</div>'
+          + '<div class="field-help" style="margin-top:4px;">挂载校验：供货项下单要素必须与商品选定组合一致或更少；字典标签需匹配。</div>',
+        footer: '<button class="btn" id="linkSupplyCancel">取消</button><button class="btn btn-primary" id="linkSupplySave">确认关联</button>'
+      });
+      var closeDrawer = drawerInst.close;
+
+      // 取消按钮
+      var cancelBtn = document.getElementById('linkSupplyCancel');
+      if (cancelBtn) cancelBtn.addEventListener('click', closeDrawer);
+
+      // 候选单选交互
+      var pickedIdx = null;
+      var listEl = document.getElementById('linkSupplyList');
+      if (listEl) {
+        listEl.querySelectorAll('[data-pick]').forEach(function(el) {
+          el.addEventListener('click', function() {
+            listEl.querySelectorAll('[data-pick]').forEach(function(x) {
+              x.style.borderColor = 'var(--border-color)';
+              x.style.background = 'transparent';
+              var r = x.querySelector('[data-pick-radio]');
+              if (r) { r.style.borderColor = 'var(--border-color)'; r.style.background = 'transparent'; }
+            });
+            el.style.borderColor = 'var(--primary-color)';
+            el.style.background = 'var(--primary-color-light)';
+            var radio = el.querySelector('[data-pick-radio]');
+            if (radio) { radio.style.borderColor = 'var(--primary-color)'; radio.style.background = 'var(--primary-color)'; }
+            pickedIdx = parseInt(el.getAttribute('data-pick'), 10);
+          });
+        });
+      }
+
+      var saveBtn = document.getElementById('linkSupplySave');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', function() {
+          var skuSel = document.getElementById('linkSkuSelect');
+          if (!skuSel) return;
+          var skuIdx = parseInt(skuSel.value, 10);
+          var sku = skus[skuIdx];
+          if (!sku) { FuloMaToast.error('请选择 SKU'); return; }
+          if (pickedIdx === null) { FuloMaToast.error('请选择一个供货项'); return; }
+          var pick = SUPPLY_CANDIDATES[pickedIdx];
+
+          // 追加映射行到 step 3 表
+          var mapTbody = document.querySelector('.step-panel[data-panel="3"] .sku-table-wrap tbody');
+          if (mapTbody) {
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td>' + sku.name + '</td>'
+              + '<td><div>' + pick.name + '</div><div style="font-size:12px;color:var(--text-tertiary);">' + pick.code + '</div></td>'
+              + '<td><span class="tag tag--primary">0</span></td>'
+              + '<td>' + pick.price + '</td>'
+              + '<td>' + pick.supplier + '</td>'
+              + '<td><span class="tag tag--info">' + pick.stockType + '</span></td>'
+              + '<td><span class="tag tag--success">active</span></td>'
+              + '<td><a class="action-link" data-act="edit-mapping">编辑</a><a class="action-link action-link-danger" data-act="unbind-mapping">解绑</a></td>';
+            mapTbody.appendChild(tr);
+          }
+
+          closeDrawer();
+          FuloMaToast.success('已为 SKU「' + sku.name + '」关联供货项「' + pick.name + '」');
+        });
+      }
+    });
+  })();
+
+  // ── 行级操作事件委托（delete-sku/edit-mapping/unbind-mapping/link-supply） ──
+  document.addEventListener('click', function(e) {
+    var link = e.target.closest('[data-act]');
+    if (!link) return;
+    var act = link.getAttribute('data-act');
+    var tr = link.closest('tr');
+    if (!tr) return;
+    var tds = tr.querySelectorAll('td');
+
+    // SKU 删除（tds: 规格, SKU编码, 商城售价, 采购, 成本, 预警, 限购, 操作）
+    if (act === 'delete-sku' && tds.length === 8) {
+      var skuName = tds[0].querySelector('input') ? tds[0].querySelector('input').value : tds[0].textContent.trim();
+      var skuCode = tds[1].textContent.trim();
+      FuloMaConfirm.show({
+        title: '确认删除 SKU',
+        content: '确定要删除 SKU「' + skuName + '」（' + skuCode + '）吗？删除后不可恢复。',
+        okText: '删除',
+        danger: true,
+        onOk: function() {
+          tr.remove();
+          FuloMaToast.success('SKU「' + skuName + '」已删除');
         }
+      });
+    }
 
-        function removeSelectedTag(tagId) {
-            var idx = window._selectedTags.findIndex(function(t) { return t.id === tagId; });
-            if (idx >= 0) {
-                var removed = window._selectedTags.splice(idx, 1)[0];
-                // refCount 联动：减少引用计数
-                _updateRefCount(removed.id, -1);
-            }
-            renderTagSelector();
+    // 供货映射 编辑（tds: SKU, 供货项, 优先级, 供货价, 供应商, 库存来源, 状态, 操作）
+    if (act === 'edit-mapping' && tds.length === 8) {
+      var skuLabel = tds[0].textContent.trim();
+      var supplyItem = tds[1].textContent.trim();
+      var priority = tds[2].textContent.trim();
+      var supplyPrice = tds[3].textContent.trim();
+      var supplier = tds[4].textContent.trim();
+      FuloMaDrawer.open({
+        title: '编辑供货映射 — ' + skuLabel,
+        body: '<div class="form-item"><label class="form-item__label">SKU</label><input class="fl-input" value="' + skuLabel + '" disabled></div>'
+          + '<div class="form-item"><label class="form-item__label">已挂供货项</label><input class="fl-input" value="' + supplyItem + '" disabled></div>'
+          + '<div class="form-item"><label class="form-item__label">优先级</label><select class="fl-select" id="map-priority" style="width:100%;">'
+          + ['0','1','2','3'].map(function(p){ return '<option' + (p === priority ? ' selected' : '') + '>' + p + '</option>'; }).join('')
+          + '</select><div class="field-help">0 为最高优先级</div></div>'
+          + '<div class="form-item"><label class="form-item__label">供货价</label><input class="fl-input" id="map-price" value="' + supplyPrice + '"></div>'
+          + '<div class="form-item"><label class="form-item__label">供应商</label><input class="fl-input" value="' + supplier + '" disabled></div>',
+        footer: '<button class="btn" data-modal-close>取消</button><button class="btn btn-primary" id="map-save-btn">保存</button>'
+      });
+      document.getElementById('map-save-btn').addEventListener('click', function() {
+        var newPriority = document.getElementById('map-priority').value;
+        var newPrice = document.getElementById('map-price').value.trim();
+        if (!newPrice) { FuloMaToast.error('供货价不能为空'); return; }
+        var priTag = newPriority === '0' ? 'tag--primary' : 'tag--default';
+        tds[2].innerHTML = '<span class="tag ' + priTag + '">' + newPriority + '</span>';
+        tds[3].textContent = newPrice;
+        var closeBtn = document.querySelector('.drawer__close, [data-modal-close]');
+        if (closeBtn) closeBtn.click();
+        FuloMaToast.success('已更新');
+      });
+    }
+
+    // 供货映射 解绑
+    if (act === 'unbind-mapping' && tds.length === 8) {
+      var skuLabel = tds[0].textContent.trim();
+      var supplyItem = tds[1].textContent.trim();
+      FuloMaConfirm.show({
+        title: '确认解绑供货项',
+        content: '确定要解绑 SKU「' + skuLabel + '」与供货项「' + supplyItem + '」的映射吗？解绑后该 SKU 将变为待挂载状态。',
+        okText: '解绑',
+        danger: true,
+        onOk: function() {
+          tds[1].innerHTML = '<span style="color:var(--text-tertiary);">— 暂未关联供货项 —</span>';
+          tds[2].textContent = '—';
+          tds[3].textContent = '—';
+          tds[4].textContent = '—';
+          tds[5].textContent = '—';
+          tds[6].innerHTML = '<span class="tag tag--warning">待挂载</span>';
+          tds[7].innerHTML = '<a class="action-link" data-act="link-supply">关联</a>';
+          FuloMaToast.success('已解绑，SKU「' + skuLabel + '」已变为待挂载');
         }
+      });
+    }
 
-        /** 更新标签引用计数（+1 或 -1）*/
-        function _updateRefCount(tagId, delta) {
-            var tag = _PRODUCT_TAG_DATA.find(function(t) { return t.id === tagId; });
-            if (tag && typeof tag.refCount === 'number') {
-                tag.refCount = Math.max(0, tag.refCount + delta);
-            }
-        }
-
-        function openTagPicker() {
-            var html = '';
-            for (var gi = 0; gi < _PRODUCT_GROUPS.length; gi++) {
-                var grp = _PRODUCT_GROUPS[gi];
-                var groupTags = _PRODUCT_TAG_DATA.filter(function(t) {
-                    return t.groupId === grp.id && t.status === 'active';
-                });
-                if (groupTags.length === 0) continue;
-
-                html += '<div style="margin-bottom:18px;">';
-                html += '<div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">' + grp.name;
-                html += ' <span style="font-weight:400;color:var(--text-tertiary);font-size:11px;">(' + groupTags.length + ')</span></div>';
-                html += '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
-                for (var ti = 0; ti < groupTags.length; ti++) {
-                    var tg = groupTags[ti];
-                    var isSelected = window._selectedTags.some(function(s) { return s.id === tg.id; });
-                    var c = _TAG_COLORS[tg.colorIndex] || _TAG_COLORS[4];
-                    var iconHtml = tg.icon ? '<i class="fas ' + tg.icon + '" style="font-size:10px;margin-right:3px;"></i>' : '';
-                    var refBadge = tg.refCount > 0 ? '<span style="font-size:10px;background:' + c.bg + ';color:' + c.text + ';padding:0 5px;border-radius:8px;margin-left:4px;font-weight:400;">' + tg.refCount + '</span>' : '';
-                    html += '<span class="tag-pick-item" data-tag-id="' + tg.id + '" data-tag="' + tg.name + '" data-color-index="' + tg.colorIndex + '" data-icon="' + (tg.icon || '') + '" style="display:inline-flex;align-items:center;padding:5px 14px;border-radius:20px;font-size:13px;cursor:pointer;border:1px solid ' + (isSelected ? c.border : 'var(--border-primary)') + ';background:' + (isSelected ? c.bg : 'var(--bg-primary)') + ';color:' + (isSelected ? c.text : 'var(--text-primary)') + ';font-weight:' + (isSelected ? '600' : '400') + ';transition:all 0.15s;" onclick="toggleTagPick(this)">' + iconHtml + tg.name + refBadge + '</span>';
-                }
-                html += '</div></div>';
-            }
-            document.getElementById('tagPickerBody').innerHTML = html;
-            document.getElementById('tagPickerModal').classList.add('show');
-        }
-
-        function toggleTagPick(el) {
-            var tagId = el.getAttribute('data-tag-id');
-            var name = el.getAttribute('data-tag');
-            var colorIdx = parseInt(el.getAttribute('data-color-index')) || 4;
-            var icon = el.getAttribute('data-icon');
-            var c = _TAG_COLORS[colorIdx] || _TAG_COLORS[4];
-            var idx = window._selectedTags.findIndex(function(t) { return t.id === tagId; });
-
-            if (idx >= 0) {
-                // 取消选中
-                window._selectedTags.splice(idx, 1);
-                el.style.border = '1px solid var(--border-primary)';
-                el.style.background = 'var(--bg-primary)';
-                el.style.color = 'var(--text-primary)';
-                el.style.fontWeight = '400';
-                // refCount 联动：减少引用计数
-                _updateRefCount(tagId, -1);
-            } else {
-                // 选中
-                window._selectedTags.push({ id: tagId, name: name, colorIndex: colorIdx, icon: icon });
-                el.style.border = '1px solid ' + c.border;
-                el.style.background = c.bg;
-                el.style.color = c.text;
-                el.style.fontWeight = '600';
-                // refCount 联动：增加引用计数
-                _updateRefCount(tagId, 1);
-            }
-        }
-
-        function confirmTagPicker() {
-            document.getElementById('tagPickerModal').classList.remove('show');
-            renderTagSelector();
-        }
-    </script>
-    </main>  <script src="../annotation/annotation-engine.js"></script>
+    // 关联供货项
+    if (act === 'link-supply' && tds.length === 8) {
+      var skuLabel = tds[0].textContent.trim();
+      var candidates = [
+        { name: 'MOL Accessportal 直供', code: 'SUP002 · MOLAP_MLBB', price: 'RM1.10', supplier: 'MOL Accessportal Sdn Bhd' },
+        { name: 'Razer Online 备用渠道', code: 'SUP009 · ROPL_MLBB_BAK', price: 'RM1.05', supplier: 'Razer Online Pte Ltd' },
+        { name: 'G2A 直供通道', code: 'SUP004 · G2A_MLBB', price: '$0.95', supplier: 'G2A 全球数字商品' }
+      ];
+      var listHtml = candidates.map(function(c, idx) {
+        return '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border:1px solid var(--border-color);border-radius:var(--radius-md);margin-bottom:8px;cursor:pointer;" data-pick="' + idx + '">'
+          + '<div><div style="font-weight:500;">' + c.name + '</div><div style="font-size:12px;color:var(--text-tertiary);">' + c.code + ' · ' + c.supplier + '</div></div>'
+          + '<div style="color:var(--primary-color);font-weight:500;">' + c.price + '</div>'
+          + '</div>';
+      }).join('');
+      FuloMaDrawer.open({
+        title: '关联供货项 — ' + skuLabel,
+        body: '<div style="margin-bottom:12px;font-size:13px;color:var(--text-secondary);">请选择要关联的供货项（仅显示要素匹配的候选）：</div>' + listHtml,
+        footer: '<button class="btn" data-modal-close>取消</button>'
+      });
+      document.querySelectorAll('[data-pick]').forEach(function(el) {
+        el.addEventListener('click', function() {
+          var pick = candidates[parseInt(el.getAttribute('data-pick'), 10)];
+          tds[1].innerHTML = '<div>' + pick.name + '</div><div style="font-size:12px;color:var(--text-tertiary);">' + pick.code + '</div>';
+          tds[2].innerHTML = '<span class="tag tag--primary">0</span>';
+          tds[3].textContent = pick.price;
+          tds[4].textContent = pick.supplier;
+          tds[5].innerHTML = '<span class="tag tag--info">接口</span>';
+          tds[6].innerHTML = '<span class="tag tag--success">active</span>';
+          tds[7].innerHTML = '<a class="action-link" data-act="edit-mapping">编辑</a><a class="action-link action-link-danger" data-act="unbind-mapping">解绑</a>';
+          var closeBtn = document.querySelector('.drawer__close, [data-modal-close]');
+          if (closeBtn) closeBtn.click();
+          FuloMaToast.success('已关联供货项「' + pick.name + '」');
+        });
+      });
+    }
+  });
+</script>
 </body>
 </html>

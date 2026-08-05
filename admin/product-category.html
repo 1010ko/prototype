@@ -1,1408 +1,1085 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 分类管理</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分类管理 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    /* ===== 页面头部 ===== */
+    .page-header {
+      background: var(--bg-container);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .page-title { font-size: 18px; font-weight: 600; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 8px; }
+    .page-subtitle { font-size: 13px; color: var(--text-tertiary); margin: 4px 0 0; }
 
-    <!-- 引入现有CSS框架 -->
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <link rel="stylesheet" href="../layout/admin-common.css">
-    <link rel="stylesheet" href="../layout/multi-lang.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    /* ===== 主布局：左右分栏（移植自旧原型） ===== */
+    .category-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      min-height: 700px;
+      align-items: start;
+    }
 
-    <style>
-        /* ===== 页面头部 ===== */
-        .page-header {
-            background: var(--bg-primary);
-            border-radius: var(--radius-md);
-            padding: var(--spacing-5) var(--spacing-6);
-            margin-bottom: var(--spacing-5);
-            box-shadow: var(--shadow-sm);
-            border: 1px solid var(--border-primary);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: var(--spacing-3);
-        }
-        .page-title {
-            font-size: var(--font-size-lg);
-            font-weight: var(--font-weight-semibold);
-            color: var(--text-primary);
-            margin: 0;
-            display: flex;
-            align-items: center;
-            gap: var(--spacing-2);
-        }
-        .page-subtitle {
-            font-size: var(--font-size-sm);
-            color: var(--text-tertiary);
-            margin-top: var(--spacing-1);
-        }
+    /* ===== 左侧树形面板 ===== */
+    .tree-panel {
+      background: var(--bg-container);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .tree-panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color-split);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .tree-panel-title { font-size: 15px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+    .tree-panel-title svg { color: var(--primary-color); }
+    .tree-search { padding: 12px 16px; border-bottom: 1px solid var(--border-color-split); flex-shrink: 0; }
+    .tree-search .fl-input { width: 100%; }
+    .tree-content { padding: 8px 0; max-height: 600px; overflow-y: auto; flex: 1; }
 
-        /* ===== 主布局：左右分栏 ===== */
-        .category-layout {
-            display: grid;
-            grid-template-columns: 320px 1fr;
-            gap: var(--spacing-5);
-            min-height: 700px;
-        }
+    /* ===== 树节点样式 ===== */
+    .tree-node { user-select: none; }
+    .tree-node__row { display: flex; align-items: center; gap: 4px; padding: 6px 12px; cursor: pointer; transition: background 0.15s; }
+    .tree-node__row:hover { background: var(--fill-color-quaternary); }
+    .tree-node__row.active { background: var(--primary-color-light); color: var(--primary-color); }
+    .tree-toggle { width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text-tertiary); transition: transform 0.15s; }
+    .tree-node.collapsed > .tree-node__row .tree-toggle { transform: rotate(-90deg); }
+    .tree-icon { width: 16px; height: 16px; color: var(--text-tertiary); flex-shrink: 0; margin-right: 2px; }
+    .tree-node__row.active .tree-icon { color: var(--primary-color); }
+    .tree-label { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tree-count { font-size: 12px; color: var(--text-tertiary); }
+    .tree-children { padding-left: 20px; }
+    .tree-node.collapsed > .tree-children { display: none; }
 
-        /* ===== 左侧树形面板（保持不变）===== */
-        .tree-panel {
-            background: var(--bg-primary);
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-primary);
-            overflow: hidden;
-            box-shadow: var(--shadow-sm);
-            display: flex;
-            flex-direction: column;
-        }
-        .tree-panel-header {
-            padding: var(--spacing-4) var(--spacing-5);
-            border-bottom: 1px solid var(--border-primary);
-            background: var(--neutral-50);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-shrink: 0;
-        }
-        .tree-panel-title {
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-semibold);
-            color: var(--text-primary);
-            display: flex;
-            align-items: center;
-            gap: var(--spacing-2);
-        }
-        .tree-search {
-            padding: var(--spacing-3) var(--spacing-4);
-            border-bottom: 1px solid var(--border-primary);
-            flex-shrink: 0;
-        }
-        .tree-search .form-input {
-            width: 100%;
-            padding: var(--spacing-2) var(--spacing-3);
-            font-size: var(--font-size-sm);
-            border: 1px solid var(--border-primary);
-            border-radius: var(--radius-sm);
-            min-height: 36px;
-        }
-        .tree-search .form-input:focus {
-            border-color: var(--primary-500);
-            box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
-            outline: none;
-        }
-        .tree-content {
-            padding: var(--spacing-2) 0;
-            max-height: 600px;
-            overflow-y: auto;
-            flex: 1;
-        }
+    /* ===== 右侧编辑面板 ===== */
+    .edit-panel {
+      background: var(--bg-container);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .edit-panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color-split);
+      flex-shrink: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .edit-panel-title { font-size: 15px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+    .edit-panel-body { padding: 24px; flex: 1; }
 
-        /* ===== 树节点样式 ===== */
-        .tree-node { user-select: none; }
-        .tree-node-header {
-            display: flex;
-            align-items: center;
-            gap: var(--spacing-2);
-            padding: var(--spacing-2) var(--spacing-4);
-            cursor: pointer;
-            transition: background var(--transition-fast);
-            font-size: var(--font-size-sm);
-            color: var(--text-primary);
-        }
-        .tree-node-header:hover { background: var(--neutral-50); }
-        .tree-node-header.selected { background: var(--primary-50); color: var(--primary-700); font-weight: var(--font-weight-medium); }
-        .tree-toggle {
-            width: 18px;
-            height: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-quaternary);
-            font-size: var(--font-size-xs);
-            transition: transform var(--transition-fast);
-            flex-shrink: 0;
-        }
-        .tree-toggle.expanded { transform: rotate(90deg); }
-        .tree-toggle::before { content: '\f054'; font-family: 'Font Awesome 6 Free'; font-weight: 900; }
-        .tree-icon {
-            width: 20px;
-            text-align: center;
-            color: var(--text-tertiary);
-            font-size: var(--font-size-xs);
-            flex-shrink: 0;
-        }
-        .tree-node.selected .tree-icon { color: var(--primary-500); }
-        .tree-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .tree-count {
-            font-size: var(--font-size-xs);
-            color: var(--text-quaternary);
-            background: var(--neutral-100);
-            padding: 1px 8px;
-            border-radius: var(--radius-full);
-            flex-shrink: 0;
-        }
-        .tree-children { padding-left: var(--spacing-6); }
-        .tree-children.collapsed { display: none; }
-        .tree-action {
-            color: var(--text-quaternary);
-            font-size: var(--font-size-xs);
-            opacity: 0;
-            transition: opacity var(--transition-fast);
-            cursor: pointer;
-            padding: 2px 6px;
-            border-radius: var(--radius-sm);
-            white-space: nowrap;
-        }
-        .tree-node-header:hover .tree-action { opacity: 1; }
-        .tree-action:hover { color: var(--primary-500); background: var(--primary-50); }
-        .tree-action::before { content: '+ 子分类'; }
+    /* ===== 表单（移植自旧原型的 form-section） ===== */
+    .form-section {
+      background: var(--bg-container);
+      border: 1px solid var(--border-color-split);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .form-section-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-color-split);
+    }
+    .form-section-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .badge-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.3px; }
+    .badge-tag.i18n { background: var(--primary-color-light); color: var(--primary-color); border: 1px solid var(--primary-color-light); }
+    .badge-tag.global { background: var(--fill-color-secondary); color: var(--text-secondary); border: 1px solid var(--border-color-secondary); }
 
-        /* ===== 右侧编辑面板 ===== */
-        .edit-panel {
-            background: var(--bg-primary);
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-primary);
-            overflow: hidden;
-            box-shadow: var(--shadow-sm);
-            display: flex;
-            flex-direction: column;
-        }
-        .edit-panel-header {
-            padding: var(--spacing-4) var(--spacing-5);
-            border-bottom: 1px solid var(--border-primary);
-            background: var(--neutral-50);
-            flex-shrink: 0;
-        }
-        .edit-panel-title {
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-semibold);
-            color: var(--text-primary);
-            display: flex;
-            align-items: center;
-            gap: var(--spacing-2);
-        }
+    /* 表单栅格 */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+    .form-grid .field-full { grid-column: 1 / -1; }
 
-        /* ===== 右侧编辑面板主体 =====
-         * 语言导航 + 内容面板的左右分栏由 layout/multi-lang.js 渲染的
-         * .ml-wrapper 负责，本容器只做内边距与滚动。
-         */
-        .edit-panel-body {
-            padding: var(--spacing-5);
-            flex: 1;
-            overflow-y: auto;
-        }
-        .ml-optional { font-size: 11px; color: var(--text-tertiary); font-weight: 400; }
+    /* 多语言降级提示（旧原型 .ml-tip） */
+    .ml-tip { font-size: 12px; color: var(--text-tertiary); display: flex; align-items: center; gap: 6px; }
 
+    /* ===== 编辑卡片：左语言板块 + 右输入项 ===== */
+    .editor-card {
+      background: var(--bg-container);
+      border: 1px solid var(--border-color-split);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .editor-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .editor-card__title { font-size: 14px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+    .editor-card__title svg { color: var(--primary-color); }
+    .editor-card__hint { font-size: 12px; color: var(--text-tertiary); }
 
-        /* ===== 右侧表单区域 ===== */
-        /* 表单区块卡片 */
-        .form-section {
-            background: var(--bg-primary);
-            border: 1px solid var(--border-primary);
-            border-radius: var(--radius-md);
-            padding: var(--spacing-5);
-            box-shadow: var(--shadow-sm);
-        }
-        .form-section-header {
-            display: flex;
-            align-items: center;
-            gap: var(--spacing-2);
-            margin-bottom: var(--spacing-4);
-            padding-bottom: var(--spacing-3);
-            border-bottom: 1px solid var(--border-primary);
-        }
-        .form-section-title {
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--text-primary);
-        }
-        /* 徽章标签 */
-        .badge-tag {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.3px;
-        }
-        .badge-tag.i18n {
-            background: var(--primary-50);
-            color: var(--primary-700);
-            border: 1px solid var(--primary-200);
-        }
-        .badge-tag.global {
-            background: var(--neutral-100);
-            color: var(--text-secondary);
-            border: 1px solid var(--border-primary);
-        }
+    /* 语言板块内每个语言条右侧的填写状态点 */
+    .lang-tab__status { width: 8px; height: 8px; border-radius: 50%; margin-left: auto; flex-shrink: 0; }
+    .lang-tab__status.is-filled { background: var(--color-success); }
+    .lang-tab__status.is-empty { background: var(--border-color); }
 
-        /* 表单字段 */
-        .form-group { margin-bottom: var(--spacing-4); }
-        .form-group:last-child { margin-bottom: 0; }
-        .form-label {
-            display: block;
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-medium);
-            color: var(--text-secondary);
-            margin-bottom: var(--spacing-2);
-        }
-        .form-label .required { color: var(--error-main); }
-        .form-input, .form-select, .form-textarea {
-            width: 100%;
-            padding: var(--spacing-3) var(--spacing-4);
-            font-size: var(--font-size-sm);
-            border: 1px solid var(--border-primary);
-            border-radius: var(--radius-sm);
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            min-height: 44px;
-            transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-            box-sizing: border-box;
-        }
-        .form-input:focus, .form-select:focus, .form-textarea:focus {
-            border-color: var(--primary-500);
-            box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
-            outline: none;
-        }
-        .form-input[readonly] {
-            background: var(--neutral-50);
-            color: var(--text-secondary);
-            cursor: not-allowed;
-        }
-        .form-textarea { min-height: 80px; resize: vertical; }
-        .helper-text { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: var(--spacing-1); }
-        .error-message { font-size: var(--font-size-xs); color: var(--error-main); margin-top: var(--spacing-1); display: none; }
-        .error-message.show { display: block; }
+    /* 右侧当前语言上下文条 */
+    .i18n-context-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; margin-bottom: 16px;
+      background: var(--fill-color-quaternary);
+      border-radius: var(--radius-md);
+    }
+    .i18n-context-bar__flag { font-size: 22px; line-height: 1; }
+    .i18n-context-bar__meta { flex: 1; min-width: 0; }
+    .i18n-context-bar__name { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .i18n-context-bar__code { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
 
-        /* Radio 样式 */
-        .radio-group {
-            display: flex;
-            gap: var(--spacing-5);
-        }
-        .radio-option {
-            display: flex;
-            align-items: center;
-            gap: var(--spacing-2);
-            cursor: pointer;
-        }
-        .radio-option input[type="radio"] {
-            accent-color: var(--primary-600);
-            width: 16px;
-            height: 16px;
-        }
-        .radio-option label {
-            font-size: var(--font-size-sm);
-            color: var(--text-primary);
-            cursor: pointer;
-        }
+    /* 降级提示 */
+    .ml-degrade-tip {
+      display: flex; align-items: center; gap: 8px;
+      margin-top: 16px; padding: 10px 12px;
+      font-size: 12px; color: var(--color-warning);
+      background: var(--color-warning-bg);
+      border: 1px solid var(--color-warning-border);
+      border-radius: var(--radius-md);
+    }
+    .ml-degrade-tip svg { flex-shrink: 0; }
 
-        /* ===== 底部操作按钮栏 ===== */
-        .form-actions {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-top: var(--spacing-5);
-            border-top: 1px solid var(--border-primary);
-            margin-top: var(--spacing-5);
-        }
-        .form-actions-left {
-            display: flex;
-            gap: var(--spacing-3);
-        }
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 9px 18px;
-            font-size: var(--font-size-sm);
-            font-weight: 500;
-            border-radius: var(--radius-sm);
-            border: 1px solid transparent;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            white-space: nowrap;
-        }
-        .btn-default {
-            background: var(--bg-primary);
-            color: var(--text-secondary);
-            border-color: var(--border-primary);
-        }
-        .btn-default:hover {
-            background: var(--neutral-50);
-            border-color: var(--neutral-400);
-        }
-        .btn-danger {
-            background: var(--error-light);
-            color: var(--error-main);
-            border-color: var(--error-color);
-        }
-        .btn-danger:hover {
-            background: var(--error-color);
-            color: white;
-        }
-        .btn-primary {
-            background: var(--primary-600);
-            color: white;
-            border-color: var(--primary-600);
-        }
-        .btn-primary:hover {
-            background: var(--primary-700);
-            border-color: var(--primary-700);
-        }
+    /* 语言相关与语言无关字段的分隔线 */
+    .i18n-divider {
+      height: 1px;
+      background: var(--border-color-split);
+      margin: 20px 0;
+    }
+    /* 右侧输入项内的字段网格（语言无关部分） */
+    .i18n-content .form-grid { grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+    .i18n-content .form-grid .field-full { grid-column: 1 / -1; }
 
-        /* ===== 确认弹窗 ===== */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0,0,0,0.4);
-            z-index: 2000;
-            display: none;
-            align-items: center;
-            justify-content: center;
-        }
-        .modal-overlay.show { display: flex; }
-        .modal {
-            background: var(--bg-primary);
-            border-radius: var(--radius-lg);
-            box-shadow: 0 25px 60px rgba(0,0,0,0.2);
-            min-width: 420px;
-            max-width: 90vw;
-            animation: modalIn 0.2s ease;
-        }
-        @keyframes modalIn {
-            from { opacity: 0; transform: scale(0.95) translateY(-10px); }
-            to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        .modal-header {
-            padding: var(--spacing-5) var(--spacing-6);
-            border-bottom: 1px solid var(--border-primary);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .modal-title {
-            font-size: 16px;
-            font-weight: 600;
-            color: var(--text-primary);
-            margin: 0;
-        }
-        .modal-close {
-            background: none;
-            border: none;
-            font-size: 22px;
-            color: var(--text-quaternary);
-            cursor: pointer;
-            padding: 0;
-            width: 28px;
-            height: 28px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: var(--radius-sm);
-            transition: all 0.2s ease;
-        }
-        .modal-close:hover {
-            background: var(--neutral-100);
-            color: var(--text-primary);
-        }
-        .modal-body {
-            padding: var(--spacing-6);
-            font-size: 14px;
-            color: var(--text-secondary);
-            line-height: 1.6;
-        }
-        .modal-footer {
-            padding: var(--spacing-4) var(--spacing-6);
-            border-top: 1px solid var(--border-primary);
-            display: flex;
-            justify-content: flex-end;
-            gap: var(--spacing-3);
-        }
+    /* ===== 底部操作按钮栏 ===== */
+    .form-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color-split);
+      margin-top: 24px;
+    }
+    .form-actions-left { display: flex; gap: 8px; }
 
-        /* ===== 响应式适配 ===== */
-        @media (max-width: 1200px) {
-            .category-layout { grid-template-columns: 280px 1fr; }
-        }
-        @media (max-width: 1024px) {
-            .category-layout { grid-template-columns: 1fr; }
-            /* 语言导航窄屏堆叠由 layout/multi-lang.css 的 .ml-wrapper 断点接管 */
-        }
-        @media (max-width: 768px) {
-            .page-header { flex-direction: column; align-items: flex-start; }
-            .form-actions { flex-direction: column; gap: var(--spacing-3); }
-            .form-actions-left { width: 100%; justify-content: stretch; }
-            .form-actions-left .btn { flex: 1; }
-        }
-    </style>
+    /* ===== 响应式适配 ===== */
+    @media (max-width: 1200px) {
+      .category-layout { grid-template-columns: 280px 1fr; }
+    }
+    @media (max-width: 1024px) {
+      .category-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+      .page-header { flex-direction: column; align-items: flex-start; }
+      .form-actions { flex-direction: column; gap: 12px; }
+      .form-actions-left { width: 100%; justify-content: stretch; }
+      .form-actions-left .btn { flex: 1; }
+    }
+  </style>
 </head>
-<body>
-    <!-- 页面头部 -->
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar">管</div>
+<body data-page="product-category">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">F</div>
+      <span class="sidebar-logo-text">FuloMa 管理平台</span>
+    </div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item active" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="product-list.html">商品管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">分类管理</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
         </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
     </header>
 
-    <!-- 侧边栏 -->
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
-
-    <!-- 主内容区 -->
-    <main class="main-content" role="main">
-        <!-- 页面标题栏 -->
-        <div class="page-header">
-            <div>
-                <h1 class="page-title"><i class="fas fa-folder-tree"></i> 分类管理</h1>
-                <p class="page-subtitle">管理商品分类结构，支持多级分类与多语言配置</p>
-            </div>
-            <div class="page-actions">
-                <!-- 预留操作按钮位 -->
-            </div>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
-
-        <div class="content">
-            <div class="category-layout">
-                <!-- ==================== 左侧：分类树面板 ==================== -->
-                <div class="tree-panel">
-                    <div class="tree-panel-header">
-                        <div class="tree-panel-title"><i class="fas fa-sitemap"></i> 分类目录</div>
-                        <div style="display:flex;align-items:center;gap:var(--spacing-2);">
-                            <span style="font-size:var(--font-size-xs);color:var(--text-tertiary);" id="categoryCount">6个分类</span>
-                            <button class="btn btn-text btn-text-primary" onclick="addCategory()" style="font-size:12px;padding:2px 8px;" title="新建顶级分类">+ 新建</button>
-                        </div>
-                    </div>
-                    <div class="tree-search">
-                        <input type="text" class="form-input" placeholder="搜索分类..." oninput="filterTree(this.value)">
-                    </div>
-                    <div class="tree-content" id="treeContent">
-                        <!-- 树形结构由 JS 动态渲染 -->
-                    </div>
-                </div>
-
-                <!-- ==================== 右侧：编辑面板 ==================== -->
-                <div class="edit-panel">
-                    <div class="edit-panel-header">
-                        <div class="edit-panel-title"><i class="fas fa-edit"></i> <span id="editPanelTitle">编辑分类 - 全部商品</span></div>
-                    </div>
-
-                    <!-- 多语言：左语言导航 + 右上下文表单，由 layout/multi-lang.js 渲染 -->
-                    <div class="edit-panel-body">
-                        <div id="catLangHost"></div>
-
-                        <!-- 底部操作按钮栏（不随语言切换，常驻） -->
-                        <div class="form-actions">
-                            <div class="form-actions-left">
-                                <button class="btn btn-default" onclick="resetCategoryForm()">重置</button>
-                                <button class="btn btn-danger" onclick="deleteCategory()">删除</button>
-                            </div>
-                            <button class="btn btn-primary" onclick="saveCategory()">保存</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         </div>
-    </main>
-
-    <!-- 确认弹窗 -->
-    <div class="modal-overlay" id="confirmModal">
-        <div class="modal">
-            <div class="modal-header">
-                <h3 class="modal-title" id="confirmModalTitle">确认操作</h3>
-                <button class="modal-close" onclick="closeConfirmModal()">&times;</button>
-            </div>
-            <div class="modal-body" id="confirmModalBody">
-                <p>确定要执行此操作吗？</p>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeConfirmModal()">取消</button>
-                <button class="btn btn-primary" id="confirmModalOkBtn">确定</button>
-            </div>
-        </div>
+      </div>
     </div>
 
-    <!-- 引入公共JS文件 -->
-    <script src="../common.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="../layout/shared-components.js"></script>
-    <script src="../layout/multi-lang.js"></script>
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+      <!-- 页面标题栏 -->
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><rect x="9.5" y="2" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><rect x="5.5" y="10" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M4 6v2h8V6M8 8v2" stroke="currentColor" stroke-width="1.4"/></svg>
+            分类管理
+          </h1>
+          <p class="page-subtitle">管理商品分类结构，支持多级分类与多语言配置</p>
+        </div>
+      </div>
 
-    <script>
-        // ================================================================
-        //  全局配置与数据模型
-        // ================================================================
+      <div class="category-layout">
+        <!-- ==================== 左侧：分类树面板（旧原型布局） ==================== -->
+        <div class="tree-panel">
+          <div class="tree-panel-header">
+            <div class="tree-panel-title">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M4 6v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V6M8 9v2" stroke="currentColor" stroke-width="1.4"/><rect x="5.5" y="11" width="5" height="3" rx="1" stroke="currentColor" stroke-width="1.4"/></svg>
+              分类目录
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:12px;color:var(--text-tertiary);" id="categoryCount">6个分类</span>
+              <button class="btn btn-text" id="addTopBtn" title="新增顶级分类" style="color:var(--primary-color);font-size:12px;padding:2px 8px;">+ 新建</button>
+            </div>
+          </div>
+          <div class="tree-search">
+            <input class="fl-input" type="text" id="catSearchInput" placeholder="搜索分类名称">
+          </div>
+          <div class="tree-content" id="treeContent"></div>
+        </div>
 
-        // ============================================================
-        // 多语言（PRD 全局原则 P01 + 全球化配置铁律②）
-        //   i 国际化字段：分类名称 —— 消费端分类导航直接展示
-        //     （03-分类管理_功能概述.md L127「商城分类导航、分类商品展示依赖分类树结构」）
-        //   G 全局字段：排序序号 / 状态 / 备注
-        //     排序、状态：首页配置 1.1.1 显式列为非多语言字段
-        //     备注：L103「分类说明」后台自用，无前台展示证据
-        //   父分类不在表单内——由左侧树的选中位置决定（新增子分类时带入）。
-        //   母版必填 + 缺失降级展示母版，见 01-全球化配置_功能概述.md L76。
-        // 语言全集统一取自共享组件，页面不再自维护 LANG_CONFIG。
-        // ============================================================
-        var ALL_LANGS = Object.keys(MultiLang.LANG_CONFIGS);
-        var DEFAULT_LANG = 'zh-CN';   // 母版语言
-        var MASTER_LANG_NAME = MultiLang.langInfo(DEFAULT_LANG).name;
+        <!-- ==================== 右侧：编辑面板（旧原型布局） ==================== -->
+        <div class="edit-panel">
+          <div class="edit-panel-header">
+            <div class="edit-panel-title">
+              <span id="detailIconWrap" style="display:inline-flex;color:var(--primary-color);"></span>
+              <span id="editPanelTitle">编辑分类 - 全部商品</span>
+              <span class="tag tag--success" id="detailStatusTag">启用</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-primary btn-sm" id="addSubBtn">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                新增子分类
+              </button>
+              <button class="btn btn-sm" id="toggleStatusBtn">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M2 8l4 4 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span id="toggleStatusText">停用</span>
+              </button>
+            </div>
+          </div>
 
-        var CAT_FALLBACK_NOTE = '<div class="ml-tip" style="margin-top:0;margin-bottom:16px;"><i class="fas fa-info-circle"></i> ' +
-            '该语言全部字段均为<strong>选填</strong>。留空时，该语言的消费端将<strong>降级展示母版（' + MASTER_LANG_NAME + '）分类名称</strong>。</div>';
+          <div class="edit-panel-body">
+            <!-- 编辑卡片：左语言板块 + 右输入项（一个分类可配置多种语言） -->
+            <div class="editor-card">
+              <div class="editor-card__head">
+                <div class="editor-card__title">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12v8H2z" stroke="currentColor" stroke-width="1.5"/><path d="M2 7h12M6 4v8" stroke="currentColor" stroke-width="1.5"/></svg>
+                  多语言信息
+                  <span class="badge-tag i18n">i18n</span>
+                </div>
+                <span class="editor-card__hint">同一分类可配置多语言，左侧切换语言版本</span>
+              </div>
 
-        function pcEsc(s) {
-            return String(s === undefined || s === null ? '' : s)
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+              <div class="i18n-row editor-i18n">
+                <!-- 左：语言板块（垂直导航 + 填写状态点） -->
+                <aside class="lang-tabs" id="catLangTabs"></aside>
+
+                <!-- 右：输入项（随所选语言切换） -->
+                <div class="i18n-content">
+                  <div class="i18n-context-bar">
+                    <span class="i18n-context-bar__flag" id="curLangFlag">🇨🇳</span>
+                    <div class="i18n-context-bar__meta">
+                      <div class="i18n-context-bar__name" id="curLangName">简体中文</div>
+                      <div class="i18n-context-bar__code" id="curLangCode">zh-CN · 母版</div>
+                    </div>
+                    <span class="tag tag--success" id="curLangStatus">已填写</span>
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label">分类名称 <span class="field-required">*</span></label>
+                    <input class="fl-input" type="text" id="catName" maxlength="30" data-i18n-value="name" placeholder="请输入分类名称">
+                    <div class="field-help">母版（简体中文）必填；其他语言留空时降级展示母版</div>
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label">分类描述</label>
+                    <textarea class="fl-textarea" id="catDesc" maxlength="120" data-i18n-value="desc" placeholder="分类描述（选填，用于前台展示 / SEO）"></textarea>
+                    <div class="field-help">可多语言，前台按用户语言展示对应文案</div>
+                  </div>
+
+                  <div class="ml-degrade-tip" id="degradeTip" style="display:none;">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 1.5l6.5 11.5H1.5L8 1.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6v3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.5" r=".8" fill="currentColor"/></svg>
+                    当前语言「<span id="degradeLangName">English</span>」未填写，将降级展示「<span id="degradeSrc">简体中文</span>」内容
+                  </div>
+
+                  <!-- ── 分隔线：以上随语言切换，以下语言无关 ── -->
+                  <div class="i18n-divider"></div>
+
+                  <!-- 分类配置（语言无关，各语言共用一份） -->
+                  <div class="form-grid">
+                    <div class="field">
+                      <label class="field-label">分类ID</label>
+                      <input class="fl-input" type="text" id="catIdInput" value="CAT_ROOT" disabled>
+                      <div class="field-help">系统生成，不可修改</div>
+                    </div>
+                    <div class="field">
+                      <label class="field-label">上级分类</label>
+                      <select class="fl-select" id="catParentSelect" style="width:100%;">
+                        <option value="">无（顶级分类）</option>
+                        <option value="cat_root">全部商品</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label class="field-label">排序序号</label>
+                      <input class="fl-input" type="number" id="catSortInput" value="0" min="0">
+                      <div class="field-help">数字越小越靠前</div>
+                    </div>
+                    <div class="field">
+                      <label class="field-label">状态</label>
+                      <select class="fl-select" id="catStatusSelect" style="width:100%;">
+                        <option value="active" selected>启用</option>
+                        <option value="inactive">停用</option>
+                      </select>
+                      <div class="field-help">停用后分类下商品不在前台展示</div>
+                    </div>
+                    <div class="field field-full">
+                      <label class="field-label">备注</label>
+                      <textarea class="fl-textarea" id="catRemarkInput" placeholder="分类说明（可选，后台自用）" maxlength="120">根分类</textarea>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 底部操作按钮栏：左「重置」「删除」，右「保存」 -->
+            <div class="form-actions">
+              <div class="form-actions-left">
+                <button class="btn" id="cancelBtn">重置</button>
+                <button class="btn btn-danger" id="deleteNodeBtn">删除</button>
+              </div>
+              <button class="btn btn-primary" id="saveBtn">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8l4 4 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                保存
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  FuloMaTabs.register('product-category', '分类管理', '商品管理', 'product-category.html');
+  FuloMaTabs.openTab('product-category');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'product-category');
+
+  // ════════════════════════════════════════════════
+  //  数据模型：树形分类（移植自旧原型的 categoryTreeData）
+  // ════════════════════════════════════════════════
+  var ICON_PATHS = [
+    '<rect x="4" y="2" width="8" height="12" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M7 12h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    '<rect x="2" y="4" width="12" height="9" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M7 7l3 1.5L7 10V7Z" fill="currentColor"/>',
+    '<path d="M6 11V4l6-1v7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="5" cy="11" r="2" stroke="currentColor" stroke-width="1.5"/><circle cx="11" cy="10" r="2" stroke="currentColor" stroke-width="1.5"/>',
+    '<rect x="2" y="4" width="12" height="8" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M5 8h2M6 7v2M10 7.5h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    '<rect x="2" y="4" width="12" height="8" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M2 7h12" stroke="currentColor" stroke-width="1.5"/>',
+    '<path d="M2 9c1-3 3-4 6-4s5 1 6 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4 9v2h8V9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+  ];
+  var ROOT_ICON = '<path d="M2 4h12v8H2z" stroke="currentColor" stroke-width="1.5"/><path d="M2 7h12" stroke="currentColor" stroke-width="1.5"/>';
+  var LEAF_ICON = '<circle cx="8" cy="8" r="2" fill="currentColor"/>';
+
+  // 保留旧原型的分类树数据结构（categoryTreeData）
+  var categoryTreeData = [{
+    id: 'cat_root', name: '全部商品', count: 12580, level: 0, parentId: null,
+    sort: 0, status: 'active', remark: '根分类', iconIdx: 0, expanded: true,
+    displayData: { 'zh-CN': { name: '全部商品', desc: '平台全部数字商品的统一入口' } },
+    children: [
+      { id:'cat_1', name:'话费充值', count:3200, level:1, parentId:'cat_root', sort:1, status:'active', remark:'话费充值类商品，含移动/联通/电信三大运营商直充', iconIdx:0, expanded:false,
+        displayData:{ 'zh-CN':{name:'话费充值', desc:'三大运营商话费直充'}, 'en-US':{name:'Phone Credit', desc:'Direct top-up for major carriers'}, 'ja-JP':{name:'携帯電話のチャージ'} },
+        children:[
+        { id:'cat_1_1', name:'移动话费', count:1500, level:2, parentId:'cat_1', sort:1, status:'active', remark:'', iconIdx:0, children:[] },
+        { id:'cat_1_2', name:'联通话费', count:1000, level:2, parentId:'cat_1', sort:2, status:'active', remark:'', iconIdx:0, children:[] },
+        { id:'cat_1_3', name:'电信号费', count:700, level:2, parentId:'cat_1', sort:3, status:'active', remark:'', iconIdx:0, children:[] }
+      ]},
+      { id:'cat_2', name:'视频会员', count:2880, level:1, parentId:'cat_root', sort:2, status:'active', remark:'', iconIdx:1, expanded:false,
+        displayData:{ 'zh-CN':{name:'视频会员', desc:'主流视频平台会员'}, 'en-US':{name:'Video Membership'}, 'ja-JP':{name:'ビデオ会員'} },
+        children:[
+        { id:'cat_2_1', name:'腾讯视频', count:980, level:2, parentId:'cat_2', sort:1, status:'active', remark:'', iconIdx:1, children:[] },
+        { id:'cat_2_2', name:'爱奇艺', count:950, level:2, parentId:'cat_2', sort:2, status:'active', remark:'', iconIdx:1, children:[] }
+      ]},
+      { id:'cat_3', name:'音乐会员', count:1950, level:1, parentId:'cat_root', sort:3, status:'active', remark:'', iconIdx:2, expanded:false,
+        displayData:{ 'zh-CN':{name:'音乐会员'}, 'en-US':{name:'Music Membership'} },
+        children:[
+        { id:'cat_3_1', name:'QQ音乐', count:1100, level:2, parentId:'cat_3', sort:1, status:'active', remark:'', iconIdx:2, children:[] },
+        { id:'cat_3_2', name:'网易云音乐', count:850, level:2, parentId:'cat_3', sort:2, status:'active', remark:'', iconIdx:2, children:[] }
+      ]},
+      { id:'cat_4', name:'游戏点卡', count:1780, level:1, parentId:'cat_root', sort:4, status:'active', remark:'', iconIdx:3, expanded:false,
+        displayData:{ 'zh-CN':{name:'游戏点卡'}, 'en-US':{name:'Game Card'} },
+        children:[
+        { id:'cat_4_1', name:'王者荣耀', count:650, level:2, parentId:'cat_4', sort:1, status:'active', remark:'', iconIdx:3, children:[] }
+      ]},
+      { id:'cat_5', name:'电商卡券', count:1520, level:1, parentId:'cat_root', sort:5, status:'active', remark:'', iconIdx:4, expanded:false,
+        displayData:{ 'zh-CN':{name:'电商卡券'}, 'en-US':{name:'E-commerce Gift Card'} },
+        children:[
+        { id:'cat_5_1', name:'京东E卡', count:780, level:2, parentId:'cat_5', sort:1, status:'active', remark:'', iconIdx:4, children:[] }
+      ]},
+      { id:'cat_6', name:'流量包', count:1250, level:1, parentId:'cat_root', sort:6, status:'active', remark:'', iconIdx:5, expanded:false,
+        displayData:{ 'zh-CN':{name:'流量包'}, 'en-US':{name:'Data Package'} },
+        children:[
+        { id:'cat_6_1', name:'日包', count:560, level:2, parentId:'cat_6', sort:1, status:'active', remark:'', iconIdx:5, children:[] },
+        { id:'cat_6_2', name:'月包', count:690, level:2, parentId:'cat_6', sort:2, status:'active', remark:'', iconIdx:5, children:[] }
+      ]}
+    ]
+  }];
+
+  var selectedId = 'cat_root';      // 当前选中节点 id
+  var nextIdSeq = 100;              // 新建节点 id 序号
+  var currentLang = 'zh-CN';        // 编辑卡片当前选中的语言
+  var snapshot = null;              // 选中节点时的表单快照（重置时回滚）
+
+  // ── 工具函数 ──
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch];
+    });
+  }
+  function findNode(id, nodes) {
+    nodes = nodes || categoryTreeData;
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].id === id) return nodes[i];
+      if (nodes[i].children && nodes[i].children.length) {
+        var f = findNode(id, nodes[i].children);
+        if (f) return f;
+      }
+    }
+    return null;
+  }
+  function findParent(id, nodes) {
+    nodes = nodes || categoryTreeData;
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].children) {
+        for (var j = 0; j < nodes[i].children.length; j++) {
+          if (nodes[i].children[j].id === id) return nodes[i];
         }
+        var p = findParent(id, nodes[i].children);
+        if (p) return p;
+      }
+    }
+    return null;
+  }
+  function removeNode(id, nodes) {
+    nodes = nodes || categoryTreeData;
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].id === id) { nodes.splice(i, 1); return true; }
+      if (nodes[i].children && removeNode(id, nodes[i].children)) return true;
+    }
+    return false;
+  }
+  function collectLevel1() {
+    var result = [{ id: 'cat_root', name: '全部商品' }];
+    if (categoryTreeData[0] && categoryTreeData[0].children) {
+      categoryTreeData[0].children.forEach(function(c) { result.push({ id: c.id, name: c.name }); });
+    }
+    return result;
+  }
 
-        /** MultiLang 实例 */
-        var catML = null;
+  // ════════════════════════════════════════════════
+  //  树渲染（移植自旧原型的 renderTree / renderTreeNodes）
+  // ════════════════════════════════════════════════
+  function iconSvg(node) {
+    var path = node.level === 0 ? ROOT_ICON
+             : node.children && node.children.length ? ICON_PATHS[node.iconIdx] || ICON_PATHS[0]
+             : LEAF_ICON;
+    return '<svg class="tree-icon" viewBox="0 0 16 16" fill="none">' + path + '</svg>';
+  }
 
-        /** 当前选中的分类数据 */
-        var currentCategory = {
-            id: 'cat_root',
-            name: '全部商品',
-            parentId: null,
-            sortOrder: 0,
-            status: 'active',
-            remark: '',
-            level: 0,
-            productCount: 12580,
-            // 多语言数据
-            displayData: {
-                'zh-CN': { name: '全部商品' }
-            },
-            _isNew: false,
-            _isSub: false,
-            _parentName: null
-        };
+  function renderNode(node) {
+    var hasChildren = node.children && node.children.length > 0;
+    var collapsed = node.expanded === false ? ' collapsed' : '';
+    var active = node.id === selectedId ? ' active' : '';
+    var toggleSvg = hasChildren
+      ? '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      : '';
+    var toggleStyle = hasChildren ? '' : ' style="opacity:0;"';
+    var html = '<div class="tree-node' + collapsed + '" data-id="' + esc(node.id) + '" data-name="' + esc(node.name) + '">';
+    html += '<div class="tree-node__row' + active + '">';
+    html += '<div class="tree-toggle"' + toggleStyle + '>' + toggleSvg + '</div>';
+    html += iconSvg(node);
+    html += '<span class="tree-label">' + esc(node.name) + '</span>';
+    html += '<span class="tree-count">' + (node.count || 0).toLocaleString() + '</span>';
+    html += '</div>';
+    if (hasChildren) {
+      html += '<div class="tree-children">';
+      node.children.forEach(function(c) { html += renderNode(c); });
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
 
-        /** 原始数据快照（用于重置） */
-        var originalSnapshot = null;
+  function renderTree() {
+    var container = document.getElementById('treeContent');
+    if (!container) return;
+    container.innerHTML = categoryTreeData.map(renderNode).join('');
+    updateCategoryCount();
+  }
 
-        /**
-         * 示例预置多语言数据 — 用于演示回显效果
-         * key 为分类中文名称，value 为各语言的翻译对象
-         */
-        var sampleLangData = {
-            '话费充值': { 'en-US': 'Phone Credit', 'ja-JP': '携帯電話のチャージ' },
-            '视频会员': { 'en-US': 'Video Membership', 'ja-JP': 'ビデオ会員' },
-            '音乐会员': { 'en-US': 'Music Membership' },
-            '游戏点卡': { 'en-US': 'Game Card' },
-            '电商卡券': { 'en-US': 'E-commerce Gift Card' },
-            '流量包': { 'en-US': 'Data Package' }
-        };
+  // 统计一级分类数量（移植自旧原型的 updateCategoryCount）
+  function updateCategoryCount() {
+    var el = document.getElementById('categoryCount');
+    if (el) {
+      var count = categoryTreeData[0].children ? categoryTreeData[0].children.length : 0;
+      el.textContent = count + '个分类';
+    }
+  }
 
-        /**
-         * 分类树初始完整数据
-         */
-        var categoryTreeData = [
-            {
-                id: 'cat_root',
-                name: '全部商品',
-                productCount: 12580,
-                level: 0,
-                expanded: true,
-                children: [
-                    {
-                        id: 'cat_1',
-                        name: '话费充值',
-                        productCount: 3200,
-                        level: 1,
-                        expanded: false,
-                        children: [
-                            { id: 'cat_1_1', name: '移动话费', productCount: 1500, level: 2 },
-                            { id: 'cat_1_2', name: '联通话费', productCount: 1000, level: 2 },
-                            { id: 'cat_1_3', name: '电信号费', productCount: 700, level: 2 }
-                        ]
-                    },
-                    {
-                        id: 'cat_2',
-                        name: '视频会员',
-                        productCount: 2880,
-                        level: 1,
-                        expanded: false,
-                        children: [
-                            { id: 'cat_2_1', name: '腾讯视频', productCount: 980, level: 2 },
-                            { id: 'cat_2_2', name: '爱奇艺', productCount: 950, level: 2 }
-                        ]
-                    },
-                    {
-                        id: 'cat_3',
-                        name: '音乐会员',
-                        productCount: 1950,
-                        level: 1,
-                        expanded: false,
-                        children: [
-                            { id: 'cat_3_1', name: 'QQ音乐', productCount: 1100, level: 2 },
-                            { id: 'cat_3_2', name: '网易云音乐', productCount: 850, level: 2 }
-                        ]
-                    },
-                    {
-                        id: 'cat_4',
-                        name: '游戏点卡',
-                        productCount: 1780,
-                        level: 1,
-                        expanded: false,
-                        children: [
-                            { id: 'cat_4_1', name: '王者荣耀', productCount: 650, level: 2 }
-                        ]
-                    },
-                    {
-                        id: 'cat_5',
-                        name: '电商卡券',
-                        productCount: 1520,
-                        level: 1,
-                        expanded: false,
-                        children: [
-                            { id: 'cat_5_1', name: '京东E卡', productCount: 780, level: 2 }
-                        ]
-                    },
-                    {
-                        id: 'cat_6',
-                        name: '流量包',
-                        productCount: 1250,
-                        level: 1,
-                        expanded: false,
-                        children: [
-                            { id: 'cat_6_1', name: '日包', productCount: 560, level: 2 },
-                            { id: 'cat_6_2', name: '月包', productCount: 690, level: 2 }
-                        ]
-                    }
-                ]
-            }
-        ];
+  // ════════════════════════════════════════════════
+  //  选中节点 → 更新右侧详情面板（移植自旧原型的 selectCategory）
+  // ════════════════════════════════════════════════
+  function selectNode(id) {
+    var node = findNode(id);
+    if (!node) return;
+    selectedId = id;
+    renderTree();
+    bindTreeEvents();
+    updateDetailPanel(node);
+    saveSnapshot(node);
+  }
 
-        // ================================================================
-        //  初始化
-        // ================================================================
+  function updateDetailPanel(node) {
+    // 标题区
+    var iconPath = node.level === 0 ? ROOT_ICON : (ICON_PATHS[node.iconIdx] || ICON_PATHS[0]);
+    document.getElementById('detailIconWrap').innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 16 16" fill="none">' + iconPath + '</svg>';
+    document.getElementById('editPanelTitle').textContent = '编辑分类 - ' + node.name;
+    var tag = document.getElementById('detailStatusTag');
+    var isActive = node.status === 'active';
+    tag.className = 'tag ' + (isActive ? 'tag--success' : 'tag--default');
+    tag.textContent = isActive ? '启用' : '停用';
+    document.getElementById('toggleStatusText').textContent = isActive ? '停用' : '启用';
 
-        window.addEventListener('DOMContentLoaded', function() {
-            renderTree();
-            selectCategory(categoryTreeData[0]); // 默认选中根节点
-            console.log('✅ product-category.html 页面初始化完成');
-        });
+    // 表单字段
+    document.getElementById('catIdInput').value = node.id.toUpperCase();
+    document.getElementById('catName').value = node.name;
+    document.getElementById('catSortInput').value = node.sort;
+    document.getElementById('catStatusSelect').value = node.status;
+    document.getElementById('catRemarkInput').value = node.remark || '';
 
-        // ================================================================
-        //  树形结构渲染（数据驱动）
-        // ================================================================
+    // 上级分类下拉
+    var parentSel = document.getElementById('catParentSelect');
+    var parents = collectLevel1();
+    parentSel.innerHTML = parents.map(function(p) {
+      var sel = p.id === node.parentId ? ' selected' : '';
+      return '<option value="' + esc(p.id) + '"' + sel + '>' + esc(p.name) + '</option>';
+    }).join('');
 
-        /**
-         * 渲染整个分类树
-         */
-        function renderTree() {
-            var container = document.getElementById('treeContent');
-            container.innerHTML = renderTreeNodes(categoryTreeData);
-            updateCategoryCount();
+    // i18n 初始化（一个分类可配置多语言版本）
+    FuloMaI18n.init({ name: '', desc: '' });
+    var displayData = node.displayData || {};
+    Object.keys(FuloMaI18n.LANGUAGES).forEach(function(lang) {
+      var d = displayData[lang] || {};
+      FuloMaI18n.set(lang, 'name', d.name || (lang === 'zh-CN' ? node.name : ''));
+      FuloMaI18n.set(lang, 'desc', d.desc || '');
+    });
+    currentLang = 'zh-CN';
+    FuloMaI18n.setCurrentLang('zh-CN');
+    renderLangList();
+    loadLangInputs('zh-CN');
+    applyLangHeader('zh-CN');
+
+    // 根节点禁用新增子分类/删除/停用（仅展示）
+    var isRoot = node.level === 0;
+    document.getElementById('addSubBtn').disabled = isRoot;
+    document.getElementById('toggleStatusBtn').disabled = isRoot;
+    document.getElementById('deleteNodeBtn').disabled = isRoot;
+    document.getElementById('addSubBtn').style.opacity = isRoot ? '0.5' : '1';
+    document.getElementById('toggleStatusBtn').style.opacity = isRoot ? '0.5' : '1';
+    document.getElementById('deleteNodeBtn').style.opacity = isRoot ? '0.5' : '1';
+  }
+
+  function saveSnapshot(node) {
+    snapshot = {
+      name: node.name, sort: node.sort, status: node.status,
+      remark: node.remark,
+      displayData: JSON.parse(JSON.stringify(node.displayData || {}))
+    };
+  }
+
+  // ════════════════════════════════════════════════
+  //  多语言编辑：左语言板块 + 右输入项
+  // ════════════════════════════════════════════════
+  // 把当前输入框的内容写入当前语言（切换/保存前调用，避免丢失编辑）
+  function flushLangInputs() {
+    var lang = currentLang;
+    FuloMaI18n.set(lang, 'name', document.getElementById('catName').value.trim());
+    FuloMaI18n.set(lang, 'desc', document.getElementById('catDesc').value.trim());
+  }
+
+  // 把指定语言的数据载入右侧输入框（不 flush，用于初始化/加载）
+  function loadLangInputs(code) {
+    document.getElementById('catName').value = FuloMaI18n.get(code, 'name');
+    document.getElementById('catDesc').value = FuloMaI18n.get(code, 'desc');
+  }
+
+  // 更新右上角当前语言上下文条 + 降级提示
+  function applyLangHeader(code) {
+    var L = FuloMaI18n.LANGUAGES[code];
+    document.getElementById('curLangFlag').textContent = L.flag;
+    document.getElementById('curLangName').textContent = L.name;
+    document.getElementById('curLangCode').textContent = code + (L.master ? ' · 母版' : '');
+    var filled = !!FuloMaI18n.get(code, 'name');
+    var statusEl = document.getElementById('curLangStatus');
+    statusEl.className = 'tag ' + (filled ? 'tag--success' : (L.master ? 'tag--error' : 'tag--warning'));
+    statusEl.textContent = filled ? '已填写' : (L.master ? '待填写' : '未填·降级');
+    var tip = document.getElementById('degradeTip');
+    if (!filled && !L.master) {
+      document.getElementById('degradeLangName').textContent = L.name;
+      tip.style.display = 'flex';
+    } else {
+      tip.style.display = 'none';
+    }
+  }
+
+  // 渲染左侧语言板块（垂直导航 + 填写状态点）
+  function renderLangList() {
+    var container = document.getElementById('catLangTabs');
+    if (!container) return;
+    container.innerHTML = '';
+    Object.keys(FuloMaI18n.LANGUAGES).forEach(function(code) {
+      var lang = FuloMaI18n.LANGUAGES[code];
+      var filled = !!FuloMaI18n.get(code, 'name');
+      var item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'lang-tab' + (code === currentLang ? ' active' : '');
+      item.setAttribute('data-lang', code);
+      item.innerHTML =
+        '<span class="lang-tab__flag">' + lang.flag + '</span>' +
+        '<span class="lang-tab__text"><span class="lang-tab__name">' + lang.name + '</span>' +
+        '<span class="lang-tab__code">' + code + (lang.master ? ' · 母版' : '') + '</span></span>' +
+        '<span class="lang-tab__status ' + (filled ? 'is-filled' : 'is-empty') + '" title="' +
+        (filled ? '已填写' : (lang.master ? '必填' : '未填·降级')) + '"></span>';
+      item.addEventListener('click', function() { selectLang(code); });
+      container.appendChild(item);
+    });
+  }
+
+  // 切换语言：先保存当前语言编辑，再加载目标语言
+  function selectLang(code) {
+    flushLangInputs();
+    currentLang = code;
+    FuloMaI18n.setCurrentLang(code);
+    loadLangInputs(code);
+    applyLangHeader(code);
+    document.querySelectorAll('#catLangTabs .lang-tab').forEach(function(t) {
+      t.classList.toggle('active', t.getAttribute('data-lang') === code);
+    });
+  }
+
+  // ════════════════════════════════════════════════
+  //  树事件绑定（展开/折叠 + 选中）
+  // ════════════════════════════════════════════════
+  function bindTreeEvents() {
+    document.querySelectorAll('#treeContent .tree-node__row').forEach(function(row) {
+      row.addEventListener('click', function(e) {
+        var toggleEl = e.target.closest('.tree-toggle');
+        var nodeEl = row.closest('.tree-node');
+        var nodeId = nodeEl.getAttribute('data-id');
+        var node = findNode(nodeId);
+        if (!node) return;
+        // 点击 toggle 切换折叠
+        if (toggleEl && node.children && node.children.length) {
+          node.expanded = !node.expanded;
+          renderTree();
+          bindTreeEvents();
+          return;
         }
+        // 选中节点
+        selectNode(nodeId);
+      });
+    });
+  }
 
-        /**
-         * 递归渲染树节点 HTML
-         * @param {Array} nodes 节点数组
-         * @returns {string} HTML 字符串
-         */
-        function renderTreeNodes(nodes) {
-            var html = '';
-            nodes.forEach(function(node) {
-                var hasChildren = node.children && node.children.length > 0;
-                var isRoot = node.level === 0;
+  // ════════════════════════════════════════════════
+  //  i18n 输入联动：实时写入当前语言
+  // ════════════════════════════════════════════════
+  document.getElementById('catName').addEventListener('input', flushLangInputs);
+  document.getElementById('catDesc').addEventListener('input', flushLangInputs);
 
-                html += '<div class="tree-node" data-id="' + node.id + '" data-name="' + node.name + '" data-level="' + node.level + '">';
-
-                // 节点头部
-                html += '<div class="tree-node-header' + (node.id === currentCategory.id ? ' selected' : '') + '" ';
-                html += 'onclick="handleNodeClick(\'' + node.id + '\', \'' + node.name.replace(/'/g, "\\'") + '\', ' + node.level + ')">';
-
-                // 展开/折叠箭头
-                if (hasChildren) {
-                    html += '<span class="tree-toggle' + (node.expanded ? ' expanded' : '') + '" ';
-                    html += 'onclick="event.stopPropagation();toggleTreeNode(\'' + node.id + '\')"></span>';
-                } else if (!isRoot) {
-                    // 无子节点的非根节点用占位符保持对齐
-                    html += '<span class="tree-toggle" style="visibility:hidden;"></span>';
-                } else {
-                    // 根节点始终有箭头
-                    html += '<span class="tree-toggle expanded" ';
-                    html += 'onclick="event.stopPropagation();toggleTreeNode(\'' + node.id + '\')"></span>';
-                }
-
-                // 图标占位
-                html += '<span class="tree-icon"><i class="fas fa-folder' + (hasChildren && !node.expanded ? '' : '-open') + '"></i></span>';
-
-                // 名称
-                html += '<span class="tree-label">' + node.name + '</span>';
-
-                // 商品数量
-                html += '<span class="tree-count">' + node.productCount.toLocaleString() + '</span>';
-
-                // hover 显示的 "+子分类" 按钮（仅一级、二级可添加子分类）
-                if (node.level >= 1 && node.level <= 1) {
-                    html += '<span class="tree-action" onclick="event.stopPropagation();addSubCategory(\'' + node.name.replace(/'/g, "\\'") + '\')"></span>';
-                }
-
-                html += '</div>'; // tree-node-header 结束
-
-                // 子节点容器
-                if (hasChildren) {
-                    html += '<div class="tree-children' + (node.expanded ? '' : ' collapsed') + '" id="children_' + node.id + '">';
-                    html += renderTreeNodes(node.children);
-                    html += '</div>';
-                }
-
-                html += '</div>'; // tree-node 结束
-            });
-            return html;
+  // ════════════════════════════════════════════════
+  //  搜索过滤（移植自旧原型的 filterTree）
+  // ════════════════════════════════════════════════
+  document.getElementById('catSearchInput').addEventListener('input', function(e) {
+    var kw = e.target.value.trim().toLowerCase();
+    var allRows = document.querySelectorAll('#treeContent .tree-node');
+    if (!kw) {
+      allRows.forEach(function(n) { n.style.display = ''; });
+      return;
+    }
+    // 标记匹配节点 + 祖先链可见
+    var visible = {};
+    function walk(nodes, ancestors) {
+      nodes.forEach(function(n) {
+        var match = n.name.toLowerCase().indexOf(kw) >= 0;
+        var childMatch = false;
+        if (n.children && n.children.length) {
+          childMatch = walk(n.children, ancestors.concat([n.id]));
         }
-
-        /**
-         * 切换树节点展开/折叠状态
-         * @param {string} nodeId 节点ID
-         */
-        function toggleTreeNode(nodeId) {
-            function findAndToggle(nodes) {
-                for (var i = 0; i < nodes.length; i++) {
-                    if (nodes[i].id === nodeId) {
-                        nodes[i].expanded = !nodes[i].expanded;
-                        return true;
-                    }
-                    if (nodes[i].children && findAndToggle(nodes[i].children)) {
-                        return true;
-                    }
-                }
-                return false;
-            }
-            findAndToggle(categoryTreeData);
-            renderTree();
+        if (match || childMatch) {
+          visible[n.id] = true;
+          ancestors.forEach(function(aid) { visible[aid] = true; });
+          // 自动展开
+          var node = findNode(n.id);
+          if (node && node.children && node.children.length) node.expanded = true;
         }
+      });
+      return false;
+    }
+    walk(categoryTreeData, []);
+    renderTree();
+    bindTreeEvents();
+    allRows = document.querySelectorAll('#treeContent .tree-node');
+    allRows.forEach(function(n) {
+      n.style.display = visible[n.getAttribute('data-id')] ? '' : 'none';
+    });
+  });
 
-        /**
-         * 处理树节点点击事件
-         */
-        function handleNodeClick(nodeId, nodeName, level) {
-            // 在数据中查找对应节点
-            var node = findNodeById(nodeId, categoryTreeData);
-            if (node) {
-                selectCategory(node);
-            }
+  // ════════════════════════════════════════════════
+  //  新增顶级分类（移植自旧原型的 addCategory）
+  // ════════════════════════════════════════════════
+  document.getElementById('addTopBtn').addEventListener('click', function() {
+    openCategoryModal({
+      mode: 'addTop',
+      title: '新增顶级分类',
+      parentName: '全部商品'
+    });
+  });
+
+  // ════════════════════════════════════════════════
+  //  新增子分类
+  // ════════════════════════════════════════════════
+  document.getElementById('addSubBtn').addEventListener('click', function() {
+    var node = findNode(selectedId);
+    if (!node || node.level === 0) return;
+    openCategoryModal({
+      mode: 'addSub',
+      title: '新增子分类 - ' + node.name,
+      parentId: selectedId,
+      parentName: node.name,
+      level: node.level + 1
+    });
+  });
+
+  // ════════════════════════════════════════════════
+  //  通用分类弹窗（新增/编辑子分类行内编辑）
+  // ════════════════════════════════════════════════
+  function openCategoryModal(cfg) {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML =
+      '<div class="modal__header"><span>' + esc(cfg.title) + '</span>' +
+      '<span class="drawer__close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;color:var(--text-tertiary);">×</span></div>' +
+      '<div class="modal__body">' +
+        '<div class="field" style="margin-bottom:16px;"><label class="field-label">分类名称 <span style="color:var(--color-error);">*</span></label>' +
+        '<input class="fl-input" type="text" id="modalCatName" maxlength="30" style="width:100%;" placeholder="请输入分类名称"></div>' +
+        '<div class="field" style="margin-bottom:16px;"><label class="field-label">排序序号</label>' +
+        '<input class="fl-input" type="number" id="modalCatSort" value="0" style="width:100%;"></div>' +
+        '<div class="field" style="margin-bottom:0;"><label class="field-label">备注</label>' +
+        '<textarea class="fl-textarea" id="modalCatRemark" maxlength="120" style="width:100%;" placeholder="分类说明（选填）"></textarea></div>' +
+      '</div>' +
+      '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-primary" data-modal-save>保存</button></div>';
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    var close = function() { backdrop.remove(); };
+    modal.querySelector('[data-modal-close]').addEventListener('click', close);
+    backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
+    modal.querySelector('[data-modal-save]').addEventListener('click', function() {
+      var name = modal.querySelector('#modalCatName').value.trim();
+      var sort = parseInt(modal.querySelector('#modalCatSort').value) || 0;
+      var remark = modal.querySelector('#modalCatRemark').value.trim();
+      if (!name) { FuloMaToast.error('分类名称不能为空'); return; }
+      var newId = 'cat_new_' + (nextIdSeq++);
+      var newNode = {
+        id: newId, name: name, count: 0, sort: sort, status: 'active',
+        remark: remark, iconIdx: 0, expanded: false, children: [],
+        displayData: { 'zh-CN': { name: name } }
+      };
+      if (cfg.mode === 'addTop') {
+        newNode.level = 1;
+        newNode.parentId = 'cat_root';
+        categoryTreeData[0].children.push(newNode);
+        categoryTreeData[0].expanded = true;
+      } else {
+        newNode.level = cfg.level || 2;
+        newNode.parentId = cfg.parentId;
+        var parent = findNode(cfg.parentId);
+        if (parent) {
+          if (!parent.children) parent.children = [];
+          parent.children.push(newNode);
+          parent.expanded = true;
         }
-
-        /**
-         * 根据ID递归查找节点
-         */
-        function findNodeById(nodeId, nodes) {
-            for (var i = 0; i < nodes.length; i++) {
-                if (nodes[i].id === nodeId) return nodes[i];
-                if (nodes[i].children) {
-                    var found = findNodeById(nodeId, nodes[i].children);
-                    if (found) return found;
-                }
-            }
-            return null;
-        }
-
-        /**
-         * 过滤树节点（搜索）— 匹配时自动展开并显示所有祖先节点
-         * @param {string} keyword 关键词
-         */
-        function filterTree(keyword) {
-            var lower = keyword.trim().toLowerCase();
-            var allNodes = document.querySelectorAll('.tree-node');
-
-            if (!lower) {
-                // 清空搜索：恢复全部显示
-                allNodes.forEach(function(nodeEl) {
-                    nodeEl.style.display = '';
-                    nodeEl.removeAttribute('data-search-hidden');
-                });
-                return;
-            }
-
-            // 第一轮：标记匹配的节点
-            var matchedIds = new Set();
-            allNodes.forEach(function(nodeEl) {
-                var name = (nodeEl.getAttribute('data-name') || '').toLowerCase();
-                if (name.indexOf(lower) >= 0) {
-                    matchedIds.add(nodeEl.getAttribute('data-id'));
-                }
-            });
-
-            // 第二轮：收集所有需要显示的 ID（匹配节点 + 其祖先）
-            var visibleIds = new Set(matchedIds);
-            matchedIds.forEach(function(id) {
-                // 向上追溯所有祖先
-                var el = document.querySelector('.tree-node[data-id="' + id + '"]');
-                while (el && el.classList.contains('tree-node')) {
-                    visibleIds.add(el.getAttribute('data-id'));
-                    // 自动展开父节点
-                    var childrenContainer = el.querySelector(':scope > .tree-children');
-                    if (childrenContainer) {
-                        childrenContainer.classList.remove('collapsed');
-                    }
-                    el = el.parentElement.closest('.tree-node');
-                }
-            });
-
-            // 第三轮：设置显隐
-            allNodes.forEach(function(nodeEl) {
-                if (visibleIds.has(nodeEl.getAttribute('data-id'))) {
-                    nodeEl.style.display = '';
-                } else {
-                    nodeEl.style.display = 'none';
-                }
-            });
-        }
-
-        /**
-         * 更新分类计数显示
-         */
-        function updateCategoryCount() {
-            var count = categoryTreeData[0].children ? categoryTreeData[0].children.length : 0;
-            document.getElementById('categoryCount').textContent = count + '个分类';
-        }
-
-        // ================================================================
-        //  分类选择与表单加载
-        // ================================================================
-
-        /**
-         * 选择一个分类并加载到表单
-         * @param {Object} node 分类节点数据对象
-         */
-        function selectCategory(node) {
-            // 更新当前选中
-            currentCategory = {
-                id: node.id,
-                name: node.name,
-                parentId: node.parentId || null,
-                sortOrder: node.sortOrder || 0,
-                status: node.status || 'active',
-                remark: node.remark || '',
-                level: node.level,
-                productCount: node.productCount || 0,
-                displayData: {},
-                _isNew: false,
-                _isSub: false,
-                _parentName: null
-            };
-
-            // 加载多语言数据
-            loadLangDataForCategory(node);
-
-            // 更新UI选中状态
-            document.querySelectorAll('.tree-node-header').forEach(function(h) {
-                h.classList.remove('selected');
-            });
-            var selectedHeader = document.querySelector('.tree-node[data-id="' + node.id + '"] > .tree-node-header');
-            if (selectedHeader) selectedHeader.classList.add('selected');
-
-            // 更新面板标题
-            document.getElementById('editPanelTitle').textContent = '编辑分类 - ' + node.name;
-
-            // 保存原始快照用于重置
-            saveOriginalSnapshot();
-
-            // 重建多语言表单（母版 + 各语言状态由组件自算）
-            mountCatML();
-        }
-
-        /**
-         * 为指定分类加载多语言数据到 currentCategory.displayData
-         * 已保存过的节点用自身 displayData；否则用示例翻译种子（演示回显）。
-         * @param {Object} node 分类节点
-         */
-        function loadLangDataForCategory(node) {
-            if (node.displayData) {
-                currentCategory.displayData = JSON.parse(JSON.stringify(node.displayData));
-                if (!currentCategory.displayData[DEFAULT_LANG]) {
-                    currentCategory.displayData[DEFAULT_LANG] = { name: node.name };
-                }
-                return;
-            }
-
-            currentCategory.displayData = {};
-            currentCategory.displayData[DEFAULT_LANG] = { name: node.name };
-
-            // 从示例数据中获取预置翻译
-            var sample = sampleLangData[node.name];
-            if (sample) {
-                Object.keys(sample).forEach(function(langCode) {
-                    if (langCode !== DEFAULT_LANG) {
-                        currentCategory.displayData[langCode] = { name: sample[langCode] };
-                    }
-                });
-            }
-        }
-
-        /**
-         * 保存当前数据的快照（用于重置功能）
-         */
-        function saveOriginalSnapshot() {
-            originalSnapshot = JSON.parse(JSON.stringify({
-                name: currentCategory.name,
-                sortOrder: currentCategory.sortOrder,
-                status: currentCategory.status,
-                remark: currentCategory.remark,
-                displayData: currentCategory.displayData
-            }));
-        }
-
-        // ================================================================
-        // ================================================================
-        //  多语言表单（共享组件 layout/multi-lang.js）
-        // ================================================================
-
-        /**
-         * i 字段写入：母版名被清空时把用户弹回母版，否则只重画导航保住输入焦点
-         */
-        function pcSetI18n(lang, field, val) {
-            var was = catML.isMasterReady();
-            catML.ensure(lang)[field] = val;
-
-            // 新建模式下母版名实时同步到面板标题
-            if (lang === DEFAULT_LANG && currentCategory._isNew) {
-                currentCategory.name = String(val).trim();
-                var titlePrefix = currentCategory._isSub ? '新增子分类 - ' + currentCategory._parentName : '新增顶级分类';
-                document.getElementById('editPanelTitle').textContent =
-                    titlePrefix + (currentCategory.name ? (' - ' + currentCategory.name) : '');
-            }
-
-            if (!catML.syncMasterReady(was)) catML.refreshNav();
-        }
-
-        function pcSetGlobal(field, val) { currentCategory[field] = val; }
-
-        /**
-         * 右侧表单：母版语言出全部字段（G + i），翻译语言只出国际化字段。
-         * 排序序号 / 状态 / 备注是全局字段——全局只有一份，不跟语言走，
-         * 因此翻译语言视图里根本不渲染它们。
-         */
-        function renderCatLangForm(lang, api) {
-            var d = api.data[lang] || {};
-            var isMaster = lang === api.masterLang;
-            var html = '';
-
-            if (!isMaster) html += CAT_FALLBACK_NOTE;
-
-            // ===== 国际化字段 =====
-            html += '<div class="form-section">' +
-                '<div class="form-section-header">' +
-                    '<span class="form-section-title">多语言信息</span>' +
-                    '<span class="badge-tag i18n">i18n</span>' +
-                '</div>' +
-                '<div class="form-group">' +
-                    '<label class="form-label">分类名称 ' +
-                    (isMaster ? '<span class="required">*</span> ' : '<span class="ml-optional">（选填）</span> ') +
-                    api.badge('i18n') + '</label>' +
-                    '<input type="text" class="form-input" maxlength="30" value="' + pcEsc(d.name) + '" placeholder="' +
-                    (isMaster ? '请输入分类名称（母版）' : '请输入 ' + MultiLang.langInfo(lang).name + ' 分类名称（选填）') +
-                    '" oninput="pcSetI18n(\'' + lang + '\',\'name\',this.value)">' +
-                    '<div class="helper-text">' + MultiLang.langInfo(lang).flag + ' ' + MultiLang.langInfo(lang).name + ' 展示名称</div>' +
-                '</div>' +
-            '</div>';
-
-            // ===== 全局字段：仅母版视图 =====
-            if (isMaster) {
-                html += '<div class="form-section" style="margin-top:var(--spacing-5);">' +
-                    '<div class="form-section-header">' +
-                        '<span class="form-section-title">全局配置</span>' +
-                        '<span class="badge-tag global">全局</span>' +
-                    '</div>' +
-                    '<div class="form-group">' +
-                        '<label class="form-label">排序序号 ' + api.badge('global') + '</label>' +
-                        '<input type="number" class="form-input" min="0" value="' + (currentCategory.sortOrder || 0) + '" ' +
-                        'placeholder="数字越小越靠前" oninput="pcSetGlobal(\'sortOrder\', parseInt(this.value) || 0)">' +
-                        '<div class="helper-text">数字越小越靠前（各语言共用一份）</div>' +
-                    '</div>' +
-                    '<div class="form-group">' +
-                        '<label class="form-label">状态 ' + api.badge('global') + '</label>' +
-                        '<div class="radio-group">' +
-                            '<div class="radio-option">' +
-                                '<input type="radio" name="catStatus" id="statusActive" value="active"' +
-                                (currentCategory.status === 'active' ? ' checked' : '') +
-                                ' onchange="pcSetGlobal(\'status\', \'active\')">' +
-                                '<label for="statusActive">启用</label>' +
-                            '</div>' +
-                            '<div class="radio-option">' +
-                                '<input type="radio" name="catStatus" id="statusInactive" value="inactive"' +
-                                (currentCategory.status === 'inactive' ? ' checked' : '') +
-                                ' onchange="pcSetGlobal(\'status\', \'inactive\')">' +
-                                '<label for="statusInactive">停用</label>' +
-                            '</div>' +
-                        '</div>' +
-                    '</div>' +
-                    '<div class="form-group">' +
-                        '<label class="form-label">备注 ' + api.badge('global') + '</label>' +
-                        '<textarea class="form-textarea" rows="3" placeholder="分类说明（可选，后台自用）" ' +
-                        'oninput="pcSetGlobal(\'remark\', this.value)">' + pcEsc(currentCategory.remark) + '</textarea>' +
-                    '</div>' +
-                '</div>';
-            }
-
-            return html;
-        }
-
-        /**
-         * 挂载/重建多语言表单——切换分类、新建、重置后调用
-         */
-        function mountCatML() {
-            catML = MultiLang.create({
-                mount: '#catLangHost',
-                langs: ALL_LANGS,
-                masterLang: DEFAULT_LANG,
-                data: currentCategory.displayData,
-                i18nFields: function() { return ['name']; },
-                masterRequired: ['name'],
-                masterRequiredLabel: '分类名称',
-                renderContent: renderCatLangForm
-            });
-        }
-
-        // ================================================================
-        //  分类操作（新增/保存/删除/重置）
-        // ================================================================
-
-        /**
-         * 新增顶级分类模式
-         */
-        function addCategory() {
-            currentCategory = {
-                id: 'cat_new_' + Date.now(),
-                name: '',
-                parentId: null,
-                sortOrder: 0,
-                status: 'active',
-                remark: '',
-                level: 1,
-                productCount: 0,
-                displayData: {},
-                _isNew: true,
-                _isSub: false,
-                _parentName: null
-            };
-            currentCategory.displayData[DEFAULT_LANG] = { name: '' };
-
-            // 取消树的选中状态
-            document.querySelectorAll('.tree-node-header').forEach(function(h) {
-                h.classList.remove('selected');
-            });
-
-            document.getElementById('editPanelTitle').textContent = '新增顶级分类';
-
-            saveOriginalSnapshot();
-            mountCatML();
-
-            if (window.FuloMax && window.FuloMax.toast) {
-                FuloMax.toast.show('请填写新分类信息', 'info');
-            }
-        }
-
-        /**
-         * 新增子分类模式
-         * @param {string} parentName 父分类名称
-         */
-        function addSubCategory(parentName) {
-            currentCategory = {
-                id: 'cat_sub_new_' + Date.now(),
-                name: '',
-                parentId: parentName,
-                sortOrder: 0,
-                status: 'active',
-                remark: '',
-                level: 2,
-                productCount: 0,
-                displayData: {},
-                _isNew: true,
-                _isSub: true,
-                _parentName: parentName
-            };
-            currentCategory.displayData[DEFAULT_LANG] = { name: '' };
-
-            document.querySelectorAll('.tree-node-header').forEach(function(h) {
-                h.classList.remove('selected');
-            });
-
-            document.getElementById('editPanelTitle').textContent = '新增子分类 - ' + parentName;
-
-            saveOriginalSnapshot();
-            mountCatML();
-
-            if (window.FuloMax && window.FuloMax.toast) {
-                FuloMax.toast.show('请填写「' + parentName + '」下的子分类信息', 'info');
-            }
-        }
-
-        /**
-         * 保存分类
-         *
-         * 名称口径：母版语言（displayData[DEFAULT_LANG].name）是唯一事实源，
-         * 树节点 name 由它派生——不再维护独立的"基础名称"。
-         * 全局字段（sortOrder/status/remark）在 pcSetGlobal 中已实时写入 currentCategory。
-         */
-        function saveCategory() {
-            var defaultData = currentCategory.displayData[DEFAULT_LANG] || {};
-            var nameValue = (defaultData.name || '').trim();
-
-            // 母版必填是母版锁的判据；翻译语言全部选填，允许留空/填一半
-            if (!nameValue) {
-                if (window.FuloMax && window.FuloMax.toast) {
-                    FuloMax.toast.show('请填写母版语言（' + MASTER_LANG_NAME + '）的分类名称', 'error');
-                }
-                // 母版没填就把用户带回母版视图
-                if (catML && catML.currentLang !== DEFAULT_LANG) catML.selectLang(DEFAULT_LANG);
-                return;
-            }
-            currentCategory.name = nameValue;
-
-            // 翻译语言空串不落库
-            Object.keys(currentCategory.displayData).forEach(function(l) {
-                if (l === DEFAULT_LANG) return;
-                if (!(currentCategory.displayData[l].name || '').trim()) delete currentCategory.displayData[l];
-            });
-
-            if (currentCategory._isNew) {
-                // ========== 新增逻辑 ==========
-                var newNode = {
-                    id: currentCategory.id,
-                    name: currentCategory.name,
-                    productCount: 0,
-                    level: currentCategory.level,
-                    sortOrder: currentCategory.sortOrder,
-                    status: currentCategory.status,
-                    remark: currentCategory.remark,
-                    expanded: false,
-                    children: [],
-                    // 逐语言名称随节点持久化，切走再切回不丢翻译
-                    displayData: JSON.parse(JSON.stringify(currentCategory.displayData))
-                };
-
-                if (currentCategory._isSub && currentCategory._parentName) {
-                    // 新增子分类：找到父节点并添加
-                    var parentNode = findNodeByName(currentCategory._parentName, categoryTreeData);
-                    if (parentNode) {
-                        if (!parentNode.children) parentNode.children = [];
-                        parentNode.children.push(newNode);
-                        parentNode.expanded = true; // 自动展开父节点
-                    }
-                } else {
-                    // 新增顶级分类：添加到根节点下
-                    categoryTreeData[0].children.push(newNode);
-                }
-
-                // 重新渲染树
-                renderTree();
-
-                var newLangCount = catML.filledLangs().length;
-
-                // 选中新节点
-                selectCategory(newNode);
-
-                if (window.FuloMax && window.FuloMax.toast) {
-                    FuloMax.toast.show(
-                        '分类「' + newNode.name + '」创建成功（已配置 ' + newLangCount + ' 种语言）',
-                        'success'
-                    );
-                }
-            } else {
-                // ========== 编辑逻辑 ==========
-                // 更新树节点名称
-                var existingNode = findNodeById(currentCategory.id, categoryTreeData);
-                if (existingNode) {
-                    existingNode.name = currentCategory.name;
-                    existingNode.sortOrder = currentCategory.sortOrder;
-                    existingNode.status = currentCategory.status;
-                    existingNode.remark = currentCategory.remark;
-                    // 逐语言名称随节点持久化，切走再切回不丢翻译
-                    existingNode.displayData = JSON.parse(JSON.stringify(currentCategory.displayData));
-                }
-
-                // 重新渲染树以反映名称变更
-                renderTree();
-
-                // 恢复选中状态
-                var selectedHeader = document.querySelector('.tree-node[data-id="' + currentCategory.id + '"] > .tree-node-header');
-                if (selectedHeader) selectedHeader.classList.add('selected');
-
-                // 更新面板标题
-                document.getElementById('editPanelTitle').textContent = '编辑分类 - ' + currentCategory.name;
-
-                // 更新快照
-                saveOriginalSnapshot();
-
-                if (window.FuloMax && window.FuloMax.toast) {
-                    FuloMax.toast.show(
-                        '分类「' + currentCategory.name + '」保存成功（已配置 ' + catML.filledLangs().length + ' 种语言）',
-                        'success'
-                    );
-                }
-            }
-
-            console.log('保存的分类数据:', JSON.parse(JSON.stringify(currentCategory)));
-        }
-
-        /**
-         * 根据名称递归查找节点
-         */
-        function findNodeByName(name, nodes) {
-            for (var i = 0; i < nodes.length; i++) {
-                if (nodes[i].name === name) return nodes[i];
-                if (nodes[i].children) {
-                    var found = findNodeByName(name, nodes[i].children);
-                    if (found) return found;
-                }
-            }
-            return null;
-        }
-
-        /**
-         * 删除分类
-         */
-        function deleteCategory() {
-            var name = currentCategory.name;
-
-            // 保护：不可删除根节点
-            if (currentCategory.id === 'cat_root' || currentCategory.level === 0) {
-                if (window.FuloMax && window.FuloMax.toast) {
-                    FuloMax.toast.show('根分类不可删除', 'error');
-                }
-                return;
-            }
-
-            // 保护：有商品时阻止删除
-            if (currentCategory.productCount > 0) {
-                showConfirmModal(
-                    '无法删除',
-                    '分类「' + name + '」下有 ' + currentCategory.productCount.toLocaleString() + ' 个商品，请先将商品移至其他分类后再删除。',
-                    function() {} // 仅关闭弹窗
-                );
-                return;
-            }
-
-            // 检查是否有子分类
-            var node = findNodeById(currentCategory.id, categoryTreeData);
-            var hasChildren = node && node.children && node.children.length > 0;
-            if (hasChildren) {
-                showConfirmModal(
-                    '无法删除',
-                    '分类「' + name + '」下有子分类，请先删除或移走子分类后再删除该分类。',
-                    function() {}
-                );
-                return;
-            }
-
-            // 确认删除
-            showConfirmModal(
-                '删除分类',
-                '确定要删除分类「' + name + '」吗？此操作不可撤销。',
-                function() {
-                    // 执行删除：从数据中移除
-                    removeFromTree(currentCategory.id, categoryTreeData);
-                    // 重新渲染
-                    renderTree();
-                    // 重置到根节点
-                    selectCategory(categoryTreeData[0]);
-
-                    if (window.FuloMax && window.FuloMax.toast) {
-                        FuloMax.toast.show('分类「' + name + '」已删除', 'success');
-                    }
-                }
-            );
-        }
-
-        /**
-         * 从树数据中递归移除指定ID的节点
-         */
-        function removeFromTree(nodeId, nodes) {
-            for (var i = 0; i < nodes.length; i++) {
-                if (nodes[i].id === nodeId) {
-                    nodes.splice(i, 1);
-                    return true;
-                }
-                if (nodes[i].children && removeFromTree(nodeId, nodes[i].children)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /**
-         * 重置表单到上次选中/新建时的初始状态
-         */
-        function resetCategoryForm() {
-            if (!originalSnapshot) return;
-
-            // 恢复数据（全局字段 + 逐语言名称一并回滚）
-            currentCategory.name = originalSnapshot.name;
-            currentCategory.sortOrder = originalSnapshot.sortOrder;
-            currentCategory.status = originalSnapshot.status;
-            currentCategory.remark = originalSnapshot.remark;
-            currentCategory.displayData = JSON.parse(JSON.stringify(originalSnapshot.displayData));
-
-            // 重建表单（组件按新数据自算语言状态，并回到母版视图）
-            mountCatML();
-
-            if (window.FuloMax && window.FuloMax.toast) {
-                FuloMax.toast.show('已重置表单', 'info');
-            }
-        }
-
-        // ================================================================
-        //  确认弹窗
-        // ================================================================
-
-        var confirmCallback = null;
-
-        /**
-         * 显示确认弹窗
-         * @param {string} title 标题
-         * @param {string} body 内容
-         * @param {Function} onOk 确认回调
-         */
-        function showConfirmModal(title, body, onOk) {
-            document.getElementById('confirmModalTitle').textContent = title;
-            document.getElementById('confirmModalBody').innerHTML = '<p>' + body + '</p>';
-            confirmCallback = onOk;
-            document.getElementById('confirmModal').classList.add('show');
-
-            // 绑定确定按钮
-            document.getElementById('confirmModalOkBtn').onclick = function() {
-                closeConfirmModal();
-                if (typeof confirmCallback === 'function') {
-                    confirmCallback();
-                }
-            };
-        }
-
-        /**
-         * 关闭确认弹窗
-         */
-        function closeConfirmModal() {
-            document.getElementById('confirmModal').classList.remove('show');
-            confirmCallback = null;
-        }
-
-        // ================================================================
-        //  键盘事件
-        // ================================================================
-
-        document.addEventListener('keydown', function(e) {
-            // ESC 关闭确认弹窗
-            if (e.key === 'Escape') {
-                closeConfirmModal();
-            }
-        });
-    </script>
+      }
+      close();
+      renderTree();
+      bindTreeEvents();
+      selectNode(newId);
+      FuloMaToast.success('分类「' + name + '」创建成功');
+    });
+  }
+
+  // ════════════════════════════════════════════════
+  //  保存修改（移植自旧原型的 saveCategory）
+  // ════════════════════════════════════════════════
+  document.getElementById('saveBtn').addEventListener('click', function() {
+    var node = findNode(selectedId);
+    if (!node) return;
+    if (node.level === 0) { FuloMaToast.info('根节点不可编辑'); return; }
+    var name = document.getElementById('catName').value.trim();
+    if (!name) { FuloMaToast.error('分类名称不能为空'); return; }
+    node.name = name;
+    node.sort = parseInt(document.getElementById('catSortInput').value) || 0;
+    node.status = document.getElementById('catStatusSelect').value;
+    node.remark = document.getElementById('catRemarkInput').value.trim();
+    // 收集多语言数据（flush 当前输入 + 遍历全部语言）
+    flushLangInputs();
+    node.displayData = {};
+    Object.keys(FuloMaI18n.LANGUAGES).forEach(function(lang) {
+      var nm = FuloMaI18n.get(lang, 'name');
+      var dc = FuloMaI18n.get(lang, 'desc');
+      if (nm || dc) node.displayData[lang] = { name: nm || '', desc: dc || '' };
+    });
+    if (!node.displayData['zh-CN']) node.displayData['zh-CN'] = { name: name, desc: '' };
+    // 上级分类变更
+    var newParentId = document.getElementById('catParentSelect').value;
+    if (newParentId !== node.parentId) {
+      var newParent = findNode(newParentId);
+      if (newParent && newParent.level < 2) {
+        removeNode(node.id);
+        if (!newParent.children) newParent.children = [];
+        newParent.children.push(node);
+        node.parentId = newParentId;
+        node.level = newParent.level + 1;
+        newParent.expanded = true;
+      }
+    }
+    // 更新快照
+    saveSnapshot(node);
+    renderTree();
+    bindTreeEvents();
+    updateDetailPanel(node);
+    FuloMaToast.success('分类「' + name + '」已保存');
+  });
+
+  // ════════════════════════════════════════════════
+  //  取消（回滚到快照，移植自旧原型的 resetCategoryForm）
+  // ════════════════════════════════════════════════
+  document.getElementById('cancelBtn').addEventListener('click', function() {
+    var node = findNode(selectedId);
+    if (!node || !snapshot) return;
+    node.name = snapshot.name;
+    node.sort = snapshot.sort;
+    node.status = snapshot.status;
+    node.remark = snapshot.remark;
+    node.displayData = JSON.parse(JSON.stringify(snapshot.displayData));
+    updateDetailPanel(node);
+    renderTree();
+    bindTreeEvents();
+    FuloMaToast.info('已重置');
+  });
+
+  // ════════════════════════════════════════════════
+  //  停用/启用切换
+  // ════════════════════════════════════════════════
+  document.getElementById('toggleStatusBtn').addEventListener('click', function() {
+    var node = findNode(selectedId);
+    if (!node || node.level === 0) return;
+    node.status = node.status === 'active' ? 'inactive' : 'active';
+    updateDetailPanel(node);
+    renderTree();
+    bindTreeEvents();
+    saveSnapshot(node);
+    FuloMaToast.success(node.status === 'active' ? '已启用' : '已停用');
+  });
+
+  // ════════════════════════════════════════════════
+  //  删除当前节点（移植自旧原型的 deleteCategory，使用 FuloMaConfirm 替代 showConfirmModal）
+  // ════════════════════════════════════════════════
+  document.getElementById('deleteNodeBtn').addEventListener('click', function() {
+    var node = findNode(selectedId);
+    if (!node || node.level === 0) return;
+
+    // 保护：有商品时阻止删除（移植自旧原型逻辑）
+    if (node.count > 0) {
+      FuloMaConfirm.show({
+        title: '无法删除',
+        content: '分类「' + node.name + '」下有 ' + (node.count || 0).toLocaleString() + ' 个商品，请先将商品移至其他分类后再删除。',
+        okText: '知道了'
+      });
+      return;
+    }
+
+    // 检查是否有子分类
+    var hasChildren = node.children && node.children.length > 0;
+    if (hasChildren) {
+      FuloMaConfirm.show({
+        title: '无法删除',
+        content: '分类「' + node.name + '」下有子分类，请先删除或移走子分类后再删除该分类。',
+        okText: '知道了'
+      });
+      return;
+    }
+
+    // 确认删除（使用 FuloMaConfirm.show 替代旧的 showConfirmModal）
+    FuloMaConfirm.show({
+      title: '删除分类',
+      content: '确定要删除分类「' + node.name + '」吗？此操作不可撤销。',
+      danger: true,
+      okText: '确认删除',
+      onOk: function() {
+        var parentId = node.parentId;
+        removeNode(selectedId);
+        renderTree();
+        bindTreeEvents();
+        selectNode(parentId || 'cat_root');
+        FuloMaToast.success('分类「' + node.name + '」已删除');
+      }
+    });
+  });
+
+  // ════════════════════════════════════════════════
+  //  初始化
+  // ════════════════════════════════════════════════
+  renderTree();
+  bindTreeEvents();
+  selectNode('cat_root');
+</script>
 </body>
 </html>

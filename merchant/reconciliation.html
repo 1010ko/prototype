@@ -1,287 +1,727 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 对账单</title>
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="merchant-common.css">
-    <style>
-        .diff-badge { display: inline-flex; align-items: center; gap: 4px; }
-        /* 差异三态（PRD 裁决：原只有"无差异"绿与"实付少"红，"实付多于账单"无展示规则）*/
-        .diff-positive { color: var(--success-main); }   /* 无差异 */
-        .diff-negative { color: var(--error-main); }     /* 实付 < 账单 */
-        .diff-over { color: var(--warning-dark); }       /* 实付 > 账单 */
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>对账单 - FuloMa商户端</title>
+<link rel="stylesheet" href="../layout/fuloma-design.css">
+<style>
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+  .stat-card { padding: 16px 20px; }
+  .stat-card__header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .stat-card__label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+  .stat-card__value { font-size: 22px; font-weight: 600; color: var(--text-primary); line-height: 1.2; }
+  .stat-card__sub { font-size: 12px; color: var(--text-tertiary); margin-top: 6px; }
+  .stat-card__icon { width: 36px; height: 36px; border-radius: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .icon-orange { background: #fff7e6; color: #fa8c16; }
+  .icon-blue { background: #e6f0ff; color: #0068e0; }
+  .icon-green { background: #f6ffed; color: #52c41a; }
+  .icon-purple { background: #f9f0ff; color: #722ed1; }
+
+  .filter-card { margin-bottom: 16px; }
+  .filter-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+  .filter-row:last-child { margin-bottom: 0; }
+  .filter-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .amount-range { display: flex; gap: 6px; align-items: center; }
+
+  .op-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .op-bar__left { font-size: 13px; color: var(--text-secondary); }
+  .op-bar__right { display: flex; gap: 8px; }
+
+  .table-wrap { background: var(--bg-container); border: 1px solid var(--border-color-secondary); border-radius: 8px; overflow: visible; }
+  .table-wrap .fl-table { margin: 0; }
+  .id-copy { font-family: monospace; cursor: pointer; color: var(--text-secondary); }
+  .id-copy:hover { color: var(--primary-color); }
+  .amount-cell { font-variant-numeric: tabular-nums; }
+  .table-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-tertiary); }
+  .empty-state__icon { width: 64px; height: 64px; margin: 0 auto 16px; opacity: 0.4; }
+
+  .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 16px; }
+  .pagination .page-item { min-width: 32px; height: 32px; border: 1px solid var(--border-color); background: var(--bg-container); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; padding: 0 8px; }
+  .pagination .page-item.active { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+  .pagination .page-item:hover:not(.active):not(.disabled) { border-color: var(--primary-color); color: var(--primary-color); }
+  .pagination .page-total { font-size: 13px; color: var(--text-secondary); margin-right: 12px; }
+
+  /* 抽屉式明细 */
+  .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; z-index: 1000; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 720px; max-width: 92vw; background: var(--bg-container); box-shadow: -2px 0 12px rgba(0,0,0,0.08); transform: translateX(100%); transition: transform 0.3s; display: flex; flex-direction: column; z-index: 1001; }
+  .drawer.open { transform: translateX(0); }
+  .drawer__header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border-color-secondary); }
+  .drawer__title { font-size: 16px; font-weight: 600; }
+  .drawer__close { font-size: 22px; color: var(--text-tertiary); cursor: pointer; line-height: 1; }
+  .drawer__summary { padding: 16px 20px; background: var(--neutral-3); border-bottom: 1px solid var(--border-color-secondary); }
+  .drawer__summary-row { display: flex; gap: 24px; flex-wrap: wrap; }
+  .summary-item { display: flex; flex-direction: column; gap: 4px; }
+  .summary-item__label { font-size: 12px; color: var(--text-tertiary); }
+  .summary-item__value { font-size: 14px; color: var(--text-primary); font-weight: 500; }
+  .summary-item__value--amount { color: var(--color-error); }
+  .drawer__body { flex: 1; overflow-y: auto; padding: 16px 20px; }
+  .drawer__filter { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .drawer__filter .fl-input, .drawer__filter .fl-select { flex: 1; min-width: 120px; }
+  .drawer__footer { padding: 12px 20px; border-top: 1px solid var(--border-color-secondary); display: flex; justify-content: flex-end; }
+
+  /* 弹窗 */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1002; }
+  .modal { background: var(--bg-container); border-radius: 8px; width: 500px; max-width: 92vw; max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
+  .modal__header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border-color-secondary); }
+  .modal__title { font-size: 16px; font-weight: 600; }
+  .modal__close { font-size: 20px; color: var(--text-tertiary); cursor: pointer; line-height: 1; }
+  .modal__body { padding: 20px; overflow-y: auto; flex: 1; }
+  .modal__footer { padding: 12px 20px; border-top: 1px solid var(--border-color-secondary); display: flex; justify-content: flex-end; gap: 8px; }
+
+  .form-item { margin-bottom: 16px; }
+  .form-item__label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+  .form-item__label.required::after { content: ' *'; color: var(--color-error); }
+  .form-item__error { font-size: 12px; color: var(--color-error); margin-top: 4px; min-height: 16px; }
+  .form-item__help { font-size: 12px; color: var(--text-tertiary); margin-top: 4px; }
+
+  .confirm-summary { background: var(--neutral-3); border-radius: 4px; padding: 12px 16px; margin-bottom: 12px; }
+  .confirm-summary__row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }
+  .confirm-summary__label { color: var(--text-tertiary); }
+  .confirm-summary__value { color: var(--text-primary); font-weight: 500; }
+  .confirm-summary__value--amount { color: var(--color-error); font-size: 16px; }
+  .confirm-warning { font-size: 12px; color: #d48806; padding: 10px 12px; background: #fffbe6; border: 1px solid #ffe58f; border-radius: 4px; }
+
+  .order-multi-select { min-height: 60px; max-height: 120px; overflow-y: auto; border: 1px dashed var(--border-color); border-radius: 4px; padding: 8px; }
+  .order-multi-select__item { padding: 4px 8px; font-size: 12px; cursor: pointer; border-radius: 3px; }
+  .order-multi-select__item:hover { background: var(--neutral-3); }
+  .order-multi-select__item.selected { background: var(--primary-color-bg); color: var(--primary-color); }
+
+  @media (max-width: 1200px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } .filter-row { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 768px) { .stat-grid { grid-template-columns: 1fr; } .filter-row { grid-template-columns: 1fr; } .table-wrap { overflow-x: auto; } .drawer { width: 100vw; } }
+</style>
 </head>
-<body>
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar" style="background:linear-gradient(135deg,#0EA5E9,#06B6D4);">李</div>
+<body data-page="reconciliation">
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 商户端</span></div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>工作台</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="products" href="products.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>商品列表</a>
+      <div class="menu-group-title">订单管理</div>
+      <a class="menu-item" data-nav-key="orders" href="orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>订单列表</a>
+      <div class="menu-group-title">账号管理</div>
+      <a class="menu-item" data-nav-key="account-overview" href="account-overview.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="1.8"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="1.8"/></svg>账户总览</a>
+      <a class="menu-item" data-nav-key="account-info" href="account-info.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/></svg>账号信息</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item active" data-nav-key="reconciliation" href="reconciliation.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M8 4v4M16 4v4" stroke="currentColor" stroke-width="1.8"/></svg>对账单</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M19 8v6M22 11h-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>操作员列表</a>
+      <a class="menu-item" data-nav-key="permission-config" href="permission-config.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/></svg>权限配置</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/></svg>操作日志</a>
+    </nav>
+  </aside>
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">财务管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item">对账单</span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索商品、订单…">
+        <div class="admin-header__icon-btn" title="刷新" onclick="location.reload()"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 10a8 8 0 0 1 13.66-5.66L17 6M17 3v3h-3M18 10a8 8 0 0 1-13.66 5.66L3 14M3 17v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">盛</div>
+            <span style="font-size:14px;color:var(--text-secondary);">盛通数码</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
         </div>
+      </div>
     </header>
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
-    <main class="main-content" role="main">
-        <div class="content-area">
-            <div class="page-header">
-                <div class="page-header-left">
-                    <h1 class="page-title">对账单</h1>
-                    <span class="page-subtitle">月度对账 · 消费核对 · 差异处理</span>
-                </div>
-            </div>
-
-            <div class="m-stats-row">
-                <div class="m-stat-card"><div class="m-stat-label">本期账单</div><div class="m-stat-value">¥12,450.00</div><div class="m-stat-sub">2026年5月</div></div>
-                <div class="m-stat-card"><div class="m-stat-label">已对账</div><div class="m-stat-value">¥8,200.00</div><div class="m-stat-sub">已确认 4 笔</div></div>
-                <div class="m-stat-card"><div class="m-stat-label">待对账</div><div class="m-stat-value" style="color:var(--warning-main);">¥3,850.00</div><div class="m-stat-sub">待确认 2 笔</div></div>
-                <div class="m-stat-card"><div class="m-stat-label">差异金额</div><div class="m-stat-value" style="color:var(--error-main);">¥400.00</div><div class="m-stat-sub">待处理 1 笔</div></div>
-            </div>
-
-            <div class="m-filter-bar">
-                <div class="m-filter-left">
-                    <select class="m-filter-select"><option>2026年5月</option><option>2026年4月</option><option>2026年3月</option><option>2026年2月</option></select>
-                    <select class="m-filter-select"><option>全部状态</option><option>已对账</option><option>待对账</option><option>有差异</option></select>
-                </div>
-                <div class="m-filter-right">
-                    <button class="m-btn-primary m-btn-sm">查询</button>
-                    <button class="m-btn-default m-btn-sm">导出</button>
-                </div>
-            </div>
-
-            <div class="m-table-card">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>账单编号</th>
-                            <th>账单周期</th>
-                            <th>商品数</th>
-                            <th>API调用次数</th>
-                            <th>账单金额</th>
-                            <th>实付金额</th>
-                            <th>差异金额</th>
-                            <th>状态</th>
-                            <th>操作</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>BILL-202605-001</td>
-                            <td>2026年5月</td>
-                            <td>8</td>
-                            <td>48,230</td>
-                            <td>¥8,600.00</td>
-                            <td>¥8,200.00</td>
-                            <td class="diff-badge diff-negative">-¥400.00</td>
-                            <td><span class="status-badge status-pending">有差异</span></td>
-                            <td class="m-actions">
-                                <button class="m-action-text" onclick="showBillDetail()">查看</button>
-                                <button class="m-action-danger" onclick="submitDispute()">申诉</button>
-                            </td>
-                        </tr>
-                        <!-- 实付 > 账单（第三种差异情形，原型此前无此展示规则）-->
-                        <tr>
-                            <td>BILL-202605-004</td>
-                            <td>2026年5月</td>
-                            <td>6</td>
-                            <td>21,300</td>
-                            <td>¥5,200.00</td>
-                            <td>¥5,350.00</td>
-                            <td class="diff-badge diff-over">+¥150.00</td>
-                            <td><span class="status-badge status-pending">有差异</span></td>
-                            <td class="m-actions">
-                                <button class="m-action-text" onclick="showBillDetail()">查看</button>
-                                <button class="m-action-danger" onclick="submitDispute()">申诉</button>
-                            </td>
-                        </tr>
-                        <!-- 申诉被驳回：PRD 裁决前此态无任何后续出口（既不能再申诉、也无关闭/回退路径，
-                             会一直卡在待处理）。补「重新提交」+ 平台「强制关闭」两条出口 -->
-                        <tr>
-                            <td>BILL-202604-009</td>
-                            <td>2026年4月</td>
-                            <td>4</td>
-                            <td>9,870</td>
-                            <td>¥2,400.00</td>
-                            <td>¥2,180.00</td>
-                            <td class="diff-badge diff-negative">-¥220.00</td>
-                            <td><span class="status-badge status-rejected">申诉被驳回</span></td>
-                            <td class="m-actions">
-                                <button class="m-action-text" onclick="showBillDetail()">查看</button>
-                                <button class="m-action-text" onclick="viewRejectReason()">驳回原因</button>
-                                <button class="m-action-success" onclick="resubmitDispute()">重新提交</button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>BILL-202605-002</td>
-                            <td>2026年5月</td>
-                            <td>5</td>
-                            <td>12,450</td>
-                            <td>¥3,850.00</td>
-                            <td>¥3,850.00</td>
-                            <td class="diff-badge diff-positive">¥0.00</td>
-                            <td><span class="status-badge status-scheduled">待对账</span></td>
-                            <td class="m-actions">
-                                <button class="m-action-text" onclick="showBillDetail()">查看</button>
-                                <button class="m-action-success" onclick="confirmReconciliation()">确认</button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>BILL-202604-001</td>
-                            <td>2026年4月</td>
-                            <td>7</td>
-                            <td>42,180</td>
-                            <td>¥7,200.00</td>
-                            <td>¥7,200.00</td>
-                            <td class="diff-badge diff-positive">¥0.00</td>
-                            <td><span class="status-badge status-completed">已对账</span></td>
-                            <td class="m-actions">
-                                <button class="m-action-text" onclick="showBillDetail()">查看</button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>BILL-202603-001</td>
-                            <td>2026年3月</td>
-                            <td>6</td>
-                            <td>38,500</td>
-                            <td>¥6,800.00</td>
-                            <td>¥6,800.00</td>
-                            <td class="diff-badge diff-positive">¥0.00</td>
-                            <td><span class="status-badge status-completed">已对账</span></td>
-                            <td class="m-actions">
-                                <button class="m-action-text" onclick="showBillDetail()">查看</button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>BILL-202602-001</td>
-                            <td>2026年2月</td>
-                            <td>5</td>
-                            <td>35,200</td>
-                            <td>¥5,500.00</td>
-                            <td>¥5,500.00</td>
-                            <td class="diff-badge diff-positive">¥0.00</td>
-                            <td><span class="status-badge status-completed">已对账</span></td>
-                            <td class="m-actions">
-                                <button class="m-action-text" onclick="showBillDetail()">查看</button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="m-pagination">
-                <div class="pagination-info">共 5 条记录，第 1/1 页</div>
-            </div>
-        </div>
-    </main>
-
-    <div class="modal-overlay" id="billDetailModal">
-        <div class="modal modal-large">
-            <div class="modal-header">
-                <h3 class="modal-title">账单详情 - BILL-202605-001</h3>
-                <button class="modal-close" onclick="closeModal('billDetailModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="info-grid">
-                    <div class="info-item"><div class="info-label">账单编号</div><div class="info-value">BILL-202605-001</div></div>
-                    <div class="info-item"><div class="info-label">账单周期</div><div class="info-value">2026年5月</div></div>
-                    <div class="info-item"><div class="info-label">API调用次数</div><div class="info-value">48,230</div></div>
-                    <div class="info-item"><div class="info-label">涉及商品数</div><div class="info-value">8</div></div>
-                    <div class="info-item"><div class="info-label">账单金额</div><div class="info-value" style="color:#0EA5E9;font-weight:600;">¥8,600.00</div></div>
-                    <div class="info-item"><div class="info-label">实付金额</div><div class="info-value" style="color:var(--success-main);font-weight:600;">¥8,200.00</div></div>
-                    <div class="info-item"><div class="info-label">差异金额</div><div class="info-value" style="color:var(--error-main);">-¥400.00</div></div>
-                    <div class="info-item"><div class="info-label">状态</div><div class="info-value"><span class="status-badge status-pending">有差异</span></div></div>
-                </div>
-                <div style="margin-top:20px;">
-                    <div class="content-card-title">商品消费明细</div>
-                    <table>
-                        <thead><tr><th>商品名称</th><th>调用次数</th><th>单价</th><th>金额</th></tr></thead>
-                        <tbody>
-                            <tr><td>中国移动话费充值100元</td><td>15,000</td><td>¥96.50</td><td>¥1,447.50</td></tr>
-                            <tr><td>腾讯视频VIP月卡</td><td>10,200</td><td>¥18.00</td><td>¥183.60</td></tr>
-                            <tr><td>Steam钱包充值100港币</td><td>8,500</td><td>¥85.00</td><td>¥722.50</td></tr>
-                            <tr><td>爱奇艺黄金会员月卡</td><td>7,300</td><td>¥16.00</td><td>¥116.80</td></tr>
-                            <tr><td>PSN美服点卡50美元</td><td>3,200</td><td>¥345.00</td><td>¥1,104.00</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="m-btn-default" onclick="closeModal('billDetailModal')">关闭</button>
-            </div>
-        </div>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
     </div>
-
-    <div class="modal-overlay" id="disputeModal">
-        <div class="modal">
-            <div class="modal-header">
-                <h3 class="modal-title">提交差异申诉</h3>
-                <button class="modal-close" onclick="closeModal('disputeModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">账单编号</label>
-                    <input type="text" class="form-input" value="BILL-202605-001" readonly>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">差异金额</label>
-                    <input type="text" class="form-input" value="¥400.00" readonly>
-                </div>
-                <div class="form-group">
-                    <label class="form-label required">申诉原因</label>
-                    <select class="form-select"><option>请选择</option><option>金额计算错误</option><option>API调用次数不符</option><option>单价不一致</option><option>其他</option></select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">补充说明</label>
-                    <textarea class="form-input form-textarea" placeholder="请详细描述差异原因..."></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="m-btn-default" onclick="closeModal('disputeModal')">取消</button>
-                <button class="m-btn-primary" onclick="submitDisputeConfirm()">提交申诉</button>
-            </div>
+    <div class="admin-content">
+      <!-- 统计卡片 -->
+      <div class="stat-grid">
+        <div class="card stat-card">
+          <div class="stat-card__header">
+            <div><div class="stat-card__label">待确认</div><div class="stat-card__value" id="statPending">0</div><div class="stat-card__sub" id="statPendingAmt">¥0.00</div></div>
+            <div class="stat-card__icon icon-orange"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><line x1="12" y1="8" x2="12" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg></div>
+          </div>
         </div>
+        <div class="card stat-card">
+          <div class="stat-card__header">
+            <div><div class="stat-card__label">待结算</div><div class="stat-card__value" id="statProcessing">0</div><div class="stat-card__sub" id="statProcessingAmt">¥0.00</div></div>
+            <div class="stat-card__icon icon-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-card__header">
+            <div><div class="stat-card__label">已完成（本月）</div><div class="stat-card__value" id="statDone">0</div><div class="stat-card__sub" id="statDoneAmt">¥0.00</div></div>
+            <div class="stat-card__icon icon-green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          </div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-card__header">
+            <div><div class="stat-card__label">本月消费</div><div class="stat-card__value" id="statMonth">¥0.00</div><div class="stat-card__sub">本月累计消费金额</div></div>
+            <div class="stat-card__icon icon-purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="2"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="2"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 筛选区 -->
+      <div class="card filter-card">
+        <div class="filter-row">
+          <div class="form-item" style="margin:0;">
+            <label class="form-item__label">账期</label>
+            <input class="fl-input" id="fMonth" type="month" value="2026-07">
+          </div>
+          <div class="form-item" style="margin:0;">
+            <label class="form-item__label">账单状态</label>
+            <select class="fl-select" id="fStatus" style="width:100%;">
+              <option value="">全部</option>
+              <option value="待对账">待对账</option>
+              <option value="对账中">对账中</option>
+              <option value="差异处理中">差异处理中</option>
+              <option value="待审批">待审批</option>
+              <option value="已完成">已完成</option>
+              <option value="结算中">结算中</option>
+            </select>
+          </div>
+          <div class="form-item" style="margin:0;">
+            <label class="form-item__label">金额范围（元）</label>
+            <div class="amount-range">
+              <input class="fl-input" id="fMinAmount" type="number" placeholder="最低" style="flex:1;">
+              <span style="color:var(--text-tertiary);">—</span>
+              <input class="fl-input" id="fMaxAmount" type="number" placeholder="最高" style="flex:1;">
+            </div>
+          </div>
+          <div class="form-item" style="margin:0;display:flex;align-items:flex-end;">
+            <div class="filter-actions" style="width:100%;">
+              <button class="btn" onclick="resetFilter()">重置</button>
+              <button class="btn btn-primary" onclick="applyFilter()">查询</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 操作栏 -->
+      <div class="op-bar">
+        <div class="op-bar__left">共 <span id="totalRecords">0</span> 条记录</div>
+        <div class="op-bar__right">
+          <button class="btn" onclick="exportList()">导出</button>
+        </div>
+      </div>
+
+      <!-- 表格 -->
+      <div class="table-wrap">
+        <div class="table-scroll">
+        <table class="fl-table">
+          <thead>
+            <tr>
+              <th style="width:100px;">账期</th>
+              <th style="width:160px;">账单编号</th>
+              <th style="width:80px;">订单笔数</th>
+              <th style="width:120px;">账单金额</th>
+              <th style="width:120px;">退款金额</th>
+              <th style="width:120px;">结算金额</th>
+              <th style="width:100px;">账单状态</th>
+              <th style="width:150px;">生成时间</th>
+              <th style="width:200px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="billTbody"></tbody>
+        </table>
+        </div>
+        <div class="empty-state" id="emptyState" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="8" y="12" width="48" height="40" rx="4" stroke="currentColor" stroke-width="2"/><path d="M8 24h48M16 12V8M48 12V8M20 36h24M20 44h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div>暂无对账单数据</div>
+        </div>
+      </div>
+
+      <!-- 分页 -->
+      <div class="pagination">
+        <span class="page-total">共 <span id="pageTotal">0</span> 条</span>
+        <button class="page-item" onclick="changePage(-1)">‹</button>
+        <button class="page-item active" id="pageBtn1" onclick="goToPage(1)">1</button>
+        <button class="page-item" id="pageBtn2" onclick="goToPage(2)" style="display:none;">2</button>
+        <button class="page-item" id="pageBtn3" onclick="goToPage(3)" style="display:none;">3</button>
+        <button class="page-item" onclick="changePage(1)">›</button>
+        <select class="fl-select" id="pageSize" style="margin-left:12px;" onchange="changePageSize()">
+          <option value="15">15条/页</option>
+          <option value="30">30条/页</option>
+          <option value="50">50条/页</option>
+        </select>
+      </div>
     </div>
+  </div>
+</div>
 
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="common.js"></script>
-    <script>
-        function showBillDetail() {
-            openModal('billDetailModal');
-        }
+<!-- 账单明细抽屉 -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+<div class="drawer" id="detailDrawer">
+  <div class="drawer__header">
+    <span class="drawer__title">账单明细</span>
+    <span class="drawer__close" onclick="closeDrawer()">×</span>
+  </div>
+  <div class="drawer__summary" id="drawerSummary"></div>
+  <div class="drawer__body">
+    <div class="drawer__filter">
+      <input class="fl-input" id="dOrderNo" placeholder="搜索订单号">
+      <select class="fl-select" id="dOrderStatus">
+        <option value="">全部状态</option>
+        <option value="已完成">已完成</option>
+        <option value="已退款">已退款</option>
+      </select>
+      <button class="btn btn-primary" onclick="renderDetailList()">筛选</button>
+    </div>
+    <div class="table-scroll">
+    <table class="fl-table">
+      <thead>
+        <tr>
+          <th style="width:140px;">订单号</th>
+          <th>商品名称</th>
+          <th style="width:120px;">充值账号</th>
+          <th style="width:100px;">订单金额</th>
+          <th style="width:100px;">退款金额</th>
+          <th style="width:90px;">订单状态</th>
+          <th style="width:140px;">完成时间</th>
+        </tr>
+      </thead>
+      <tbody id="detailTbody"></tbody>
+    </table>
+    </div>
+    <div class="empty-state" id="detailEmpty" style="display:none;padding:40px 20px;">
+      <div>该账单暂无明细数据</div>
+    </div>
+  </div>
+  <div class="drawer__footer">
+    <button class="btn" onclick="exportDetail()">导出明细</button>
+  </div>
+</div>
 
-        function confirmReconciliation() {
-            showConfirmModal('确认对账', '确认对该账单进行对账确认？确认后将无法修改，请确保账单金额无误。', function() {
-                showToast('对账确认成功', 'success');
-            });
-        }
+<!-- 差异申诉弹窗 -->
+<div class="modal-backdrop" id="appealModal">
+  <div class="modal">
+    <div class="modal__header">
+      <span class="modal__title">差异申诉</span>
+      <span class="modal__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <div class="confirm-summary">
+        <div class="confirm-summary__row"><span class="confirm-summary__label">账期</span><span class="confirm-summary__value" id="appealMonth">—</span></div>
+        <div class="confirm-summary__row"><span class="confirm-summary__label">账单编号</span><span class="confirm-summary__value" id="appealBillNo">—</span></div>
+        <div class="confirm-summary__row"><span class="confirm-summary__label">结算金额</span><span class="confirm-summary__value confirm-summary__value--amount" id="appealSettle">¥0.00</span></div>
+      </div>
+      <div class="form-item">
+        <label class="form-item__label required">申诉类型</label>
+        <select class="fl-select" id="appealType" data-rule="required">
+          <option value="">请选择</option>
+          <option value="订单遗漏">订单遗漏</option>
+          <option value="金额错误">金额错误</option>
+          <option value="重复订单">重复订单</option>
+          <option value="退款未抵扣">退款未抵扣</option>
+          <option value="其他">其他</option>
+        </select>
+        <div class="form-item__error"></div>
+      </div>
+      <div class="form-item">
+        <label class="form-item__label required">差异金额（元）</label>
+        <input class="fl-input" id="appealAmount" type="number" placeholder="0.00" data-rule="required|number|min:0.01">
+        <div class="form-item__error"></div>
+        <div class="form-item__help">差异金额不能大于账单结算金额</div>
+      </div>
+      <div class="form-item">
+        <label class="form-item__label required">问题描述</label>
+        <textarea class="fl-input" id="appealDesc" rows="4" placeholder="请详细描述差异问题，不少于10个字符" data-rule="required|min:10|max:500" style="resize:vertical;"></textarea>
+        <div class="form-item__error"></div>
+      </div>
+      <div class="form-item">
+        <label class="form-item__label">相关订单（可选）</label>
+        <div class="order-multi-select" id="appealOrders"></div>
+        <div class="form-item__help">点击选择关联有问题的订单号（可多选）</div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="appealSubmitBtn" onclick="submitAppeal()">提交申诉</button>
+    </div>
+  </div>
+</div>
 
-        function submitDispute() {
-            openModal('disputeModal');
-        }
+<!-- 账单确认弹窗 -->
+<div class="modal-backdrop" id="confirmModal">
+  <div class="modal" style="width:440px;">
+    <div class="modal__header">
+      <span class="modal__title">确认账单</span>
+      <span class="modal__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <div class="confirm-summary">
+        <div class="confirm-summary__row"><span class="confirm-summary__label">账期</span><span class="confirm-summary__value" id="confirmMonth">—</span></div>
+        <div class="confirm-summary__row"><span class="confirm-summary__label">账单编号</span><span class="confirm-summary__value" id="confirmBillNo">—</span></div>
+        <div class="confirm-summary__row"><span class="confirm-summary__label">订单笔数</span><span class="confirm-summary__value" id="confirmCount">0</span></div>
+        <div class="confirm-summary__row"><span class="confirm-summary__label">结算金额</span><span class="confirm-summary__value confirm-summary__value--amount" id="confirmSettle">¥0.00</span></div>
+      </div>
+      <div class="confirm-warning">确认账单后进入结算流程，确认后无法直接修改。请仔细核对订单明细。</div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="confirmSubmitBtn" onclick="submitConfirm()">确认账单</button>
+    </div>
+  </div>
+</div>
 
-        function submitDisputeConfirm() {
-            closeModal('disputeModal');
-            showToast('差异申诉已提交，请等待平台审核', 'success');
-        }
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  FuloMaTabs.register('reconciliation', '对账单', '财务管理', 'reconciliation.html');
+  FuloMaTabs.openTab('reconciliation');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'reconciliation');
 
-        // ===== 驳回后的两条出口（PRD 裁决：补齐驳回死态）=====
-        function viewRejectReason() {
-            showConfirmModal('驳回原因',
-                '平台审核意见：\n\n所附凭证与账单期次不符（凭证为 2026-03 月份流水），\n无法证明本期差异成立。请补充 2026-04 月份的对应流水后重新提交。\n\n驳回人：平台财务 张力 · 2026-05-06 14:22',
-                function() {});
-        }
+  // 种子数据
+  var SEED_BILLS = [
+    { id: 'RB2026070001', month: '2026-07', orderCount: 86, amount: 8650.50, refundAmount: 218.00, status: '待对账', createTime: '2026-07-28 02:00:00' },
+    { id: 'RB2026060002', month: '2026-06', orderCount: 142, amount: 15380.00, refundAmount: 580.00, status: '已完成', createTime: '2026-07-01 02:00:00' },
+    { id: 'RB2026050003', month: '2026-05', orderCount: 98, amount: 11280.50, refundAmount: 320.00, status: '已完成', createTime: '2026-06-01 02:00:00' },
+    { id: 'RB2026040004', month: '2026-04', orderCount: 76, amount: 8980.00, refundAmount: 0, status: '已完成', createTime: '2026-05-01 02:00:00' },
+    { id: 'RB2026030005', month: '2026-03', orderCount: 65, amount: 7650.00, refundAmount: 100.00, status: '已完成', createTime: '2026-04-01 02:00:00' },
+    { id: 'RB2026020006', month: '2026-02', orderCount: 52, amount: 6320.00, refundAmount: 0, status: '已完成', createTime: '2026-03-01 02:00:00' },
+    { id: 'RB2026010007', month: '2026-01', orderCount: 48, amount: 5840.00, refundAmount: 0, status: '已完成', createTime: '2026-02-01 02:00:00' },
+    { id: 'RB2025120008', month: '2025-12', orderCount: 92, amount: 10280.00, refundAmount: 280.00, status: '已完成', createTime: '2026-01-01 02:00:00' },
+    { id: 'RB2025110009', month: '2025-11', orderCount: 88, amount: 9560.00, refundAmount: 0, status: '已完成', createTime: '2025-12-01 02:00:00' }
+  ];
+  FuloMaStore.init('bills', SEED_BILLS);
 
-        function resubmitDispute() {
-            showConfirmModal('重新提交申诉',
-                '重新提交后账单将回到「申诉审核中」，由平台重新审核。\n请确认已按驳回原因补充材料。',
-                function() {
-                    showToast('已重新提交，账单回到申诉审核中', 'success');
-                });
+  // 模拟订单明细
+  function generateOrders(bill) {
+    var orders = [];
+    var products = ['Razer Gold Direct Top-Up PIN (MY) 100', 'MARVEL Duel 60 Stardust', 'Hulu USD 25', 'Discord Nitro 1 Month', 'Steam充值卡50美元', 'Q币直充100个', 'Razer Gold PINless Reload', 'Razer Gold PINless Reload', 'Apple Card USD 10 (US)', '哔哩哔哩大会员月卡'];
+    for (var i = 0; i < bill.orderCount; i++) {
+      var isRefund = i < Math.floor(bill.refundAmount / 50);
+      var price = Math.round((Math.random() * 200 + 10) * 100) / 100;
+      orders.push({
+        id: 'SO' + bill.month.replace('-', '') + String(i + 1).padStart(3, '0'),
+        productName: products[i % products.length],
+        account: '138****' + String(1000 + i).slice(-4),
+        amount: price,
+        refundAmount: isRefund ? price : 0,
+        status: isRefund ? '已退款' : '已完成',
+        finishTime: bill.month + '-15 ' + String(10 + (i % 12)).padStart(2, '0') + ':' + String((i * 7) % 60).padStart(2, '0') + ':' + String((i * 11) % 60).padStart(2, '0')
+      });
+    }
+    return orders;
+  }
+
+  var currentPage = 1;
+  var pageSize = 15;
+  var filterState = { month: '', status: '', minAmount: '', maxAmount: '' };
+  var currentBillId = null;
+  var currentDetailOrders = [];
+
+  function formatMoney(num) {
+    return Number(num).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function getStatusTag(s) {
+    var map = {
+      '待对账': 'tag--warning',
+      '对账中': 'tag--processing',
+      '差异处理中': 'tag--warning',
+      '待审批': 'tag--processing',
+      '已完成': 'tag--success',
+      '结算中': 'tag--processing'
+    };
+    return '<span class="tag ' + (map[s] || 'tag--default') + '">' + s + '</span>';
+  }
+
+  // 渲染统计
+  function renderStats() {
+    var bills = FuloMaStore.list('bills');
+    var pending = bills.filter(function(b) { return b.status === '待对账'; });
+    var processing = bills.filter(function(b) { return ['对账中', '差异处理中', '待审批', '结算中'].indexOf(b.status) !== -1; });
+    var done = bills.filter(function(b) { return b.status === '已完成' && b.month === '2026-07'; });
+    var monthConsume = 8650.50;
+    document.getElementById('statPending').textContent = pending.length;
+    document.getElementById('statPendingAmt').textContent = '¥' + formatMoney(pending.reduce(function(s, b) { return s + b.amount - b.refundAmount; }, 0));
+    document.getElementById('statProcessing').textContent = processing.length;
+    document.getElementById('statProcessingAmt').textContent = '¥' + formatMoney(processing.reduce(function(s, b) { return s + b.amount - b.refundAmount; }, 0));
+    document.getElementById('statDone').textContent = done.length;
+    document.getElementById('statDoneAmt').textContent = '¥' + formatMoney(done.reduce(function(s, b) { return s + b.amount - b.refundAmount; }, 0));
+    document.getElementById('statMonth').textContent = '¥' + formatMoney(monthConsume);
+  }
+
+  // 筛选
+  function applyFilter() {
+    filterState.month = document.getElementById('fMonth').value;
+    filterState.status = document.getElementById('fStatus').value;
+    filterState.minAmount = document.getElementById('fMinAmount').value;
+    filterState.maxAmount = document.getElementById('fMaxAmount').value;
+    currentPage = 1;
+    renderTable();
+  }
+  function resetFilter() {
+    document.getElementById('fMonth').value = '';
+    document.getElementById('fStatus').value = '';
+    document.getElementById('fMinAmount').value = '';
+    document.getElementById('fMaxAmount').value = '';
+    filterState = { month: '', status: '', minAmount: '', maxAmount: '' };
+    currentPage = 1;
+    renderTable();
+  }
+
+  function getFiltered() {
+    return FuloMaStore.list('bills').filter(function(b) {
+      if (filterState.month && b.month !== filterState.month) return false;
+      if (filterState.status && b.status !== filterState.status) return false;
+      var settle = b.amount - b.refundAmount;
+      if (filterState.minAmount && settle < Number(filterState.minAmount)) return false;
+      if (filterState.maxAmount && settle > Number(filterState.maxAmount)) return false;
+      return true;
+    }).sort(function(a, b) { return b.month > a.month ? 1 : -1; });
+  }
+
+  function renderTable() {
+    var data = getFiltered();
+    var total = data.length;
+    document.getElementById('totalRecords').textContent = total;
+    document.getElementById('pageTotal').textContent = total;
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+    var start = (currentPage - 1) * pageSize;
+    var pageData = data.slice(start, start + pageSize);
+
+    var tbody = document.getElementById('billTbody');
+    if (pageData.length === 0) {
+      tbody.innerHTML = '';
+      document.getElementById('emptyState').style.display = 'block';
+    } else {
+      document.getElementById('emptyState').style.display = 'none';
+      tbody.innerHTML = pageData.map(function(b) {
+        var settle = b.amount - b.refundAmount;
+        var actions = '<div class="table-actions">';
+        actions += '<button class="btn btn-sm" onclick="openDetail(\'' + b.id + '\')">明细</button>';
+        if (b.status === '待对账') {
+          actions += '<button class="btn btn-sm" onclick="openAppeal(\'' + b.id + '\')">申诉</button>';
+          actions += '<button class="btn btn-sm btn-primary" onclick="openConfirm(\'' + b.id + '\')">确认</button>';
         }
-    </script>
+        actions += '<button class="btn btn-sm" onclick="exportBill(\'' + b.id + '\')">导出</button>';
+        actions += '</div>';
+        return '<tr>' +
+          '<td>' + b.month + '</td>' +
+          '<td><span class="id-copy" onclick="copyText(\'' + b.id + '\', \'账单编号已复制\')">' + b.id + '</span></td>' +
+          '<td>' + b.orderCount + '</td>' +
+          '<td class="amount-cell">¥' + formatMoney(b.amount) + '</td>' +
+          '<td class="amount-cell">¥' + formatMoney(b.refundAmount) + '</td>' +
+          '<td class="amount-cell" style="color:var(--color-error);font-weight:500;">¥' + formatMoney(settle) + '</td>' +
+          '<td>' + getStatusTag(b.status) + '</td>' +
+          '<td>' + b.createTime + '</td>' +
+          '<td>' + actions + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+    renderPagination(totalPages);
+  }
+
+  function renderPagination(totalPages) {
+    document.getElementById('pageBtn1').style.display = totalPages >= 1 ? '' : 'none';
+    document.getElementById('pageBtn1').textContent = '1';
+    document.getElementById('pageBtn1').classList.toggle('active', currentPage === 1);
+    document.getElementById('pageBtn2').style.display = totalPages >= 2 ? '' : 'none';
+    document.getElementById('pageBtn2').textContent = '2';
+    document.getElementById('pageBtn2').classList.toggle('active', currentPage === 2);
+    document.getElementById('pageBtn3').style.display = totalPages >= 3 ? '' : 'none';
+    document.getElementById('pageBtn3').textContent = '3';
+    document.getElementById('pageBtn3').classList.toggle('active', currentPage === 3);
+  }
+
+  function goToPage(p) { currentPage = p; renderTable(); }
+  function changePage(delta) {
+    var data = getFiltered();
+    var totalPages = Math.max(1, Math.ceil(data.length / pageSize));
+    var newPage = currentPage + delta;
+    if (newPage < 1 || newPage > totalPages) return;
+    currentPage = newPage;
+    renderTable();
+  }
+  function changePageSize() {
+    pageSize = Number(document.getElementById('pageSize').value);
+    currentPage = 1;
+    renderTable();
+  }
+
+  // 明细抽屉
+  function openDetail(billId) {
+    var bill = FuloMaStore.get('bills', billId);
+    if (!bill) return;
+    currentBillId = billId;
+    currentDetailOrders = generateOrders(bill);
+    var settle = bill.amount - bill.refundAmount;
+    document.getElementById('drawerSummary').innerHTML = '<div class="drawer__summary-row">' +
+      '<div class="summary-item"><span class="summary-item__label">账期</span><span class="summary-item__value">' + bill.month + '</span></div>' +
+      '<div class="summary-item"><span class="summary-item__label">账单编号</span><span class="summary-item__value" style="font-family:monospace;">' + bill.id + '</span></div>' +
+      '<div class="summary-item"><span class="summary-item__label">订单笔数</span><span class="summary-item__value">' + bill.orderCount + '</span></div>' +
+      '<div class="summary-item"><span class="summary-item__label">账单金额</span><span class="summary-item__value">¥' + formatMoney(bill.amount) + '</span></div>' +
+      '<div class="summary-item"><span class="summary-item__label">退款金额</span><span class="summary-item__value">¥' + formatMoney(bill.refundAmount) + '</span></div>' +
+      '<div class="summary-item"><span class="summary-item__label">结算金额</span><span class="summary-item__value summary-item__value--amount">¥' + formatMoney(settle) + '</span></div>' +
+      '</div>';
+    document.getElementById('dOrderNo').value = '';
+    document.getElementById('dOrderStatus').value = '';
+    renderDetailList();
+    document.getElementById('drawerBackdrop').style.display = 'block';
+    setTimeout(function() { document.getElementById('detailDrawer').classList.add('open'); }, 10);
+  }
+
+  function closeDrawer() {
+    document.getElementById('detailDrawer').classList.remove('open');
+    setTimeout(function() { document.getElementById('drawerBackdrop').style.display = 'none'; }, 300);
+  }
+
+  function renderDetailList() {
+    var orderNo = document.getElementById('dOrderNo').value.trim();
+    var status = document.getElementById('dOrderStatus').value;
+    var data = currentDetailOrders.filter(function(o) {
+      if (orderNo && o.id.indexOf(orderNo) === -1) return false;
+      if (status && o.status !== status) return false;
+      return true;
+    });
+    var tbody = document.getElementById('detailTbody');
+    if (data.length === 0) {
+      tbody.innerHTML = '';
+      document.getElementById('detailEmpty').style.display = 'block';
+    } else {
+      document.getElementById('detailEmpty').style.display = 'none';
+      tbody.innerHTML = data.slice(0, 50).map(function(o) {
+        return '<tr>' +
+          '<td><span class="id-copy" onclick="copyText(\'' + o.id + '\', \'订单号已复制\')">' + o.id + '</span></td>' +
+          '<td>' + o.productName + '</td>' +
+          '<td style="font-family:monospace;font-size:12px;">' + o.account + '</td>' +
+          '<td class="amount-cell">¥' + formatMoney(o.amount) + '</td>' +
+          '<td class="amount-cell">' + (o.refundAmount > 0 ? '¥' + formatMoney(o.refundAmount) : '-') + '</td>' +
+          '<td>' + (o.status === '已退款' ? '<span class="tag tag--error">已退款</span>' : '<span class="tag tag--success">已完成</span>') + '</td>' +
+          '<td>' + o.finishTime + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+  }
+
+  // 申诉
+  function openAppeal(billId) {
+    var bill = FuloMaStore.get('bills', billId);
+    if (!bill) return;
+    currentBillId = billId;
+    var settle = bill.amount - bill.refundAmount;
+    document.getElementById('appealMonth').textContent = bill.month;
+    document.getElementById('appealBillNo').textContent = bill.id;
+    document.getElementById('appealSettle').textContent = '¥' + formatMoney(settle);
+    document.getElementById('appealType').value = '';
+    document.getElementById('appealAmount').value = '';
+    document.getElementById('appealDesc').value = '';
+    // 关联订单多选
+    var orders = generateOrders(bill).slice(0, 20);
+    document.getElementById('appealOrders').innerHTML = orders.map(function(o) {
+      return '<div class="order-multi-select__item" data-order-id="' + o.id + '" onclick="toggleOrderSelect(this)">' + o.id + ' · ' + o.productName + '</div>';
+    }).join('');
+    document.getElementById('appealModal').style.display = 'flex';
+  }
+
+  function toggleOrderSelect(el) {
+    el.classList.toggle('selected');
+  }
+
+  function submitAppeal() {
+    var modal = document.getElementById('appealModal');
+    if (!FuloMaForm.validate(modal)) { FuloMaToast.error('请完善申诉信息'); return; }
+    var bill = FuloMaStore.get('bills', currentBillId);
+    if (!bill) return;
+    var settle = bill.amount - bill.refundAmount;
+    var diffAmount = Number(document.getElementById('appealAmount').value);
+    if (diffAmount > settle) { FuloMaToast.error('差异金额不能大于账单结算金额'); return; }
+    var desc = document.getElementById('appealDesc').value.trim();
+    if (desc.length < 10) { FuloMaToast.error('问题描述不少于10个字符'); return; }
+    var btn = document.getElementById('appealSubmitBtn');
+    btn.disabled = true; btn.textContent = '提交中…';
+    setTimeout(function() {
+      btn.disabled = false; btn.textContent = '提交申诉';
+      FuloMaStore.update('bills', currentBillId, { status: '差异处理中' });
+      modal.style.display = 'none';
+      renderStats();
+      renderTable();
+      FuloMaToast.success('申诉提交成功，等待平台处理');
+    }, 600);
+  }
+
+  // 确认账单
+  function openConfirm(billId) {
+    var bill = FuloMaStore.get('bills', billId);
+    if (!bill) return;
+    currentBillId = billId;
+    var settle = bill.amount - bill.refundAmount;
+    document.getElementById('confirmMonth').textContent = bill.month;
+    document.getElementById('confirmBillNo').textContent = bill.id;
+    document.getElementById('confirmCount').textContent = bill.orderCount;
+    document.getElementById('confirmSettle').textContent = '¥' + formatMoney(settle);
+    document.getElementById('confirmModal').style.display = 'flex';
+  }
+
+  function submitConfirm() {
+    var btn = document.getElementById('confirmSubmitBtn');
+    btn.disabled = true; btn.textContent = '提交中…';
+    setTimeout(function() {
+      btn.disabled = false; btn.textContent = '确认账单';
+      FuloMaStore.update('bills', currentBillId, { status: '对账中' });
+      document.getElementById('confirmModal').style.display = 'none';
+      renderStats();
+      renderTable();
+      FuloMaToast.success('账单确认成功，进入对账流程');
+    }, 600);
+  }
+
+  // 导出
+  function exportList() {
+    var data = getFiltered();
+    if (data.length === 0) { FuloMaToast.warning('暂无数据可导出'); return; }
+    if (data.length > 10000) { FuloMaToast.warning('导出数据超过10000条上限'); return; }
+    FuloMaConfirm.show({
+      title: '导出确认',
+      content: '将导出当前筛选的对账单列表，共 ' + data.length + ' 条数据。文件命名：对账单列表_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.xlsx',
+      okText: '确认导出',
+      onOk: function() { FuloMaToast.success('导出成功，文件已下载'); }
+    });
+  }
+  function exportBill(billId) {
+    var bill = FuloMaStore.get('bills', billId);
+    if (!bill) return;
+    FuloMaToast.success('导出成功：对账单_' + bill.month + '.xlsx（含账单汇总、订单明细两个Sheet）');
+  }
+  function exportDetail() {
+    if (!currentBillId) return;
+    var bill = FuloMaStore.get('bills', currentBillId);
+    FuloMaToast.success('导出成功：账单明细_' + bill.month + '.xlsx');
+  }
+
+  // 复制
+  function copyText(text, tip) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(function() { FuloMaToast.success(tip || '已复制'); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); FuloMaToast.success(tip || '已复制'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+
+  // 初始化
+  renderStats();
+  renderTable();
+</script>
 </body>
 </html>

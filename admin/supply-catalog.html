@@ -1,1055 +1,814 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 供货目录</title>
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <style>
-        .page-header { background: var(--bg-primary); border-radius: var(--radius-md); padding: var(--spacing-5) var(--spacing-6); margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); }
-        .page-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: var(--spacing-2); }
-        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
-        .page-actions { display: flex; gap: var(--spacing-2); }
-        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-4); }
-        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); flex: 1; align-items: center; }
-        .filter-bar-right { display: flex; gap: var(--spacing-2); align-items: center; }
-        .filter-bar .form-input, .filter-bar .form-select { height: 40px; }
-        .filter-bar .form-input { flex: 1; max-width: 200px; }
-        .filter-bar .form-select { min-width: 130px; }
-        .content-card { background: var(--bg-primary); border-radius: var(--radius-md); border: 1px solid var(--border-primary); overflow: hidden; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
-        .content-card-header { display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--border-primary); background: var(--neutral-50); }
-        .content-card-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: var(--spacing-2); }
-        .table-container { overflow-x: auto; }
-        .table { width: 100%; border-collapse: collapse; }
-        .table th, .table td { padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 1px solid var(--border-primary); white-space: nowrap; }
-        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); letter-spacing: 0.05em; }
-        .table td { font-size: var(--font-size-sm); color: var(--text-primary); vertical-align: middle; }
-        .table tr:hover td { background: var(--neutral-50); }
-        .col-check { width: 40px; }
-
-        /* ===== 适配器标签（供应商级唯一开关，供货项继承展示所属供应商的适配器）===== */
-        .adapter-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-sm); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); font-family: var(--font-family-mono); }
-        .adapter-tag.manual { background: #f5f3ff; color: #6d28d9; }
-        .adapter-tag.kami-api { background: #ecfeff; color: #0e7490; }
-        .adapter-tag.topup-api { background: #fff7ed; color: #c2410c; }
-
-        /* ===== 入库方式标签（同一实体的不同入口）===== */
-        .source-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: var(--radius-sm); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
-        .source-tag.platform { background: #eff6ff; color: #1d4ed8; }
-        .source-tag.import { background: #fefce8; color: #a16207; }
-        .source-tag.pull { background: #f0fdf4; color: #15803d; }
-
-        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
-        .status-tag.active { background: var(--success-light); color: var(--success-dark); }
-        .status-tag.warning { background: var(--warning-light); color: var(--warning-dark); }
-        .status-tag.pending { background: #F1F5F9; color: #64748B; }
-        .status-tag.error { background: #FEF2F2; color: #EF4444; }
-        .api-status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); white-space: nowrap; }
-        .api-status-tag.pending { background: #F1F5F9; color: #64748B; }
-        .api-status-tag.connecting { background: #EFF6FF; color: #3B82F6; }
-        .api-status-tag.success { background: #ECFDF5; color: #10B981; }
-        .api-status-tag.failed { background: #FEF2F2; color: #EF4444; }
-        .api-status-tag.testing { background: #FFFBEB; color: #F59E0B; }
-        .api-status-tag.normal { background: #ECFDF5; color: #059669; }
-        .api-status-tag.invalid { background: #FEF2F2; color: #DC2626; }
-        .api-status-tag.na { background: transparent; color: var(--text-quaternary); }
-
-        .btn-group { display: flex; gap: var(--spacing-2); margin-bottom: var(--spacing-4); flex-wrap: wrap; align-items: center; }
-        .btn-group-divider { width: 1px; height: 20px; background: var(--border-primary); margin: 0 var(--spacing-1); }
-        .entry-hint { font-size: var(--font-size-xs); color: var(--text-quaternary); }
-
-        .upload-area { border: 2px dashed var(--border-secondary); border-radius: var(--radius-md); padding: var(--spacing-6); text-align: center; cursor: pointer; transition: all var(--transition-normal); background: var(--bg-secondary); margin-top: var(--spacing-4); }
-        .upload-area:hover { border-color: var(--primary-500); background: var(--primary-50); }
-        .upload-icon { font-size: var(--font-size-2xl); color: var(--text-quaternary); margin-bottom: var(--spacing-2); }
-        .upload-text { font-size: var(--font-size-sm); color: var(--text-tertiary); }
-        .upload-hint { font-size: var(--font-size-xs); color: var(--text-quaternary); margin-top: var(--spacing-1); }
-        .file-info { display: none; margin-top: var(--spacing-3); padding: var(--spacing-3) var(--spacing-4); background: var(--success-50); border: 1px solid var(--success-light); border-radius: var(--radius-sm); font-size: var(--font-size-sm); }
-        .file-info .file-name { font-weight: var(--font-weight-medium); color: var(--success-dark); }
-        .file-info .file-size { color: var(--text-tertiary); margin-left: var(--spacing-2); }
-
-        .pull-log { background: #1e293b; color: #e2e8f0; border-radius: var(--radius-sm); padding: var(--spacing-3); font-family: 'Courier New', monospace; font-size: 12px; margin-top: var(--spacing-3); white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow-y: auto; display: none; }
-
-        @media (max-width: 768px) { .filter-bar { flex-direction: column; align-items: stretch; } .filter-bar-left { flex-direction: column; } }
-    </style>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>供货目录 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
+    .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden; }
+    .kpi-card__label { font-size:13px; color:var(--text-secondary); }
+    .kpi-card__value { font-size:28px; font-weight:var(--font-weight-semibold); color:var(--text-primary); line-height:1.2; }
+    .kpi-card__sub { font-size:12px; color:var(--text-tertiary); }
+    .kpi-card__icon { position:absolute; right:16px; top:16px; width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; }
+    .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width:180px; }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+    .table-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .table-actions .action-link { margin-right:12px; }
+    .adapter-tag { display:inline-flex; align-items:center; padding:1px 8px; font-size:11px; border-radius:var(--radius-sm); font-weight:500; }
+    .adapter-tag--api { background:var(--color-info-bg); color:var(--color-info); }
+    .adapter-tag--manual { background:var(--color-warning-bg); color:var(--color-warning); }
+    .status-tag { display:inline-flex; align-items:center; padding:2px 8px; font-size:12px; border-radius:var(--radius-sm); }
+    .status-tag--active { background:var(--color-success-bg); color:var(--color-success); }
+    .status-tag--inactive { background:var(--neutral-4); color:var(--text-secondary); }
+    .status-tag--pending { background:var(--color-warning-bg); color:var(--color-warning); }
+    .stock-zero { color:var(--color-error); font-weight:500; }
+    .stock-low { color:var(--color-warning); font-weight:500; }
+    .price-text { color:var(--color-error); font-weight:600; }
+    .batch-bar { display:flex; align-items:center; gap:12px; padding:12px 20px; background:var(--primary-color-bg); border-radius:var(--radius-md); margin-bottom:12px; }
+    .batch-bar__count { font-size:13px; color:var(--primary-color); font-weight:500; }
+    .batch-bar__hint { font-size:12px; color:var(--text-tertiary); }
+    .direct-effect-tip { display:flex; align-items:center; gap:8px; padding:10px 14px; background:var(--color-info-bg); border-left:3px solid var(--color-info); border-radius:var(--radius-md); font-size:12px; color:var(--text-secondary); margin-top:8px; }
+    .direct-effect-tip svg { flex-shrink:0; }
+    .empty-row td { padding:48px 0 !important; }
+    /* 表单字段网格 */
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; }
+    .form-grid .form-item--full { grid-column:1 / -1; }
+  </style>
 </head>
-<body>
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar">管</div>
+<body data-page="supply-catalog">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">F</div>
+      <span class="sidebar-logo-text">FuloMa 管理平台</span>
+    </div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item active" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="suppliers.html">供应商管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">供货目录</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
         </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
     </header>
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
 
-    <main class="main-content" role="main">
-        <div class="page-header">
-            <div>
-                <h1 class="page-title"><i class="fas fa-boxes-stacked"></i> 供货目录</h1>
-                <p class="page-subtitle">平台统一维护的供货项 · 覆盖全部供应商（库存来源：接口 / 卡密库）</p>
-            </div>
-            <div class="page-actions"></div>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
-
-        <div class="content">
-            <!-- 权力结构提示：创建入口只在平台端 -->
-            <div style="padding:var(--spacing-3) var(--spacing-4);background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius-md);margin-bottom:var(--spacing-4);font-size:var(--font-size-sm);color:#1E40AF;">
-                <i class="fas fa-info-circle"></i>
-                <strong>供货项一律由平台创建，供应商不能自己建。</strong>
-                入库方式三个入口 —— 平台代建 / 批量导入 / 接口拉取（仅适配器支持拉取时可用）。平台建完<strong>直接生效</strong>，供应商在自己端立刻看得到；供应商只能看 + 补库存 + 发起变更。
-            </div>
-
-            <!-- 筛选查询区 -->
-            <div class="filter-bar">
-                <div class="filter-bar-left">
-                    <input type="text" class="form-input" id="scSearchKeyword" placeholder="搜索供货项名称..." aria-label="搜索供货项名称">
-                    <input type="text" class="form-input" id="scSearchCode" placeholder="搜索供货项编码..." aria-label="搜索供货项编码">
-                    <select class="form-select" id="scSearchSupplier" aria-label="所属供应商筛选">
-                        <option value="">全部供应商</option>
-                    </select>
-                    <select class="form-select" id="scSearchAdapter" aria-label="适配器筛选">
-                        <option value="">全部适配器</option>
-                    </select>
-                    <select class="form-select" id="scSearchSource" aria-label="入库方式筛选">
-                        <option value="">全部入库方式</option>
-                        <option value="platform">平台代建</option>
-                        <option value="import">批量导入</option>
-                        <option value="pull">接口拉取</option>
-                    </select>
-                    <select class="form-select" id="scSearchCategory" aria-label="分类筛选">
-                        <option value="">全部分类</option>
-                        <option>话费充值</option>
-                        <option>流量包</option>
-                        <option>视频会员</option>
-                        <option>音乐会员</option>
-                        <option>游戏点卡</option>
-                        <option>电商卡券</option>
-                    </select>
-                    <select class="form-select" id="scSearchStatus" aria-label="状态筛选">
-                        <option value="">全部状态</option>
-                        <option>已上架</option>
-                        <option>已下架</option>
-                    </select>
-                    <select class="form-select" id="scSearchApiStatus" aria-label="接口状态筛选">
-                        <option value="">全部接口状态</option>
-                        <option>待连接</option>
-                        <option>连接中</option>
-                        <option>成功</option>
-                        <option>失败</option>
-                        <option>测试</option>
-                        <option>正常</option>
-                        <option>失效</option>
-                    </select>
-                </div>
-                <div class="filter-bar-right">
-                    <button class="btn btn-primary btn-small" onclick="searchSupplyItems()" aria-label="查询">查询</button>
-                    <button class="btn btn-default btn-small" onclick="resetSupplyFilter()" aria-label="重置">重置</button>
-                </div>
-            </div>
-
-            <!-- 入库方式三入口 + 批量操作 -->
-            <div class="btn-group">
-                <button class="btn btn-primary" onclick="openCreateItemModal()" aria-label="平台代建"><i class="fas fa-plus"></i> 平台代建</button>
-                <button class="btn btn-default" onclick="openImportModal()" aria-label="批量导入"><i class="fas fa-file-import"></i> 批量导入</button>
-                <button class="btn btn-default" onclick="openPullModal()" aria-label="接口拉取"><i class="fas fa-cloud-arrow-down"></i> 接口拉取</button>
-                <span class="entry-hint">← 入库方式三入口（接口拉取仅适配器支持拉取的供应商可用）</span>
-                <div class="btn-group-divider"></div>
-                <button class="btn btn-default btn-small" onclick="batchShelf('on')" aria-label="批量上架">批量上架</button>
-                <button class="btn btn-default btn-small" onclick="batchShelf('off')" aria-label="批量下架">批量下架</button>
-                <button class="btn btn-default btn-small" onclick="downloadTemplate()" aria-label="导入规范下载">导入规范下载</button>
-            </div>
-
-            <div class="content-card">
-                <div class="content-card-header">
-                    <div class="content-card-title"><i class="fas fa-list"></i> 供货项列表</div>
-                    <span style="font-size:12px;color:var(--text-tertiary);" id="scTableSummary">共 0 个供货项</span>
-                </div>
-                <div class="table-container">
-                    <table class="table" id="supplyCatalogTable">
-                        <thead>
-                            <tr>
-                                <th class="col-check"><input type="checkbox" onclick="toggleAllItems(this)" aria-label="全选"></th>
-                                <th>序号</th>
-                                <th>供货项名称</th>
-                                <th>供货项编码</th>
-                                <th>所属供应商</th>
-                                <th>适配器</th>
-                                <th>入库方式</th>
-                                <th>分类</th>
-                                <th>下单要素(模板)</th>
-                                <th>下拉数据</th>
-                                <th>供货价</th>
-                                <th>库存</th>
-                                <th>目标市场</th>
-                                <th>接口状态</th>
-                                <th>状态</th>
-                                <th style="width:150px;">操作</th>
-                            </tr>
-                        </thead>
-                        <tbody id="supplyCatalogTableBody"></tbody>
-                    </table>
-                </div>
-                <div id="pg-supply-catalog" class="pagination-container" data-pg-table="#supplyCatalogTable" data-pg-size="10"></div>
-            </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         </div>
-    </main>
-
-    <!-- ========== 入口一：平台代建 ========== -->
-    <div class="modal-overlay" id="createItemModal" style="display:none;">
-        <div class="modal modal-lg">
-            <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-plus"></i> 平台代建供货项</h3>
-                <button class="modal-close" onclick="closeModal('createItemModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <form id="createItemForm">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--spacing-4);">
-                        <div class="form-group">
-                            <label class="form-label">所属供应商 <span class="required">*</span></label>
-                            <select class="form-select" id="ciSupplier" style="width:100%;" onchange="onCreateSupplierChange()">
-                                <option value="">请选择供应商</option>
-                            </select>
-                            <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">适配器：<span id="ciAdapterHint">—</span></div>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">供货项名称 <span class="required">*</span></label>
-                            <input type="text" class="form-input" id="ciName" placeholder="如 Netflix 年度会员" style="width:100%;">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">供货项编码 <span class="required">*</span></label>
-                            <input type="text" class="form-input" id="ciCode" placeholder="如 NETFLIX_YEAR" style="width:100%;">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">分类 <span class="required">*</span></label>
-                            <select class="form-select" id="ciCategory" style="width:100%;">
-                                <option value="">请选择分类</option>
-                                <option>话费充值</option>
-                                <option>流量包</option>
-                                <option>视频会员</option>
-                                <option>音乐会员</option>
-                                <option>游戏点卡</option>
-                                <option>电商卡券</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">下单要素模板 <span class="required">*</span> <span style="font-weight:400;color:var(--text-quaternary);">(该供货项的履约层组合)</span></label>
-                            <select class="form-select" id="ciCombo" style="width:100%;" onchange="onCiComboChange()">
-                                <option value="零字段 · 发码">#1 零字段 · 发码(卡密/key/PIN)</option>
-                                <option value="邮箱">#2 邮箱</option>
-                                <option value="账号">#3 账号(无服直充)</option>
-                                <option value="账号+区服">#4 账号+区服(有服直充)</option>
-                                <option value="账号+角色">#5 账号+角色</option>
-                                <option value="账号+区服+角色">#6 账号+区服+角色</option>
-                                <option value="手机号">#7 手机号(话费直充)</option>
-                                <option value="收件人套装">#8 收件人套装(eGift 代送)</option>
-                            </select>
-                            <div id="ciDropdownHint" style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">手动供货项默认零字段;有下拉字段(区服)的模板,保存后在列表「下拉数据」维护该家原生列表。</div>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">供货价 <span class="required">*</span></label>
-                            <input type="text" class="form-input" id="ciPrice" placeholder="与供应商谈好的价" style="width:100%;">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">供货模式 <span class="required">*</span></label>
-                            <select class="form-select" id="ciMode" style="width:100%;">
-                                <option value="manual">手动供货</option>
-                                <option value="deduction">库存手动减扣</option>
-                                <option value="auto_deduction">库存自动减扣</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">目标市场</label>
-                            <select class="form-select" id="ciMarket" style="width:100%;">
-                                <option>中国大陆</option>
-                                <option>全球</option>
-                                <option>欧美</option>
-                                <option>北美</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">初始库存</label>
-                            <input type="number" class="form-input" id="ciStock" value="0" min="0" style="width:100%;">
-                            <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">库存由供应商在「库存管理」自行补，直接生效</div>
-                        </div>
-                    </div>
-                    <div style="margin-top:var(--spacing-4);padding:var(--spacing-3);background:#F0FDF4;border:1px solid #BBF7D0;border-radius:var(--radius-md);font-size:12px;color:#166534;">
-                        <i class="fas fa-circle-check"></i> 平台创建的供货项<strong>直接生效，无需审核</strong> —— 保存后供应商在「我的供货项」立刻看得到。
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('createItemModal')">取消</button>
-                <button class="btn btn-primary" onclick="saveCreateItem()">保存并生效</button>
-            </div>
-        </div>
+      </div>
     </div>
 
-    <!-- ========== 入口二：批量导入 ========== -->
-    <div class="modal-overlay" id="importModal" style="display:none;">
-        <div class="modal">
-            <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-file-import"></i> 批量导入供货项</h3>
-                <button class="modal-close" onclick="closeModal('importModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p style="font-size:var(--font-size-sm);color:var(--text-tertiary);margin-bottom:var(--spacing-4);">支持导入 CSV、Excel 格式的供货项数据。请先下载导入规范模板。</p>
-                <div class="form-group">
-                    <label class="form-label">导入到供应商 <span class="required">*</span></label>
-                    <select class="form-select" id="imSupplier" style="width:100%;">
-                        <option value="">请选择供应商</option>
-                    </select>
-                </div>
-                <button class="btn btn-default btn-small" onclick="downloadTemplate()" style="margin-top:var(--spacing-3);">下载模板</button>
-                <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
-                    <div class="upload-icon"><i class="fas fa-cloud-arrow-up"></i></div>
-                    <div class="upload-text">点击选择文件或拖拽文件到此处</div>
-                    <div class="upload-hint">支持 .csv、.xlsx 格式</div>
-                </div>
-                <input type="file" id="fileInput" accept=".csv,.xlsx" style="display:none;" onchange="handleFileSelect(event)" aria-label="选择文件">
-                <div class="file-info" id="selectedFileInfo">
-                    已选择：<span class="file-name" id="fileNameDisplay"></span><span class="file-size" id="fileSizeDisplay"></span>
-                </div>
-                <div style="margin-top:var(--spacing-3);padding:var(--spacing-3);background:#F0FDF4;border:1px solid #BBF7D0;border-radius:var(--radius-md);font-size:12px;color:#166534;">
-                    <i class="fas fa-circle-check"></i> 导入的供货项直接生效，无需审核。
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('importModal')">取消</button>
-                <button class="btn btn-primary" onclick="confirmImport()">开始导入</button>
-            </div>
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- ════ KPI Cards ════ -->
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi-card">
+          <div class="kpi-card__label">供货项总数</div>
+          <div class="kpi-card__value" id="kpiTotal">0</div>
+          <div class="kpi-card__sub">全部供应商的供货项总数</div>
+          <div class="kpi-card__icon" style="background:var(--primary-color-light);color:var(--primary-color);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
         </div>
-    </div>
-
-    <!-- ========== 入口三：接口拉取（仅适配器 canPull=true） ========== -->
-    <div class="modal-overlay" id="pullModal" style="display:none;">
-        <div class="modal">
-            <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-cloud-arrow-down"></i> 从供应商接口拉取供货项</h3>
-                <button class="modal-close" onclick="closeModal('pullModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div style="padding:var(--spacing-3);background:#ECFEFF;border:1px solid #A5F3FC;border-radius:var(--radius-md);font-size:12px;color:#0e7490;margin-bottom:var(--spacing-4);">
-                    <i class="fas fa-plug"></i> 接口拉取<strong>仅对「适配器支持拉取」的供应商可用</strong>（由适配器 canPull 决定），下拉里只列出这些供应商。手动适配器的供应商请用「平台代建」或「批量导入」。
-                </div>
-                <div class="form-group">
-                    <label class="form-label">选择支持拉取的供应商 <span class="required">*</span></label>
-                    <select class="form-select" id="plSupplier" style="width:100%;" onchange="onPullSupplierChange()">
-                        <option value="">请选择供应商</option>
-                    </select>
-                </div>
-                <div id="plEndpointBox" style="display:none;margin-top:var(--spacing-3);padding:var(--spacing-3);background:var(--neutral-50);border-radius:var(--radius-md);font-size:12px;color:var(--text-secondary);">
-                    API端点：<code id="plEndpoint">—</code>
-                </div>
-                <div class="pull-log" id="plLog"></div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('pullModal')">取消</button>
-                <button class="btn btn-primary" id="plBtn" onclick="startPull()">开始拉取</button>
-            </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">在售</div>
+          <div class="kpi-card__value" id="kpiActive" style="color:var(--color-success);">0</div>
+          <div class="kpi-card__sub">状态为"在售"的供货项数</div>
+          <div class="kpi-card__icon" style="background:var(--color-success-bg);color:var(--color-success);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M7 10l2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
         </div>
-    </div>
-
-    <!-- ========== 供货项详情 ========== -->
-    <div class="modal-overlay" id="itemDetailModal" style="display:none;">
-        <div class="modal modal-md">
-            <div class="modal-header">
-                <h3 class="modal-title" id="itemDetailTitle">供货项详情</h3>
-                <button class="modal-close" onclick="closeModal('itemDetailModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--spacing-3);padding:var(--spacing-4);background:var(--neutral-50);border-radius:var(--radius-md);">
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">供货项名称</label><span id="idName" style="font-weight:var(--font-weight-medium);">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">供货项编码</label><span id="idCode" style="font-weight:var(--font-weight-medium);">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">所属供应商</label><span id="idSupplier" style="font-weight:var(--font-weight-medium);">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">适配器</label><span id="idAdapter">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">入库方式</label><span id="idSource">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">分类</label><span id="idCategory" style="font-weight:var(--font-weight-medium);">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">下单要素(模板)</label><span id="idTpl" style="font-weight:var(--font-weight-medium);">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">下拉数据</label><span id="idCover">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">供货价</label><span id="idPrice" style="font-weight:var(--font-weight-medium);">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">库存</label><span id="idStock" style="font-weight:var(--font-weight-medium);">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">目标市场</label><span id="idMarket" style="font-weight:var(--font-weight-medium);">—</span></div>
-                    <div><label style="font-size:12px;color:var(--text-tertiary);display:block;margin-bottom:2px;">状态</label><span id="idStatus">—</span></div>
-                </div>
-                <div style="margin-top:var(--spacing-4);">
-                    <div style="font-size:13px;font-weight:var(--font-weight-semibold);color:var(--text-secondary);margin-bottom:6px;"><i class="fas fa-file-contract"></i> 上游参数声明(只读)</div>
-                    <table class="table" style="font-size:12px;">
-                        <thead><tr><th style="width:40%;">标准字段</th><th>该家原生名</th></tr></thead>
-                        <tbody id="idDeclBody"><tr><td colspan="2">—</td></tr></tbody>
-                    </table>
-                    <div style="font-size:11px;color:var(--text-quaternary);margin-top:4px;">声明由适配器/后台对接时定死,运营只读。</div>
-                </div>
-                <div style="margin-top:var(--spacing-4);font-size:12px;color:var(--text-tertiary);line-height:1.7;">
-                    <i class="fas fa-layer-group"></i> <strong>下单要素(模板)</strong>= 该供货项绑定的履约层组合(整家默认 / 手工绑定);能绑上平台商品的条件 = <strong>该家模板 ⊆ 商品模板 且 价差正常</strong>(挂载时自动校验,缺料/面额错挂拒绝)。<br>
-                    <i class="fas fa-list-ul"></i> <strong>下拉数据</strong>:模板含<strong>区服</strong>等下拉字段时,由该供应商维护自己的<strong>原生选项列表</strong>(原生名只读)。挂到平台商品后,第一家的列表即商品标准;多家在<a href="product-list.html" style="color:var(--primary-500);">商品列表</a>用「对码」把各家原生选项关联起来,未对上的选项该家路由跳过。
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('itemDetailModal')">关闭</button>
-            </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">停售</div>
+          <div class="kpi-card__value" id="kpiInactive" style="color:var(--text-tertiary);">0</div>
+          <div class="kpi-card__sub">状态为"停售"的供货项数</div>
+          <div class="kpi-card__icon" style="background:var(--neutral-4);color:var(--text-secondary);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M7 7l6 6M13 7l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
         </div>
-    </div>
-
-    <!-- ========== 绑定模板弹窗(待绑定 → 选下单要素组合) ========== -->
-    <div class="modal-overlay" id="classifyModal" style="display:none;">
-        <div class="modal modal-sm">
-            <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-layer-group"></i> 绑定下单要素模板</h3>
-                <button class="modal-close" onclick="closeModal('classifyModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p style="font-size:13px;margin:0 0 var(--spacing-3);">接口拉到的 <strong id="clItemName">—</strong> 尚未绑定模板——选一个履约层组合,绑定后即可映射:</p>
-                <div class="form-group">
-                    <label class="form-label">下单要素模板 <span class="required">*</span></label>
-                    <select class="form-select" id="clGame" style="width:100%;">
-                        <option value="账号+区服" selected>#4 账号+区服(有服直充 · 系统建议)</option>
-                        <option value="零字段 · 发码">#1 零字段 · 发码</option>
-                        <option value="账号">#3 账号(无服直充)</option>
-                        <option value="账号+区服+角色">#6 账号+区服+角色</option>
-                        <option value="手机号">#7 手机号(话费直充)</option>
-                    </select>
-                </div>
-                <div style="padding:var(--spacing-3);background:#EFF6FF;border:1px solid #BFDBFE;border-radius:var(--radius-md);font-size:12px;color:#1E40AF;">
-                    <i class="fas fa-circle-info"></i> 绑定后解除"不可映射"。若模板<strong>含区服等下拉字段</strong>,再到列表「下拉数据」维护该家原生选项列表。
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('classifyModal')">取消</button>
-                <button class="btn btn-primary" onclick="confirmClassify()">确认绑定</button>
-            </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">待审核</div>
+          <div class="kpi-card__value" id="kpiPending" style="color:var(--color-warning);">0</div>
+          <div class="kpi-card__sub">存在待审核变更的供货项数</div>
+          <div class="kpi-card__icon" style="background:var(--color-warning-bg);color:var(--color-warning);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4M10 13v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
         </div>
-    </div>
+      </div>
 
-    <!-- ========== 下拉数据抽屉（该供应商自己的原生选项列表） ========== -->
-    <div class="modal-overlay" id="serverMapModal" style="display:none;">
-        <div class="modal modal-md">
-            <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-list-ul"></i> <span id="smTitle">下拉数据</span></h3>
-                <button class="modal-close" onclick="closeModal('serverMapModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 var(--spacing-3);">该供货项模板含<strong>区服</strong>下拉字段。这里维护<strong>该供应商自己的原生选项列表</strong>——<strong>原生名只读</strong>(供应商/上游给的英文/内部叫法),平台不改名。跨供应商的选项关联(对码)在<a href="product-list.html" style="color:var(--primary-500);">商品列表</a>做,本页只管本家列表。</p>
-                <table class="table" style="font-size:13px;">
-                    <thead><tr><th style="width:60%;">原生选项(只读)</th><th style="width:130px;">来源</th><th style="width:80px;">操作</th></tr></thead>
-                    <tbody id="smBody"></tbody>
-                </table>
-                <div style="margin-top:var(--spacing-3);">
-                    <div style="display:flex;gap:8px;">
-                        <input type="text" class="form-input" id="smNewOpt" placeholder="新增原生选项码,如 os_beta" style="flex:1;height:34px;font-size:13px;">
-                        <button class="btn btn-default btn-small" onclick="smAddOption()">添加</button>
-                    </div>
-                    <div style="font-size:11px;color:var(--text-tertiary);margin-top:6px;">新增/拉取的原生选项进本列表后,若该家已挂到多供应商商品,会联动提醒去商品列表「对码」。</div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('serverMapModal')">关闭</button>
-                <button class="btn btn-primary" onclick="saveServerMap()">保存</button>
-            </div>
+      <!-- ════ Filter Bar ════ -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="filterName" type="text" placeholder="供货项名称 / 编码" style="width:220px;">
+          <select class="fl-select" id="filterSupplier">
+            <option value="">全部供应商</option>
+          </select>
+          <select class="fl-select" id="filterCategory">
+            <option value="">全部分类</option>
+            <option value="直充">直充</option>
+            <option value="电子卡密">电子卡密</option>
+            <option value="礼品卡">礼品卡</option>
+            <option value="游戏货币">游戏货币</option>
+          </select>
+          <select class="fl-select" id="filterStatus">
+            <option value="">全部状态</option>
+            <option value="active">在售</option>
+            <option value="inactive">停售</option>
+            <option value="pending">待审核</option>
+          </select>
+          <button class="btn btn-primary" id="btnSearch">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.5"/><path d="M11 11l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            搜索
+          </button>
+          <button class="btn" id="btnReset">重置</button>
+          <div style="flex:1;"></div>
+          <button class="btn btn-primary" id="btnAdd">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            新增供货项
+          </button>
+          <button class="btn" id="btnExport">导出</button>
         </div>
-    </div>
+      </div>
 
-    <!-- ========== 确认弹窗 ========== -->
-    <div class="modal-overlay" id="confirmModal" style="display:none;">
-        <div class="modal modal-sm">
-            <div class="modal-header">
-                <h3 class="modal-title" id="confirmTitle">确认操作</h3>
-                <button class="modal-close" onclick="closeModal('confirmModal')">&times;</button>
-            </div>
-            <div class="modal-body"><p id="confirmMessage">确定要执行此操作吗？</p></div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('confirmModal')">取消</button>
-                <button class="btn btn-primary" id="confirmBtn">确定</button>
-            </div>
+      <!-- ════ Batch Bar (hidden by default) ════ -->
+      <div class="batch-bar" id="batchBar" style="display:none;">
+        <span class="batch-bar__count" id="batchCount">已选择 0 项</span>
+        <span class="batch-bar__hint">可对选中供货项执行批量操作</span>
+        <div style="flex:1;"></div>
+        <button class="btn btn-sm" id="btnBatchActive">批量上架</button>
+        <button class="btn btn-sm" id="btnBatchInactive">批量下架</button>
+        <button class="btn btn-sm" id="btnBatchClear">取消选择</button>
+      </div>
+
+      <!-- ════ Supply Catalog Table ════ -->
+      <div class="table-wrap">
+        <div style="overflow-x:auto;">
+          <table class="fl-table" id="catalogTable">
+            <thead>
+              <tr>
+                <th style="width:36px;"><input type="checkbox" class="select-all" id="selectAll"></th>
+                <th>供货项名称</th>
+                <th>编码</th>
+                <th>供应商</th>
+                <th>分类</th>
+                <th>供货价</th>
+                <th>库存</th>
+                <th>状态</th>
+                <th style="text-align:right;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTbody">
+              <!-- Rows rendered dynamically -->
+            </tbody>
+          </table>
         </div>
+        <!-- Pagination -->
+        <div id="paginationBar" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-top:1px solid var(--border-color-secondary);">
+          <span style="font-size:13px;color:var(--text-tertiary);" id="paginationInfo">共 0 条记录</span>
+          <div style="display:flex;gap:4px;" id="paginationControls"></div>
+        </div>
+      </div>
+
     </div>
+  </div>
+</div>
 
-    <script src="../common.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="../layout/shared-components.js"></script>
-    <script>
-        /* ================================================================
-           供应商（每个供应商 = 一个适配器 + 唯一标识 + 动态 config）
-           与 suppliers.html 同一份主体，此处只取供货目录需要的字段
-           注意 SUP007~SUP010 共用 manual 适配器 —— 一个适配器可多实例
-           ================================================================ */
-        var supplierDirectory = [
-            { id:'SUP001', name:'中国移动官方旗舰店',   adapter:'topup-api', endpoint:'https://api.10086.cn/v1/topup' },
-            { id:'SUP002', name:'腾讯视频VIP代理',      adapter:'kami-api',  endpoint:'https://api.vip.tencent.com/v2/order' },
-            { id:'SUP003', name:'Spotify官方授权',      adapter:'kami-api',  endpoint:'https://api.spotify.com/v1/sub' },
-            { id:'SUP004', name:'网易游戏充值中心',      adapter:'kami-api',  endpoint:'https://api.163.com/game/recharge' },
-            { id:'SUP005', name:'京东E卡代理商',        adapter:'kami-api',  endpoint:'https://api.jd.com/ecard' },
-            { id:'SUP006', name:'中国石化加油卡中心',    adapter:'topup-api', endpoint:'https://api.sinopec.com/fuel' },
-            { id:'SUP011', name:'Razer',               adapter:'topup-api', endpoint:'https://api.razer.com/recharge' },
-            { id:'SUP012', name:'SupplierB',           adapter:'topup-api', endpoint:'https://api.supplierb.com/topup' },
-            { id:'SUP007', name:'张三（个人工作室）',    adapter:'manual',    endpoint:'' },
-            { id:'SUP008', name:'上海数字权益科技',      adapter:'manual',    endpoint:'' },
-            { id:'SUP009', name:'李四（个人小店）',      adapter:'manual',    endpoint:'' },
-            { id:'SUP010', name:'华为云计算技术有限公司', adapter:'manual',    endpoint:'' }
-        ];
+<!-- ════════════ 新增 / 编辑供货项弹窗 ════════════ -->
+<div class="modal-backdrop" id="supplyModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span id="modalTitle">新增供货项</span>
+      <span class="tab-close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;">×</span>
+    </div>
+    <div class="modal__body">
+      <form id="supplyForm" autocomplete="off">
+        <input type="hidden" id="editId" value="">
+        <div class="form-grid">
+          <div class="form-item form-item--full">
+            <label class="form-item__label form-item__label--required" for="fName">供货项名称</label>
+            <input class="fl-input" id="fName" type="text" placeholder="请输入供货项名称（2-100字符）" data-rule="required|min:2|max:100">
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label" for="fCode">供货项编码</label>
+            <input class="fl-input" id="fCode" type="text" placeholder="留空则系统自动生成">
+            <div class="form-item__help">供货项唯一编码，可选填</div>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="fSupplier">供应商</label>
+            <select class="fl-select" id="fSupplier" style="width:100%;" data-rule="required">
+              <option value="">请选择供应商</option>
+            </select>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="fCategory">分类</label>
+            <select class="fl-select" id="fCategory" style="width:100%;" data-rule="required">
+              <option value="">请选择分类</option>
+              <option value="直充">直充</option>
+              <option value="电子卡密">电子卡密</option>
+              <option value="礼品卡">礼品卡</option>
+              <option value="游戏货币">游戏货币</option>
+            </select>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="fPrice">供货价（元）</label>
+            <input class="fl-input" id="fPrice" type="text" placeholder="如 138.00" data-rule="required|number">
+            <div class="form-item__help">平台付给供应商的结算价，须大于 0</div>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="fStock">库存</label>
+            <input class="fl-input" id="fStock" type="text" placeholder="可用库存数量" data-rule="required|number">
+            <div class="form-item__help">0 表示无可用库存</div>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item form-item--full">
+            <label class="form-item__label form-item__label--required" for="fStatus">状态</label>
+            <select class="fl-select" id="fStatus" style="width:100%;" data-rule="required">
+              <option value="">请选择状态</option>
+              <option value="active">在售</option>
+              <option value="inactive">停售</option>
+              <option value="pending">待审核</option>
+            </select>
+            <div class="form-item__error"></div>
+          </div>
+        </div>
+        <div class="direct-effect-tip">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.2"/><path d="M8 5v3.5M8 10.5v.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <span>平台创建的供货项直接生效，无需审核，供应商将立即可见</span>
+        </div>
+      </form>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="btnSave">保存</button>
+    </div>
+  </div>
+</div>
 
-        /* 适配器候选（与 suppliers.html / supplier-form.html 同一份取值域，真项目走同一个接口）
-           canPull：该适配器能否从供应商接口拉取供货项 —— 「接口拉取」入口据此开闸，
-           而不是据「履约方式=API」这个已撤销的供应商级维度。 */
-        var ADAPTERS = [
-            { key:'manual',    name:'手动供应商',   canPull:false },
-            { key:'kami-api',  name:'卡密直连 API', canPull:true  },
-            { key:'topup-api', name:'话费直充 API', canPull:true  }
-        ];
-        function getAdapterDef(key) {
-            for (var i = 0; i < ADAPTERS.length; i++) { if (ADAPTERS[i].key === key) return ADAPTERS[i]; }
-            return null;
-        }
-        function adapterLabel(key) {
-            var a = getAdapterDef(key);
-            return a ? a.name : String(key || '-');
-        }
-        function canPull(key) {
-            var a = getAdapterDef(key);
-            return !!(a && a.canPull);
-        }
+<script src="../layout/fuloma-design.js"></script>
+<script>
+(function() {
+  'use strict';
 
-        function getSupplier(name) {
-            for (var i = 0; i < supplierDirectory.length; i++) {
-                if (supplierDirectory[i].name === name) return supplierDirectory[i];
-            }
-            return null;
-        }
+  // ── 常量 ─────────────────────────────────────────
+  var STORE_KEY = 'supply-catalog';
+  var STATUS_LABEL = { active: '在售', inactive: '停售', pending: '待审核' };
+  var STATUS_CLASS = { active: 'status-tag--active', inactive: 'status-tag--inactive', pending: 'status-tag--pending' };
+  var PAGE_SIZE = 10;
 
-        /* ================================================================
-           供货项数据 —— 覆盖两类供应商
-           source: platform=平台代建 / import=批量导入 / pull=接口拉取
-           apiStatus: 仅适配器 canPull=true 时有意义，manual 适配器为 null
-           ================================================================ */
-        var supplyItems = [
-            { id:'SI001', name:'短信验证码',        code:'SMS_VERIFY',   supplier:'中国移动官方旗舰店',   category:'话费充值', price:'0.035', stock:'999999', market:'中国大陆', status:'已上架', source:'pull',     apiStatus:'正常' },
-            { id:'SI002', name:'语音通知',          code:'VOICE_NOTIFY', supplier:'中国移动官方旗舰店',   category:'话费充值', price:'0.060', stock:'999999', market:'中国大陆', status:'已上架', source:'pull',     apiStatus:'正常' },
-            { id:'SI003', name:'流量充值',          code:'DATA_TOPUP',   supplier:'中国移动官方旗舰店',   category:'流量包',   price:'0.50',  stock:'500000', market:'中国大陆', status:'已上架', source:'pull',     apiStatus:'成功' },
-            { id:'SI004', name:'视频会员直充',      code:'VIDEO_VIP',    supplier:'腾讯视频VIP代理',      category:'视频会员', price:'12.00', stock:'100000', market:'全球',     status:'已上架', source:'pull',     apiStatus:'测试' },
-            { id:'SI005', name:'音乐会员订阅',      code:'MUSIC_SUB',    supplier:'Spotify官方授权',      category:'音乐会员', price:'8.00',  stock:'200000', market:'全球',     status:'已下架', source:'pull',     apiStatus:'失效' },
-            { id:'SI006', name:'原神点卡直充',      code:'GAME_CARD',    supplier:'网易游戏充值中心',      category:'游戏点卡', price:'92.00', stock:'80000',  market:'中国大陆', status:'已上架', source:'pull',     apiStatus:'正常' },
-            /* ↓ 与商品表单 Step4「关联货源」同一批候选:同为原神,三家可挂同一平台SKU(见供货映射)
-               ⭐ 供货项粒度 = 上游 SKU(面额级):一档面额一条(60/330/…),映射是 平台SKU(60钻) ↔ 供货项(创世结晶60) 逐档对 */
-            { id:'SI021', name:'原神创世结晶 60',   code:'RZ_GENSHIN_60', supplier:'Razer',              category:'游戏点卡', price:'5.20',  stock:'999999', market:'全球',     status:'已上架', source:'pull',     apiStatus:'正常' },
-            { id:'SI022', name:'原神创世结晶 60',   code:'SB_GENSHIN_60', supplier:'SupplierB',          category:'游戏点卡', price:'5.05',  stock:'999999', market:'全球',     status:'已上架', source:'pull',     apiStatus:'正常' },
-            { id:'SI007', name:'电商卡密',          code:'ECARD_KEY',    supplier:'京东E卡代理商',        category:'电商卡券', price:'45.00', stock:'150000', market:'中国大陆', status:'已上架', source:'pull',     apiStatus:'待连接' },
-            { id:'SI008', name:'话费直充',          code:'PHONE_TOPUP',  supplier:'中国移动官方旗舰店',   category:'话费充值', price:'48.00', stock:'300000', market:'中国大陆', status:'已上架', source:'pull',     apiStatus:'失败' },
-            { id:'SI009', name:'加油卡充值',        code:'FUEL_CARD',    supplier:'中国石化加油卡中心',    category:'电商卡券', price:'920.00', stock:'50000', market:'全球',     status:'已下架', source:'pull',     apiStatus:'连接中' },
-            { id:'SI010', name:'会员积分兑换',      code:'POINTS_EXCH',  supplier:'Spotify官方授权',      category:'电商卡券', price:'0.10',  stock:'999999', market:'中国大陆', status:'已上架', source:'pull',     apiStatus:'正常' },
-            /* ↓↓↓ 手动类供应商的供货项：不再"商品直挂供应商"，而是进供货目录、走供货映射 ↓↓↓ */
-            { id:'SI011', name:'Netflix 年度会员',  code:'NETFLIX_YEAR', supplier:'张三（个人工作室）',    category:'视频会员', price:'168.00', stock:'320',   market:'全球',     status:'已上架', source:'platform', apiStatus:null },
-            { id:'SI012', name:'爱奇艺VIP季卡',     code:'IQIYI_SEASON', supplier:'张三（个人工作室）',    category:'视频会员', price:'48.00', stock:'860',    market:'中国大陆', status:'已上架', source:'platform', apiStatus:null },
-            { id:'SI013', name:'京东E卡100元',      code:'JD_ECARD_100', supplier:'上海数字权益科技',      category:'电商卡券', price:'92.50', stock:'0',      market:'中国大陆', status:'已下架', source:'platform', apiStatus:null },
-            { id:'SI014', name:'山姆会员卡（年卡）', code:'SAMS_YEAR',    supplier:'上海数字权益科技',      category:'电商卡券', price:'420.00', stock:'45',    market:'中国大陆', status:'已上架', source:'import',   apiStatus:null },
-            { id:'SI015', name:'星巴克星礼卡100元', code:'SBUX_CARD_100',supplier:'李四（个人小店）',      category:'电商卡券', price:'93.00', stock:'1200',   market:'中国大陆', status:'已上架', source:'import',   apiStatus:null },
-            { id:'SI016', name:'肯德基礼品卡200元', code:'KFC_CARD_200', supplier:'李四（个人小店）',      category:'电商卡券', price:'188.00', stock:'640',   market:'中国大陆', status:'已上架', source:'import',   apiStatus:null },
-            { id:'SI017', name:'华为云服务器1核2G', code:'HW_ECS_1C2G',  supplier:'华为云计算技术有限公司', category:'电商卡券', price:'58.00', stock:'∞',      market:'中国大陆', status:'已上架', source:'platform', apiStatus:null },
-            { id:'SI018', name:'Steam 礼品卡$20',   code:'STEAM_GC_20',  supplier:'李四（个人小店）',      category:'游戏点卡', price:'65.00', stock:'780',    market:'全球',     status:'已上架', source:'import',   apiStatus:null },
-            /* 同一个东西，API 类供应商也能供 —— 与 SI011 一起映射到同一个平台 SKU（见供货映射） */
-            { id:'SI019', name:'Netflix 年度会员',  code:'NETFLIX_YEAR_API', supplier:'腾讯视频VIP代理',  category:'视频会员', price:'172.00', stock:'999999', market:'全球',    status:'已上架', source:'pull',     apiStatus:'正常' },
-            /* 接口拉到的新品:模板未定 → 待绑定(不可映射不可售),人工绑定模板后才可映射;含区服再补下拉数据 */
-            { id:'SI020', name:'新游代币直充',      code:'NEW_GAME_TOPUP', supplier:'网易游戏充值中心',   category:'游戏点卡', price:'30.00', stock:'50000',  market:'中国大陆', status:'已下架', source:'pull',     apiStatus:'正常', pendingClassify:true }
-        ];
+  // ── 供应商候选（下拉共用） ───────────────────────
+  var SUPPLIERS = [
+    { name: 'G2A 全球数字商品', adapter: 'g2a-api', source: 'api' },
+    { name: 'MOL Accessportal Sdn Bhd', adapter: 'molap-api', source: 'api' },
+    { name: 'CodesWholesale 数字分销', adapter: 'codeswholesale-api', source: 'api' },
+    { name: 'Kinguin 全球游戏分发', adapter: 'kinguin-api', source: 'api' },
+    { name: 'Razer Online Pte Ltd', adapter: 'ropl-api', source: 'api' }
+  ];
 
-        var sourceMap = {
-            platform: '<span class="source-tag platform"><i class="fas fa-user-pen"></i> 平台代建</span>',
-            import:   '<span class="source-tag import"><i class="fas fa-file-import"></i> 批量导入</span>',
-            pull:     '<span class="source-tag pull"><i class="fas fa-cloud-arrow-down"></i> 接口拉取</span>'
-        };
-        function adapterTagHtml(key) {
-            return '<span class="adapter-tag ' + key + '">' + adapterLabel(key) + '</span>';
-        }
-        var apiStatusClsMap = { '待连接':'pending', '连接中':'connecting', '成功':'success', '失败':'failed', '测试':'testing', '正常':'normal', '失效':'invalid' };
+  // ── 种子数据（10 条） ────────────────────────────
+  var SEED = [
+    { name: 'Apple Card USD 10 (US)', code: 'RG-GFT-APPLE-US-10', supplier: 'G2A 全球数字商品', category: '礼品卡', price: 9.20, stock: 580, status: 'active' },
+    { name: 'Discord Nitro Monthly', code: 'RG-EP-DISCORD-MON', supplier: 'MOL Accessportal Sdn Bhd', category: '电子卡密', price: 9.30, stock: 1200, status: 'active' },
+    { name: 'NordVPN Standard 1-Year', code: 'RG-EP-NORDVPN-1Y', supplier: 'CodesWholesale 数字分销', category: '电子卡密', price: 50.00, stock: 0, status: 'inactive' },
+    { name: 'PlayStation Prepaid Voucher MYR 50', code: 'RG-GFT-PSN-MYR-50', supplier: 'Kinguin 全球游戏分发', category: '礼品卡', price: 47.50, stock: 320, status: 'active' },
+    { name: 'Discord Nitro Yearly', code: 'RG-EP-DISCORD-YR', supplier: 'G2A 全球数字商品', category: '电子卡密', price: 92.00, stock: 150, status: 'pending' },
+    { name: 'Apple Card USD 50 (US)', code: 'RG-GFT-APPLE-US-50', supplier: 'CodesWholesale 数字分销', category: '礼品卡', price: 46.00, stock: 880, status: 'active' },
+    { name: 'Tango 1200 Coin', code: 'RG-EP-TANGO-1200', supplier: 'Kinguin 全球游戏分发', category: '电子卡密', price: 9.20, stock: 0, status: 'inactive' },
+    { name: 'Google Play Gift Code 25 USD', code: 'RG-GFT-GOOGLE-US-25', supplier: 'G2A 全球数字商品', category: '礼品卡', price: 23.00, stock: 60, status: 'active' },
+    { name: 'Nintendo eShop USD 50', code: 'RG-GFT-NINTENDO-US-50', supplier: 'Kinguin 全球游戏分发', category: '礼品卡', price: 46.00, stock: 210, status: 'active' },
+    { name: 'Razer Gold Direct Top-Up PIN (MY) 100', code: 'RG-DTU-RZGPIN-MY-100', supplier: 'Razer Online Pte Ltd', category: '直充', price: 95.00, stock: 500, status: 'pending' }
+  ];
 
-        /* 供货项展示所属供应商的适配器（适配器是供应商级的唯一开关，供货项只是继承展示） */
-        function itemAdapter(item) {
-            var s = getSupplier(item.supplier);
-            return s ? s.adapter : 'manual';
-        }
+  // 初始化 Store
+  FuloMaStore.init(STORE_KEY, SEED.map(function(item, i) {
+    return Object.assign({ id: 'seed_' + (i + 1) }, item);
+  }));
 
-        /* ========== 下单要素(模板) + 下拉数据(v3:供货项绑定模板;模板含区服等下拉字段时,由该供应商维护自己的原生选项列表) ========== */
-        /* 该供货项绑定的组合(内置 8 种之一)+ 来源:整家默认 / 手工绑定。运营只读,原型按供应商派生 */
-        var SUPPLIER_COMBO = {
-            '中国移动官方旗舰店':   { combo: '手机号',        src: '整家' },
-            '腾讯视频VIP代理':      { combo: '账号',          src: '整家' },
-            'Spotify官方授权':      { combo: '账号',          src: '整家' },
-            '网易游戏充值中心':     { combo: '账号+区服',     src: '整家' },
-            'Razer':                { combo: '账号+区服+角色', src: '整家' },
-            'SupplierB':            { combo: '账号+区服+角色', src: '整家' },
-            '京东E卡代理商':        { combo: '零字段 · 发码', src: '整家' },
-            '中国石化加油卡中心':   { combo: '零字段 · 发码', src: '整家' }
-        };
-        function itemTpl(it) {
-            if (it.pendingClassify) return { combo: '待绑定', src: 'pending' };
-            if (it.boundCombo) return { combo: it.boundCombo, src: '手工' };
-            var d = SUPPLIER_COMBO[it.supplier];
-            if (d) return d;
-            /* 手工建档供应商(张三/李四/上海数字权益/华为云等)全部 = 零字段 · 发码 */
-            return { combo: '零字段 · 发码', src: '手工' };
-        }
-        function tplBadgeHtml(it) {
-            var t = itemTpl(it);
-            if (t.src === 'pending') {
-                return '<span class="status-tag" style="font-size:11px;background:#FFF7ED;color:#C2410C;cursor:pointer;" onclick="classifyItem(\'' + it.id + '\')"><i class="fas fa-triangle-exclamation"></i> 待绑定</span>';
-            }
-            var srcColor = { '整家': ['#EFF6FF','#1D4ED8'], '手工': ['#F5F3FF','#6D28D9'] }[t.src] || ['#F1F5F9','#64748B'];
-            return '<span class="adapter-tag" style="background:#EDE9FE;color:#6D28D9;">' + t.combo + '</span> ' +
-                '<span style="display:inline-block;padding:1px 5px;border-radius:4px;font-size:10px;background:' + srcColor[0] + ';color:' + srcColor[1] + ';">' + t.src + '</span>';
-        }
-        /* 下拉数据 = 该供应商自己的原生选项列表(只含区服下拉字段的模板才有);原生名只读,平台不改名。
-           跨供应商的选项关联(对码)在商品列表做,本页只管本家列表。 */
-        var DROPDOWN_DATA = {
-            '网易游戏充值中心': { field:'区服', opts:[ {native:'os_usa',src:'拉取'},{native:'os_euro',src:'拉取'},{native:'os_asia',src:'拉取'} ] },
-            'Razer':            { field:'区服', opts:[ {native:'os_usa',src:'对接'},{native:'os_euro',src:'对接'},{native:'os_asia',src:'对接'},{native:'os_cht',src:'对接'} ] },
-            'SupplierB':        { field:'区服', opts:[ {native:'1001',src:'拉取'},{native:'1002',src:'拉取'} ] }
-        };
-        function itemDropdown(it) {
-            var t = itemTpl(it);
-            if (t.src === 'pending') return { cls: 'na', txt: '—' };
-            if (t.combo.indexOf('区服') >= 0) {
-                var m = DROPDOWN_DATA[it.supplier];
-                if (!m || !m.opts.length) return { cls: 'part', txt: '待绑定' };
-                return { cls: 'has', txt: m.field + '·' + m.opts.length + '项' };
-            }
-            return { cls: 'none', txt: '无下拉' };
-        }
-        function coverBadgeHtml(it) {
-            var c = itemDropdown(it);
-            if (c.cls === 'na') return '<span style="color:var(--text-quaternary);">—</span>';
-            if (c.cls === 'none') return '<span style="color:var(--text-quaternary);font-size:11px;">无下拉</span>';
-            if (c.cls === 'part') {
-                return '<span class="status-tag warning" style="font-size:11px;cursor:pointer;" title="维护该家下拉数据" onclick="openServerMapModal(\'' + it.id + '\')">' + c.txt + ' <i class="fas fa-up-right-from-square" style="font-size:9px;"></i></span>';
-            }
-            return '<span class="status-tag active" style="font-size:11px;cursor:pointer;" title="维护该家下拉数据" onclick="openServerMapModal(\'' + it.id + '\')">' + c.txt + ' <i class="fas fa-up-right-from-square" style="font-size:9px;"></i></span>';
-        }
+  // ── 过滤状态 ─────────────────────────────────────
+  var filterState = { name: '', supplier: '', category: '', status: '' };
+  var currentPage = 1;
+  var selectedIds = [];
 
-        /* ========== 渲染 ========== */
-        function renderSupplyItems(data) {
-            data = data || supplyItems;
-            var tbody = document.getElementById('supplyCatalogTableBody');
-            if (data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="16" style="text-align:center;padding:60px 20px;color:var(--text-tertiary);"><div style="font-size:48px;margin-bottom:16px;opacity:0.3;">📦</div><div style="font-size:14px;margin-bottom:8px;color:var(--text-secondary);">暂无供货项</div><div style="font-size:12px;">用「平台代建 / 批量导入 / 接口拉取」三个入口之一建立</div></td></tr>';
-                document.getElementById('scTableSummary').textContent = '共 0 个供货项';
-                return;
-            }
-            var html = '';
-            for (var i = 0; i < data.length; i++) {
-                var it = data[i];
-                var ad = itemAdapter(it);
-                var apiCell = it.apiStatus
-                    ? '<span class="api-status-tag ' + (apiStatusClsMap[it.apiStatus] || 'pending') + '">' + it.apiStatus + '</span>'
-                    : '<span class="api-status-tag na">—</span>';
-                var statusCls = it.status === '已上架' ? 'active' : 'warning';
-                var statusCell = it.pendingClassify
-                    ? '<span class="status-tag" style="background:#FFF7ED;color:#C2410C;">待绑定(不可映射)</span>'
-                    : '<span class="status-tag ' + statusCls + '">' + it.status + '</span>';
-                var opsCell = it.pendingClassify
-                    ? '<button class="btn btn-text btn-text-primary" onclick="viewItem(\'' + it.id + '\')">详情</button>' +
-                      '<button class="btn btn-text btn-text-primary" onclick="classifyItem(\'' + it.id + '\')">绑定模板</button>'
-                    : '<button class="btn btn-text btn-text-primary" onclick="viewItem(\'' + it.id + '\')">详情</button>' +
-                      '<button class="btn btn-text btn-text-primary" onclick="toggleShelf(\'' + it.id + '\')">' + (it.status === '已上架' ? '下架' : '上架') + '</button>';
-                html += '<tr data-id="' + it.id + '">' +
-                    '<td><input type="checkbox" class="sc-row-check" value="' + it.id + '" aria-label="选择"></td>' +
-                    '<td>' + (i + 1) + '</td>' +
-                    '<td><span style="font-weight:var(--font-weight-medium);">' + it.name + '</span></td>' +
-                    '<td><code>' + it.code + '</code></td>' +
-                    '<td>' + it.supplier + '</td>' +
-                    '<td>' + adapterTagHtml(ad) + '</td>' +
-                    '<td>' + (sourceMap[it.source] || '—') + '</td>' +
-                    '<td>' + it.category + '</td>' +
-                    '<td>' + tplBadgeHtml(it) + '</td>' +
-                    '<td>' + coverBadgeHtml(it) + '</td>' +
-                    '<td>¥' + it.price + '</td>' +
-                    '<td>' + it.stock + '</td>' +
-                    '<td>' + it.market + '</td>' +
-                    '<td>' + apiCell + '</td>' +
-                    '<td>' + statusCell + '</td>' +
-                    '<td>' + opsCell + '</td>' +
-                    '</tr>';
-            }
-            tbody.innerHTML = html;
-            document.getElementById('scTableSummary').textContent = '共 ' + data.length + ' 个供货项';
-        }
+  // ── DOM 引用 ─────────────────────────────────────
+  var tbody = document.getElementById('catalogTbody');
+  var paginationInfo = document.getElementById('paginationInfo');
+  var paginationControls = document.getElementById('paginationControls');
+  var selectAll = document.getElementById('selectAll');
+  var batchBar = document.getElementById('batchBar');
+  var batchCount = document.getElementById('batchCount');
 
-        /* ========== 筛选 ========== */
-        function searchSupplyItems() {
-            var kw = document.getElementById('scSearchKeyword').value.trim().toLowerCase();
-            var code = document.getElementById('scSearchCode').value.trim().toLowerCase();
-            var supplier = document.getElementById('scSearchSupplier').value;
-            var adapter = document.getElementById('scSearchAdapter').value;
-            var source = document.getElementById('scSearchSource').value;
-            var category = document.getElementById('scSearchCategory').value;
-            var status = document.getElementById('scSearchStatus').value;
-            var apiStatus = document.getElementById('scSearchApiStatus').value;
-            var filtered = [];
-            for (var i = 0; i < supplyItems.length; i++) {
-                var it = supplyItems[i];
-                if (kw && it.name.toLowerCase().indexOf(kw) === -1) continue;
-                if (code && it.code.toLowerCase().indexOf(code) === -1) continue;
-                if (supplier && it.supplier !== supplier) continue;
-                if (adapter && itemAdapter(it) !== adapter) continue;
-                if (source && it.source !== source) continue;
-                if (category && it.category !== category) continue;
-                if (status && it.status !== status) continue;
-                if (apiStatus && it.apiStatus !== apiStatus) continue;
-                filtered.push(it);
-            }
-            renderSupplyItems(filtered);
-            if (filtered.length === 0) FuloMax.toast.show('未找到匹配的供货项', 'info');
-            else FuloMax.toast.show('筛选完成，共 ' + filtered.length + ' 个供货项', 'success');
-        }
+  // ── 初始化供应商下拉 ─────────────────────────────
+  function initSupplierOptions() {
+    var filterSel = document.getElementById('filterSupplier');
+    var formSel = document.getElementById('fSupplier');
+    SUPPLIERS.forEach(function(s) {
+      var opt1 = document.createElement('option');
+      opt1.value = s.name; opt1.textContent = s.name;
+      filterSel.appendChild(opt1);
+      var opt2 = document.createElement('option');
+      opt2.value = s.name; opt2.textContent = s.name + ' (' + s.adapter + ')';
+      formSel.appendChild(opt2);
+    });
+  }
 
-        /* 适配器筛选项由候选列表渲染，不硬编码取值域 */
-        function renderAdapterFilterOptions() {
-            var sel = document.getElementById('scSearchAdapter');
-            if (!sel) return;
-            var html = '<option value="">全部适配器</option>';
-            ADAPTERS.forEach(function(a) { html += '<option value="' + a.key + '">' + a.name + '</option>'; });
-            sel.innerHTML = html;
-        }
+  // ── 过滤逻辑 ─────────────────────────────────────
+  function getFilteredData() {
+    return FuloMaStore.list(STORE_KEY, function(item) {
+      if (filterState.name) {
+        var kw = filterState.name.toLowerCase();
+        if (item.name.toLowerCase().indexOf(kw) === -1 && item.code.toLowerCase().indexOf(kw) === -1) return false;
+      }
+      if (filterState.supplier && item.supplier !== filterState.supplier) return false;
+      if (filterState.category && item.category !== filterState.category) return false;
+      if (filterState.status && item.status !== filterState.status) return false;
+      return true;
+    });
+  }
 
-        function resetSupplyFilter() {
-            ['scSearchKeyword','scSearchCode','scSearchSupplier','scSearchAdapter','scSearchSource','scSearchCategory','scSearchStatus','scSearchApiStatus']
-                .forEach(function(id) { document.getElementById(id).value = ''; });
-            renderSupplyItems();
-            FuloMax.toast.show('已重置筛选条件', 'info');
-        }
+  // ── 渲染 KPI ─────────────────────────────────────
+  function renderKPI() {
+    var all = FuloMaStore.list(STORE_KEY);
+    var active = all.filter(function(i) { return i.status === 'active'; }).length;
+    var inactive = all.filter(function(i) { return i.status === 'inactive'; }).length;
+    var pending = all.filter(function(i) { return i.status === 'pending'; }).length;
+    document.getElementById('kpiTotal').textContent = all.length;
+    document.getElementById('kpiActive').textContent = active;
+    document.getElementById('kpiInactive').textContent = inactive;
+    document.getElementById('kpiPending').textContent = pending;
+  }
 
-        function toggleAllItems(cb) {
-            document.querySelectorAll('.sc-row-check').forEach(function(c) { c.checked = cb.checked; });
-        }
+  // ── 库存展示 ─────────────────────────────────────
+  function renderStock(stock) {
+    if (stock === 0) return '<span class="stock-zero">0</span>';
+    if (stock < 100) return '<span class="stock-low">' + stock + '</span>';
+    return stock;
+  }
 
-        /* ========== 上下架 ========== */
-        function findItem(id) {
-            for (var i = 0; i < supplyItems.length; i++) { if (supplyItems[i].id === id) return supplyItems[i]; }
-            return null;
-        }
+  // ── 渲染表格 ─────────────────────────────────────
+  function renderTable() {
+    var data = getFilteredData();
+    var total = data.length;
+    var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    var start = (currentPage - 1) * PAGE_SIZE;
+    var pageData = data.slice(start, start + PAGE_SIZE);
 
-        function toggleShelf(id) {
-            var it = findItem(id);
-            if (!it) return;
-            it.status = it.status === '已上架' ? '已下架' : '已上架';
-            renderSupplyItems();
-            FuloMax.toast.show(it.name + ' 已' + it.status, 'success');
-        }
+    if (total === 0) {
+      tbody.innerHTML =
+        '<tr class="empty-row"><td colspan="9">' +
+          '<div class="empty-state">' +
+            '<svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="40" rx="4" stroke="currentColor" stroke-width="2"/><path d="M10 24h44M22 10v8M42 10v8M22 38h20M22 46h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+            '<div class="empty-state__text">暂无供货项，点击「新增供货项」为供应商创建第一条</div>' +
+          '</div>' +
+        '</td></tr>';
+    } else {
+      tbody.innerHTML = pageData.map(function(item, idx) {
+        var supplierMeta = SUPPLIERS.find(function(s) { return s.name === item.supplier; }) || {};
+        var adapterTag = supplierMeta.source === 'api'
+          ? '<span class="adapter-tag adapter-tag--api">' + supplierMeta.adapter + '</span>'
+          : '<span class="adapter-tag adapter-tag--manual">' + supplierMeta.adapter + '</span>';
+        var checked = selectedIds.indexOf(item.id) !== -1 ? 'checked' : '';
+        return '' +
+          '<tr data-id="' + item.id + '">' +
+            '<td><input type="checkbox" class="row-checkbox" data-id="' + item.id + '" ' + checked + '></td>' +
+            '<td>' +
+              '<div style="font-weight:500;color:var(--text-primary);">' + escapeHtml(item.name) + '</div>' +
+              '<div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;">' + adapterTag + '</div>' +
+            '</td>' +
+            '<td><code style="font-size:12px;color:var(--text-secondary);">' + escapeHtml(item.code) + '</code></td>' +
+            '<td style="color:var(--text-secondary);">' + escapeHtml(item.supplier) + '</td>' +
+            '<td><span class="tag tag--default">' + escapeHtml(item.category) + '</span></td>' +
+            '<td><span class="price-text">¥' + formatPrice(item.price) + '</span></td>' +
+            '<td>' + renderStock(item.stock) + '</td>' +
+            '<td><span class="status-tag ' + STATUS_CLASS[item.status] + '">' + STATUS_LABEL[item.status] + '</span></td>' +
+            '<td style="text-align:right;" class="table-actions">' +
+              '<a class="action-link" data-action="edit" data-id="' + item.id + '">编辑</a>' +
+              '<a class="action-link action-link-danger" data-action="delete" data-id="' + item.id + '">删除</a>' +
+            '</td>' +
+          '</tr>';
+      }).join('');
+    }
 
-        function batchShelf(action) {
-            var checked = document.querySelectorAll('.sc-row-check:checked');
-            if (checked.length === 0) { FuloMax.toast.show('请先勾选需要操作的供货项', 'error'); return; }
-            var label = action === 'on' ? '上架' : '下架';
-            showConfirm('批量' + label, '确定要批量' + label + '选中的 ' + checked.length + ' 个供货项吗？', function() {
-                for (var i = 0; i < checked.length; i++) {
-                    var it = findItem(checked[i].value);
-                    if (it) it.status = action === 'on' ? '已上架' : '已下架';
-                }
-                renderSupplyItems();
-                FuloMax.toast.show('已批量' + label + ' ' + checked.length + ' 个供货项', 'success');
-            });
-        }
+    // 分页信息
+    paginationInfo.textContent = '共 ' + total + ' 条记录，第 ' + currentPage + '/' + totalPages + ' 页';
+    var ctrlHtml = '';
+    ctrlHtml += '<button class="btn" data-page="prev"' + (currentPage <= 1 ? ' disabled' : '') + ' style="min-width:32px;padding:4px 8px;">‹</button>';
+    for (var p = 1; p <= totalPages; p++) {
+      ctrlHtml += '<button class="btn ' + (p === currentPage ? 'btn-primary' : '') + '" data-page="' + p + '" style="min-width:32px;padding:4px 8px;">' + p + '</button>';
+    }
+    ctrlHtml += '<button class="btn" data-page="next"' + (currentPage >= totalPages ? ' disabled' : '') + ' style="min-width:32px;padding:4px 8px;">›</button>';
+    paginationControls.innerHTML = ctrlHtml;
 
-        /* ========== 详情 ========== */
-        function viewItem(id) {
-            var it = findItem(id);
-            if (!it) { FuloMax.toast.show('未找到供货项', 'error'); return; }
-            document.getElementById('itemDetailTitle').textContent = '供货项详情 - ' + it.name;
-            document.getElementById('idName').textContent = it.name;
-            document.getElementById('idCode').textContent = it.code;
-            document.getElementById('idSupplier').textContent = it.supplier;
-            document.getElementById('idAdapter').innerHTML = adapterTagHtml(itemAdapter(it));
-            document.getElementById('idSource').innerHTML = sourceMap[it.source] || '—';
-            document.getElementById('idCategory').textContent = it.category;
-            document.getElementById('idTpl').innerHTML = tplBadgeHtml(it);
-            document.getElementById('idCover').innerHTML = coverBadgeHtml(it);
-            document.getElementById('idPrice').textContent = '¥' + it.price;
-            document.getElementById('idStock').textContent = it.stock;
-            document.getElementById('idMarket').textContent = it.market;
-            document.getElementById('idStatus').innerHTML = it.pendingClassify
-                ? '<span class="status-tag" style="background:#FFF7ED;color:#C2410C;">待绑定(不可映射)</span>'
-                : '<span class="status-tag ' + (it.status === '已上架' ? 'active' : 'warning') + '">' + it.status + '</span>';
-            renderUpstreamDecl(it);
-            openModal('itemDetailModal');
-        }
+    // 同步全选框
+    var pageIds = pageData.map(function(i) { return i.id; });
+    selectAll.checked = pageIds.length > 0 && pageIds.every(function(id) { return selectedIds.indexOf(id) !== -1; });
 
-        /* 上游参数声明(只读):标准字段 ↔ 该家原生名。声明由适配器/后台对接时定死 */
-        var NATIVE_NAME_MAP = { '账号': 'userName', '区服': 'serverId(下拉,见下拉数据)', '手机号': 'phoneNo', '邮箱': 'email', '角色': 'roleId' };
-        function renderUpstreamDecl(it) {
-            var body = document.getElementById('idDeclBody');
-            if (!body) return;
-            var t = itemTpl(it);
-            if (t.src === 'pending') {
-                body.innerHTML = '<tr><td colspan="2" style="color:#C2410C;">待绑定:先绑定下单要素模板,声明随模板挂上</td></tr>';
-                return;
-            }
-            if (t.combo.indexOf('零字段') >= 0) {
-                body.innerHTML = '<tr><td colspan="2" style="color:var(--text-quaternary);">本组合履约层零字段,无上游参数声明(交付层收件邮箱由平台自动加)</td></tr>';
-                return;
-            }
-            var atoms = t.combo.split('+');
-            var rows = '';
-            for (var ai = 0; ai < atoms.length; ai++) {
-                var atom = atoms[ai].trim();
-                rows += '<tr><td>' + atom + '</td><td><code>' + (NATIVE_NAME_MAP[atom] || '—') + '</code></td></tr>';
-            }
-            body.innerHTML = rows;
-        }
+    renderBatchBar();
+  }
 
-        /* ========== 平台代建:选模板 → 有下拉字段提示 ========== */
-        function onCiComboChange() {
-            var combo = document.getElementById('ciCombo').value;
-            var hint = document.getElementById('ciDropdownHint');
-            if (combo.indexOf('区服') >= 0) {
-                hint.innerHTML = '<i class="fas fa-list-ul" style="color:#0369A1;"></i> 含<strong>区服</strong>下拉字段——保存后在列表「下拉数据」维护该家原生选项列表。';
-            } else {
-                hint.textContent = '本模板无下拉字段,无需绑定下拉数据。';
-            }
-        }
+  // ── 渲染批量操作栏 ───────────────────────────────
+  function renderBatchBar() {
+    if (selectedIds.length > 0) {
+      batchBar.style.display = 'flex';
+      batchCount.textContent = '已选择 ' + selectedIds.length + ' 项';
+    } else {
+      batchBar.style.display = 'none';
+    }
+  }
 
-        /* ========== 待绑定 → 绑定模板 ========== */
-        var classifyTargetId = null;
-        function classifyItem(id) {
-            classifyTargetId = id;
-            var it = findItem(id);
-            document.getElementById('clItemName').textContent = it ? (it.name + '(' + it.code + ')') : '';
-            openModal('classifyModal');
-        }
-        function confirmClassify() {
-            var combo = document.getElementById('clGame').value;
-            if (!combo) { FuloMax.toast.show('请选择下单要素模板', 'error'); return; }
-            var it = findItem(classifyTargetId);
-            /* 绑定模板只解除「不可映射」;上下架是独立动作,保持原状态由运营决定 */
-            if (it) { it.pendingClassify = false; it.boundCombo = combo; }
-            closeModal('classifyModal');
-            renderSupplyItems();
-            var needDropdown = combo.indexOf('区服') >= 0;
-            FuloMax.toast.show('已绑定模板「' + combo + '」,已可映射。' + (needDropdown ? '模板含区服下拉——请在列表「下拉数据」维护该家原生列表。' : '') + '上架请另行操作。', 'success');
-        }
+  // ── 辅助函数 ─────────────────────────────────────
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function formatPrice(p) {
+    var n = Number(p);
+    if (isNaN(n)) return '0.00';
+    return n.toFixed(2);
+  }
+  function genCode() {
+    return 'SKU-' + Date.now().toString(36).toUpperCase().slice(-6);
+  }
 
-        /* ========== 下拉数据抽屉(该供应商自己的原生选项列表) ========== */
-        var dropdownTargetSupplier = null;
-        function openServerMapModal(id) {
-            var it = findItem(id);
-            if (!it) return;
-            var m = DROPDOWN_DATA[it.supplier];
-            dropdownTargetSupplier = it.supplier;
-            if (!m) { m = { field:'区服', opts:[] }; DROPDOWN_DATA[it.supplier] = m; }
-            document.getElementById('smTitle').textContent = '下拉数据 · ' + it.supplier + ' · ' + m.field;
-            renderDropdownRows();
-            openModal('serverMapModal');
-        }
-        var SRC_TAG = { '拉取':['#ECFEFF','#0e7490'], '对接':['#EFF6FF','#1D4ED8'], '手工':['#F5F3FF','#6D28D9'] };
-        function renderDropdownRows() {
-            var m = DROPDOWN_DATA[dropdownTargetSupplier];
-            var body = document.getElementById('smBody');
-            if (!m || !m.opts.length) {
-                body.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--text-quaternary);padding:20px;">暂无原生选项——下方添加,或由接口拉取自动补入</td></tr>';
-                return;
-            }
-            body.innerHTML = m.opts.map(function(o, idx) {
-                var sc = SRC_TAG[o.src] || ['#F1F5F9','#64748B'];
-                return '<tr><td><code>' + o.native + '</code></td>' +
-                    '<td><span style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;background:' + sc[0] + ';color:' + sc[1] + ';">' + o.src + '</span></td>' +
-                    '<td><button class="btn btn-text" style="font-size:12px;color:var(--error-main);" onclick="smRemoveOption(' + idx + ')">删除</button></td></tr>';
-            }).join('');
-        }
-        function smAddOption() {
-            var v = document.getElementById('smNewOpt').value.trim();
-            if (!v) { FuloMax.toast.show('请输入原生选项码', 'error'); return; }
-            var m = DROPDOWN_DATA[dropdownTargetSupplier];
-            if (m.opts.some(function(o){ return o.native === v; })) { FuloMax.toast.show('该原生码已存在', 'error'); return; }
-            m.opts.push({ native:v, src:'手工' });
-            document.getElementById('smNewOpt').value = '';
-            renderDropdownRows();
-            FuloMax.toast.show('已添加原生选项「' + v + '」——若该家已挂多供应商商品,请去商品列表「对码」关联', 'success');
-        }
-        function smRemoveOption(idx) {
-            var m = DROPDOWN_DATA[dropdownTargetSupplier];
-            m.opts.splice(idx, 1);
-            renderDropdownRows();
-        }
-        function saveServerMap() {
-            closeModal('serverMapModal');
-            renderSupplyItems();
-            FuloMax.toast.show('下拉数据已保存(高权限直接生效 + 留痕)', 'success');
-        }
+  // ── 筛选交互 ─────────────────────────────────────
+  document.getElementById('btnSearch').addEventListener('click', function() {
+    filterState.name = document.getElementById('filterName').value.trim();
+    filterState.supplier = document.getElementById('filterSupplier').value;
+    filterState.category = document.getElementById('filterCategory').value;
+    filterState.status = document.getElementById('filterStatus').value;
+    currentPage = 1;
+    renderTable();
+    FuloMaToast.info('已按条件筛选');
+  });
 
-        /* ========== 入口一：平台代建 ========== */
-        function openCreateItemModal() {
-            document.getElementById('createItemForm').reset();
-            document.getElementById('ciAdapterHint').textContent = '—';
-            openModal('createItemModal');
+  document.getElementById('btnReset').addEventListener('click', function() {
+    document.getElementById('filterName').value = '';
+    document.getElementById('filterSupplier').value = '';
+    document.getElementById('filterCategory').value = '';
+    document.getElementById('filterStatus').value = '';
+    filterState = { name: '', supplier: '', category: '', status: '' };
+    currentPage = 1;
+    renderTable();
+    FuloMaToast.info('已重置筛选条件');
+  });
+
+  // 回车搜索
+  document.getElementById('filterName').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') document.getElementById('btnSearch').click();
+  });
+
+  // ── 导出 ─────────────────────────────────────────
+  document.getElementById('btnExport').addEventListener('click', function() {
+    var data = getFilteredData();
+    FuloMaToast.success('正在导出 ' + data.length + ' 条供货项数据…');
+  });
+
+  // ── 新增弹窗 ─────────────────────────────────────
+  function openModal(isEdit, item) {
+    var form = document.getElementById('supplyForm');
+    FuloMaForm.reset(form);
+    if (isEdit && item) {
+      document.getElementById('modalTitle').textContent = '编辑供货项';
+      document.getElementById('editId').value = item.id;
+      document.getElementById('fName').value = item.name;
+      document.getElementById('fCode').value = item.code;
+      document.getElementById('fSupplier').value = item.supplier;
+      document.getElementById('fCategory').value = item.category;
+      document.getElementById('fPrice').value = item.price;
+      document.getElementById('fStock').value = item.stock;
+      document.getElementById('fStatus').value = item.status;
+    } else {
+      document.getElementById('modalTitle').textContent = '新增供货项';
+      document.getElementById('editId').value = '';
+      form.reset();
+    }
+    document.getElementById('supplyModal').style.display = 'flex';
+  }
+
+  document.getElementById('btnAdd').addEventListener('click', function() {
+    openModal(false);
+  });
+
+  // ── 编辑 / 删除（事件委托） ─────────────────────
+  tbody.addEventListener('click', function(e) {
+    var link = e.target.closest('[data-action]');
+    if (!link) return;
+    var id = link.getAttribute('data-id');
+    var action = link.getAttribute('data-action');
+    var item = FuloMaStore.get(STORE_KEY, id);
+    if (!item) return;
+
+    if (action === 'edit') {
+      openModal(true, item);
+    } else if (action === 'delete') {
+      FuloMaConfirm.show({
+        title: '删除供货项',
+        content: '确定要删除供货项「<strong style="color:var(--text-primary);">' + escapeHtml(item.name) + '</strong>」吗？<br>删除后该供货项将不再参与订单分配，且无法恢复。',
+        okText: '确认删除',
+        danger: true,
+        onOk: function() {
+          FuloMaStore.remove(STORE_KEY, id);
+          selectedIds = selectedIds.filter(function(sid) { return sid !== id; });
+          renderKPI();
+          renderTable();
+          FuloMaToast.success('供货项「' + item.name + '」已删除');
         }
+      });
+    }
+  });
 
-        function onCreateSupplierChange() {
-            var name = document.getElementById('ciSupplier').value;
-            var s = getSupplier(name);
-            document.getElementById('ciAdapterHint').innerHTML = s ? adapterTagHtml(s.adapter) : '—';
-        }
+  // ── 保存（新增 / 编辑） ─────────────────────────
+  document.getElementById('btnSave').addEventListener('click', function() {
+    var form = document.getElementById('supplyForm');
+    if (!FuloMaForm.validate(form)) {
+      FuloMaToast.error('请检查表单中标红的字段');
+      return;
+    }
 
-        function saveCreateItem() {
-            var supplier = document.getElementById('ciSupplier').value;
-            var name = document.getElementById('ciName').value.trim();
-            var code = document.getElementById('ciCode').value.trim();
-            var category = document.getElementById('ciCategory').value;
-            var price = document.getElementById('ciPrice').value.trim();
-            if (!supplier) { FuloMax.toast.show('请选择所属供应商', 'error'); return; }
-            if (!name) { FuloMax.toast.show('请输入供货项名称', 'error'); return; }
-            if (!code) { FuloMax.toast.show('请输入供货项编码', 'error'); return; }
-            if (!category) { FuloMax.toast.show('请选择分类', 'error'); return; }
-            if (!price) { FuloMax.toast.show('请输入供货价', 'error'); return; }
-            var s = getSupplier(supplier);
-            var combo = document.getElementById('ciCombo').value;
-            supplyItems.push({
-                id: 'SI' + String(supplyItems.length + 1).padStart(3, '0'),
-                name: name, code: code, supplier: supplier, category: category,
-                price: price, boundCombo: combo,
-                stock: document.getElementById('ciStock').value || '0',
-                market: document.getElementById('ciMarket').value,
-                status: '已上架', source: 'platform',
-                apiStatus: (s && canPull(s.adapter)) ? '待连接' : null
-            });
-            closeModal('createItemModal');
-            renderSupplyItems();
-            var needDropdown = combo.indexOf('区服') >= 0;
-            FuloMax.toast.show('供货项「' + name + '」已创建并直接生效，' + supplier + ' 现在就能看到。' + (needDropdown ? '模板含区服——请在列表「下拉数据」维护该家原生列表。' : ''), 'success');
-        }
+    var name = document.getElementById('fName').value.trim();
+    var code = document.getElementById('fCode').value.trim();
+    var supplier = document.getElementById('fSupplier').value;
+    var category = document.getElementById('fCategory').value;
+    var price = parseFloat(document.getElementById('fPrice').value);
+    var stock = parseInt(document.getElementById('fStock').value, 10);
+    var status = document.getElementById('fStatus').value;
+    var editId = document.getElementById('editId').value;
 
-        /* ========== 入口二：批量导入 ========== */
-        function openImportModal() { openModal('importModal'); }
-        function downloadTemplate() { FuloMax.toast.show('正在下载供货项导入规范模板...', 'info'); }
+    // 业务校验：供货价 > 0
+    if (isNaN(price) || price <= 0) {
+      FuloMaToast.error('供货价须大于 0');
+      var priceField = document.getElementById('fPrice');
+      priceField.classList.add('is-error');
+      var priceItem = priceField.closest('.form-item');
+      if (priceItem) {
+        priceItem.classList.add('form-item--error');
+        var errEl = priceItem.querySelector('.form-item__error');
+        if (errEl) errEl.textContent = '供货价须大于 0';
+      }
+      return;
+    }
+    // 业务校验：库存 >= 0
+    if (isNaN(stock) || stock < 0) {
+      FuloMaToast.error('库存须为不小于 0 的整数');
+      return;
+    }
+    if (!code) code = genCode();
 
-        function handleFileSelect(event) {
-            var file = event.target.files[0];
-            if (!file) return;
-            document.getElementById('fileNameDisplay').textContent = file.name;
-            document.getElementById('fileSizeDisplay').textContent = (file.size / 1024).toFixed(1) + ' KB';
-            document.getElementById('selectedFileInfo').style.display = 'block';
-            document.getElementById('uploadArea').style.borderColor = 'var(--success-main)';
-            document.getElementById('uploadArea').style.background = 'var(--success-50)';
-        }
+    if (editId) {
+      // 编辑
+      FuloMaStore.update(STORE_KEY, editId, {
+        name: name, code: code, supplier: supplier, category: category,
+        price: price, stock: stock, status: status
+      });
+      FuloMaToast.success('供货项「' + name + '」已更新');
+    } else {
+      // 新增（直接生效）
+      FuloMaStore.add(STORE_KEY, {
+        name: name, code: code, supplier: supplier, category: category,
+        price: price, stock: stock, status: status
+      });
+      FuloMaToast.success('供货项「' + name + '」已创建并直接生效');
+    }
 
-        function confirmImport() {
-            var supplier = document.getElementById('imSupplier').value;
-            var fileInput = document.getElementById('fileInput');
-            if (!supplier) { FuloMax.toast.show('请选择导入到哪个供应商', 'error'); return; }
-            if (!fileInput.files || !fileInput.files[0]) { FuloMax.toast.show('请先选择要导入的文件', 'error'); return; }
-            var s = getSupplier(supplier);
-            var count = Math.floor(Math.random() * 6) + 3;
-            for (var n = 1; n <= count; n++) {
-                supplyItems.push({
-                    id: 'SI' + String(supplyItems.length + 1).padStart(3, '0'),
-                    name: '导入供货项 #' + n, code: 'IMPORT_' + Date.now() + '_' + n,
-                    supplier: supplier, category: '电商卡券',
-                    price: (Math.random() * 100 + 1).toFixed(2), stock: '1000',
-                    market: '中国大陆', status: '已上架', source: 'import',
-                    apiStatus: (s && canPull(s.adapter)) ? '待连接' : null
-                });
-            }
-            closeModal('importModal');
-            fileInput.value = '';
-            document.getElementById('selectedFileInfo').style.display = 'none';
-            document.getElementById('uploadArea').style.borderColor = '';
-            document.getElementById('uploadArea').style.background = '';
-            renderSupplyItems();
-            FuloMax.toast.show('导入成功，为 ' + supplier + ' 新增 ' + count + ' 个供货项（直接生效）', 'success');
-        }
+    document.getElementById('supplyModal').style.display = 'none';
+    renderKPI();
+    renderTable();
+  });
 
-        /* ========== 入口三：接口拉取（仅适配器 canPull=true） ========== */
-        function openPullModal() {
-            document.getElementById('plSupplier').value = '';
-            document.getElementById('plEndpointBox').style.display = 'none';
-            document.getElementById('plLog').style.display = 'none';
-            document.getElementById('plLog').textContent = '';
-            document.getElementById('plBtn').disabled = false;
-            openModal('pullModal');
-        }
+  // ── 全选 / 单选 ──────────────────────────────────
+  selectAll.addEventListener('change', function() {
+    var rows = tbody.querySelectorAll('.row-checkbox');
+    rows.forEach(function(cb) {
+      cb.checked = selectAll.checked;
+      var id = cb.getAttribute('data-id');
+      if (selectAll.checked) {
+        if (selectedIds.indexOf(id) === -1) selectedIds.push(id);
+      } else {
+        selectedIds = selectedIds.filter(function(sid) { return sid !== id; });
+      }
+    });
+    renderBatchBar();
+  });
 
-        function onPullSupplierChange() {
-            var name = document.getElementById('plSupplier').value;
-            var s = getSupplier(name);
-            var box = document.getElementById('plEndpointBox');
-            if (s && canPull(s.adapter)) {
-                document.getElementById('plEndpoint').textContent = s.endpoint;
-                box.style.display = '';
-            } else {
-                box.style.display = 'none';
-            }
-        }
+  tbody.addEventListener('change', function(e) {
+    if (!e.target.classList.contains('row-checkbox')) return;
+    var id = e.target.getAttribute('data-id');
+    if (e.target.checked) {
+      if (selectedIds.indexOf(id) === -1) selectedIds.push(id);
+    } else {
+      selectedIds = selectedIds.filter(function(sid) { return sid !== id; });
+    }
+    // 同步全选框
+    var rows = tbody.querySelectorAll('.row-checkbox');
+    var allChecked = rows.length > 0;
+    rows.forEach(function(cb) { if (!cb.checked) allChecked = false; });
+    selectAll.checked = allChecked;
+    renderBatchBar();
+  });
 
-        function startPull() {
-            var name = document.getElementById('plSupplier').value;
-            var s = getSupplier(name);
-            if (!s) { FuloMax.toast.show('请选择 API 类供应商', 'error'); return; }
-            /* 双保险：手动类供应商不允许接口拉取 */
-            if (!canPull(s.adapter)) { FuloMax.toast.show('「' + name + '」的适配器「' + adapterLabel(s.adapter) + '」不支持接口拉取', 'error'); return; }
-            var log = document.getElementById('plLog');
-            log.style.display = 'block';
-            log.textContent = '> 连接 ' + s.endpoint + ' ...\n';
-            document.getElementById('plBtn').disabled = true;
-            setTimeout(function() {
-                var count = Math.floor(Math.random() * 5) + 2;
-                log.textContent += '> 连接成功 (HTTP 200)\n> 拉取供货项清单 ...\n';
-                for (var n = 1; n <= count; n++) {
-                    var code = 'PULL_' + s.id + '_' + n;
-                    supplyItems.push({
-                        id: 'SI' + String(supplyItems.length + 1).padStart(3, '0'),
-                        name: name + ' 接口供货项 #' + n, code: code,
-                        supplier: name, category: '话费充值',
-                        price: (Math.random() * 50 + 1).toFixed(2), stock: '999999',
-                        market: '中国大陆', status: '已上架', source: 'pull', apiStatus: '正常'
-                    });
-                    log.textContent += '  + ' + code + '\n';
-                }
-                log.textContent += '> 完成：拉到 ' + count + ' 个供货项，直接生效\n> 注：若模板未定，将标「待绑定」（不可映射不可售，列表内点「绑定模板」处理）\n';
-                log.scrollTop = log.scrollHeight;
-                document.getElementById('plBtn').disabled = false;
-                renderSupplyItems();
-                FuloMax.toast.show('从 ' + name + ' 接口拉取到 ' + count + ' 个供货项（直接生效；模板未定会标待绑定）', 'success');
-            }, 1400);
-        }
-
-        /* ========== 通用确认弹窗 ========== */
-        function showConfirm(title, msg, onConfirm) {
-            document.getElementById('confirmTitle').textContent = title;
-            document.getElementById('confirmMessage').textContent = msg;
-            document.getElementById('confirmBtn').onclick = function() { closeModal('confirmModal'); if (typeof onConfirm === 'function') onConfirm(); };
-            openModal('confirmModal');
-        }
-
-        /* ========== 下拉填充 ========== */
-        function fillSupplierSelects() {
-            var all = '', apiOnly = '';
-            for (var i = 0; i < supplierDirectory.length; i++) {
-                var s = supplierDirectory[i];
-                var label = s.name + '（' + adapterLabel(s.adapter) + '）';
-                all += '<option value="' + s.name + '">' + label + '</option>';
-                if (canPull(s.adapter)) apiOnly += '<option value="' + s.name + '">' + s.name + '</option>';
-            }
-            document.getElementById('scSearchSupplier').innerHTML = '<option value="">全部供应商</option>' + all;
-            document.getElementById('ciSupplier').innerHTML = '<option value="">请选择供应商</option>' + all;
-            document.getElementById('imSupplier').innerHTML = '<option value="">请选择供应商</option>' + all;
-            /* 接口拉取下拉：只列 API 类 */
-            document.getElementById('plSupplier').innerHTML = '<option value="">请选择供应商</option>' + apiOnly;
-        }
-
-        /* ========== 键盘事件 ========== */
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                document.querySelectorAll('.modal-overlay.show').forEach(function(m) { closeModal(m.id); });
-                document.body.style.overflow = '';
-            }
+  // ── 批量操作 ─────────────────────────────────────
+  document.getElementById('btnBatchActive').addEventListener('click', function() {
+    if (selectedIds.length === 0) { FuloMaToast.warning('请先选择供货项'); return; }
+    FuloMaConfirm.show({
+      title: '批量上架',
+      content: '确定要将选中的 <strong>' + selectedIds.length + '</strong> 个供货项批量上架吗？',
+      okText: '确认上架',
+      onOk: function() {
+        selectedIds.forEach(function(id) {
+          FuloMaStore.update(STORE_KEY, id, { status: 'active' });
         });
+        var n = selectedIds.length;
+        selectedIds = [];
+        renderKPI();
+        renderTable();
+        FuloMaToast.success('已批量上架 ' + n + ' 个供货项');
+      }
+    });
+  });
 
-        /* ========== 初始化 ========== */
-        window.addEventListener('DOMContentLoaded', function() {
-            renderAdapterFilterOptions();
-            fillSupplierSelects();
-            renderSupplyItems();
-            console.log('supply-catalog.html 初始化完成（供货目录）');
+  document.getElementById('btnBatchInactive').addEventListener('click', function() {
+    if (selectedIds.length === 0) { FuloMaToast.warning('请先选择供货项'); return; }
+    FuloMaConfirm.show({
+      title: '批量下架',
+      content: '确定要将选中的 <strong>' + selectedIds.length + '</strong> 个供货项批量下架吗？',
+      okText: '确认下架',
+      danger: true,
+      onOk: function() {
+        selectedIds.forEach(function(id) {
+          FuloMaStore.update(STORE_KEY, id, { status: 'inactive' });
         });
-    </script>  <script src="../annotation/annotation-engine.js"></script>
+        var n = selectedIds.length;
+        selectedIds = [];
+        renderKPI();
+        renderTable();
+        FuloMaToast.success('已批量下架 ' + n + ' 个供货项');
+      }
+    });
+  });
+
+  document.getElementById('btnBatchClear').addEventListener('click', function() {
+    selectedIds = [];
+    tbody.querySelectorAll('.row-checkbox').forEach(function(cb) { cb.checked = false; });
+    selectAll.checked = false;
+    renderBatchBar();
+  });
+
+  // ── 分页 ─────────────────────────────────────────
+  paginationControls.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-page]');
+    if (!btn || btn.disabled) return;
+    var data = getFilteredData();
+    var totalPages = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
+    var page = btn.getAttribute('data-page');
+    if (page === 'prev') currentPage = Math.max(1, currentPage - 1);
+    else if (page === 'next') currentPage = Math.min(totalPages, currentPage + 1);
+    else currentPage = parseInt(page, 10);
+    renderTable();
+  });
+
+  // ── 初始化 ───────────────────────────────────────
+  initSupplierOptions();
+  renderKPI();
+  renderTable();
+})();
+</script>
+
+<script>
+  FuloMaTabs.register('supply-catalog', '供货目录', '供应商管理', 'supply-catalog.html');
+  FuloMaTabs.openTab('supply-catalog');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'supply-catalog');
+</script>
 </body>
 </html>

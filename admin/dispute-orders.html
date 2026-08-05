@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>争议订单 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width:200px; }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+
+    /* ── 操作列三栏布局（UX v2.0） ── */
+    .col-action { min-width:220px; white-space:nowrap; }
+    .col-action .action-link { margin-right:12px; font-size:14px; }
+    .col-action .action-link:last-child { margin-right:0; }
+    .action-link.normal { color:#2563EB; font-weight:400; }
+    .action-link.normal:hover { color:#1D4ED8; }
+    .action-link.accept { color:#EA580C; font-weight:500; }
+    .action-link.accept:hover { color:#C2410C; }
+    .action-link.verdict { color:#2563EB; font-weight:500; }
+    .action-link.verdict:hover { color:#1D4ED8; }
+    .action-link.execute { color:#16A34A; font-weight:500; }
+    .action-link.execute:hover { color:#15803D; }
+    .unread-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:#EF4444; margin-left:4px; vertical-align:middle; }
+
+    .order-no { color:var(--primary-color); font-weight:500; font-size:13px; }
+    .user-cell { display:flex; align-items:center; gap:8px; }
+    .user-cell__avatar { width:28px; height:28px; border-radius:50%; background:var(--primary-color-light); color:var(--primary-color); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:500; flex-shrink:0; }
+    .status-dot { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+    .product-line { font-size:13px; color:var(--text-secondary); }
+    .product-line__qty { color:var(--text-tertiary); margin-left:4px; }
+    .amount-cell { font-weight:500; color:var(--color-error); }
+
+    /* ── 阶段操作选项卡片 ── */
+    .stage-option { display:flex; align-items:center; gap:8px; padding:10px 14px; border:1px solid var(--border-color-split); border-radius:var(--radius-md); cursor:pointer; transition:all .15s ease; margin-bottom:8px; }
+    .stage-option:hover { border-color:var(--primary-color); background:var(--primary-color-bg); }
+    .stage-option.active { border-color:var(--primary-color); background:var(--primary-color-light); }
+    .stage-option.active.accept { border-color:#EA580C; background:#FFF7ED; }
+    .stage-option.active.verdict { border-color:#2563EB; background:#EFF6FF; }
+    .stage-option.active.execute { border-color:#16A34A; background:#F0FDF4; }
+    .stage-option__radio { width:16px; height:16px; border-radius:50%; border:2px solid var(--border-color-split); flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all .15s ease; }
+    .stage-option.active .stage-option__radio { border-color:var(--primary-color); }
+    .stage-option.active.accept .stage-option__radio { border-color:#EA580C; }
+    .stage-option.active.verdict .stage-option__radio { border-color:#2563EB; }
+    .stage-option.active.execute .stage-option__radio { border-color:#16A34A; }
+    .stage-option.active .stage-option__radio::after { content:''; width:8px; height:8px; border-radius:50%; background:var(--primary-color); }
+    .stage-option.active.accept .stage-option__radio::after { background:#EA580C; }
+    .stage-option.active.verdict .stage-option__radio::after { background:#2563EB; }
+    .stage-option.active.execute .stage-option__radio::after { background:#16A34A; }
+    .stage-option__label { font-size:14px; color:var(--text-primary); font-weight:500; }
+    .stage-option__desc { font-size:12px; color:var(--text-tertiary); margin-top:2px; }
+
+    /* ── 争议概览卡片 ── */
+    .dispute-overview { background:var(--neutral-3); padding:12px 16px; border-radius:var(--radius-md); margin-bottom:16px; }
+    .dispute-overview__grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; }
+
+    /* ── 执行进度条 ── */
+    .exec-progress { background:var(--neutral-3); border-radius:var(--radius-md); padding:16px; margin-bottom:16px; }
+    .exec-progress__bar { height:8px; background:#E5E7EB; border-radius:4px; overflow:hidden; margin-bottom:8px; }
+    .exec-progress__fill { height:100%; background:#16A34A; border-radius:4px; transition:width .3s ease; }
+    .exec-progress__text { font-size:13px; color:var(--text-secondary); }
+
+    /* ── 时间线 ── */
+    .timeline { display:flex; align-items:flex-start; padding:8px 0 20px; }
+    .timeline__node { flex:1; text-align:center; position:relative; }
+    .timeline__node:not(:last-child)::after { content:''; position:absolute; top:12px; left:50%; right:-50%; height:2px; background:var(--border-color-split); }
+    .timeline__node.done:not(:last-child)::after { background:#16A34A; }
+    .timeline__dot { width:24px; height:24px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:12px; margin-bottom:8px; position:relative; z-index:1; background:var(--neutral-3); color:var(--text-tertiary); border:2px solid var(--border-color-split); }
+    .timeline__node.done .timeline__dot { background:#16A34A; border-color:#16A34A; color:#fff; }
+    .timeline__node.current .timeline__dot { background:#2563EB; border-color:#2563EB; color:#fff; animation:pulse 2s ease infinite; }
+    @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(37,99,235,.3); } 50% { box-shadow:0 0 0 6px rgba(37,99,235,0); } }
+    .timeline__label { font-size:12px; color:var(--text-tertiary); }
+    .timeline__node.done .timeline__label, .timeline__node.current .timeline__label { color:var(--text-primary); font-weight:500; }
+    .timeline__time { font-size:11px; color:var(--text-quaternary); margin-top:2px; }
+  </style>
+</head>
+<body data-page="dispute-orders">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">F</div>
+      <span class="sidebar-logo-text">FuloMa 管理平台</span>
+    </div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item active" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>
+      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商城运营</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">争议订单</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- 统计仪表盘 -->
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:16px;">
+        <div class="card" style="padding:16px 20px;text-align:center;">
+          <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:4px;">待受理</div>
+          <div style="font-size:24px;font-weight:600;color:#EA580C;">8</div>
+        </div>
+        <div class="card" style="padding:16px 20px;text-align:center;">
+          <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:4px;">处理中</div>
+          <div style="font-size:24px;font-weight:600;color:#2563EB;">5</div>
+        </div>
+        <div class="card" style="padding:16px 20px;text-align:center;">
+          <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:4px;">待裁决</div>
+          <div style="font-size:24px;font-weight:600;color:#FAAD14;">3</div>
+        </div>
+        <div class="card" style="padding:16px 20px;text-align:center;">
+          <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:4px;">执行中</div>
+          <div style="font-size:24px;font-weight:600;color:#16A34A;">4</div>
+        </div>
+        <div class="card" style="padding:16px 20px;text-align:center;">
+          <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:4px;">本月已解决</div>
+          <div style="font-size:24px;font-weight:600;color:var(--text-primary);">42</div>
+        </div>
+      </div>
+
+      <!-- Section Tabs -->
+      <div class="tabs-line" id="disputeTabs" style="margin-bottom:16px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;box-shadow:var(--shadow-card);">
+        <div class="tab-item active" data-tab-target="all">全部 <span class="tag tag--default" style="margin-left:6px;">50</span></div>
+        <div class="tab-item" data-tab-target="pending_accept">待受理 <span class="tag tag--warning" style="margin-left:6px;">8</span></div>
+        <div class="tab-item" data-tab-target="processing">处理中 <span class="tag tag--info" style="margin-left:6px;">5</span></div>
+        <div class="tab-item" data-tab-target="pending_arbitration">待裁决 <span class="tag tag--error" style="margin-left:6px;">3</span></div>
+        <div class="tab-item" data-tab-target="arbitrated">已裁决 <span class="tag tag--success" style="margin-left:6px;">6</span></div>
+        <div class="tab-item" data-tab-target="executing">执行中 <span class="tag tag--processing" style="margin-left:6px;">4</span></div>
+        <div class="tab-item" data-tab-target="completed">已完成 <span class="tag tag--default" style="margin-left:6px;">18</span></div>
+        <div class="tab-item" data-tab-target="closed">已关闭 <span class="tag tag--default" style="margin-left:6px;">6</span></div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" type="text" placeholder="争议单号 / 原订单号 / 用户昵称">
+          <select class="fl-select">
+            <option value="">全部类型</option>
+            <option value="not_received">未收到货</option>
+            <option value="product_invalid">商品无效/卡密过期</option>
+            <option value="wrong_item">商品不符</option>
+            <option value="overcharge">多扣款</option>
+            <option value="other">其他</option>
+          </select>
+          <select class="fl-select">
+            <option value="">全部状态</option>
+            <option value="pending_accept">待受理</option>
+            <option value="processing">处理中</option>
+            <option value="pending_arbitration">待裁决</option>
+            <option value="arbitrated">已裁决</option>
+            <option value="executing">执行中</option>
+            <option value="completed">已完成</option>
+            <option value="closed">已关闭</option>
+          </select>
+          <input class="fl-input" type="date" style="width:160px;">
+          <span style="color:var(--text-tertiary);">至</span>
+          <input class="fl-input" type="date" style="width:160px;">
+          <button class="btn btn-primary">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.5"/><path d="M11 11l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            搜索
+          </button>
+          <button class="btn">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            重置
+          </button>
+        </div>
+      </div>
+
+      <!-- Toolbar + Table -->
+      <div class="table-wrap">
+        <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
+          <button class="btn" id="exportBtn">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 3h10v10H3z" stroke="currentColor" stroke-width="1.5"/><path d="M3 6h10M6 3v10" stroke="currentColor" stroke-width="1.5"/></svg>
+            导出
+          </button>
+          <div style="flex:1;"></div>
+          <span style="font-size:13px;color:var(--text-secondary);">争议金额合计：<strong style="color:var(--color-error);">¥3,280</strong></span>
+        </div>
+        <table class="fl-table">
+          <thead>
+            <tr>
+              <th style="width:36px;"><input type="checkbox" class="select-all"></th>
+              <th>争议单号</th>
+              <th>原订单号</th>
+              <th>用户</th>
+              <th>商品</th>
+              <th>争议金额</th>
+              <th>类型</th>
+              <th>供应商</th>
+              <th>状态</th>
+              <th>申请时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="disputeTbody"></tbody>
+        </table>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-top:1px solid var(--border-color-split);">
+          <div style="font-size:13px;color:var(--text-secondary);">共 50 条记录，第 1-10 条</div>
+          <div class="pagination" style="padding:0;">
+            <span class="page-size">每页 <select class="fl-select" style="height:28px;width:80px;padding:0 24px 0 8px;font-size:12px;"><option>10</option><option>20</option><option>50</option></select> 条</span>
+            <div class="page-item disabled">‹</div>
+            <div class="page-item active">1</div>
+            <div class="page-item">2</div>
+            <div class="page-item">3</div>
+            <div class="page-item">…</div>
+            <div class="page-item">5</div>
+            <div class="page-item">›</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 受理争议弹窗 ════════════ -->
+<div class="modal-backdrop" id="acceptModal" style="display:none;">
+  <div class="modal">
+    <div class="modal__header">
+      <span>受理争议</span>
+      <span class="admin-header__icon-btn" data-modal-close style="width:28px;height:28px;">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+    <div class="modal__body">
+      <!-- 争议概览 -->
+      <div class="dispute-overview">
+        <div class="dispute-overview__grid" id="acceptOverview"></div>
+      </div>
+
+      <!-- 操作选择 -->
+      <div class="field">
+        <div class="field-label">操作选择</div>
+        <div class="stage-option accept active" data-act-type="accept" onclick="selectStageOption(this,'accept')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">受理争议</div>
+            <div class="stage-option__desc">受理申请，状态变更为"处理中"</div>
+          </div>
+        </div>
+        <div class="stage-option accept" data-act-type="reject" onclick="selectStageOption(this,'accept')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">驳回争议</div>
+            <div class="stage-option__desc">驳回申请，状态变更为"已关闭"</div>
+          </div>
+        </div>
+        <div class="stage-option accept" data-act-type="transfer" onclick="selectStageOption(this,'accept')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">转供应商处理</div>
+            <div class="stage-option__desc">受理后直接转供应商协查</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 受理备注（选填） -->
+      <div class="field" id="acceptRemarkField">
+        <div class="field-label">受理备注（选填）</div>
+        <textarea class="fl-textarea" id="acceptRemark" placeholder="请输入受理备注..." rows="3"></textarea>
+      </div>
+
+      <!-- 驳回原因（必填，条件显示） -->
+      <div class="field" id="rejectReasonField" style="display:none;">
+        <div class="field-label field-required">驳回原因</div>
+        <textarea class="fl-textarea" id="rejectReason" placeholder="请输入驳回原因（20-200字）" rows="3"></textarea>
+        <div class="field-help">驳回原因将通知消费者，需20-200字</div>
+      </div>
+
+      <!-- 转供应商说明（选填，条件显示） -->
+      <div class="field" id="transferRemarkField" style="display:none;">
+        <div class="field-label">转办说明（选填）</div>
+        <textarea class="fl-textarea" id="transferRemark" placeholder="请输入转办说明..." rows="3"></textarea>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="acceptConfirmBtn" style="background:#EA580C;border-color:#EA580C;">确认受理</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 裁决争议弹窗 ════════════ -->
+<div class="modal-backdrop" id="verdictModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span>裁决争议</span>
+      <span class="admin-header__icon-btn" data-modal-close style="width:28px;height:28px;">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+    <div class="modal__body">
+      <!-- 争议概览 -->
+      <div class="dispute-overview">
+        <div class="dispute-overview__grid" id="verdictOverview"></div>
+      </div>
+
+      <!-- 裁决结果 -->
+      <div class="field">
+        <div class="field-label field-required">裁决结果</div>
+        <div class="stage-option verdict active" data-verdict-type="full_refund" onclick="selectStageOption(this,'verdict')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">同意全额退款</div>
+            <div class="stage-option__desc">全额退还消费者支付金额</div>
+          </div>
+        </div>
+        <div class="stage-option verdict" data-verdict-type="partial_refund" onclick="selectStageOption(this,'verdict')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">部分退款</div>
+            <div class="stage-option__desc">按比例或固定金额退款</div>
+          </div>
+        </div>
+        <div class="stage-option verdict" data-verdict-type="reject" onclick="selectStageOption(this,'verdict')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">驳回争议</div>
+            <div class="stage-option__desc">裁决争议不成立</div>
+          </div>
+        </div>
+        <div class="stage-option verdict" data-verdict-type="compensate" onclick="selectStageOption(this,'verdict')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">发放补偿</div>
+            <div class="stage-option__desc">发放优惠券/积分补偿，不退款</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 退款金额（全额退款时自动填充，不可修改） -->
+      <div class="field" id="fullRefundAmountField">
+        <div class="field-label">退款金额</div>
+        <input class="fl-input" type="text" id="fullRefundAmount" disabled style="width:100%;">
+      </div>
+
+      <!-- 部分退款金额（条件显示） -->
+      <div class="field" id="partialRefundAmountField" style="display:none;">
+        <div class="field-label field-required">退款金额</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:14px;color:var(--text-secondary);">¥</span>
+          <input class="fl-input" type="number" id="partialRefundAmount" placeholder="请输入退款金额" style="flex:1;">
+          <a class="action-link" id="maxRefundLink" style="font-size:12px;white-space:nowrap;">最大</a>
+        </div>
+        <div class="field-help">退款金额需大于0且不超过争议金额</div>
+      </div>
+
+      <!-- 补偿金额（条件显示） -->
+      <div class="field" id="compensateField" style="display:none;">
+        <div class="field-label field-required">补偿方式</div>
+        <select class="fl-select" id="compensateType" style="width:100%;margin-bottom:8px;">
+          <option value="">请选择补偿方式</option>
+          <option value="coupon">优惠券</option>
+          <option value="points">积分</option>
+        </select>
+        <div class="field-label field-required">补偿金额/价值</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:14px;color:var(--text-secondary);">¥</span>
+          <input class="fl-input" type="number" id="compensateAmount" placeholder="请输入补偿金额" style="flex:1;">
+        </div>
+      </div>
+
+      <!-- 裁决理由（必填） -->
+      <div class="field">
+        <div class="field-label field-required">裁决理由</div>
+        <textarea class="fl-textarea" id="verdictReason" placeholder="请输入裁决理由（20-500字）" rows="4"></textarea>
+        <div class="field-help">裁决理由将作为争议处理凭证记录在案，需20-500字</div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="verdictConfirmBtn">确认裁决</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 执行争议弹窗 ════════════ -->
+<div class="modal-backdrop" id="executeModal" style="display:none;">
+  <div class="modal">
+    <div class="modal__header">
+      <span>执行争议</span>
+      <span class="admin-header__icon-btn" data-modal-close style="width:28px;height:28px;">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+    </div>
+    <div class="modal__body" id="executeModalBody">
+      <!-- 争议概览 -->
+      <div class="dispute-overview">
+        <div class="dispute-overview__grid" id="executeOverview"></div>
+      </div>
+
+      <!-- 执行进度（执行中状态时显示） -->
+      <div class="exec-progress" id="execProgressArea" style="display:none;">
+        <div class="exec-progress__bar">
+          <div class="exec-progress__fill" id="execProgressFill" style="width:80%;"></div>
+        </div>
+        <div class="exec-progress__text" id="execProgressText">退款处理中...</div>
+      </div>
+
+      <!-- 执行操作 -->
+      <div class="field">
+        <div class="field-label">执行操作</div>
+        <div class="stage-option execute active" data-exec-type="execute" onclick="selectStageOption(this,'execute')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">执行退款</div>
+            <div class="stage-option__desc">向原支付渠道发起退款请求</div>
+          </div>
+        </div>
+        <div class="stage-option execute" data-exec-type="view_progress" onclick="selectStageOption(this,'execute')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">查看进度</div>
+            <div class="stage-option__desc">查看当前执行进度和详情</div>
+          </div>
+        </div>
+        <div class="stage-option execute" data-exec-type="retry" onclick="selectStageOption(this,'execute')">
+          <div class="stage-option__radio"></div>
+          <div>
+            <div class="stage-option__label">重试执行</div>
+            <div class="stage-option__desc">执行失败后重新发起退款</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 执行提示 -->
+      <div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:var(--radius-md);padding:12px 16px;margin-bottom:16px;display:flex;gap:8px;align-items:flex-start;" id="execWarning">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:2px;"><path d="M8 1.5L1 14h14L8 1.5z" stroke="#EA580C" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v3M8 11.5v.5" stroke="#EA580C" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <div style="font-size:13px;color:#9A3412;line-height:1.6;">
+          <div>退款将原路退回至消费者支付账户</div>
+          <div>执行后不可撤销，请确认后操作</div>
+        </div>
+      </div>
+
+      <!-- 执行备注（选填） -->
+      <div class="field" id="execRemarkField">
+        <div class="field-label">执行备注（选填）</div>
+        <textarea class="fl-textarea" id="execRemark" placeholder="请输入执行备注..." rows="3"></textarea>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="executeConfirmBtn" style="background:#16A34A;border-color:#16A34A;">确认执行</button>
+    </div>
+  </div>
+</div>
+
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  FuloMaTabs.register('dispute-orders', '争议订单', '商城运营', 'dispute-orders.html');
+  FuloMaTabs.openTab('dispute-orders');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'dispute-orders');
+
+  // ── 状态→按钮映射（UX v2.0） ──
+  var STATUS_MAP = {
+    pending_accept:      { stage:'accept',  label:'受理', color:'#EA580C', statusLabel:'待受理',   statusColor:'#EA580C' },
+    processing:          { stage:'verdict', label:'裁决', color:'#2563EB', statusLabel:'处理中',   statusColor:'#2563EB' },
+    pending_arbitration: { stage:'verdict', label:'裁决', color:'#2563EB', statusLabel:'待裁决',   statusColor:'#FAAD14' },
+    arbitrated:          { stage:'execute', label:'执行', color:'#16A34A', statusLabel:'已裁决',   statusColor:'#16A34A' },
+    executing:           { stage:'execute', label:'执行', color:'#16A34A', statusLabel:'执行中',   statusColor:'#2563EB' },
+    completed:           { stage:null,      label:null,   color:null,      statusLabel:'已完成',   statusColor:'#52C41A' },
+    closed:              { stage:null,      label:null,   color:null,      statusLabel:'已关闭',   statusColor:'#8C8C8C' }
+  };
+
+  // ── FuloMaStore seed data ──
+  var SEED_DISPUTES = [
+    { id:1, disputeId:'DS20260804-001', orderId:'ORD20260803-0156', userName:'李小红', userAvatar:'李', userPhone:'138****6234', product:'腾讯视频VIP月卡', amount:148.00, typeLabel:'未收到货', supplier:'深圳市XX科技', statusKey:'pending_accept', date:'2026-08-03', time:'14:23:05', unread:3 },
+    { id:2, disputeId:'DS20260804-002', orderId:'ORD20260802-0218', userName:'王大力', userAvatar:'王', userPhone:'186****8821', product:'京东E卡 100元', amount:100.00, typeLabel:'商品无效', supplier:'北京YY贸易', statusKey:'pending_accept', date:'2026-08-02', time:'09:15:33', unread:0 },
+    { id:3, disputeId:'DS20260803-003', orderId:'ORD20260801-0342', userName:'张明华', userAvatar:'张', userPhone:'139****4523', product:'Steam 礼品卡 $50', amount:498.00, typeLabel:'质量问题', supplier:'上海ZZ网络', statusKey:'processing', date:'2026-08-01', time:'22:15:33', unread:2 },
+    { id:4, disputeId:'DS20260802-004', orderId:'ORD20260731-0455', userName:'刘芳', userAvatar:'刘', userPhone:'137****2341', product:'网易云音乐黑胶VIP', amount:98.00, typeLabel:'与描述不符', supplier:'广州AA数码', statusKey:'pending_arbitration', date:'2026-07-31', time:'15:33:21', unread:1 },
+    { id:5, disputeId:'DS20260801-005', orderId:'ORD20260730-0512', userName:'赵强', userAvatar:'赵', userPhone:'152****8123', product:'王者荣耀 1000点券', amount:100.00, typeLabel:'多扣款', supplier:'深圳市XX科技', statusKey:'arbitrated', date:'2026-07-30', time:'10:21:08', unread:0, verdictResult:'同意全额退款', verdictAmount:100.00 },
+    { id:6, disputeId:'DS20260730-006', orderId:'ORD20260729-0633', userName:'孙涛', userAvatar:'孙', userPhone:'186****6234', product:'爱奇艺VIP季卡', amount:196.00, typeLabel:'未收到货', supplier:'北京YY贸易', statusKey:'executing', date:'2026-07-29', time:'19:42:55', unread:0, verdictResult:'同意全额退款', verdictAmount:196.00 },
+    { id:7, disputeId:'DS20260728-007', orderId:'ORD20260727-0721', userName:'周敏', userAvatar:'周', userPhone:'135****7890', product:'美团外卖红包 50元', amount:50.00, typeLabel:'商品无效', supplier:'成都BB科技', statusKey:'completed', date:'2026-07-27', time:'11:00:15', unread:0, verdictResult:'同意全额退款', verdictAmount:50.00 },
+    { id:8, disputeId:'DS20260727-008', orderId:'ORD20260726-0845', userName:'吴磊', userAvatar:'吴', userPhone:'188****3344', product:'Steam钱包 $20', amount:138.00, typeLabel:'其他', supplier:'上海ZZ网络', statusKey:'closed', date:'2026-07-26', time:'08:30:00', unread:0, verdictResult:'驳回争议', verdictAmount:0 }
+  ];
+  FuloMaStore.init('disputes', SEED_DISPUTES);
+
+  // ── 渲染争议表格 ──
+  function renderDisputeTable() {
+    var list = FuloMaStore.list('disputes');
+    var tbody = document.getElementById('disputeTbody');
+    tbody.innerHTML = list.map(function(d) {
+      var sm = STATUS_MAP[d.statusKey] || STATUS_MAP.closed;
+
+      // 操作列三栏：详情 | 阶段按钮 | 举证沟通
+      var actions = '';
+      // 1. 详情（始终显示）
+      actions += '<a class="action-link normal" data-act="detail" data-id="' + d.id + '">详情</a>';
+      // 2. 阶段按钮（根据状态映射）
+      if (sm.stage === 'accept') {
+        actions += '<a class="action-link accept" data-act="accept" data-id="' + d.id + '" aria-label="受理争议">受理</a>';
+      } else if (sm.stage === 'verdict') {
+        actions += '<a class="action-link verdict" data-act="verdict" data-id="' + d.id + '" aria-label="裁决争议">裁决</a>';
+      } else if (sm.stage === 'execute') {
+        actions += '<a class="action-link execute" data-act="execute" data-id="' + d.id + '" aria-label="执行争议">执行</a>';
+      }
+      // 3. 举证沟通（始终显示，含未读红点）
+      var unreadBadge = d.unread > 0 ? '<span class="unread-dot" aria-hidden="true"></span><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">' + d.unread + '条未读消息</span>' : '';
+      actions += '<a class="action-link normal" data-act="evidence" data-id="' + d.id + '">举证沟通' + unreadBadge + '</a>';
+
+      return '<tr data-filter="' + d.statusKey + '">'
+        + '<td><input type="checkbox" class="row-checkbox"></td>'
+        + '<td><span class="order-no">' + d.disputeId + '</span></td>'
+        + '<td><span style="color:var(--text-secondary);">' + d.orderId + '</span></td>'
+        + '<td><div class="user-cell"><div class="user-cell__avatar">' + d.userAvatar + '</div><div><div style="font-weight:500;">' + d.userName + '</div><div style="font-size:12px;color:var(--text-tertiary);">' + d.userPhone + '</div></div></div></td>'
+        + '<td><div class="product-line">' + d.product + '<span class="product-line__qty">x 1</span></div></td>'
+        + '<td class="amount-cell">¥' + d.amount.toFixed(2) + '</td>'
+        + '<td><span class="tag tag--default">' + d.typeLabel + '</span></td>'
+        + '<td><span style="font-size:13px;">' + d.supplier + '</span></td>'
+        + '<td><span class="status-dot" style="background:' + sm.statusColor + ';"></span><span style="color:' + sm.statusColor + ';">' + sm.statusLabel + '</span></td>'
+        + '<td><div>' + d.date + '</div><div style="font-size:12px;color:var(--text-tertiary);">' + d.time + '</div></td>'
+        + '<td class="col-action">' + actions + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  renderDisputeTable();
+
+  // ── Tab 切换 ──
+  document.getElementById('disputeTabs').addEventListener('click', function(e) {
+    var tab = e.target.closest('.tab-item');
+    if (!tab) return;
+    var target = tab.getAttribute('data-tab-target');
+    document.querySelectorAll('#disputeTabs .tab-item').forEach(function(t) {
+      t.classList.toggle('active', t.getAttribute('data-tab-target') === target);
+    });
+    document.querySelectorAll('#disputeTbody tr').forEach(function(row) {
+      var filter = row.getAttribute('data-filter');
+      if (target === 'all' || filter === target) {
+        row.style.display = '';
+      } else {
+        row.style.display = 'none';
+      }
+    });
+  });
+
+  // ── 导出 ──
+  document.getElementById('exportBtn').addEventListener('click', function() {
+    FuloMaToast.info('正在导出争议订单数据…');
+    setTimeout(function() {
+      FuloMaToast.success('导出完成');
+    }, 1500);
+  });
+
+  // ── 阶段操作选项切换 ──
+  function selectStageOption(el, stage) {
+    var container = el.parentNode;
+    container.querySelectorAll('.stage-option').forEach(function(opt) {
+      opt.classList.remove('active');
+    });
+    el.classList.add('active');
+
+    if (stage === 'accept') {
+      var actType = el.getAttribute('data-act-type');
+      document.getElementById('acceptRemarkField').style.display = actType === 'accept' ? '' : 'none';
+      document.getElementById('rejectReasonField').style.display = actType === 'reject' ? '' : 'none';
+      document.getElementById('transferRemarkField').style.display = actType === 'transfer' ? '' : 'none';
+      var btnTextMap = { accept: '确认受理', reject: '确认驳回', transfer: '确认转办' };
+      document.getElementById('acceptConfirmBtn').textContent = btnTextMap[actType] || '确认受理';
+    }
+
+    if (stage === 'verdict') {
+      var verdictType = el.getAttribute('data-verdict-type');
+      document.getElementById('fullRefundAmountField').style.display = verdictType === 'full_refund' ? '' : 'none';
+      document.getElementById('partialRefundAmountField').style.display = verdictType === 'partial_refund' ? '' : 'none';
+      document.getElementById('compensateField').style.display = verdictType === 'compensate' ? '' : 'none';
+    }
+
+    if (stage === 'execute') {
+      var execType = el.getAttribute('data-exec-type');
+      var warning = document.getElementById('execWarning');
+      var confirmBtn = document.getElementById('executeConfirmBtn');
+      if (execType === 'execute') {
+        warning.style.display = '';
+        confirmBtn.textContent = '确认执行';
+        confirmBtn.style.display = '';
+      } else if (execType === 'view_progress') {
+        warning.style.display = 'none';
+        confirmBtn.textContent = '查看进度';
+        confirmBtn.style.display = '';
+      } else if (execType === 'retry') {
+        warning.style.display = '';
+        confirmBtn.textContent = '重试执行';
+        confirmBtn.style.display = '';
+      }
+    }
+  }
+  window.selectStageOption = selectStageOption;
+
+  // ── 争议概览渲染 ──
+  function buildOverviewHtml(d) {
+    var sm = STATUS_MAP[d.statusKey] || STATUS_MAP.closed;
+    var verdictInfo = '';
+    if (d.verdictResult) {
+      verdictInfo = '<div><span style="color:var(--text-tertiary);">裁决结果：</span>' + d.verdictResult + '</div>'
+        + '<div><span style="color:var(--text-tertiary);">退款金额：</span><strong style="color:var(--color-error);">¥' + d.verdictAmount.toFixed(2) + '</strong></div>';
+    }
+    return '<div><span style="color:var(--text-tertiary);">争议单号：</span>' + d.disputeId + '</div>'
+      + '<div><span style="color:var(--text-tertiary);">订单号：</span>' + d.orderId + '</div>'
+      + '<div><span style="color:var(--text-tertiary);">用户：</span>' + d.userName + '</div>'
+      + '<div><span style="color:var(--text-tertiary);">商品：</span>' + d.product + ' x 1</div>'
+      + '<div><span style="color:var(--text-tertiary);">争议金额：</span><strong style="color:var(--color-error);">¥' + d.amount.toFixed(2) + '</strong></div>'
+      + '<div><span style="color:var(--text-tertiary);">争议类型：</span>' + d.typeLabel + '</div>'
+      + '<div><span style="color:var(--text-tertiary);">供应商：</span>' + d.supplier + '</div>'
+      + '<div><span style="color:var(--text-tertiary);">争议状态：</span><span style="color:' + sm.statusColor + ';font-weight:500;">' + sm.statusLabel + '</span></div>'
+      + verdictInfo;
+  }
+
+  // ── 详情页抽屉（纯展示，6阶段时间线） ──
+  function buildTimelineHtml(d) {
+    var stages = [
+      { key:'init',     label:'发起',     done:false, time:d.date + ' ' + d.time },
+      { key:'accept',   label:'受理',     done:false, time:'' },
+      { key:'supplier', label:'供应商处理', done:false, time:'' },
+      { key:'verdict',  label:'裁决',     done:false, time:'' },
+      { key:'execute',  label:'执行',     done:false, time:'' },
+      { key:'end',      label:'结束',     done:false, time:'' }
+    ];
+    stages[0].done = true;
+
+    var statusOrder = ['pending_accept','processing','pending_arbitration','arbitrated','executing','completed'];
+    var currentIdx = statusOrder.indexOf(d.statusKey);
+    if (d.statusKey === 'closed') {
+      stages[1].done = true; stages[1].time = d.date + ' 16:00:00';
+    } else {
+      if (currentIdx >= 1) { stages[1].done = true; stages[1].time = d.date + ' 15:00:00'; }
+      if (currentIdx >= 2) { stages[2].done = true; stages[2].time = d.date + ' 18:00:00'; }
+      if (currentIdx >= 3) { stages[3].done = true; stages[3].time = d.date + ' 20:00:00'; }
+      if (currentIdx >= 4) { stages[4].done = true; stages[4].time = d.date + ' 22:00:00'; }
+      if (currentIdx >= 5) { stages[5].done = true; stages[5].time = d.date + ' 23:00:00'; }
+    }
+    if (d.statusKey !== 'completed' && d.statusKey !== 'closed') {
+      var nextIdx = currentIdx + 1;
+      if (stages[nextIdx]) stages[nextIdx].current = true;
+    }
+
+    var nodes = stages.map(function(s) {
+      var cls = s.done ? 'done' : (s.current ? 'current' : '');
+      var icon = s.done ? '<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6l2.5 2.5L9.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' : (s.current ? '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="2" fill="currentColor"/></svg>' : '');
+      return '<div class="timeline__node ' + cls + '">'
+        + '<div class="timeline__dot">' + icon + '</div>'
+        + '<div class="timeline__label">' + s.label + '</div>'
+        + (s.time ? '<div class="timeline__time">' + s.time + '</div>' : '<div class="timeline__time">&nbsp;</div>')
+        + '</div>';
+    }).join('');
+
+    return '<div class="timeline">' + nodes + '</div>';
+  }
+
+  function openDetailDrawer(d) {
+    var sm = STATUS_MAP[d.statusKey] || STATUS_MAP.closed;
+    var timelineHtml = buildTimelineHtml(d);
+
+    var opRecords = [
+      { time: d.date + ' ' + d.time, operator: d.userName, type: '发起争议', content: '用户发起争议申请，争议类型：' + d.typeLabel }
+    ];
+    if (d.statusKey !== 'pending_accept') {
+      opRecords.push({ time: d.date + ' 15:00:00', operator: '张经理', type: '受理', content: '平台受理争议申请' });
+    }
+    if (d.statusKey === 'closed' && d.verdictResult === '驳回争议') {
+      opRecords.push({ time: d.date + ' 16:00:00', operator: '张经理', type: '驳回', content: '争议被驳回，状态变更为已关闭' });
+    }
+    if (['pending_arbitration','arbitrated','executing','completed'].indexOf(d.statusKey) !== -1) {
+      opRecords.push({ time: d.date + ' 18:00:00', operator: d.supplier, type: '供应商处理', content: '供应商完成协查并反馈' });
+    }
+    if (['arbitrated','executing','completed'].indexOf(d.statusKey) !== -1 && d.verdictResult) {
+      opRecords.push({ time: d.date + ' 20:00:00', operator: '张经理', type: '裁决', content: '裁决结果：' + d.verdictResult + '，退款金额：¥' + d.verdictAmount.toFixed(2) });
+    }
+    if (['executing','completed'].indexOf(d.statusKey) !== -1) {
+      opRecords.push({ time: d.date + ' 22:00:00', operator: '系统', type: '执行', content: '退款已提交至原支付渠道' });
+    }
+    if (d.statusKey === 'completed') {
+      opRecords.push({ time: d.date + ' 23:00:00', operator: '系统', type: '结束', content: '渠道回执成功，退款已完成' });
+    }
+
+    var recordsHtml = opRecords.map(function(r) {
+      return '<tr style="border-bottom:1px solid var(--border-color-split);">'
+        + '<td style="padding:8px 12px;font-size:12px;color:var(--text-tertiary);white-space:nowrap;">' + r.time + '</td>'
+        + '<td style="padding:8px 12px;font-size:13px;">' + r.operator + '</td>'
+        + '<td style="padding:8px 12px;font-size:13px;"><span class="tag tag--default">' + r.type + '</span></td>'
+        + '<td style="padding:8px 12px;font-size:13px;color:var(--text-secondary);">' + r.content + '</td>'
+        + '</tr>';
+    }).join('');
+
+    var verdictInfoHtml = '';
+    if (d.verdictResult) {
+      verdictInfoHtml = '<div style="display:grid;grid-template-columns:120px 1fr;gap:8px 16px;margin-bottom:16px;">'
+        + '<span style="color:var(--text-tertiary);">裁决结果</span><span style="font-weight:500;">' + d.verdictResult + '</span>'
+        + '<span style="color:var(--text-tertiary);">退款金额</span><span style="color:var(--color-error);font-weight:500;">¥' + d.verdictAmount.toFixed(2) + '</span>'
+        + '</div>';
+    }
+
+    var bodyHtml = ''
+      + '<div style="background:var(--bg-container);border:1px solid var(--border-color-split);border-radius:var(--radius-md);padding:16px;margin-bottom:20px;">'
+      + '<div style="font-size:14px;font-weight:500;margin-bottom:12px;">争议流程时间线</div>'
+      + timelineHtml
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">'
+      + '<div style="background:var(--bg-container);border:1px solid var(--border-color-split);border-radius:var(--radius-md);padding:16px;">'
+      + '<div style="font-size:14px;font-weight:500;margin-bottom:12px;">基本信息</div>'
+      + '<div style="display:grid;grid-template-columns:80px 1fr;gap:8px 12px;font-size:13px;">'
+      + '<span style="color:var(--text-tertiary);">订单号</span><span>' + d.orderId + '</span>'
+      + '<span style="color:var(--text-tertiary);">下单时间</span><span>' + d.date + ' 12:00:00</span>'
+      + '<span style="color:var(--text-tertiary);">用户ID</span><span>U' + (10000 + d.id) + '</span>'
+      + '<span style="color:var(--text-tertiary);">用户昵称</span><span>' + d.userName + '</span>'
+      + '<span style="color:var(--text-tertiary);">联系方式</span><span>' + d.userPhone + '</span>'
+      + '<span style="color:var(--text-tertiary);">商品名称</span><span>' + d.product + '</span>'
+      + '<span style="color:var(--text-tertiary);">商品金额</span><span>¥' + d.amount.toFixed(2) + '</span>'
+      + '<span style="color:var(--text-tertiary);">支付方式</span><span>微信支付</span>'
+      + '</div></div>'
+      + '<div style="background:var(--bg-container);border:1px solid var(--border-color-split);border-radius:var(--radius-md);padding:16px;">'
+      + '<div style="font-size:14px;font-weight:500;margin-bottom:12px;">争议信息</div>'
+      + '<div style="display:grid;grid-template-columns:80px 1fr;gap:8px 12px;font-size:13px;">'
+      + '<span style="color:var(--text-tertiary);">争议单号</span><span>' + d.disputeId + '</span>'
+      + '<span style="color:var(--text-tertiary);">争议类型</span><span>' + d.typeLabel + '</span>'
+      + '<span style="color:var(--text-tertiary);">争议状态</span><span style="color:' + sm.statusColor + ';font-weight:500;">' + sm.statusLabel + '</span>'
+      + '<span style="color:var(--text-tertiary);">争议金额</span><span style="color:var(--color-error);font-weight:500;">¥' + d.amount.toFixed(2) + '</span>'
+      + '<span style="color:var(--text-tertiary);">申请时间</span><span>' + d.date + ' ' + d.time + '</span>'
+      + '</div>'
+      + (d.verdictResult ? '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color-split);">' + verdictInfoHtml + '</div>' : '')
+      + '</div></div>'
+      + '</div>'
+      + '<div style="background:var(--bg-container);border:1px solid var(--border-color-split);border-radius:var(--radius-md);padding:16px;">'
+      + '<div style="font-size:14px;font-weight:500;margin-bottom:12px;">操作记录</div>'
+      + '<table class="fl-table" style="width:100%;"><thead><tr><th style="width:140px;">操作时间</th><th style="width:100px;">操作人</th><th style="width:100px;">操作类型</th><th>操作内容</th></tr></thead><tbody>'
+      + recordsHtml
+      + '</tbody></table></div>';
+
+    FuloMaDrawer.open({
+      title: '争议详情 ' + d.disputeId,
+      body: bodyHtml,
+      footer: ''
+    });
+  }
+
+  // ── 举证沟通抽屉 ──
+  function openEvidenceDrawer(d) {
+    var messages = [
+      { role:'user', name:d.userName, time:d.date + ' ' + d.time, content:'发起争议，类型：' + d.typeLabel + '，请平台协助处理。' },
+      { role:'platform', name:'张经理', time:d.date + ' 15:00:00', content:'已收到您的争议申请，正在核实处理。' }
+    ];
+    if (d.unread > 0) {
+      messages.push({ role:'supplier', name:d.supplier, time:d.date + ' 16:30:00', content:'供应商反馈：经核实，该商品确实存在异常情况，建议协商处理。' });
+    }
+
+    var msgHtml = messages.map(function(m) {
+      var isSelf = m.role === 'platform';
+      var bg = isSelf ? 'var(--primary-color-light)' : 'var(--neutral-3)';
+      var align = isSelf ? 'flex-end' : 'flex-start';
+      return '<div style="display:flex;flex-direction:column;align-items:' + align + ';margin-bottom:12px;">'
+        + '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:4px;">' + m.name + ' · ' + m.time + '</div>'
+        + '<div style="background:' + bg + ';padding:8px 12px;border-radius:var(--radius-md);font-size:13px;color:var(--text-primary);max-width:80%;line-height:1.5;">' + m.content + '</div>'
+        + '</div>';
+    }).join('');
+
+    var evidenceHtml = '<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-color-split);">'
+      + '<div style="font-size:13px;font-weight:500;margin-bottom:8px;">用户举证凭证</div>'
+      + '<div style="display:flex;gap:8px;">'
+      + '<div style="width:60px;height:60px;background:var(--neutral-3);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--text-tertiary);cursor:pointer;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="11" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 17l5-4 4 3 3-2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>'
+      + '<div style="width:60px;height:60px;background:var(--neutral-3);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--text-tertiary);cursor:pointer;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="11" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 17l5-4 4 3 3-2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>'
+      + '</div></div>';
+
+    var bodyHtml = '<div style="padding:4px 0;">'
+      + '<div style="max-height:320px;overflow-y:auto;margin-bottom:12px;">' + msgHtml + '</div>'
+      + evidenceHtml
+      + '<div style="margin-top:16px;">'
+      + '<textarea class="fl-textarea" placeholder="输入消息，Ctrl+Enter发送..." rows="3" style="width:100%;"></textarea>'
+      + '<div style="text-align:right;margin-top:8px;"><button class="btn btn-primary btn-sm">发送消息</button></div>'
+      + '</div></div>';
+
+    FuloMaDrawer.open({
+      title: '举证沟通 ' + d.disputeId,
+      body: bodyHtml,
+      footer: ''
+    });
+  }
+
+  // ── 受理弹窗逻辑 ──
+  function openAcceptModal(d) {
+    document.getElementById('acceptOverview').innerHTML = buildOverviewHtml(d);
+    var firstOption = document.querySelector('#acceptModal .stage-option');
+    if (firstOption) selectStageOption(firstOption, 'accept');
+    document.getElementById('acceptRemark').value = '';
+    document.getElementById('rejectReason').value = '';
+    document.getElementById('transferRemark').value = '';
+    document.getElementById('acceptConfirmBtn').setAttribute('data-dispute-id', d.id);
+    document.getElementById('acceptModal').style.display = 'flex';
+  }
+
+  document.getElementById('acceptConfirmBtn').addEventListener('click', function() {
+    var disputeId = parseInt(this.getAttribute('data-dispute-id'), 10);
+    var d = FuloMaStore.get('disputes', disputeId);
+    if (!d) return;
+
+    var selected = document.querySelector('#acceptModal .stage-option.active');
+    var actType = selected ? selected.getAttribute('data-act-type') : 'accept';
+
+    if (actType === 'reject') {
+      var reason = document.getElementById('rejectReason').value.trim();
+      if (reason.length < 20) {
+        FuloMaToast.error('驳回原因至少需要20字');
+        return;
+      }
+      FuloMaConfirm.show({
+        title: '确认驳回',
+        content: '确认驳回该争议申请？驳回后争议将关闭，不可恢复。',
+        okText: '确认驳回',
+        danger: true,
+        onOk: function() {
+          FuloMaStore.update('disputes', disputeId, { statusKey:'closed', verdictResult:'驳回争议', verdictAmount:0 });
+          renderDisputeTable();
+          FuloMaToast.success('已驳回争议 ' + d.disputeId);
+        }
+      });
+    } else if (actType === 'transfer') {
+      FuloMaStore.update('disputes', disputeId, { statusKey:'processing' });
+      renderDisputeTable();
+      FuloMaToast.success('已转供应商协查 ' + d.disputeId);
+    } else {
+      FuloMaStore.update('disputes', disputeId, { statusKey:'processing' });
+      renderDisputeTable();
+      FuloMaToast.success('已受理争议 ' + d.disputeId);
+    }
+    document.getElementById('acceptModal').style.display = 'none';
+  });
+
+  // ── 裁决弹窗逻辑 ──
+  function openVerdictModal(d) {
+    document.getElementById('verdictOverview').innerHTML = buildOverviewHtml(d);
+    document.getElementById('fullRefundAmount').value = '¥' + d.amount.toFixed(2);
+    var firstOption = document.querySelector('#verdictModal .stage-option');
+    if (firstOption) selectStageOption(firstOption, 'verdict');
+    document.getElementById('partialRefundAmount').value = '';
+    document.getElementById('compensateType').value = '';
+    document.getElementById('compensateAmount').value = '';
+    document.getElementById('verdictReason').value = '';
+    document.getElementById('maxRefundLink').onclick = function(e) {
+      e.preventDefault();
+      document.getElementById('partialRefundAmount').value = d.amount.toFixed(2);
+    };
+    document.getElementById('verdictConfirmBtn').setAttribute('data-dispute-id', d.id);
+    document.getElementById('verdictModal').style.display = 'flex';
+  }
+
+  document.getElementById('verdictConfirmBtn').addEventListener('click', function() {
+    var disputeId = parseInt(this.getAttribute('data-dispute-id'), 10);
+    var d = FuloMaStore.get('disputes', disputeId);
+    if (!d) return;
+
+    var selected = document.querySelector('#verdictModal .stage-option.active');
+    var verdictType = selected ? selected.getAttribute('data-verdict-type') : 'full_refund';
+    var reason = document.getElementById('verdictReason').value.trim();
+
+    if (reason.length < 20) {
+      FuloMaToast.error('裁决理由至少需要20字');
+      return;
+    }
+
+    var newStatus = 'arbitrated';
+    var verdictResult = '';
+    var verdictAmount = 0;
+
+    if (verdictType === 'full_refund') {
+      verdictResult = '同意全额退款';
+      verdictAmount = d.amount;
+    } else if (verdictType === 'partial_refund') {
+      var partial = parseFloat(document.getElementById('partialRefundAmount').value);
+      if (!partial || partial <= 0 || partial >= d.amount) {
+        FuloMaToast.error('退款金额需大于0且不超过争议金额');
+        return;
+      }
+      verdictResult = '部分退款';
+      verdictAmount = partial;
+    } else if (verdictType === 'reject') {
+      verdictResult = '驳回争议';
+      verdictAmount = 0;
+      newStatus = 'closed';
+    } else if (verdictType === 'compensate') {
+      var compType = document.getElementById('compensateType').value;
+      var compAmount = parseFloat(document.getElementById('compensateAmount').value);
+      if (!compType) {
+        FuloMaToast.error('请选择补偿方式');
+        return;
+      }
+      if (!compAmount || compAmount <= 0) {
+        FuloMaToast.error('补偿金额需大于0');
+        return;
+      }
+      verdictResult = '发放补偿';
+      verdictAmount = compAmount;
+    }
+
+    FuloMaConfirm.show({
+      title: '确认裁决',
+      content: '确认对争议 ' + d.disputeId + ' 执行裁决？裁决结果：' + verdictResult + (verdictAmount > 0 ? '，金额：¥' + verdictAmount.toFixed(2) : ''),
+      okText: '确认裁决',
+      onOk: function() {
+        FuloMaStore.update('disputes', disputeId, { statusKey:newStatus, verdictResult:verdictResult, verdictAmount:verdictAmount });
+        renderDisputeTable();
+        FuloMaToast.success('裁决已提交：' + verdictResult);
+      }
+    });
+    document.getElementById('verdictModal').style.display = 'none';
+  });
+
+  // ── 执行弹窗逻辑 ──
+  function openExecuteModal(d) {
+    document.getElementById('executeOverview').innerHTML = buildOverviewHtml(d);
+    var progressArea = document.getElementById('execProgressArea');
+    if (d.statusKey === 'executing') {
+      progressArea.style.display = '';
+    } else {
+      progressArea.style.display = 'none';
+    }
+    var firstOption = document.querySelector('#executeModal .stage-option');
+    if (firstOption) selectStageOption(firstOption, 'execute');
+    document.getElementById('execRemark').value = '';
+    document.getElementById('executeConfirmBtn').setAttribute('data-dispute-id', d.id);
+    document.getElementById('executeModal').style.display = 'flex';
+  }
+
+  document.getElementById('executeConfirmBtn').addEventListener('click', function() {
+    var disputeId = parseInt(this.getAttribute('data-dispute-id'), 10);
+    var d = FuloMaStore.get('disputes', disputeId);
+    if (!d) return;
+
+    var selected = document.querySelector('#executeModal .stage-option.active');
+    var execType = selected ? selected.getAttribute('data-exec-type') : 'execute';
+
+    if (execType === 'execute') {
+      FuloMaConfirm.show({
+        title: '确认执行退款',
+        content: '确认对争议 ' + d.disputeId + ' 执行退款？退款金额：¥' + d.verdictAmount.toFixed(2) + '。此操作不可撤销。',
+        okText: '确认执行',
+        danger: true,
+        onOk: function() {
+          FuloMaStore.update('disputes', disputeId, { statusKey:'executing' });
+          renderDisputeTable();
+          FuloMaToast.success('退款已提交至原支付渠道');
+        }
+      });
+    } else if (execType === 'view_progress') {
+      FuloMaToast.info('当前执行进度：80%，退款处理中...');
+    } else if (execType === 'retry') {
+      FuloMaConfirm.show({
+        title: '重试执行',
+        content: '确认重新发起退款请求？',
+        okText: '确认重试',
+        onOk: function() {
+          FuloMaStore.update('disputes', disputeId, { statusKey:'executing' });
+          renderDisputeTable();
+          FuloMaToast.success('已重新发起退款请求');
+        }
+      });
+    }
+    document.getElementById('executeModal').style.display = 'none';
+  });
+
+  // ── 列表操作事件委托 ──
+  document.getElementById('disputeTbody').addEventListener('click', function(e) {
+    var link = e.target.closest('[data-act]');
+    if (!link) return;
+    e.preventDefault();
+    var act = link.getAttribute('data-act');
+    var id = parseInt(link.getAttribute('data-id'), 10);
+    var d = FuloMaStore.get('disputes', id);
+    if (!d) return;
+
+    if (act === 'detail') {
+      openDetailDrawer(d);
+    } else if (act === 'evidence') {
+      openEvidenceDrawer(d);
+    } else if (act === 'accept') {
+      openAcceptModal(d);
+    } else if (act === 'verdict') {
+      openVerdictModal(d);
+    } else if (act === 'execute') {
+      openExecuteModal(d);
+    }
+  });
+</script>
+</body>
+</html>

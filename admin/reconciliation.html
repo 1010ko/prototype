@@ -1,1929 +1,670 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 对账管理</title>
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        /* ========== 页面标题 ========== */
-        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
-        .page-subtitle a { color: var(--primary-600); text-decoration: none; }
-
-        /* ========== 概览统计卡片 (6列) ========== */
-        .recon-overview { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--spacing-3); margin-bottom: var(--spacing-5); }
-        .recon-overview-card {
-            background: var(--bg-primary); border: 1px solid var(--border-primary);
-            border-radius: var(--radius-lg); padding: var(--spacing-4);
-            position: relative; overflow: hidden; transition: box-shadow 0.2s, transform 0.15s;
-        }
-        .recon-overview-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
-        .card-icon { width: 40px; height: 40px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 16px; margin-bottom: var(--spacing-2); }
-        .ci-blue    { background: #EEF2FF; color: #4F46E5; }
-        .ci-cyan    { background: #ECFEFF; color: #0891B2; }
-        .ci-red     { background: #FEF2F2; color: #DC2626; }
-        .ci-slate   { background: #F1F5F9; color: #64748B; }
-        .ci-green   { background: #F0FDF4; color: #16A34A; }
-        .ci-purple  { background: #FAF5FF; color: #9333EA; }
-        .card-label { font-size: 11px; color: var(--text-quaternary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; font-weight: 600; }
-        .card-value { font-size: 24px; font-weight: 700; line-height: 1.2; color: var(--text-primary); margin-bottom: 4px; }
-        .card-trend { font-size: 11px; display: flex; align-items: center; gap: 3px; }
-        .trend-up   { color: #16A34A; } .trend-down { color: #DC2626; } .trend-flat { color: var(--text-quaternary); }
-        .card-badge { position: absolute; top: 10px; right: 10px; padding: 2px 8px; border-radius: var(--radius-full); font-size: 10px; font-weight: 700; }
-        .badge-action { background: #EEF2FF; color: #4F46E5; }
-        .badge-warn  { background: #FEF3C7; color: #D97706; }
-        .badge-ok    { background: #DCFCE7; color: #16A34A; }
-
-        /* ========== 工具栏 ========== */
-        .toolbar-section {
-            display: flex; justify-content: space-between; align-items: center;
-            background: var(--bg-primary); border: 1px solid var(--border-primary);
-            border-radius: var(--radius-lg); padding: var(--spacing-3) var(--spacing-4);
-            margin-bottom: var(--spacing-3);
-        }
-        .toolbar-left { display: flex; align-items: center; gap: var(--spacing-2); }
-        .toolbar-right { display: flex; gap: var(--spacing-2); }
-        .btn-toolbar {
-            height: 36px; padding: 0 16px; border-radius: var(--radius-md);
-            font-size: 14px; font-weight: 600; cursor: pointer;
-            display: inline-flex; align-items: center; gap: 6px;
-            transition: all 0.15s; border: 1px solid transparent; white-space: nowrap;
-        }
-        .btn-tb-primary  { background: var(--primary-500); color: white; }
-        .btn-tb-primary:hover { background: var(--primary-600); }
-        .btn-tb-outline  { background: white; border-color: var(--primary-500); color: var(--primary-600); }
-        .btn-tb-outline:hover { background: #EFF6FF; }
-        .btn-tb-default  { background: white; border-color: var(--border-primary); color: var(--text-secondary); }
-        .btn-tb-default:hover { background: var(--neutral-50); }
-
-        /* ========== 篮选栏 ========== */
-        .filter-section {
-            background: var(--bg-primary); border: 1px solid var(--border-primary);
-            border-radius: var(--radius-lg); padding: var(--spacing-3) var(--spacing-4);
-            margin-bottom: var(--spacing-3);
-        }
-        .filter-row { display: flex; flex-wrap: wrap; gap: var(--spacing-2); align-items: flex-end; }
-        .filter-group { display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
-        .filter-label { font-size: 11px; color: var(--text-quaternary); font-weight: 600; letter-spacing: 0.3px; }
-        .filter-input {
-            height: 34px; padding: 0 10px; border: 1px solid var(--border-primary);
-            border-radius: var(--radius-md); font-size: 12px; outline: none;
-            transition: border-color 0.15s; background: var(--bg-primary); color: var(--text-primary);
-        }
-        .filter-input:focus { border-color: var(--primary-500); box-shadow: 0 0 0 3px rgba(59,130,246,0.08); }
-        .filter-select {
-            height: 34px; padding: 0 10px; border: 1px solid var(--border-primary);
-            border-radius: var(--radius-md); font-size: 12px; outline: none;
-            transition: border-color 0.15s; background: var(--bg-primary); color: var(--text-primary); cursor: pointer;
-        }
-        .filter-select:focus { border-color: var(--primary-500); }
-        .filter-actions { display: flex; gap: var(--spacing-1); margin-left: auto; }
-
-        /* ========== 数据表格 ========== */
-        .table-section { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-lg); overflow: hidden; }
-        .table-header-row {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary);
-        }
-        .table-header-left { display: flex; align-items: center; gap: var(--spacing-2); }
-        .table-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
-        .table-count { font-size: 11px; color: var(--text-quaternary); background: var(--neutral-50); padding: 2px 8px; border-radius: var(--radius-full); }
-        .table-header-right { display: flex; gap: var(--spacing-1); }
-        .table-container { overflow-x: auto; }
-        .data-table { width: 100%; border-collapse: collapse; }
-        .data-table thead th {
-            background: #F8FAFC; font-size: 11px; font-weight: 700; color: #64748B;
-            text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 12px;
-            text-align: left; border-bottom: 1px solid #E2E8F0; white-space: nowrap;
-        }
-        .data-table tbody td {
-            padding: 12px; border-bottom: 1px solid #F1F5F9;
-            font-size: 12px; color: var(--text-primary); vertical-align: middle;
-        }
-        .data-table tbody tr { transition: background 0.1s; }
-        .data-table tbody tr:hover { background: #FAFBFC; }
-        .data-table tbody tr:last-child td { border-bottom: none; }
-
-        /* 表格内元素 */
-        .rec-no { font-family: 'SF Mono', Monaco, monospace; font-size: 11px; color: var(--primary-700); font-weight: 700; cursor: pointer; }
-        .rec-no:hover { text-decoration: underline; }
-        .supplier-cell { display: flex; align-items: center; gap: 6px; }
-        .supplier-icon { width: 24px; height: 24px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; flex-shrink: 0; }
-        .si-game  { background: #4F46E5; }
-        .si-finance { background: #0891B2; }
-        .si-ewallet { background: #16A34A; }
-        .si-misc  { background: #64748B; }
-        .supplier-name { font-weight: 500; }
-        .currency-tag { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 700; font-family: monospace; background: var(--neutral-100); color: var(--text-secondary); }
-        .rec-period { font-size: 11px; color: var(--text-secondary); }
-        .rec-amount { font-variant-numeric: tabular-nums; font-weight: 500; }
-        .diff-positive { color: #DC2626; font-weight: 700; font-variant-numeric: tabular-nums; }
-        .diff-negative { color: #16A34A; font-weight: 700; font-variant-numeric: tabular-nums; }
-        .diff-zero     { color: var(--text-quaternary); font-variant-numeric: tabular-nums; }
-        .mode-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600; }
-        .mode-auto   { background: #EEF2FF; color: #4F46E5; }
-        .mode-manual { background: #FEF3C7; color: #D97706; }
-
-        /* 状态标签 */
-        .status-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-        .st-pending    { background: #FEF3C7; color: #D97706; }
-        .st-reconciling { background: #DBEAFE; color: #2563EB; }
-        .st-completed  { background: #ECFDF5; color: #059669; }
-        .st-processing { background: #FEE2E2; color: #DC2626; }
-        .st-suspended  { background: #F1F5F9; color: #64748B; }
-        .st-adjusting  { background: #FAF5FF; color: #7C3AED; }
-        .st-error      { background: #FEE2E2; color: #B91C1C; }
-
-        /* 操作按钮 */
-        .action-cell { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
-        .btn-action {
-            padding: 3px 8px; border: none; background: transparent;
-            color: var(--primary-600); font-size: 11px; font-weight: 600;
-            cursor: pointer; border-radius: var(--radius-sm); transition: all 0.1s;
-        }
-        .btn-action:hover { background: #EFF6FF; color: var(--primary-700); }
-        .btn-action-success { color: #16A34A; }
-        .btn-action-success:hover { background: #ECFDF5; color: #15803D; }
-        .btn-action-warning { color: #D97706; }
-        .btn-action-warning:hover { background: #FEF3C7; color: #92400E; }
-        .btn-action-danger { color: #DC2626; }
-        .btn-action-danger:hover { background: #FEF2F2; color: #B91C1C; }
-
-        /* 分页 */
-        .pagination-wrap {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: var(--spacing-3) var(--spacing-4); border-top: 1px solid var(--border-primary);
-        }
-        .pagination-info { font-size: 11px; color: var(--text-quaternary); }
-        .pagination-nav { display: flex; gap: 3px; }
-        .pg-btn {
-            min-width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
-            border: 1px solid var(--border-primary); border-radius: var(--radius-sm);
-            background: var(--bg-primary); color: var(--text-secondary); font-size: 11px; cursor: pointer;
-        }
-        .pg-btn:hover:not(.disabled) { border-color: var(--primary-500); color: var(--primary-500); }
-        .pg-btn.active { background: var(--primary-500); border-color: var(--primary-500); color: white; }
-        .pg-btn.disabled { opacity: 0.35; cursor: not-allowed; }
-
-        /* ========== 通用弹窗样式 ========== */
-        .modal-overlay {
-            position: fixed; inset: 0; z-index: 9999;
-            background: rgba(0,0,0,0.50); backdrop-filter: blur(6px);
-            display: none; align-items: center; justify-content: center;
-        }
-        .modal-overlay.show { display: flex; animation: fadeIn 0.15s ease-out; }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        .modal-box {
-            background: white; border-radius: 16px; width: 92%; max-width: 900px;
-            max-height: 88vh; display: flex; flex-direction: column;
-            box-shadow: 0 24px 64px rgba(0,0,0,0.22);
-            animation: slideUp 0.22s cubic-bezier(0.34,1.56,0.64,1);
-        }
-        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        .modal-header {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 18px 24px; border-bottom: 1px solid #F1F5F9;
-        }
-        .modal-header-left { display: flex; align-items: center; gap: 12px; }
-        .modal-title { font-size: 15px; font-weight: 700; color: #1E293B; display: flex; align-items: center; gap: 8px; }
-        .modal-close {
-            width: 32px; height: 32px; border: none; background: #F1F5F9;
-            border-radius: 8px; cursor: pointer; display: flex; align-items: center;
-            justify-content: center; font-size: 16px; color: #64748B; transition: all 0.15s;
-        }
-        .modal-close:hover { background: #E2E8F0; color: #1E293B; }
-        .modal-body { flex: 1; overflow-y: auto; padding: 20px 24px; }
-        .modal-footer {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 14px 24px; border-top: 1px solid #E2E8F0; background: #FAFBFC;
-        }
-        .modal-footer-left { display: flex; gap: 6px; }
-        .modal-footer-right { display: flex; gap: 6px; }
-
-        /* 弹窗按钮 */
-        .mb-btn {
-            height: 34px; padding: 0 16px; border-radius: 8px; font-size: 12px; font-weight: 600;
-            cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
-            transition: all 0.15s; border: 1px solid transparent; white-space: nowrap;
-        }
-        .mb-default  { background: white; border-color: #E2E8F0; color: #64748B; }
-        .mb-default:hover { background: #F8FAFC; }
-        .mb-outline { background: white; border-color: #2563EB; color: #2563EB; }
-        .mb-outline:hover { background: #EFF6FF; }
-        .mb-primary { background: #2563EB; border-color: #2563EB; color: white; }
-        .mb-primary:hover { background: #1D4ED8; }
-        .mb-success { background: #16A34A; border-color: #16A34A; color: white; }
-        .mb-success:hover { background: #15803D; }
-        .mb-warning { background: #F59E0B; border-color: #F59E0B; color: white; }
-        .mb-warning:hover { background: #D97706; }
-        .mb-danger  { background: #EF4444; border-color: #EF4444; color: white; }
-        .mb-danger:hover { background: #DC2626; }
-
-        /* ========== 详情弹窗 ========== */
-        /* 摘要区 */
-        .dm-summary { background: linear-gradient(135deg,#F8FAFC,#F1F5F9); padding: 18px 24px; border-bottom: 1px solid #E2E8F0; }
-        .dm-summary-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 16px; }
-        .dm-sum-label { font-size: 10px; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
-        .dm-sum-value { font-size: 15px; font-weight: 700; color: #1E293B; }
-        .dm-sum-val-error { color: #DC2626; font-size: 17px; }
-        .dm-sum-val-success { color: #16A34A; }
-
-        /* 详情内 Tab */
-        .dm-tabs { display: flex; border-bottom: 1px solid #E2E8F0; padding: 0 24px; background: #FAFBFC; overflow-x: auto; }
-        .dm-tab {
-            padding: 12px 16px; font-size: 12px; font-weight: 600; color: #64748B;
-            cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s;
-            background: none; border-top: none; border-left: none; border-right: none;
-            margin-bottom: -1px; white-space: nowrap;
-        }
-        .dm-tab:hover { color: #334155; }
-        .dm-tab.active { color: #2563EB; border-bottom-color: #2563EB; }
-        .dm-panel { display: none; padding: 20px 24px; animation: panelIn 0.18s ease-out; }
-        .dm-panel.active { display: block; }
-        @keyframes panelIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-
-        /* 差异明细表 */
-        .diff-table { width: 100%; border-collapse: collapse; }
-        .diff-table th { background: #F8FAFC; font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 12px; text-align: left; border-bottom: 1px solid #E2E8F0; }
-        .diff-table td { padding: 10px 12px; font-size: 12px; border-bottom: 1px solid #F1F5F9; color: #334155; }
-        .diff-reason-tag { display: inline-flex; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600; }
-        .dr-fee    { background: #FEF2F2; color: #991B1B; }
-        .dr-rate   { background: #FFF7ED; color: #C2410C; }
-        .dr-refund { background: #FEF2F2; color: #991B1B; }
-        .dr-match  { background: #ECFDF5; color: #059669; }
-        .dr-timing { background: #DBEAFE; color: #1E40AF; }
-        .dr-missing { background: #FEF3C7; color: #92400E; }
-        .dr-coupon { background: #FEF3C7; color: #92400E; }
-        .dr-rounding { background: #ECFDF5; color: #059669; }
-
-        /* 处理记录时间线 */
-        .timeline { position: relative; padding-left: 26px; }
-        .timeline::before { content: ''; position: absolute; left: 9px; top: 6px; bottom: 6px; width: 2px; background: #E2E8F0; }
-        .tl-item { position: relative; padding-bottom: 20px; }
-        .tl-item:last-child { padding-bottom: 0; }
-        .tl-dot { position: absolute; left: -21px; top: 3px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #E2E8F0; background: white; }
-        .tl-dot.blue    { border-color: #2563EB; background: #2563EB; }
-        .tl-dot.success { border-color: #16A34A; background: #16A34A; }
-        .tl-dot.warning { border-color: #F59E0B; background: #F59E0B; }
-        .tl-dot.error   { border-color: #EF4444; background: #EF4444; }
-        .tl-dot.slate   { border-color: #94A3B8; background: #94A3B8; }
-        .tl-text { font-size: 12px; color: #334155; line-height: 1.55; }
-        .tl-meta { font-size: 10px; color: #94A3B8; margin-top: 3px; display: flex; align-items: center; gap: 8px; }
-
-        /* ========== 手动对账弹窗 ========== */
-        .manual-recon-modal .modal-box { max-width: 560px; }
-        .mr-info-card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
-        .mr-info-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; }
-        .mr-info-lbl { font-size: 11px; color: #94A3B8; }
-        .mr-info-val { font-size: 13px; font-weight: 600; color: #1E293B; }
-        .mr-section-title { font-size: 12px; font-weight: 700; color: #1E293B; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
-        .mr-section-title i { color: var(--primary-500); }
-        .mr-divider { border: 1px dashed #E2E8F0; margin: 16px 0; }
-        .mr-input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
-        .mr-diff-result {
-            background: #FEF2F2; border: 1px solid #FCA5A5; border-radius: 10px; padding: 12px;
-            text-align: center; margin-bottom: 14px;
-        }
-        .mr-diff-result.no-diff {
-            background: #F0FDF4; border-color: #BBF7D0;
-        }
-        .mr-diff-label { font-size: 11px; color: #64748B; }
-        .mr-diff-value { font-size: 20px; font-weight: 800; color: #DC2626; }
-        .mr-diff-value.no-diff { color: #16A34A; }
-        .mr-source-select { margin-bottom: 14px; }
-
-        /* ========== 确认冲销弹窗 ========== */
-        .confirm-modal .modal-box { max-width: 440px; }
-        .confirm-icon { font-size: 36px; text-align: center; margin-bottom: 12px; }
-        .confirm-icon.success { color: #16A34A; }
-        .confirm-icon.warning { color: #F59E0B; }
-        .confirm-desc { font-size: 13px; color: #64748B; text-align: center; line-height: 1.6; margin-bottom: 16px; }
-        .confirm-detail-card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px; margin-bottom: 16px; }
-        .confirm-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; }
-        .confirm-row .lbl { color: #94A3B8; }
-        .confirm-row .val { font-weight: 600; color: #1E293B; }
-
-        /* ========== 开始对账确认弹窗 ========== */
-        .start-recon-modal .modal-box { max-width: 480px; }
-
-        /* ========== 自动对账进度弹窗 ========== */
-        .progress-modal .modal-box { max-width: 420px; padding: 28px; text-align: center; }
-        .progress-icon { font-size: 40px; color: var(--primary-500); margin-bottom: 16px; animation: spin 1.5s linear infinite; }
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        .progress-bar-wrap { margin-top: 20px; background: #E2E8F0; border-radius: 8px; height: 8px; overflow: hidden; }
-        .progress-bar-fill { height: 100%; background: linear-gradient(90deg,#2563EB,#7C3AED); border-radius: 8px; transition: width 0.4s ease; width: 0%; }
-        .progress-text { font-size: 12px; color: #94A3B8; margin-top: 12px; }
-
-        /* ========== 手动调整弹窗 ========== */
-        .adj-modal .modal-box { max-width: 540px; }
-        .adj-info-card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
-        .adj-info-row { display: flex; justify-content: space-between; padding: 5px 0; }
-        .adj-info-lbl { font-size: 11px; color: #94A3B8; }
-        .adj-info-val { font-size: 13px; font-weight: 600; color: #1E293B; }
-        .adj-info-val.err { color: #DC2626; font-weight: 800; }
-        .form-field { margin-bottom: 14px; }
-        .form-field label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 5px; }
-        .form-field label .req { color: #DC2626; }
-        .form-field input, .form-field select, .form-field textarea {
-            width: 100%; height: 36px; padding: 0 11px; border: 1px solid #D1D5DB;
-            border-radius: 8px; font-size: 12px; outline: none; transition: all 0.15s;
-            box-sizing: border-box; background: white; color: #1E293B;
-        }
-        .form-field input:focus, .form-field select:focus, .form-field textarea:focus {
-            border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37,99,235,0.08);
-        }
-        .form-field textarea { height: 68px; resize: vertical; padding: 8px 11px; }
-        .field-hint { font-size: 10px; color: #9CA3AF; margin-top: 3px; }
-        .warn-box { background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 8px; padding: 10px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #92400E; font-weight: 500; }
-
-        /* ========== 空状态 ========== */
-        .empty-state { text-align: center; padding: 56px 20px; color: var(--text-quaternary); }
-        .empty-state i { font-size: 44px; margin-bottom: var(--spacing-3); opacity: 0.25; }
-        .empty-state p { font-size: 13px; }
-
-        /* ========== 响应式 ========== */
-        @media (max-width: 1200px) {
-            .recon-overview { grid-template-columns: repeat(3, 1fr); }
-            .dm-summary-grid { grid-template-columns: repeat(3, 1fr); }
-        }
-        @media (max-width: 768px) {
-            .recon-overview { grid-template-columns: repeat(2, 1fr); }
-            .dm-summary-grid { grid-template-columns: repeat(2, 1fr); }
-            .filter-row { flex-direction: column; }
-            .filter-actions { margin-left: 0; width: 100%; justify-content: flex-end; }
-            .toolbar-section { flex-direction: column; gap: var(--spacing-2); }
-            .toolbar-right { width: 100%; justify-content: flex-end; }
-            .mr-input-grid { grid-template-columns: 1fr; }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>结算对账 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+    .filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width: auto; min-width: 130px; }
+    .table-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .table-toolbar__info { font-size: 13px; color: var(--text-secondary); }
+    .diff-pos { color: var(--color-error); font-weight: 600; }
+    .diff-neg { color: var(--color-success); font-weight: 600; }
+    .diff-zero { color: var(--text-tertiary); }
+    .summary-row td { background: var(--bg-secondary) !important; font-weight: 600; }
+  </style>
 </head>
-<body>
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar">张</div>
-        </div>
+<body data-page="reconciliation">
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 管理平台</span></div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item active" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">财务管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">结算对账</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg><span class="badge" style="position:absolute;top:2px;right:2px;">7</span></a>
+        <div class="admin-header__icon-btn" title="帮助"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg></div>
+        <div class="dropdown"><div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;"><div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div><span style="font-size:14px;color:var(--text-secondary);">张经理</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="dropdown__menu"><a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a><a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a><div class="dropdown__divider"></div><a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a></div></div>
+      </div>
     </header>
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
 
-    <main class="main-content" role="main">
-        <!-- 页面标题 -->
-        <section class="page-header" aria-labelledby="page-title">
-            <div class="page-header-left">
-                <h1 id="page-title" class="page-title">对账管理</h1>
-                <p class="page-subtitle">供应商结算对账 · 差异处理 · 对账周期管理 · <a href="payment-reconciliation.html">→ 支付渠道对账</a></p>
-            </div>
-            <div class="page-actions">
-                <button class="btn btn-default" onclick="exportReport()"><i class="fas fa-file-export"></i> 导出报表</button>
-            </div>
-        </section>
-
-        <!-- 概览卡片 (6列) -->
-        <div class="recon-overview" id="overviewCards">
-            <div class="recon-overview-card">
-                <div class="card-icon ci-blue"><i class="fas fa-clock"></i></div>
-                <div class="card-label">待对账</div>
-                <div class="card-value" id="statPending">0</div>
-                <div class="card-trend trend-flat">手动录入型需人工触发</div>
-                <span class="card-badge badge-action">需处理</span>
-            </div>
-            <div class="recon-overview-card">
-                <div class="card-icon ci-cyan"><i class="fas fa-spinner"></i></div>
-                <div class="card-label">对账中</div>
-                <div class="card-value" id="statReconciling">0</div>
-                <div class="card-trend trend-flat">系统自动执行中</div>
-            </div>
-            <div class="recon-overview-card">
-                <div class="card-icon ci-red"><i class="fas fa-triangle-exclamation"></i></div>
-                <div class="card-label">差异处理中</div>
-                <div class="card-value" id="statProcessing">0</div>
-                <div class="card-trend trend-down"><i class="fas fa-arrow-up"></i> +2</div>
-                <span class="card-badge badge-warn">待处理</span>
-            </div>
-            <div class="recon-overview-card">
-                <div class="card-icon ci-slate"><i class="fas fa-pause-circle"></i></div>
-                <div class="card-label">挂账中</div>
-                <div class="card-value" id="statSuspended">0</div>
-                <div class="card-trend trend-flat">30天未解挂自动提醒</div>
-            </div>
-            <div class="recon-overview-card">
-                <div class="card-icon ci-green"><i class="fas fa-circle-check"></i></div>
-                <div class="card-label">已完成</div>
-                <div class="card-value" id="statCompleted">0</div>
-                <div class="card-trend trend-up"><i class="fas fa-arrow-up"></i> +189</div>
-                <span class="card-badge badge-ok">正常</span>
-            </div>
-            <div class="recon-overview-card">
-                <div class="card-icon ci-purple"><i class="fas fa-chart-pie"></i></div>
-                <div class="card-label">对账率</div>
-                <div class="card-value" id="statRate">0%</div>
-                <div class="card-trend trend-up"><i class="fas fa-arrow-up"></i> +0.5%</div>
-            </div>
-        </div>
-
-        <!-- 工具栏 -->
-        <div class="toolbar-section" id="toolbarSection">
-            <div class="toolbar-left">
-                <button class="btn-toolbar btn-tb-primary" onclick="openNewReconDialog()">
-                    <i class="fas fa-plus"></i> 新建对账
-                </button>
-                <button class="btn-toolbar btn-tb-outline" onclick="openAutoReconConfig()">
-                    <i class="fas fa-clock"></i> 自动对账设置
-                </button>
-                </div>
-            <div class="toolbar-right">
-                <button class="btn-toolbar btn-tb-default" onclick="exportCurrentView()"><i class="fas fa-download"></i> 导出当前</button>
-            </div>
-        </div>
-
-        <!-- 篮选栏 -->
-        <div class="filter-section" id="filterSection">
-            <div class="filter-row">
-                <div class="filter-group">
-                    <label class="filter-label">对账单号</label>
-                    <input type="text" class="filter-input" placeholder="搜索单号..." id="fSearch" onkeyup="if(event.key==='Enter')doFilter()">
-                </div>
-                <div class="filter-group">
-                    <label class="filter-label">供应商</label>
-                    <select class="filter-select" id="fSupplier">
-                        <option value="">全部供应商</option>
-                        <option value="网易游戏充值中心">网易游戏充值中心</option>
-                        <option value="腾讯游戏">腾讯游戏</option>
-                        <option value="米哈游">米哈游</option>
-                        <option value="MoMo Vietnam">MoMo Vietnam</option>
-                        <option value="GCash Partner">GCash Partner</option>
-                        <option value="小型供应商">小型供应商（手工结算）</option>
-                    </select>
-                </div>
-                <div class="filter-group">
-                    <label class="filter-label">币种</label>
-                    <select class="filter-select" id="fCurrency">
-                        <option value="">全部币种</option>
-                        <option value="CNY">CNY</option>
-                        <option value="USD">USD</option>
-                        <option value="VND">VND</option>
-                        <option value="PHP">PHP</option>
-                    </select>
-                </div>
-                <div class="filter-group">
-                    <label class="filter-label">对账周期</label>
-                    <input type="month" class="filter-input" id="fPeriod">
-                </div>
-                <div class="filter-group">
-                    <label class="filter-label">状态</label>
-                    <select class="filter-select" id="fStatus">
-                        <option value="">全部状态</option>
-                        <option value="pending">待对账</option>
-                        <option value="reconciling">对账中</option>
-                        <option value="processing">差异处理中</option>
-                        <option value="suspended">挂账中</option>
-                        <option value="adjusting">待审批</option>
-                        <option value="completed">已完成</option>
-                        <option value="error">异常</option>
-                    </select>
-                </div>
-                <div class="filter-group">
-                    <label class="filter-label">对账方式</label>
-                    <select class="filter-select" id="fMode">
-                        <option value="">全部方式</option>
-                        <option value="auto">自动对账</option>
-                        <option value="manual">手动对账</option>
-                    </select>
-                </div>
-                <div class="filter-actions">
-                    <button class="btn-toolbar btn-tb-default" style="height:34px;padding:0 12px;" onclick="resetFilter()"><i class="fas fa-rotate-left"></i> 重置</button>
-                    <button class="btn-toolbar btn-tb-primary" style="height:34px;padding:0 16px;" onclick="doFilter()"><i class="fas fa-magnifying-glass"></i> 查询</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- 数据表格 -->
-        <div class="table-section" id="tableSection">
-            <div class="table-header-row">
-                <div class="table-header-left">
-                    <span class="table-title">对账列表</span>
-                    <span class="table-count" id="tblCount">共 0 条</span>
-                </div>
-                            </div>
-            <div class="table-container">
-                <table class="data-table" id="dataTable">
-                    <thead>
-                        <tr>
-                            <th style="width:150px;">对账单号</th>
-                            <th style="width:170px;">对账对象</th>
-                            <th style="width:60px;text-align:center;">币种</th>
-                            <th style="width:180px;">对账周期</th>
-                            <th style="width:120px;text-align:right;">平台金额</th>
-                            <th style="width:120px;text-align:right;">供应商金额</th>
-                            <th style="width:110px;text-align:right;">差异金额</th>
-                            <th style="width:90px;text-align:center;">状态</th>
-                            <th style="width:200px;text-align:center;">操作</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tbody">
-                    </tbody>
-                </table>
-            </div>
-            <div class="pagination-wrap">
-                <div class="pagination-info" id="pageInfo">共 0 条</div>
-                <div class="pagination-nav" id="pageNav"></div>
-            </div>
-        </div>
-    </main>
-
-    <!-- ==================== 详情弹窗 ==================== -->
-    <div class="modal-overlay" id="detailOverlay">
-        <div class="modal-box">
-            <div class="modal-header">
-                <div class="modal-header-left">
-                    <span class="rec-no" style="font-size:15px;" id="dmId">REC-202606-001</span>
-                    <span class="status-tag" id="dmStTag">差异处理中</span>
-                    <span class="mode-tag mode-auto" id="dmModeTag">自动对账</span>
-                </div>
-                <button class="modal-close" onclick="closeDetail()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <!-- 摘要 -->
-                <div class="dm-summary">
-                    <div class="dm-summary-grid">
-                        <div><div class="dm-sum-label">供应商</div><div class="dm-sum-value" id="dmSupplier">--</div></div>
-                        <div><div class="dm-sum-label">币种 / 周期</div><div class="dm-sum-value" id="dmPeriod">--</div></div>
-                        <div><div class="dm-sum-label">平台金额</div><div class="dm-sum-value" id="dmPlatAmt">0.00</div></div>
-                        <div><div class="dm-sum-label">供应商金额</div><div class="dm-sum-value" id="dmPartyAmt">0.00</div></div>
-                        <div><div class="dm-sum-label">差异金额</div><div class="dm-sum-value dm-sum-val-error" id="dmDiffAmt">+0.00</div></div>
-                    </div>
-                </div>
-
-                <!-- 内部 Tab -->
-                <div class="dm-tabs">
-                    <button class="dm-tab active" onclick="switchDetailTab(this,'panelDiff')">差异明细</button>
-                    <button class="dm-tab" onclick="switchDetailTab(this,'panelLog')">处理记录</button>
-                    <button class="dm-tab" onclick="switchDetailTab(this,'panelRaw')">原始数据</button>
-                </div>
-
-                <!-- 面板: 差异明细 -->
-                <div class="dm-panel active" id="panelDiff">
-                    <table class="diff-table">
-                        <thead><tr><th>订单编号</th><th>商品</th><th>平台金额</th><th>供应商金额</th><th>差异</th><th>差异类型</th></tr></thead>
-                        <tbody id="diffTbody"></tbody>
-                    </table>
-                </div>
-
-                <!-- 面板: 处理记录 -->
-                <div class="dm-panel" id="panelLog">
-                    <div class="timeline" id="timelineBody"></div>
-                </div>
-
-                <!-- 面板: 原始数据 -->
-                <div class="dm-panel" id="panelRaw">
-                    <pre style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:16px;font-size:11px;color:#475569;overflow-x:auto;line-height:1.6;" id="rawDataPre"></pre>
-                </div>
-            </div>
-
-            <div class="modal-footer">
-                <div class="modal-footer-left">
-                    <button class="mb-btn mb-default" onclick="closeDetail()">关闭</button>
-                    <button class="mb-btn mb-outline" onclick="exportDetail()"><i class="fas fa-download"></i> 导出</button>
-                </div>
-                <div class="modal-footer-right" id="dmActions"></div>
-            </div>
-        </div>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
     </div>
 
-    <!-- ==================== 手动对账弹窗 ==================== -->
-    <div class="modal-overlay manual-recon-modal" id="manualReconOverlay">
-        <div class="modal-box" style="max-width:560px;">
-            <div class="modal-header">
-                <div class="modal-title"><i class="fas fa-hand-pointer" style="color:#D97706;"></i> 手动对账</div>
-                <button class="modal-close" onclick="closeManualRecon()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <!-- 对账单元信息 -->
-                <div class="mr-section-title"><i class="fas fa-info-circle"></i> 对账单元信息</div>
-                <div class="mr-info-card">
-                    <div class="mr-info-row"><span class="mr-info-lbl">供应商</span><span class="mr-info-val" id="mrSupplier">--</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">币种</span><span class="mr-info-val" id="mrCurrency">--</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">对账周期</span><span class="mr-info-val" id="mrPeriod">--</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">数据获取方式</span><span class="mr-info-val" id="mrDataSource">手动录入</span></div>
-                </div>
+    <div style="padding:24px;flex:1;">
+      <div class="kpi-grid" id="kpiGrid"></div>
 
-                <div class="mr-divider"></div>
-
-                <!-- 平台侧数据（只读） -->
-                <div class="mr-section-title"><i class="fas fa-building"></i> 平台侧数据（自动采集）</div>
-                <div class="mr-info-card" style="background:#EFF6FF;border-color:#BFDBFE;">
-                    <div class="mr-info-row"><span class="mr-info-lbl">交易笔数</span><span class="mr-info-val" id="mrPlatCount">--</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">总金额</span><span class="mr-info-val" id="mrPlatAmt">--</span></div>
-                </div>
-
-                <!-- 供应商侧数据（手动填入） -->
-                <div class="mr-section-title"><i class="fas fa-truck-field"></i> 供应商侧数据（手动录入）</div>
-                <div class="mr-input-grid">
-                    <div class="form-field">
-                        <label>供应商交易笔数 <span class="req">*</span></label>
-                        <input type="number" id="mrSuppCount" placeholder="输入笔数" min="0">
-                    </div>
-                    <div class="form-field">
-                        <label>供应商结算金额 <span class="req">*</span></label>
-                        <div style="position:relative;">
-                            <span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:#9CA3AF;font-size:12px;" id="mrAmtSymbol">¥</span>
-                            <input type="number" step="0.01" id="mrSuppAmt" placeholder="0.00" style="padding-left:22px;" min="0" oninput="calcManualDiff()">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 数据来源说明 -->
-                <div class="form-field mr-source-select">
-                    <label>数据来源说明 <span class="req">*</span></label>
-                    <select id="mrDataSourceType">
-                        <option value="">请选择数据来源</option>
-                        <option value="email">供应商邮件确认</option>
-                        <option value="paper">供应商纸质账单</option>
-                        <option value="phone">供应商电话沟通</option>
-                        <option value="other">其他</option>
-                    </select>
-                </div>
-                <div class="form-field">
-                    <label>备注</label>
-                    <textarea id="mrNote" placeholder="选填，补充说明..." style="height:50px;"></textarea>
-                </div>
-
-                <!-- 差异计算结果（实时） -->
-                <div id="mrDiffResult" class="mr-diff-result">
-                    <div class="mr-diff-label">差异金额</div>
-                    <div class="mr-diff-value" id="mrDiffValue">待输入供应商数据</div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <div class="modal-footer-left">
-                    <button class="mb-btn mb-default" onclick="closeManualRecon()">取消</button>
-                </div>
-                <div class="modal-footer-right">
-                    <button class="mb-btn mb-primary" onclick="confirmManualRecon()"><i class="fas fa-check"></i> 确认提交</button>
-                </div>
-            </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="fKeyword" style="width:200px;" type="text" placeholder="搜索对账单号">
+          <select class="fl-select" id="fSupplier"><option value="">全部供应商</option><option>网易游戏充值中心</option><option>腾讯游戏</option><option>米哈游</option><option>MoMo (Vietnam)</option><option>GCash Partner</option><option>小型供应商</option></select>
+          <select class="fl-select" id="fCurrency"><option value="">全部币种</option><option>CNY</option><option>USD</option><option>VND</option><option>PHP</option></select>
+          <select class="fl-select" id="fPeriod"><option value="">全部周期</option><option>2026-07</option><option>2026-06</option><option>2026-05</option></select>
+          <select class="fl-select" id="fStatus"><option value="">全部状态</option><option>待对账</option><option>对账中</option><option>差异处理中</option><option>挂账中</option><option>待审批</option><option>已完成</option><option>异常</option></select>
+          <select class="fl-select" id="fMethod"><option value="">全部方式</option><option>自动对账</option><option>手动对账</option></select>
+          <button class="btn btn-primary" id="btnSearch">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+          <div class="toolbar-spacer"></div>
+          <button class="btn btn-primary" id="btnCreate">+ 新建对账</button>
+          <button class="btn" id="btnExport">导出</button>
         </div>
-    </div>
+      </div>
 
-    <!-- ==================== 新建对账弹窗 ==================== -->
-    <div class="modal-overlay start-recon-modal" id="newReconOverlay">
-        <div class="modal-box" style="max-width:520px;">
-            <div class="modal-header">
-                <div class="modal-title"><i class="fas fa-plus-circle" style="color:#2563EB;"></i> 新建对账</div>
-                <button class="modal-close" onclick="closeNewRecon()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="mr-section-title"><i class="fas fa-sliders"></i> 对账选项</div>
-                <div class="mr-input-grid">
-                    <div class="form-field">
-                        <label>对账对象 <span class="req">*</span></label>
-                        <select id="nrSupplier">
-                            <option value="">请选择供应商</option>
-                            <option value="SUP-001|网易游戏充值中心|CNY|supplier_api|monthly">网易游戏充值中心 (CNY/月度)</option>
-                            <option value="SUP-002|腾讯游戏|CNY|supplier_api|monthly">腾讯游戏 (CNY/月度)</option>
-                            <option value="SUP-003|米哈游|CNY|supplier_api|monthly">米哈游 (CNY/月度)</option>
-                            <option value="SUP-003|米哈游|USD|supplier_api|monthly">米哈游 (USD/月度)</option>
-                            <option value="SUP-004|MoMo Vietnam|VND|supplier_api|weekly">MoMo Vietnam (VND/周度)</option>
-                            <option value="SUP-005|GCash Partner|PHP|file_upload|weekly">GCash Partner (PHP/周度/文件上传)</option>
-                            <option value="SUP-006|小型供应商|CNY|manual_input|monthly">小型供应商 (CNY/月度/手动录入)</option>
-                        </select>
-                    </div>
-                    <div class="form-field">
-                        <label>对账周期类型</label>
-                        <select id="nrPeriodType">
-                            <option value="daily">按日</option>
-                            <option value="weekly">按周</option>
-                            <option value="monthly" selected>按月</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="mr-input-grid">
-                    <div class="form-field">
-                        <label>起始日期 <span class="req">*</span></label>
-                        <input type="date" id="nrDateStart">
-                    </div>
-                    <div class="form-field">
-                        <label>结束日期 <span class="req">*</span></label>
-                        <input type="date" id="nrDateEnd">
-                    </div>
-                </div>
-                <!-- 对账对象信息预览 -->
-                <div id="nrPreview" class="mr-info-card" style="display:none;">
-                    <div class="mr-info-row"><span class="mr-info-lbl">对账对象</span><span class="mr-info-val" id="nrPreviewName">--</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">币种</span><span class="mr-info-val" id="nrPreviewCurrency">--</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">数据获取方式</span><span class="mr-info-val" id="nrPreviewSource">--</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">对账周期</span><span class="mr-info-val" id="nrPreviewPeriod">--</span></div>
-                </div>
-                <div id="nrApiHint" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:12px;display:none;">
-                    <div style="font-size:12px;color:#1E40AF;display:flex;align-items:center;gap:6px;"><i class="fas fa-robot"></i> <strong>自动对账模式</strong></div>
-                    <div style="font-size:11px;color:#64748B;margin-top:6px;line-height:1.6;">
-                        将对「<span id="nrApiHintName">--</span>」执行对账：<br>
-                        1. 系统拉取供应商结算数据<br>
-                        2. 与平台采购订单自动比对<br>
-                        3. 生成对账单并写入结果
-                    </div>
-                </div>
-                <div id="nrManualHint" style="background:#FEF3C7;border:1px solid #FCD34D;border-radius:10px;padding:12px;display:none;">
-                    <div style="font-size:12px;color:#92400E;display:flex;align-items:center;gap:6px;"><i class="fas fa-hand-pointer"></i> <strong>手动对账模式</strong></div>
-                    <div style="font-size:11px;color:#92400E;margin-top:6px;">
-                        此供应商为手动录入型，系统将生成待对账的对账单，需要管理员手动录入供应商数据后完成比对。
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <div class="modal-footer-left"><button class="mb-btn mb-default" onclick="closeNewRecon()">取消</button></div>
-                <div class="modal-footer-right"><button class="mb-btn mb-primary" onclick="confirmNewRecon()"><i class="fas fa-play"></i> 执行对账 → 生成对账单</button></div>
-            </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="table-toolbar">
+          <span class="table-toolbar__info">共 <span id="totalRecords">0</span> 条 · 已选 <span class="selected-count" id="selectedCount" style="color:var(--primary-color);font-weight:500;">0</span> 条</span>
         </div>
-    </div>
-
-    <!-- ==================== 自动对账设置弹窗 ==================== -->
-    <div class="modal-overlay start-recon-modal" id="autoReconConfigOverlay">
-        <div class="modal-box" style="max-width:560px;">
-            <div class="modal-header">
-                <div class="modal-title"><i class="fas fa-clock" style="color:#0891B2;"></i> 自动对账设置</div>
-                <button class="modal-close" onclick="closeAutoReconConfig()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="mr-section-title"><i class="fas fa-sliders"></i> 自动对账规则</div>
-                <div class="mr-info-card">
-                    <div class="mr-info-row"><span class="mr-info-lbl">对账对象</span><span class="mr-info-val" id="acSupplier">请选择</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">执行时间</span><span class="mr-info-val" id="acSchedule">未设置</span></div>
-                    <div class="mr-info-row"><span class="mr-info-lbl">状态</span><span class="mr-info-val" id="acStatus" style="color:#D97706;">未配置</span></div>
-                </div>
-                <div class="mr-input-grid">
-                    <div class="form-field">
-                        <label>对账对象 <span class="req">*</span></label>
-                        <select id="acSupplierSelect" onchange="updateAcPreview()">
-                            <option value="">请选择供应商</option>
-                            <option value="SUP-001|网易游戏充值中心|CNY|supplier_api|monthly">网易游戏充值中心 (CNY/月度)</option>
-                            <option value="SUP-002|腾讯游戏|CNY|supplier_api|monthly">腾讯游戏 (CNY/月度)</option>
-                            <option value="SUP-003|米哈游|CNY|supplier_api|monthly">米哈游 (CNY/月度)</option>
-                            <option value="SUP-004|MoMo Vietnam|VND|supplier_api|weekly">MoMo Vietnam (VND/周度)</option>
-                        </select>
-                    </div>
-                    <div class="form-field">
-                        <label>对账周期 <span class="req">*</span></label>
-                        <select id="acPeriodType" onchange="updateAcPreview()">
-                            <option value="daily">按日（每日 T+1 06:00）</option>
-                            <option value="weekly">按周（每周一 08:00）</option>
-                            <option value="monthly" selected>按月（每月 2 号 08:00）</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-field">
-                    <label>备注</label>
-                    <textarea id="acNote" placeholder="选填，如：该供应商结算周期特殊，需每月5号后对账" style="height:50px;"></textarea>
-                </div>
-                <!-- 已有规则列表 -->
-                <div class="mr-section-title" style="margin-top:16px;"><i class="fas fa-list-check"></i> 已配置的自动对账规则</div>
-                <div style="border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;" id="acRuleList">
-                    <div style="padding:12px;border-bottom:1px solid #F1F5F9;display:flex;justify-content:space-between;align-items:center;">
-                        <div><span style="font-weight:600;font-size:12px;">网易游戏充值中心</span><span class="currency-tag" style="margin-left:8px;">CNY</span><span style="font-size:11px;color:#94A3B8;margin-left:8px;">每月2号 08:00</span></div>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <span class="status-tag st-completed" style="font-size:10px;"><i class="fas fa-check"></i> 启用中</span>
-                            <button class="btn-action btn-action-danger" onclick="this.closest('div').parentElement.remove();showToast('已删除自动对账规则','info')" style="font-size:10px;"><i class="fas fa-trash"></i></button>
-                        </div>
-                    </div>
-                    <div style="padding:12px;border-bottom:1px solid #F1F5F9;display:flex;justify-content:space-between;align-items:center;">
-                        <div><span style="font-weight:600;font-size:12px;">腾讯游戏</span><span class="currency-tag" style="margin-left:8px;">CNY</span><span style="font-size:11px;color:#94A3B8;margin-left:8px;">每月2号 08:00</span></div>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <span class="status-tag st-completed" style="font-size:10px;"><i class="fas fa-check"></i> 启用中</span>
-                            <button class="btn-action btn-action-danger" onclick="this.closest('div').parentElement.remove();showToast('已删除自动对账规则','info')" style="font-size:10px;"><i class="fas fa-trash"></i></button>
-                        </div>
-                    </div>
-                    <div style="padding:12px;display:flex;justify-content:space-between;align-items:center;">
-                        <div><span style="font-weight:600;font-size:12px;">米哈游</span><span class="currency-tag" style="margin-left:8px;">CNY</span><span style="font-size:11px;color:#94A3B8;margin-left:8px;">每月2号 08:00</span></div>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <span class="status-tag st-suspended" style="font-size:10px;"><i class="fas fa-pause"></i> 已暂停</span>
-                            <button class="btn-action btn-action-danger" onclick="this.closest('div').parentElement.remove();showToast('已删除自动对账规则','info')" style="font-size:10px;"><i class="fas fa-trash"></i></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <div class="modal-footer-left"><button class="mb-btn mb-default" onclick="closeAutoReconConfig()">关闭</button></div>
-                <div class="modal-footer-right"><button class="mb-btn mb-primary" onclick="saveAutoReconConfig()"><i class="fas fa-save"></i> 保存规则</button></div>
-            </div>
+        <div style="overflow-x:auto;">
+          <table class="fl-table fl-table-bordered" id="recTable">
+            <thead>
+              <tr><th style="width:40px;"><input type="checkbox" class="select-all" id="selectAll"></th><th>对账单号</th><th>对账对象</th><th>币种</th><th>对账周期</th><th>平台金额</th><th>供应商金额</th><th>差异金额</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody id="recTbody"></tbody>
+          </table>
         </div>
-    </div>
-
-    <!-- ==================== 确认冲销弹窗 ==================== -->
-    <div class="modal-overlay confirm-modal" id="writeoffOverlay">
-        <div class="modal-box" style="max-width:440px;">
-            <div class="modal-header">
-                <div class="modal-title"><i class="fas fa-check-double" style="color:#16A34A;"></i> 确认冲销</div>
-                <button class="modal-close" onclick="closeWriteoff()">&times;</button>
-            </div>
-            <div class="modal-body" style="text-align:center;">
-                <div class="confirm-icon success"><i class="fas fa-shield-check"></i></div>
-                <div class="confirm-desc">确认将差异金额冲销处理？冲销后对账单将标记为「已完成」并进入结算流程。</div>
-                <div class="confirm-detail-card">
-                    <div class="confirm-row"><span class="lbl">对账单号</span><span class="val" id="woRecNo">--</span></div>
-                    <div class="confirm-row"><span class="lbl">差异金额</span><span class="val" id="woDiffAmt" style="color:#DC2626;">--</span></div>
-                    <div class="confirm-row"><span class="lbl">操作后状态</span><span class="val" style="color:#16A34A;">已完成 → 进入结算</span></div>
-                </div>
-                <div class="form-field">
-                    <label>冲销原因 <span class="req">*</span></label>
-                    <select id="woReason">
-                        <option value="">请选择</option>
-                        <option value="fee_deduct">手续费/渠道费正常扣除</option>
-                        <option value="rate_diff">汇率尾差（容差范围内）</option>
-                        <option value="timing_cross">跨期时间偏差</option>
-                        <option value="rounding">四舍五入尾差</option>
-                        <option value="other">其他</option>
-                    </select>
-                </div>
-            </div>
-            <div class="modal-footer" style="justify-content:flex-end;">
-                <button class="mb-btn mb-default" onclick="closeWriteoff()">取消</button>
-                <button class="mb-btn mb-success" onclick="confirmWriteoff()"><i class="fas fa-check"></i> 确认冲销</button>
-            </div>
+        <div id="emptyState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="3" stroke="currentColor" stroke-width="2"/><line x1="10" y1="24" x2="54" y2="24" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="19" r="1.5" fill="currentColor"/><circle cx="21" cy="19" r="1.5" fill="currentColor"/><rect x="16" y="32" width="32" height="3" rx="1.5" fill="currentColor" opacity=".3"/><rect x="16" y="40" width="20" height="3" rx="1.5" fill="currentColor" opacity=".3"/></svg>
+          <div class="empty-state__text">暂无对账数据</div>
         </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
     </div>
+  </div>
+</div>
 
-    <!-- ==================== 挂账弹窗 ==================== -->
-    <div class="modal-overlay confirm-modal" id="suspendOverlay">
-        <div class="modal-box" style="max-width:440px;">
-            <div class="modal-header">
-                <div class="modal-title"><i class="fas fa-pause-circle" style="color:#64748B;"></i> 确认挂账</div>
-                <button class="modal-close" onclick="closeSuspend()">&times;</button>
-            </div>
-            <div class="modal-body" style="text-align:center;">
-                <div class="confirm-icon warning"><i class="fas fa-pause-circle"></i></div>
-                <div class="confirm-desc">确认将此差异暂时挂账？挂账后对账单状态变为「挂账中」，后续需手动解挂才能继续处理。</div>
-                <div class="confirm-detail-card">
-                    <div class="confirm-row"><span class="lbl">对账单号</span><span class="val" id="susRecNo">--</span></div>
-                    <div class="confirm-row"><span class="lbl">差异金额</span><span class="val" id="susDiffAmt" style="color:#DC2626;">--</span></div>
-                    <div class="confirm-row"><span class="lbl">操作后状态</span><span class="val" style="color:#64748B;">挂账中（需后续解挂）</span></div>
-                </div>
-                <div class="form-field">
-                    <label>挂账原因 <span class="req">*</span></label>
-                    <select id="susReason">
-                        <option value="">请选择</option>
-                        <option value="reason_uncertain">差异原因暂不确定</option>
-                        <option value="waiting_supplier">等待供应商回复确认</option>
-                        <option value="cross_period">跨期差异需合并处理</option>
-                        <option value="other">其他</option>
-                    </select>
-                </div>
-                <div class="form-field">
-                    <label>备注</label>
-                    <textarea id="susNote" placeholder="补充说明..." style="height:50px;"></textarea>
-                </div>
-            </div>
-            <div class="modal-footer" style="justify-content:flex-end;">
-                <button class="mb-btn mb-default" onclick="closeSuspend()">取消</button>
-                <button class="mb-btn mb-warning" onclick="confirmSuspend()"><i class="fas fa-pause"></i> 确认挂账</button>
-            </div>
+<!-- 新建对账弹窗 -->
+<div class="modal-backdrop" id="createModal" style="display:none;">
+  <div class="modal">
+    <div class="modal__header"><span>新建对账</span><span class="drawer__close" data-modal-close>×</span></div>
+    <div class="modal__body">
+      <form id="createForm">
+        <div class="form-item">
+          <label class="form-item__label form-item__label--required">供应商</label>
+          <select class="fl-select" id="cSupplier" data-rule="required" style="width:100%;"><option value="">请选择供应商</option><option>网易游戏充值中心</option><option>腾讯游戏</option><option>米哈游</option><option>MoMo (Vietnam)</option><option>GCash Partner</option><option>小型供应商</option></select>
+          <div class="form-item__error"></div>
         </div>
-    </div>
-
-    <!-- ==================== 解挂弹窗 ==================== -->
-    <div class="modal-overlay confirm-modal" id="unsuspendOverlay">
-        <div class="modal-box" style="max-width:440px;">
-            <div class="modal-header">
-                <div class="modal-title"><i class="fas fa-play-circle" style="color:#16A34A;"></i> 解挂处理</div>
-                <button class="modal-close" onclick="closeUnsuspend()">&times;</button>
-            </div>
-            <div class="modal-body" style="text-align:center;">
-                <div class="confirm-icon success"><i class="fas fa-play-circle"></i></div>
-                <div class="confirm-desc">确认解挂此对账单？解挂后差异将重新进入处理流程。</div>
-                <div class="confirm-detail-card">
-                    <div class="confirm-row"><span class="lbl">对账单号</span><span class="val" id="unsRecNo">--</span></div>
-                    <div class="confirm-row"><span class="lbl">差异金额</span><span class="val" id="unsDiffAmt" style="color:#DC2626;">--</span></div>
-                </div>
-                <div class="form-field">
-                    <label>解挂处理方式 <span class="req">*</span></label>
-                    <select id="unsHandleType">
-                        <option value="writeoff">确认冲销（差异合理）</option>
-                        <option value="adjust">手动调整（需审批）</option>
-                    </select>
-                </div>
-            </div>
-            <div class="modal-footer" style="justify-content:flex-end;">
-                <button class="mb-btn mb-default" onclick="closeUnsuspend()">取消</button>
-                <button class="mb-btn mb-success" onclick="confirmUnsuspend()"><i class="fas fa-play"></i> 确认解挂</button>
-            </div>
+        <div class="form-item">
+          <label class="form-item__label form-item__label--required">币种</label>
+          <select class="fl-select" id="cCurrency" data-rule="required" style="width:100%;"><option value="">请选择币种</option><option>CNY</option><option>USD</option><option>VND</option><option>PHP</option></select>
+          <div class="form-item__error"></div>
         </div>
-    </div>
-
-    <!-- ==================== 手动调整弹窗 ==================== -->
-    <div class="modal-overlay adj-modal" id="adjOverlay">
-        <div class="modal-box" style="max-width:540px;">
-            <div class="modal-header">
-                <div class="modal-title"><i class="fas fa-sliders-h" style="color:#7C3AED;"></i> 手动调整</div>
-                <button class="modal-close" onclick="closeAdj()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="adj-info-card">
-                    <div class="adj-info-row"><span class="adj-info-lbl">对账单号</span><span class="adj-info-val" id="adjRecNo">--</span></div>
-                    <div class="adj-info-row"><span class="adj-info-lbl">当前差异</span><span class="adj-info-val err" id="adjCurDiff">0.00</span></div>
-                    <div class="adj-info-row"><span class="adj-info-lbl">平台金额</span><span class="adj-info-val" id="adjPlatAmt">--</span></div>
-                    <div class="adj-info-row"><span class="adj-info-lbl">供应商金额</span><span class="adj-info-val" id="adjPartyAmt">--</span></div>
-                </div>
-                <div class="warn-box" style="background:#FAF5FF;border-color:#D8B4FE;color:#6B21A8;"><i class="fas fa-user-shield"></i> 手动调整需财务主管审批通过后才能生效。</div>
-                <div class="form-field">
-                    <label>调整后差异金额 <span class="req">*</span></label>
-                    <div style="position:relative;"><span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:#9CA3AF;font-size:12px;">¥</span>
-                    <input type="number" step="0.01" id="adjNewVal" placeholder="0.00" style="padding-left:22px;"></div>
-                    <div class="field-hint">0 = 差异消除；正数 = 平台多出；负数 = 供应商多出</div>
-                </div>
-                <div class="form-field">
-                    <label>调整原因 <span class="req">*</span></label>
-                    <select id="adjReason">
-                        <option value="">请选择原因</option>
-                        <option value="fee_deduct">手续费未扣除</option>
-                        <option value="rate_diff">汇率差异</option>
-                        <option value="refund_offset">退款冲抵未同步</option>
-                        <option value="coupon_diff">优惠/折扣差异</option>
-                        <option value="timing_cross">跨期时间差</option>
-                        <option value="data_entry">数据录入错误</option>
-                        <option value="system_calc">系统计算偏差</option>
-                        <option value="other">其他</option>
-                    </select>
-                </div>
-                <div class="form-field">
-                    <label>补充说明</label>
-                    <textarea id="adjNote" placeholder="选填，补充背景..."></textarea>
-                </div>
-            </div>
-            <div class="modal-footer" style="justify-content:flex-end;">
-                <button class="mb-btn mb-default" onclick="closeAdj()">取消</button>
-                <button class="mb-btn mb-primary" onclick="confirmAdj()"><i class="fas fa-paper-plane"></i> 提交调整（需审批）</button>
-            </div>
+        <div class="form-item">
+          <label class="form-item__label form-item__label--required">对账周期</label>
+          <input class="fl-input" id="cPeriod" type="month" data-rule="required" style="width:100%;">
+          <div class="form-item__error"></div>
         </div>
+        <div id="cPreview" style="margin-top:12px;padding:12px;background:var(--bg-secondary);border-radius:var(--radius-md);font-size:13px;color:var(--text-secondary);"></div>
+      </form>
     </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="btnConfirmCreate">确认创建</button>
+    </div>
+  </div>
+</div>
 
-    <!-- ==================== 自动对账进度弹窗 ==================== -->
-    <div class="modal-overlay progress-modal" id="autoProgressOverlay">
-        <div class="modal-box" style="max-width:420px;padding:28px;text-align:center;">
-            <div class="progress-icon"><i class="fas fa-gear"></i></div>
-            <div style="font-size:16px;font-weight:700;color:#1E293B;margin-bottom:8px;">正在执行自动对账...</div>
-            <div style="font-size:13px;color:#64748B;line-height:1.5;">正在拉取供应商数据并比对</div>
-            <div class="progress-bar-wrap"><div class="progress-bar-fill" id="autoProgressBar"></div></div>
-            <div class="progress-text" id="autoProgressText">初始化...</div>
-            <div style="margin-top:16px;"><button class="mb-btn mb-default" onclick="closeAutoProgress()" style="font-size:12px;"><i class="fas fa-xmark"></i> 取消</button></div>
+<!-- 手动对账弹窗 -->
+<div class="modal-backdrop" id="manualModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header"><span>手动对账 · <span id="mNo"></span></span><span class="drawer__close" data-modal-close>×</span></div>
+    <div class="modal__body">
+      <form id="manualForm">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+          <div style="padding:16px;background:#e6f4ff;border-radius:var(--radius-md);border:1px solid #bae0ff;">
+            <div style="font-weight:600;margin-bottom:12px;color:var(--primary-color);">平台侧数据（只读）</div>
+            <div style="font-size:13px;color:var(--text-secondary);margin-bottom:6px;">订单笔数：<span id="mPlatformCount" style="color:var(--text-primary);font-weight:600;"></span></div>
+            <div style="font-size:13px;color:var(--text-secondary);">平台应付金额：<span id="mPlatformAmount" style="color:var(--text-primary);font-weight:600;"></span></div>
+          </div>
+          <div style="padding:16px;background:#fff7e6;border-radius:var(--radius-md);border:1px solid #ffd591;">
+            <div style="font-weight:600;margin-bottom:12px;color:var(--color-warning);">供应商侧数据（手动录入）</div>
+            <div class="form-item" style="margin-bottom:8px;">
+              <label class="form-item__label form-item__label--required">供应商交易笔数</label>
+              <input class="fl-input" id="mSupplierCount" type="number" data-rule="required|number" style="width:100%;">
+              <div class="form-item__error"></div>
+            </div>
+            <div class="form-item" style="margin-bottom:0;">
+              <label class="form-item__label form-item__label--required">供应商结算总金额</label>
+              <input class="fl-input" id="mSupplierAmount" type="number" step="0.01" data-rule="required|number" style="width:100%;">
+              <div class="form-item__error"></div>
+            </div>
+          </div>
         </div>
+        <div class="form-item">
+          <label class="form-item__label form-item__label--required">数据来源说明</label>
+          <select class="fl-select" id="mSource" data-rule="required" style="width:100%;"><option value="">请选择数据来源</option><option>供应商邮件确认</option><option>供应商纸质账单</option><option>供应商电话沟通</option><option>其他</option></select>
+          <div class="form-item__error"></div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">备注</label>
+          <textarea class="fl-textarea" id="mRemark" placeholder="选填"></textarea>
+        </div>
+        <div id="mDiffResult" style="padding:12px;border-radius:var(--radius-md);text-align:center;font-weight:600;font-size:15px;"></div>
+      </form>
     </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="btnConfirmManual">确认对账</button>
+    </div>
+  </div>
+</div>
 
-    <!-- 脚本 -->
-    <script src="../common.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="../layout/shared-components.js"></script>
-    <script>
-    // ================================================================
-    //  数据模型 — 供应商对账数据（15条，覆盖所有状态）
-    // ================================================================
-    var reconList = [
-        // 网易游戏充值中心 (API对接, CNY, 月度)
-        { id:'REC-202606-001', supplier:'网易游戏充值中心', supplierId:'SUP-001', currency:'CNY',
-          period:'2026-06-01 ~ 2026-06-30', periodType:'monthly',
-          platformAmt:3456200, partyAmt:3455800, diffAmt:400,
-          platformTxCount:856, partyTxCount:856, partyDataSource:'supplier_api',
-          status:'processing', mode:'auto',
-          diffDetails:[
-              {ord:'ORD-20260642',item:'MLBB 500 Diamonds',plat:12800,party:12450,diff:350,reason:'fee_deduct'},
-              {ord:'ORD-20260643',item:'Free Fire 520 Diamonds',plat:8500,party:8400,diff:100,reason:'rate_diff'}
-          ]},
-        { id:'REC-202606-002', supplier:'网易游戏充值中心', supplierId:'SUP-001', currency:'CNY',
-          period:'2026-05-01 ~ 2026-05-31', periodType:'monthly',
-          platformAmt:2856100, partyAmt:2856100, diffAmt:0,
-          platformTxCount:712, partyTxCount:712, partyDataSource:'supplier_api',
-          status:'completed', mode:'auto', diffDetails:[] },
-        // 腾讯游戏 (API对接, CNY, 月度)
-        { id:'REC-202606-003', supplier:'腾讯游戏', supplierId:'SUP-002', currency:'CNY',
-          period:'2026-06-01 ~ 2026-06-30', periodType:'monthly',
-          platformAmt:2156780, partyAmt:2156780, diffAmt:0,
-          platformTxCount:428, partyTxCount:428, partyDataSource:'supplier_api',
-          status:'completed', mode:'auto', diffDetails:[] },
-        { id:'REC-202606-004', supplier:'腾讯游戏', supplierId:'SUP-002', currency:'CNY',
-          period:'2026-06-01 ~ 2026-06-30', periodType:'monthly',
-          platformAmt:1567800, partyAmt:1567500, diffAmt:300,
-          platformTxCount:312, partyTxCount:310, partyDataSource:'supplier_api',
-          status:'processing', mode:'auto',
-          diffDetails:[
-              {ord:'ORD-20260411',item:'王者荣耀 648点券',plat:145000,party:144700,diff:300,reason:'coupon_diff'}
-          ]},
-        // 米哈游 (API对接, CNY/USD, 月度)
-        { id:'REC-202606-005', supplier:'米哈游', supplierId:'SUP-003', currency:'CNY',
-          period:'2026-06-01 ~ 2026-06-30', periodType:'monthly',
-          platformAmt:987650, partyAmt:987200, diffAmt:450,
-          platformTxCount:198, partyTxCount:198, partyDataSource:'supplier_api',
-          status:'reconciling', mode:'auto', diffDetails:[] },
-        { id:'REC-202606-006', supplier:'米哈游', supplierId:'SUP-003', currency:'USD',
-          period:'2026-06-01 ~ 2026-06-30', periodType:'monthly',
-          platformAmt:68920, partyAmt:68920, diffAmt:0,
-          platformTxCount:56, partyTxCount:56, partyDataSource:'supplier_api',
-          status:'completed', mode:'auto', diffDetails:[] },
-        // MoMo Vietnam (API对接, VND, 周度)
-        { id:'REC-202606-W01', supplier:'MoMo Vietnam', supplierId:'SUP-004', currency:'VND',
-          period:'2026-06-01 ~ 2026-06-07', periodType:'weekly',
-          platformAmt:125600000, partyAmt:125400000, diffAmt:200000,
-          platformTxCount:568, partyTxCount:566, partyDataSource:'supplier_api',
-          status:'processing', mode:'auto',
-          diffDetails:[
-              {ord:'ORD-202606M01',item:'Zalo 50K TopUp',plat:50000,party:48000,diff:2000,reason:'fee_deduct'}
-          ]},
-        { id:'REC-202606-W02', supplier:'MoMo Vietnam', supplierId:'SUP-004', currency:'VND',
-          period:'2026-06-08 ~ 2026-06-14', periodType:'weekly',
-          platformAmt:118900000, partyAmt:118900000, diffAmt:0,
-          platformTxCount:445, partyTxCount:445, partyDataSource:'supplier_api',
-          status:'completed', mode:'auto', diffDetails:[] },
-        // GCash Partner (文件上传, PHP, 周度)
-        { id:'REC-202606-W03', supplier:'GCash Partner', supplierId:'SUP-005', currency:'PHP',
-          period:'2026-06-01 ~ 2026-06-07', periodType:'weekly',
-          platformAmt:568000, partyAmt:568000, diffAmt:0,
-          platformTxCount:234, partyTxCount:234, partyDataSource:'file_upload',
-          status:'completed', mode:'auto', diffDetails:[] },
-        { id:'REC-202606-W04', supplier:'GCash Partner', supplierId:'SUP-005', currency:'PHP',
-          period:'2026-06-08 ~ 2026-06-14', periodType:'weekly',
-          platformAmt:456780, partyAmt:456500, diffAmt:280,
-          platformTxCount:189, partyTxCount:189, partyDataSource:'file_upload',
-          status:'suspended', mode:'auto',
-          diffDetails:[
-              {ord:'ORD-202606G01',item:'PUBG 60 UC',plat:28000,party:27720,diff:280,reason:'rate_diff'}
-          ]},
-        // 小型供应商（手工结算）(手动录入, CNY, 月度)
-        { id:'REC-202606-007', supplier:'小型供应商', supplierId:'SUP-006', currency:'CNY',
-          period:'2026-06-01 ~ 2026-06-30', periodType:'monthly',
-          platformAmt:89600, partyAmt:0, diffAmt:89600,
-          platformTxCount:24, partyTxCount:0, partyDataSource:'manual_input',
-          status:'pending', mode:'manual', diffDetails:[] },
-        { id:'REC-202606-008', supplier:'小型供应商', supplierId:'SUP-006', currency:'CNY',
-          period:'2026-05-01 ~ 2026-05-31', periodType:'monthly',
-          platformAmt:72300, partyAmt:72280, diffAmt:-20,
-          platformTxCount:18, partyTxCount:18, partyDataSource:'manual_input',
-          status:'completed', mode:'manual',
-          diffDetails:[
-              {ord:'ORD-202605S01',item:'Steam Wallet $10',plat:72000,party:72020,diff:-20,reason:'rounding'}
-          ]},
-        // 待审批（手动调整后）
-        { id:'REC-202606-009', supplier:'网易游戏充值中心', supplierId:'SUP-001', currency:'CNY',
-          period:'2026-04-01 ~ 2026-04-30', periodType:'monthly',
-          platformAmt:2856100, partyAmt:2855700, diffAmt:400,
-          platformTxCount:712, partyTxCount:712, partyDataSource:'supplier_api',
-          status:'adjusting', mode:'auto',
-          diffDetails:[
-              {ord:'ORD-20260442',item:'MLBB 500 Diamonds',plat:12800,party:12400,diff:400,reason:'fee_deduct'}
-          ]},
-        // 异常
-        { id:'REC-202606-010', supplier:'腾讯游戏', supplierId:'SUP-002', currency:'CNY',
-          period:'2026-06-01 ~ 2026-06-30', periodType:'monthly',
-          platformAmt:0, partyAmt:0, diffAmt:0,
-          platformTxCount:0, partyTxCount:0, partyDataSource:'supplier_api',
-          status:'error', mode:'auto', diffDetails:[] },
-        // 更多已完成
-        { id:'REC-202605-011', supplier:'MoMo Vietnam', supplierId:'SUP-004', currency:'VND',
-          period:'2026-05-01 ~ 2026-05-31', periodType:'monthly',
-          platformAmt:3892450, partyAmt:3892450, diffAmt:0,
-          platformTxCount:1568, partyTxCount:1568, partyDataSource:'supplier_api',
-          status:'completed', mode:'auto', diffDetails:[] },
-        { id:'REC-202605-012', supplier:'GCash Partner', supplierId:'SUP-005', currency:'PHP',
-          period:'2026-05-01 ~ 2026-05-31', periodType:'monthly',
-          platformAmt:1234560, partyAmt:1234560, diffAmt:0,
-          platformTxCount:567, partyTxCount:567, partyDataSource:'file_upload',
-          status:'completed', mode:'auto', diffDetails:[] }
-    ];
+<!-- 差异处理弹窗（冲销/挂账/调整/解挂） -->
+<div class="modal-backdrop" id="diffModal" style="display:none;">
+  <div class="modal">
+    <div class="modal__header"><span id="diffTitle">差异处理</span><span class="drawer__close" data-modal-close>×</span></div>
+    <div class="modal__body">
+      <form id="diffForm">
+        <div style="margin-bottom:16px;padding:12px;background:var(--bg-secondary);border-radius:var(--radius-md);font-size:13px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>对账单号：<span id="dNo" style="font-weight:600;"></span></div>
+            <div>差异金额：<span id="dDiff" style="color:var(--color-error);font-weight:600;"></span></div>
+          </div>
+        </div>
+        <div class="form-item" id="dReasonWrap">
+          <label class="form-item__label form-item__label--required"><span id="dReasonLabel">原因</span></label>
+          <select class="fl-select" id="dReason" data-rule="required" style="width:100%;"></select>
+          <div class="form-item__error"></div>
+        </div>
+        <div class="form-item" id="dAmountWrap" style="display:none;">
+          <label class="form-item__label form-item__label--required">调整后差异金额</label>
+          <input class="fl-input" id="dAmount" type="number" step="0.01" data-rule="required|number" style="width:100%;">
+          <div class="form-item__error"></div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">补充说明</label>
+          <textarea class="fl-textarea" id="dRemark" placeholder="选填"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="btnConfirmDiff">确认提交</button>
+    </div>
+  </div>
+</div>
 
-    var currentDetailId = null;
-    var currentAdjId = null;
-    var autoReconcileInterval = null;
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  FuloMaStore.init('reconciliations', [
+    { id:'r1', no:'REC-202607-001', supplier:'网易游戏充值中心', currency:'CNY', period:'2026-07', platformAmount:2356800, supplierAmount:2356800, diff:0, status:'已完成', method:'自动对账', orderCount:1256 },
+    { id:'r2', no:'REC-202607-002', supplier:'腾讯游戏', currency:'CNY', period:'2026-07', platformAmount:1205600, supplierAmount:1205600, diff:0, status:'已完成', method:'自动对账', orderCount:568 },
+    { id:'r3', no:'REC-202607-003', supplier:'米哈游', currency:'CNY', period:'2026-07', platformAmount:1856300, supplierAmount:1854800, diff:1500, status:'差异处理中', method:'自动对账', orderCount:892 },
+    { id:'r4', no:'REC-202607-004', supplier:'MoMo (Vietnam)', currency:'VND', period:'2026-07', platformAmount:85620000, supplierAmount:85400000, diff:220000, status:'差异处理中', method:'自动对账', orderCount:120 },
+    { id:'r5', no:'REC-202607-005', supplier:'GCash Partner', currency:'PHP', period:'2026-07', platformAmount:1028500, supplierAmount:0, diff:1028500, status:'待对账', method:'手动对账', orderCount:456 },
+    { id:'r6', no:'REC-202607-006', supplier:'小型供应商', currency:'CNY', period:'2026-07', platformAmount:456800, supplierAmount:456800, diff:0, status:'挂账中', method:'手动对账', orderCount:78 },
+    { id:'r7', no:'REC-202607-007', supplier:'网易游戏充值中心', currency:'CNY', period:'2026-07', platformAmount:898400, supplierAmount:898400, diff:0, status:'已完成', method:'自动对账', orderCount:235 },
+    { id:'r8', no:'REC-202607-008', supplier:'米哈游', currency:'USD', period:'2026-07', platformAmount:56800, supplierAmount:56800, diff:0, status:'待对账', method:'自动对账', orderCount:45 },
+    { id:'r9', no:'REC-202607-009', supplier:'腾讯游戏', currency:'CNY', period:'2026-07', platformAmount:0, supplierAmount:0, diff:0, status:'异常', method:'自动对账', orderCount:0 },
+    { id:'r10', no:'REC-202607-010', supplier:'小型供应商', currency:'CNY', period:'2026-07', platformAmount:12800, supplierAmount:12800, diff:0, status:'待审批', method:'手动对账', orderCount:12 }
+  ]);
 
-    // 供应商图标映射
-    var SUPPLIER_ICON_MAP = {
-        '网易游戏充值中心': { cls: 'si-game', icon: 'fa-gamepad' },
-        '腾讯游戏':         { cls: 'si-game', icon: 'fa-gamepad' },
-        '米哈游':            { cls: 'si-game', icon: 'fa-wand-magic-sparkles' },
-        'MoMo Vietnam':     { cls: 'si-ewallet', icon: 'fa-mobile-screen' },
-        'GCash Partner':    { cls: 'si-finance', icon: 'fa-coins' },
-        '小型供应商':         { cls: 'si-misc', icon: 'fa-store' }
-    };
+  var statusTagMap = { '待对账':'tag--warning', '对账中':'tag--processing', '差异处理中':'tag--error', '挂账中':'tag--default', '待审批':'tag--info', '已完成':'tag--success', '异常':'tag--error' };
+  var currencySymbol = { CNY:'¥', USD:'$', VND:'₫', PHP:'₱' };
+  var currentDiffId = null, currentDiffAction = null, manualId = null;
 
-    var STATUS_MAP = {
-        pending:    { cls:'st-pending',    icon:'fa-clock',         label:'待对账' },
-        reconciling:{ cls:'st-reconciling', icon:'fa-spinner fa-spin', label:'对账中' },
-        completed:  { cls:'st-completed',  icon:'fa-circle-check',  label:'已完成' },
-        processing: { cls:'st-processing', icon:'fa-triangle-exclamation', label:'差异处理中' },
-        suspended:  { cls:'st-suspended',  icon:'fa-pause-circle',  label:'挂账中' },
-        adjusting:  { cls:'st-adjusting',  icon:'fa-user-shield',   label:'待审批' },
-        error:      { cls:'st-error',      icon:'fa-circle-xmark',  label:'异常' }
-    };
+  function fmtMoney(amount, currency) {
+    var sym = currencySymbol[currency] || '¥';
+    return sym + amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
 
-    var REASON_MAP = {
-        fee_deduct:   { cls:'dr-fee',    label:'手续费差异' },
-        rate_diff:    { cls:'dr-rate',   label:'汇率差异' },
-        refund_offset:{ cls:'dr-refund', label:'退款冲抵' },
-        coupon_diff:  { cls:'dr-coupon', label:'优惠差异' },
-        timing_cross: { cls:'dr-timing', label:'跨期时差' },
-        missing:      { cls:'dr-missing', label:'缺失记录' },
-        match:        { cls:'dr-match',  label:'一致' },
-        rounding:     { cls:'dr-rounding', label:'四舍五入' }
-    };
+  function renderKpi() {
+    var data = FuloMaStore.list('reconciliations');
+    var pending = data.filter(function(r){return r.status==='待对账';}).length;
+    var reconciling = data.filter(function(r){return r.status==='对账中';}).length;
+    var processing = data.filter(function(r){return r.status==='差异处理中';}).length;
+    var suspended = data.filter(function(r){return r.status==='挂账中';}).length;
+    var completed = data.filter(function(r){return r.status==='已完成';}).length;
+    var rate = data.length>0 ? Math.round(completed/data.length*100) : 0;
+    document.getElementById('kpiGrid').innerHTML = ''
+      + kpiCard('待对账', pending, '蓝色')
+      + kpiCard('对账中', reconciling, '青色')
+      + kpiCard('差异处理中', processing, '红色')
+      + kpiCard('挂账中', suspended, '灰色')
+      + kpiCard('已完成', completed, '绿色')
+      + kpiCard('对账率', rate+'%', '紫色');
+  }
+  function kpiCard(label, value, color) {
+    var colorMap = { '蓝色':'var(--primary-color)', '青色':'var(--color-info)', '红色':'var(--color-error)', '灰色':'var(--text-tertiary)', '绿色':'var(--color-success)', '紫色':'#722ed1' };
+    return '<div class="stat-card"><div class="stat-card__label">'+label+'</div><div class="stat-card__value" style="color:'+(colorMap[color]||'')+';">'+value+'</div></div>';
+  }
 
-    var CURRENCY_SYMBOL = { CNY:'¥', USD:'$', VND:'₫', PHP:'₱', IDR:'Rp', KRW:'₩' };
-
-    // ================================================================
-    //  初始化
-    // ================================================================
-    document.addEventListener('DOMContentLoaded', function() {
-        updateOverview();
-        renderTable(reconList);
-        // 遮罩点击关闭
-        var overlays = ['detailOverlay','manualReconOverlay','newReconOverlay','autoReconConfigOverlay','writeoffOverlay','suspendOverlay','unsuspendOverlay','adjOverlay','autoProgressOverlay'];
-        overlays.forEach(function(oid) {
-            var el = document.getElementById(oid);
-            if (el) el.addEventListener('click', function(e) { if (e.target === el) closeModal(el); });
-        });
-        // ESC 关闭
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                overlays.forEach(function(oid) {
-                    var el = document.getElementById(oid);
-                    if (el && el.classList.contains('show')) closeModal(el);
-                });
-            }
-        });
+  function getFiltered() {
+    var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
+    var supplier = document.getElementById('fSupplier').value;
+    var currency = document.getElementById('fCurrency').value;
+    var period = document.getElementById('fPeriod').value;
+    var status = document.getElementById('fStatus').value;
+    var method = document.getElementById('fMethod').value;
+    return FuloMaStore.list('reconciliations', function(r){
+      if (kw && r.no.toLowerCase().indexOf(kw)<0) return false;
+      if (supplier && r.supplier!==supplier) return false;
+      if (currency && r.currency!==currency) return false;
+      if (period && r.period!==period) return false;
+      if (status && r.status!==status) return false;
+      if (method && r.method!==method) return false;
+      return true;
     });
+  }
 
-    function closeModal(el) {
-        if (el.id === 'autoProgressOverlay') closeAutoProgress();
-        else { el.classList.remove('show'); document.body.style.overflow = ''; }
+  function renderTable() {
+    var list = getFiltered();
+    document.getElementById('totalRecords').textContent = list.length;
+    var tbody = document.getElementById('recTbody');
+    var empty = document.getElementById('emptyState');
+    var tbl = document.getElementById('recTable');
+    if (list.length===0) { tbody.innerHTML=''; tbl.style.display='none'; empty.style.display='flex'; updateSelectedCount(); return; }
+    tbl.style.display=''; empty.style.display='none';
+    tbody.innerHTML = list.map(function(r){
+      var diffCls = r.diff>0 ? 'diff-pos' : r.diff<0 ? 'diff-neg' : 'diff-zero';
+      var diffTxt = r.diff===0 ? '—' : (r.diff>0?'+':'') + fmtMoney(r.diff, r.currency);
+      var ops = '<a class="action-link" data-action="detail" data-id="'+r.id+'">详情</a>';
+      if (r.status==='待对账') {
+        ops += '<a class="action-link" data-action="execute" data-id="'+r.id+'">执行对账</a>';
+        if (r.method==='手动对账') ops += '<a class="action-link" data-action="manual" data-id="'+r.id+'">手动对账</a>';
+      } else if (r.status==='差异处理中') {
+        ops += '<a class="action-link" data-action="writeoff" data-id="'+r.id+'">确认冲销</a>';
+        ops += '<a class="action-link" data-action="suspend" data-id="'+r.id+'">挂账</a>';
+        ops += '<a class="action-link" data-action="adjust" data-id="'+r.id+'">手动调整</a>';
+        ops += '<a class="action-link" data-action="rollback" data-id="'+r.id+'">回退</a>';
+      } else if (r.status==='挂账中') {
+        ops += '<a class="action-link" data-action="unsuspend" data-id="'+r.id+'">解挂</a>';
+      } else if (r.status==='异常') {
+        ops += '<a class="action-link" data-action="rollback" data-id="'+r.id+'">回退重试</a>';
+        ops += '<a class="action-link" data-action="manual" data-id="'+r.id+'">手动对账</a>';
+      } else if (r.status==='已完成') {
+        ops += '<a class="action-link" data-action="export" data-id="'+r.id+'">导出</a>';
+        ops += '<a class="action-link" data-action="settle" data-id="'+r.id+'">进入结算</a>';
+      } else if (r.status==='待审批') {
+        ops += '<a class="action-link" data-action="approve" data-id="'+r.id+'">审批通过</a>';
+        ops += '<a class="action-link action-link-danger" data-action="reject" data-id="'+r.id+'">拒绝</a>';
+      }
+      return '<tr>'
+        + '<td><input type="checkbox" class="row-checkbox" data-id="'+r.id+'"></td>'
+        + '<td style="font-family:monospace;font-size:13px;"><a class="action-link" data-action="detail" data-id="'+r.id+'">'+r.no+'</a></td>'
+        + '<td>'+r.supplier+'</td>'
+        + '<td><span class="tag tag--default">'+r.currency+'</span></td>'
+        + '<td>'+r.period+'</td>'
+        + '<td>'+fmtMoney(r.platformAmount, r.currency)+'</td>'
+        + '<td>'+(r.supplierAmount>0?fmtMoney(r.supplierAmount, r.currency):'<span style="color:var(--text-tertiary);">—</span>')+'</td>'
+        + '<td class="'+diffCls+'">'+diffTxt+'</td>'
+        + '<td><span class="tag '+(statusTagMap[r.status]||'')+'">'+r.status+'</span></td>'
+        + '<td style="white-space:nowrap;">'+ops+'</td>'
+        + '</tr>';
+    }).join('');
+    updateSelectedCount();
+  }
+
+  function updateSelectedCount() {
+    document.getElementById('selectedCount').textContent = document.querySelectorAll('.row-checkbox:checked').length;
+  }
+
+  function openDetail(id) {
+    var r = FuloMaStore.get('reconciliations', id);
+    if (!r) return;
+    var diffCls = r.diff>0 ? 'diff-pos' : r.diff<0 ? 'diff-neg' : 'diff-zero';
+    var diffTxt = r.diff===0 ? '无差异' : (r.diff>0?'+':'') + fmtMoney(r.diff, r.currency);
+    var body = '<div style="margin-bottom:20px;"><div style="font-weight:600;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border-color-secondary);">对账摘要</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;">'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">对账单号</div><div style="font-size:14px;font-family:monospace;">'+r.no+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">供应商</div><div style="font-size:14px;">'+r.supplier+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">币种</div><div style="font-size:14px;">'+r.currency+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">对账周期</div><div style="font-size:14px;">'+r.period+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">平台金额</div><div style="font-size:14px;">'+fmtMoney(r.platformAmount, r.currency)+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">供应商金额</div><div style="font-size:14px;">'+(r.supplierAmount>0?fmtMoney(r.supplierAmount, r.currency):'—')+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">差异金额</div><div style="font-size:14px;" class="'+diffCls+'">'+diffTxt+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">状态</div><div><span class="tag '+(statusTagMap[r.status]||'')+'">'+r.status+'</span></div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">对账方式</div><div style="font-size:14px;">'+r.method+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">订单笔数</div><div style="font-size:14px;">'+r.orderCount+'</div></div>'
+      + '</div></div>'
+      + '<div><div style="font-weight:600;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border-color-secondary);">处理记录</div>'
+      + '<ul class="timeline" style="margin:0;">'
+      + '<li class="timeline__item"><span class="timeline__dot timeline__dot--success"></span><div class="timeline__content"><div class="timeline__title">对账单创建</div><div class="timeline__time">'+r.period+'-01 09:00 · 系统</div></div></li>'
+      + (r.status!=='待对账'?'<li class="timeline__item"><span class="timeline__dot"></span><div class="timeline__content"><div class="timeline__title">开始'+r.method+'</div><div class="timeline__time">'+r.period+'-02 10:00 · 系统</div></div></li>':'')
+      + (r.status==='已完成'?'<li class="timeline__item"><span class="timeline__dot timeline__dot--success"></span><div class="timeline__content"><div class="timeline__title">对账完成</div><div class="timeline__time">'+r.period+'-02 10:15 · 系统</div></div></li>':'')
+      + (r.status==='差异处理中'?'<li class="timeline__item"><span class="timeline__dot timeline__dot--error"></span><div class="timeline__content"><div class="timeline__title">发现差异，进入差异处理</div><div class="timeline__time">'+r.period+'-02 10:15 · 系统</div></div></li>':'')
+      + '</ul></div>';
+    FuloMaDrawer.open({ title:'对账详情 · '+r.no, body:body, footer:'<button class="btn" id="dClose">关闭</button>' });
+    document.getElementById('dClose').addEventListener('click', function(){ document.querySelector('.drawer-backdrop').remove(); });
+  }
+
+  function openManual(id) {
+    manualId = id;
+    var r = FuloMaStore.get('reconciliations', id);
+    document.getElementById('mNo').textContent = r.no;
+    document.getElementById('mPlatformCount').textContent = r.orderCount + ' 笔';
+    document.getElementById('mPlatformAmount').textContent = fmtMoney(r.platformAmount, r.currency);
+    document.getElementById('mSupplierCount').value = '';
+    document.getElementById('mSupplierAmount').value = '';
+    document.getElementById('mSource').value = '';
+    document.getElementById('mRemark').value = '';
+    document.getElementById('mDiffResult').innerHTML = '';
+    document.getElementById('mDiffResult').style.background = 'var(--bg-secondary)';
+    document.getElementById('mDiffResult').style.color = 'var(--text-tertiary)';
+    FuloMaForm.reset(document.getElementById('manualForm'));
+    document.getElementById('manualModal').style.display = 'flex';
+  }
+
+  function calcManualDiff() {
+    var r = FuloMaStore.get('reconciliations', manualId);
+    var amt = parseFloat(document.getElementById('mSupplierAmount').value);
+    var cnt = parseInt(document.getElementById('mSupplierCount').value);
+    var result = document.getElementById('mDiffResult');
+    if (isNaN(amt) || isNaN(cnt)) {
+      result.innerHTML = '请填写供应商侧数据后查看差异';
+      result.style.background = 'var(--bg-secondary)';
+      result.style.color = 'var(--text-tertiary)';
+      return;
     }
-
-    // ================================================================
-    //  概览卡片
-    // ================================================================
-    function updateOverview() {
-        var counts = { pending:0, reconciling:0, processing:0, suspended:0, adjusting:0, completed:0, error:0 };
-        reconList.forEach(function(d) { if (counts[d.status] !== undefined) counts[d.status]++; });
-        var total = reconList.length;
-        var completedTotal = counts.completed;
-
-        document.getElementById('statPending').textContent = counts.pending;
-        document.getElementById('statReconciling').textContent = counts.reconciling;
-        document.getElementById('statProcessing').textContent = counts.processing;
-        document.getElementById('statSuspended').textContent = counts.suspended;
-        document.getElementById('statCompleted').textContent = completedTotal.toLocaleString();
-        document.getElementById('statRate').textContent = total > 0 ? (completedTotal / total * 100).toFixed(1) + '%' : '0%';
+    var diff = r.platformAmount - amt;
+    if (diff===0) {
+      result.innerHTML = '✓ 无差异，对账可完成';
+      result.style.background = '#f6ffed';
+      result.style.color = 'var(--color-success)';
+    } else {
+      result.innerHTML = '差异金额：' + (diff>0?'+':'') + fmtMoney(diff, r.currency) + (diff>0?'（平台多出）':'（供应商多出）');
+      result.style.background = '#fff2f0';
+      result.style.color = 'var(--color-error)';
     }
+  }
 
-    // ================================================================
-    //  表格渲染
-    // ================================================================
-    function renderTable(data) {
-        var tbody = document.getElementById('tbody');
-        if (!data || data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state"><i class="fas fa-inbox"></i><p>暂无数据</p></div></td></tr>';
-            document.getElementById('tblCount').textContent = '共 0 条';
-            document.getElementById('pageInfo').textContent = '共 0 条';
-            renderPageNav(0); return;
+  function openDiff(id, action) {
+    currentDiffId = id; currentDiffAction = action;
+    var r = FuloMaStore.get('reconciliations', id);
+    document.getElementById('dNo').textContent = r.no;
+    document.getElementById('dDiff').textContent = (r.diff>0?'+':'') + fmtMoney(r.diff, r.currency);
+    var titles = { writeoff:'确认冲销', suspend:'挂账', adjust:'手动调整', unsuspend:'解挂处理' };
+    var reasonLabels = { writeoff:'冲销原因', suspend:'挂账原因', adjust:'调整原因', unsuspend:'解挂处理方式' };
+    var reasons = {
+      writeoff: ['手续费/渠道费正常扣除','汇率尾差','跨期时间偏差','四舍五入尾差','其他'],
+      suspend: ['差异原因暂不确定','等待供应商回复确认','跨期差异需合并处理','其他'],
+      adjust: ['供应商数据有误','平台订单漏单','跨期订单调整','其他'],
+      unsuspend: ['确认冲销','手动调整']
+    };
+    document.getElementById('diffTitle').textContent = titles[action];
+    document.getElementById('dReasonLabel').textContent = reasonLabels[action];
+    var sel = document.getElementById('dReason');
+    sel.innerHTML = '<option value="">请选择</option>' + reasons[action].map(function(o){return '<option>'+o+'</option>';}).join('');
+    sel.value = '';
+    document.getElementById('dAmount').value = '';
+    document.getElementById('dRemark').value = '';
+    document.getElementById('dAmountWrap').style.display = action==='adjust' ? '' : 'none';
+    FuloMaForm.reset(document.getElementById('diffForm'));
+    document.getElementById('diffModal').style.display = 'flex';
+  }
+
+  document.getElementById('btnSearch').addEventListener('click', function(){ renderKpi(); renderTable(); });
+  document.getElementById('btnReset').addEventListener('click', function(){
+    ['fKeyword','fSupplier','fCurrency','fPeriod','fStatus','fMethod'].forEach(function(id){ document.getElementById(id).value=''; });
+    renderKpi(); renderTable(); FuloMaToast.info('筛选已重置');
+  });
+  document.getElementById('btnExport').addEventListener('click', function(){ FuloMaToast.success('对账数据导出任务已创建'); });
+
+  document.getElementById('btnCreate').addEventListener('click', function(){
+    document.getElementById('cSupplier').value = '';
+    document.getElementById('cCurrency').value = '';
+    document.getElementById('cPeriod').value = '';
+    document.getElementById('cPreview').innerHTML = '选择供应商和周期后将显示对账对象预览';
+    FuloMaForm.reset(document.getElementById('createForm'));
+    document.getElementById('createModal').style.display = 'flex';
+  });
+
+  function updateCreatePreview() {
+    var s = document.getElementById('cSupplier').value;
+    var c = document.getElementById('cCurrency').value;
+    var p = document.getElementById('cPeriod').value;
+    if (s && c && p) {
+      document.getElementById('cPreview').innerHTML = '对账对象：<strong>'+s+'</strong> · 币种：<strong>'+c+'</strong> · 周期：<strong>'+p+'</strong>';
+    } else {
+      document.getElementById('cPreview').innerHTML = '选择供应商和周期后将显示对账对象预览';
+    }
+  }
+  ['cSupplier','cCurrency','cPeriod'].forEach(function(id){ document.getElementById(id).addEventListener('change', updateCreatePreview); });
+
+  document.getElementById('btnConfirmCreate').addEventListener('click', function(){
+    var form = document.getElementById('createForm');
+    if (!FuloMaForm.validate(form)) { FuloMaToast.error('请完善必填项'); return; }
+    var s = document.getElementById('cSupplier').value;
+    var c = document.getElementById('cCurrency').value;
+    var p = document.getElementById('cPeriod').value;
+    FuloMaStore.add('reconciliations', {
+      no:'REC-'+p.replace('-','')+'-'+String(FuloMaStore.list('reconciliations').length+1).padStart(3,'0'),
+      supplier:s, currency:c, period:p, platformAmount:0, supplierAmount:0, diff:0, status:'待对账', method:'自动对账', orderCount:0
+    });
+    document.getElementById('createModal').style.display='none';
+    FuloMaToast.success('对账单已创建，状态：待对账');
+    renderKpi(); renderTable();
+  });
+
+  ['mSupplierCount','mSupplierAmount'].forEach(function(id){ document.getElementById(id).addEventListener('input', calcManualDiff); });
+
+  document.getElementById('btnConfirmManual').addEventListener('click', function(){
+    var form = document.getElementById('manualForm');
+    if (!FuloMaForm.validate(form)) { FuloMaToast.error('请完善必填项'); return; }
+    var r = FuloMaStore.get('reconciliations', manualId);
+    var amt = parseFloat(document.getElementById('mSupplierAmount').value);
+    var cnt = parseInt(document.getElementById('mSupplierCount').value);
+    var diff = r.platformAmount - amt;
+    var newStatus = diff===0 ? '已完成' : '差异处理中';
+    FuloMaConfirm.show({
+      title:'确认手动对账', content:'确认提交手动对账结果？差异金额：'+(diff===0?'无':fmtMoney(diff, r.currency)),
+      onOk: function(){
+        FuloMaStore.update('reconciliations', manualId, { supplierAmount:amt, orderCount:cnt, diff:diff, status:newStatus });
+        document.getElementById('manualModal').style.display='none';
+        FuloMaToast.success('手动对账完成，状态：'+newStatus);
+        renderKpi(); renderTable();
+      }
+    });
+  });
+
+  document.getElementById('btnConfirmDiff').addEventListener('click', function(){
+    var form = document.getElementById('diffForm');
+    if (!FuloMaForm.validate(form)) { FuloMaToast.error('请完善必填项'); return; }
+    var r = FuloMaStore.get('reconciliations', currentDiffId);
+    var reason = document.getElementById('dReason').value;
+    var remark = document.getElementById('dRemark').value;
+    var newStatus = r.status;
+    if (currentDiffAction==='writeoff') newStatus='已完成';
+    else if (currentDiffAction==='suspend') newStatus='挂账中';
+    else if (currentDiffAction==='adjust') newStatus='待审批';
+    else if (currentDiffAction==='unsuspend') newStatus = reason==='确认冲销' ? '已完成' : '待审批';
+    var actionText = { writeoff:'确认冲销', suspend:'挂账', adjust:'手动调整', unsuspend:'解挂' }[currentDiffAction];
+    FuloMaConfirm.show({
+      title:'确认'+actionText, danger: currentDiffAction==='writeoff'||currentDiffAction==='suspend',
+      content:'确认对 '+r.no+' 执行'+actionText+'操作？操作后状态：'+newStatus,
+      onOk: function(){
+        var updates = { status:newStatus };
+        if (currentDiffAction==='adjust') {
+          var amt = parseFloat(document.getElementById('dAmount').value);
+          updates.diff = amt;
         }
-        var html = '';
-        for (var i = 0; i < data.length; i++) {
-            var d = data[i];
-            var s = STATUS_MAP[d.status];
-            var sym = CURRENCY_SYMBOL[d.currency] || '';
-            var si = SUPPLIER_ICON_MAP[d.supplier] || { cls:'si-misc', icon:'fa-store' };
-            var dc = d.diffAmt > 0 ? 'diff-positive' : (d.diffAmt < 0 ? 'diff-negative' : 'diff-zero');
-            var dp = d.diffAmt > 0 ? '+' : '';
-            var actions = getActionButtons(d);
+        FuloMaStore.update('reconciliations', currentDiffId, updates);
+        document.getElementById('diffModal').style.display='none';
+        FuloMaToast.success(actionText+'操作完成，状态：'+newStatus);
+        renderKpi(); renderTable();
+      }
+    });
+  });
 
-            html += '<tr>' +
-                '<td><span class="rec-no" onclick="openDetail(\'' + d.id + '\')">' + d.id + '</span>' +
-                    (d.mode === 'manual' ? ' <span class="mode-tag mode-manual"><i class="fas fa-hand-pointer"></i> 手动</span>' : '') + '</td>' +
-                '<td><div class="supplier-cell"><div class="supplier-icon ' + si.cls + '"><i class="fas ' + si.icon + '"></i></div><span class="supplier-name">' + d.supplier + '</span></div></td>' +
-                '<td style="text-align:center;"><span class="currency-tag">' + d.currency + '</span></td>' +
-                '<td><span class="rec-period">' + d.period + '</span></td>' +
-                '<td style="text-align:right;"><span class="rec-amount">' + sym + formatMoney(d.platformAmt) + '</span></td>' +
-                '<td style="text-align:right;"><span class="rec-amount">' + sym + formatMoney(d.partyAmt) + '</span></td>' +
-                '<td style="text-align:right;"><span class="' + dc + '">' + dp + sym + formatMoney(Math.abs(d.diffAmt)) + '</span></td>' +
-                '<td style="text-align:center;"><span class="status-tag ' + s.cls + '"><i class="fas ' + s.icon + '"></i> ' + s.label + '</span></td>' +
-                '<td><div class="action-cell">' + actions + '</div></td>' +
-            '</tr>';
+  document.getElementById('recTbody').addEventListener('click', function(e){
+    var el = e.target.closest('[data-action]'); if (!el) return;
+    var id = el.getAttribute('data-id'); var action = el.getAttribute('data-action');
+    var r = FuloMaStore.get('reconciliations', id);
+    if (action==='detail') openDetail(id);
+    else if (action==='manual') openManual(id);
+    else if (action==='execute') {
+      FuloMaConfirm.show({ title:'执行对账', content:'确认对 '+r.no+' 执行自动对账？', onOk:function(){
+        FuloMaStore.update('reconciliations', id, { status:'对账中' });
+        FuloMaToast.info('对账中…');
+        renderKpi(); renderTable();
+        setTimeout(function(){
+          var cur = FuloMaStore.get('reconciliations', id);
+          var hasDiff = cur.platformAmount !== cur.supplierAmount;
+          FuloMaStore.update('reconciliations', id, { status: hasDiff?'差异处理中':'已完成' });
+          FuloMaToast.success('对账完成，状态：'+(hasDiff?'差异处理中':'已完成'));
+          renderKpi(); renderTable();
+        }, 1200);
+      }});
+    }
+    else if (action==='writeoff'||action==='suspend'||action==='adjust'||action==='unsuspend') openDiff(id, action);
+    else if (action==='rollback') {
+      FuloMaConfirm.show({ title:'回退到待对账', danger:true, content:'确认将 '+r.no+' 回退到待对账状态重新对账？', onOk:function(){
+        FuloMaStore.update('reconciliations', id, { status:'待对账', diff:0, supplierAmount:0 });
+        FuloMaToast.success('已回退到待对账');
+        renderKpi(); renderTable();
+      }});
+    }
+    else if (action==='export') FuloMaToast.success('对账单 '+r.no+' 导出任务已创建');
+    else if (action==='settle') {
+      FuloMaConfirm.show({
+        title:'进入结算', content:'确认将对账单 '+r.no+' 推送到供应商结算？结算金额：'+fmtMoney(r.platformAmount, r.currency),
+        onOk: function(){
+          var settleNo = 'JS'+r.period.replace('-','')+String(Math.floor(Math.random()*900)+100);
+          FuloMaStore.add('settlements', {
+            id:'s'+Date.now(), no:settleNo, supplier:r.supplier, period:r.period, orderCount:r.orderCount,
+            amount:r.platformAmount, method:'线下公对公打款', status:'待审核',
+            bank:'—', account:'—', accountName:r.supplier, submitter:'张经理', submitTime:new Date().toISOString().slice(0,16).replace('T',' ')
+          });
+          FuloMaToast.success('已进入结算，结算单号：'+settleNo);
+          setTimeout(function(){window.location.href='settlements.html';},1000);
         }
-        tbody.innerHTML = html;
-        document.getElementById('tblCount').textContent = '共 ' + data.length + ' 条';
-        document.getElementById('pageInfo').textContent = '显示 1-' + data.length + ' 条';
-        renderPageNav(data.length);
+      });
     }
-
-    function getActionButtons(d) {
-        var btns = '';
-        btns += '<button class="btn-action" onclick="openDetail(\'' + d.id + '\')">编辑</button>';
-        if (d.status === 'pending') {
-            btns += '<button class="btn-action btn-action-success" onclick="executeReconForItem(\'' + d.id + '\')">执行对账</button>';
-            if (d.partyDataSource === 'manual_input') {
-                btns += '<button class="btn-action btn-action-warning" onclick="openManualReconForItem(\'' + d.id + '\')">手动录入</button>';
-            }
-        }
-        if (d.status === 'processing') {
-            btns += '<button class="btn-action btn-action-success" onclick="openWriteoffForItem(\'' + d.id + '\')">确认冲销</button>';
-            btns += '<button class="btn-action" onclick="openSuspendForItem(\'' + d.id + '\')">挂账</button>';
-            btns += '<button class="btn-action" onclick="openAdjForItem(\'' + d.id + '\')">手动调整</button>';
-            btns += '<button class="btn-action btn-action-danger" onclick="rollbackItem(\'' + d.id + '\')">回退</button>';
-        }
-        if (d.status === 'suspended') {
-            btns += '<button class="btn-action btn-action-success" onclick="openUnsuspendForItem(\'' + d.id + '\')">解挂</button>';
-            btns += '<button class="btn-action" onclick="openAdjForItem(\'' + d.id + '\')">手动调整</button>';
-        }
-        if (d.status === 'error') {
-            btns += '<button class="btn-action btn-action-danger" onclick="rollbackItem(\'' + d.id + '\')">回退重试</button>';
-            btns += '<button class="btn-action btn-action-warning" onclick="openManualReconForItem(\'' + d.id + '\')">手动对账</button>';
-        }
-        if (d.status === 'completed') {
-            btns += '<button class="btn-action" onclick="exportRow(\'' + d.id + '\')">导出</button>';
-        }
-        if (d.status === 'adjusting') {
-            btns += '<span style="font-size:11px;color:#7C3AED;"><i class="fas fa-clock"></i> 等待审批</span>';
-        }
-        return btns;
+    else if (action==='approve') {
+      FuloMaConfirm.show({ title:'审批通过', content:'确认审批通过 '+r.no+'？通过后该对账单将标记为已完成。', onOk:function(){
+        FuloMaStore.update('reconciliations', id, { status:'已完成' });
+        FuloMaToast.success('审批已通过');
+        renderKpi(); renderTable();
+      }});
     }
-
-    // ================================================================
-    //  筛选
-    // ================================================================
-    function getFilteredData() {
-        var kw = document.getElementById('fSearch').value.trim().toLowerCase();
-        var sup = document.getElementById('fSupplier').value;
-        var cur = document.getElementById('fCurrency').value;
-        var pd = document.getElementById('fPeriod').value;
-        var st = document.getElementById('fStatus').value;
-        var md = document.getElementById('fMode').value;
-
-        return reconList.filter(function(d) {
-            if (kw && d.id.toLowerCase().indexOf(kw) === -1 && d.supplier.toLowerCase().indexOf(kw) === -1) return false;
-            if (sup && d.supplier !== sup) return false;
-            if (cur && d.currency !== cur) return false;
-            if (pd && d.period.indexOf(pd) === -1) return false;
-            if (st && d.status !== st) return false;
-            if (md && d.mode !== md) return false;
-            return true;
-        });
+    else if (action==='reject') {
+      FuloMaConfirm.show({ title:'审批拒绝', danger:true, content:'确认拒绝 '+r.no+'？拒绝后将回退到差异处理中状态。', okText:'确认拒绝', onOk:function(){
+        FuloMaStore.update('reconciliations', id, { status:'差异处理中' });
+        FuloMaToast.success('已拒绝，回退到差异处理中');
+        renderKpi(); renderTable();
+      }});
     }
-
-    function doFilter() { renderTable(getFilteredData()); showToast('筛选完成', 'success'); }
-
-    function resetFilter() {
-        ['fSearch','fSupplier','fCurrency','fPeriod','fStatus','fMode'].forEach(function(id) {
-            var el = document.getElementById(id); if (el) el.value = '';
-        });
-        renderTable(reconList);
-        showToast('筛选条件已重置', 'info');
-    }
-
-    // ================================================================
-    //  分页
-    // ================================================================
-    function renderPageNav(total) {
-        var nav = document.getElementById('pageNav');
-        if (total === 0) { nav.innerHTML = ''; return; }
-        nav.innerHTML =
-            '<button class="pg-btn disabled"><i class="fas fa-chevron-left"></i></button>' +
-            '<button class="pg-btn active">1</button>' +
-            (total > 10 ? '<button class="pg-btn">2</button>' : '') +
-            '<button class="pg-btn disabled"><i class="fas fa-chevron-right"></i></button>';
-    }
-
-    // ================================================================
-    //  详情弹窗
-    // ================================================================
-    function openDetail(id) {
-        currentDetailId = id;
-        var item = findItem(id);
-        if (!item) return;
-        var sym = CURRENCY_SYMBOL[item.currency] || '';
-
-        document.getElementById('dmId').textContent = item.id;
-        var s = STATUS_MAP[item.status];
-        document.getElementById('dmStTag').className = 'status-tag ' + s.cls;
-        document.getElementById('dmStTag').innerHTML = '<i class="fas ' + s.icon + '"></i> ' + s.label;
-        var mt = document.getElementById('dmModeTag');
-        mt.className = 'mode-tag ' + (item.mode === 'manual' ? 'mode-manual' : 'mode-auto');
-        mt.innerHTML = item.mode === 'manual' ? '<i class="fas fa-hand-pointer"></i> 手动对账' : '<i class="fas fa-robot"></i> 自动对账';
-
-        document.getElementById('dmSupplier').textContent = item.supplier;
-        document.getElementById('dmPeriod').textContent = item.currency + ' · ' + item.period;
-        document.getElementById('dmPlatAmt').textContent = sym + formatMoney(item.platformAmt);
-        document.getElementById('dmPartyAmt').textContent = sym + formatMoney(item.partyAmt);
-        var de = document.getElementById('dmDiffAmt');
-        de.textContent = (item.diffAmt >= 0 ? '+' : '') + sym + formatMoney(item.diffAmt);
-        de.className = item.diffAmt > 0 ? 'dm-sum-value dm-sum-val-error' : (item.diffAmt < 0 ? 'dm-sum-value dm-sum-val-success' : 'dm-sum-value');
-
-        renderDiffDetail(item);
-        renderProcessLog(item);
-        document.getElementById('rawDataPre').textContent = JSON.stringify(item, null, 2);
-
-        // 操作按钮
-        var actions = document.getElementById('dmActions');
-        actions.innerHTML = getDetailActions(item);
-
-        switchDetailTab(document.querySelector('.dm-tab'), 'panelDiff');
-        document.getElementById('detailOverlay').classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function getDetailActions(item) {
-        var html = '';
-        if (item.status === 'processing') {
-            html = '<button class="mb-btn mb-success" onclick="openWriteoffForItem(currentDetailId)"><i class="fas fa-check-double"></i> 确认冲销</button>' +
-                   '<button class="mb-btn mb-warning" onclick="openSuspendForItem(currentDetailId)"><i class="fas fa-pause"></i> 挂账</button>' +
-                   '<button class="mb-btn mb-outline" onclick="openAdjForItem(currentDetailId)"><i class="fas fa-sliders-h"></i> 手动调整</button>' +
-                   '<button class="mb-btn mb-default" onclick="rollbackItem(currentDetailId)"><i class="fas fa-undo"></i> 回退</button>';
-        } else if (item.status === 'suspended') {
-            html = '<button class="mb-btn mb-success" onclick="openUnsuspendForItem(currentDetailId)"><i class="fas fa-play"></i> 解挂处理</button>' +
-                   '<button class="mb-btn mb-outline" onclick="openAdjForItem(currentDetailId)"><i class="fas fa-sliders-h"></i> 手动调整</button>';
-        } else if (item.status === 'pending') {
-            html = '<button class="mb-btn mb-primary" onclick="executeReconForItem(currentDetailId)"><i class="fas fa-play"></i> 执行对账</button>';
-            if (item.partyDataSource === 'manual_input') {
-                html += '<button class="mb-btn mb-outline" onclick="openManualReconForItem(currentDetailId)"><i class="fas fa-hand-pointer"></i> 手动录入</button>';
-            }
-        } else if (item.status === 'error') {
-            html = '<button class="mb-btn mb-default" onclick="rollbackItem(currentDetailId)"><i class="fas fa-undo"></i> 回退重试</button>' +
-                   '<button class="mb-btn mb-outline" onclick="openManualReconForItem(currentDetailId)"><i class="fas fa-hand-pointer"></i> 手动对账</button>';
-        } else if (item.status === 'adjusting') {
-            html = '<span style="font-size:12px;color:#7C3AED;font-weight:600;"><i class="fas fa-user-shield"></i> 等待财务主管审批...</span>';
-        }
-        return html;
-    }
-
-    function closeDetail() { closeModal(document.getElementById('detailOverlay')); }
-
-    function switchDetailTab(el, panelId) {
-        document.querySelectorAll('.dm-tab').forEach(function(t) { t.classList.remove('active'); });
-        document.querySelectorAll('.dm-panel').forEach(function(p) { p.classList.remove('active'); });
-        el.classList.add('active');
-        var panel = document.getElementById(panelId);
-        if (panel) panel.classList.add('active');
-    }
-
-    function findItem(id) { return reconList.find(function(d) { return d.id === id; }) || null; }
-
-    function renderDiffDetail(item) {
-        var dt = document.getElementById('diffTbody');
-        if (item.diffDetails && item.diffDetails.length > 0) {
-            var dh = '';
-            item.diffDetails.forEach(function(dd) {
-                var r = REASON_MAP[dd.reason] || { cls:'dr-match', label:dd.reason };
-                var dcc = dd.diff > 0 ? 'color:#DC2626;font-weight:600;' : (dd.diff < 0 ? 'color:#16A34A;font-weight:600;' : '');
-                dh += '<tr><td><code style="font-size:11px;color:#4F46E5;font-weight:600;">' + dd.ord + '</code></td><td>' + dd.item + '</td>' +
-                    '<td style="font-variant-numeric:tabular-nums;">' + formatMoney(dd.plat) + '</td>' +
-                    '<td style="font-variant-numeric:tabular-nums;">' + formatMoney(dd.party) + '</td>' +
-                    '<td style="' + dcc + 'font-variant-numeric:tabular-nums;">' + (dd.diff >= 0 ? '+' : '') + formatMoney(dd.diff) + '</td>' +
-                    '<td><span class="diff-reason-tag ' + r.cls + '">' + r.label + '</span></td></tr>';
-            });
-            dt.innerHTML = dh;
-        } else {
-            dt.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:#94A3B8;">' +
-                (item.status === 'pending' ? '尚未执行对账，无差异记录' : item.status === 'reconciling' ? '对账进行中，差异待生成' : '无差异记录') + '</td></tr>';
-        }
-    }
-
-    function renderProcessLog(item) {
-        var s = STATUS_MAP[item.status];
-        var tl = document.getElementById('timelineBody');
-        var logHtml = '';
-
-        if (item.status === 'reconciling') {
-            logHtml = '<div class="tl-item"><div class="tl-dot blue"></div><div class="tl-text">系统开始自动对账，正在拉取供应商数据...</div><div class="tl-meta"><i class="fas fa-clock"></i> ' + new Date().toLocaleString() + ' | 系统自动</div></div>';
-        } else if (item.status === 'pending' && item.partyDataSource === 'manual_input') {
-            logHtml = '<div class="tl-item"><div class="tl-dot slate"></div><div class="tl-text">对账周期已生成，等待管理员手动录入供应商数据</div><div class="tl-meta"><i class="fas fa-clock"></i> 2026-07-01 00:05 | 系统自动</div></div>';
-        } else {
-            logHtml = '<div class="tl-item"><div class="tl-dot success"></div><div class="tl-text">对账周期已生成，数据准备就绪</div><div class="tl-meta"><i class="fas fa-clock"></i> 2026-07-01 00:05 | 系统自动</div></div>';
-            if (item.mode === 'auto' && item.status !== 'pending') {
-                logHtml += '<div class="tl-item"><div class="tl-dot blue"></div><div class="tl-text">系统自动发起对账，拉取双方数据完成比对</div><div class="tl-meta"><i class="fas fa-clock"></i> 2026-07-01 00:05:12 | 系统自动</div></div>';
-            } else if (item.mode === 'manual') {
-                logHtml += '<div class="tl-item"><div class="tl-dot warning"></div><div class="tl-text">管理员手动录入供应商数据并比对</div><div class="tl-meta"><i class="fas fa-user"></i> 张经理 | 2026-07-01 09:30 | 数据来源：供应商邮件确认</div></div>';
-            }
-            if (item.diffAmt !== 0 && item.status !== 'completed') {
-                logHtml += '<div class="tl-item"><div class="tl-dot warning"></div><div class="tl-text">检测到差异 <strong style="color:#D97706;">' + formatMoney(item.diffAmt) + '</strong>，标记为「' + s.label + '」</div><div class="tl-meta"><i class="fas fa-clock"></i> 2026-07-01 00:05:15 | 系统自动</div></div>';
-            }
-            if (item.status === 'completed') {
-                logHtml += '<div class="tl-item"><div class="tl-dot success"></div><div class="tl-text">对账完成，无差异或差异已处理</div><div class="tl-meta"><i class="fas fa-clock"></i> 2026-07-01 00:10 | 系统自动</div></div>';
-            }
-            if (item.status === 'suspended') {
-                logHtml += '<div class="tl-item"><div class="tl-dot slate"></div><div class="tl-text">管理员确认挂账，等待后续解挂处理</div><div class="tl-meta"><i class="fas fa-user"></i> 张经理 | 2026-07-02 14:00</div></div>';
-            }
-            if (item.status === 'adjusting') {
-                logHtml += '<div class="tl-item"><div class="tl-dot blue"></div><div class="tl-text">管理员发起手动调整，提交审批申请</div><div class="tl-meta"><i class="fas fa-user"></i> 张经理 | 2026-07-03 10:00 | 等待财务主管审批</div></div>';
-            }
-            if (item.status === 'error') {
-                logHtml += '<div class="tl-item"><div class="tl-dot error"></div><div class="tl-text">对账过程异常：供应商 API 超时</div><div class="tl-meta"><i class="fas fa-clock"></i> 2026-07-01 00:05:30 | 系统自动</div></div>';
-            }
-        }
-
-        tl.innerHTML = logHtml;
-    }
-
-    // ================================================================
-    //  手动对账弹窗
-    // ================================================================
-    function openManualRecon() {
-        // 默认选第一条 pending + manual 的记录
-        var item = reconList.find(function(d) { return d.status === 'pending' && d.partyDataSource === 'manual_input'; });
-        if (item) openManualReconForItem(item.id);
-        else {
-            showToast('当前无待手动对账的记录（手动录入型供应商）', 'info');
-        }
-    }
-
-    function openManualReconForItem(id) {
-        currentDetailId = id;
-        var item = findItem(id);
-        if (!item) return;
-        var sym = CURRENCY_SYMBOL[item.currency] || '¥';
-
-        document.getElementById('mrSupplier').textContent = item.supplier;
-        document.getElementById('mrCurrency').textContent = item.currency;
-        document.getElementById('mrPeriod').textContent = item.period;
-        document.getElementById('mrDataSource').textContent =
-            item.partyDataSource === 'manual_input' ? '手动录入（需管理员填写）' :
-            item.partyDataSource === 'file_upload' ? '文件上传（供应商端提交）' : 'API对接（自动拉取）';
-
-        document.getElementById('mrPlatCount').textContent = item.platformTxCount + ' 笔';
-        document.getElementById('mrPlatAmt').textContent = sym + formatMoney(item.platformAmt);
-        document.getElementById('mrAmtSymbol').textContent = sym;
-
-        document.getElementById('mrSuppCount').value = '';
-        document.getElementById('mrSuppAmt').value = '';
-        document.getElementById('mrDataSourceType').selectedIndex = 0;
-        document.getElementById('mrNote').value = '';
-
-        // 重置差异显示
-        var diffBox = document.getElementById('mrDiffResult');
-        diffBox.className = 'mr-diff-result';
-        document.getElementById('mrDiffValue').textContent = '待输入供应商数据';
-
-        document.getElementById('manualReconOverlay').classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function calcManualDiff() {
-        var item = findItem(currentDetailId);
-        if (!item) return;
-        var suppAmt = parseFloat(document.getElementById('mrSuppAmt').value) || 0;
-        var diff = item.platformAmt - suppAmt;
-        var sym = CURRENCY_SYMBOL[item.currency] || '¥';
-        var diffBox = document.getElementById('mrDiffResult');
-        var diffVal = document.getElementById('mrDiffValue');
-
-        if (suppAmt === 0) {
-            diffBox.className = 'mr-diff-result';
-            diffVal.textContent = '待输入供应商数据';
-            diffVal.className = 'mr-diff-value';
-        } else if (Math.abs(diff) < 1) {
-            diffBox.className = 'mr-diff-result no-diff';
-            diffVal.textContent = '¥0.00 — 无差异';
-            diffVal.className = 'mr-diff-value no-diff';
-        } else {
-            diffBox.className = 'mr-diff-result';
-            diffVal.textContent = (diff > 0 ? '+' : '') + sym + formatMoney(diff);
-            diffVal.className = 'mr-diff-value';
-        }
-    }
-
-    function closeManualRecon() { closeModal(document.getElementById('manualReconOverlay')); }
-
-    function confirmManualRecon() {
-        var suppCount = document.getElementById('mrSuppCount').value;
-        var suppAmt = document.getElementById('mrSuppAmt').value;
-        var dataSource = document.getElementById('mrDataSourceType').value;
-
-        if (!suppCount || !suppAmt) { showToast('请填写供应商交易笔数和金额', 'error'); return; }
-        if (!dataSource) { showToast('请选择数据来源说明', 'error'); return; }
-
-        var item = findItem(currentDetailId);
-        if (item) {
-            item.partyAmt = parseFloat(suppAmt);
-            item.partyTxCount = parseInt(suppCount);
-            item.diffAmt = item.platformAmt - item.partyAmt;
-            item.partyDataSource = 'manual_input';
-            item.mode = 'manual';
-            if (item.diffAmt === 0) {
-                item.status = 'completed';
-                showToast('手动对账完成 — 无差异，已标记为已完成', 'success');
-            } else {
-                item.status = 'processing';
-                showToast('手动对账完成 — 发现差异 ' + item.diffAmt + '，需处理', 'warning');
-            }
-            renderTable(getFilteredData());
-            updateOverview();
-        }
-        closeManualRecon();
-    }
-
-    // ================================================================
-    //  新建对账弹窗
-    // ================================================================
-    function openNewReconDialog() {
-        // 重置表单
-        document.getElementById('nrSupplier').selectedIndex = 0;
-        document.getElementById('nrPeriodType').value = 'monthly';
-        var now = new Date();
-        var firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-        document.getElementById('nrDateStart').value = firstDay.toISOString().slice(0,10);
-        document.getElementById('nrDateEnd').value = now.toISOString().slice(0,10);
-        document.getElementById('nrPreview').style.display = 'none';
-        document.getElementById('nrApiHint').style.display = 'none';
-        document.getElementById('nrManualHint').style.display = 'none';
-
-        // 绑定供应商选择变化事件
-        document.getElementById('nrSupplier').onchange = updateNrPreview;
-        document.getElementById('nrDateStart').onchange = updateNrPreview;
-        document.getElementById('nrDateEnd').onchange = updateNrPreview;
-
-        document.getElementById('newReconOverlay').classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function updateNrPreview() {
-        var selVal = document.getElementById('nrSupplier').value;
-        var dateStart = document.getElementById('nrDateStart').value;
-        var dateEnd = document.getElementById('nrDateEnd').value;
-        if (!selVal) {
-            document.getElementById('nrPreview').style.display = 'none';
-            document.getElementById('nrApiHint').style.display = 'none';
-            document.getElementById('nrManualHint').style.display = 'none';
-            return;
-        }
-        var parts = selVal.split('|');
-        var name = parts[1], currency = parts[2], source = parts[3];
-
-        document.getElementById('nrPreviewName').textContent = name;
-        document.getElementById('nrPreviewCurrency').textContent = currency;
-        document.getElementById('nrPreviewSource').textContent = source === 'supplier_api' ? 'API对接（自动拉取）' : source === 'file_upload' ? '文件上传（供应商端提交）' : '手动录入（管理员填写）';
-        document.getElementById('nrPreviewPeriod').textContent = (dateStart || '?') + ' ~ ' + (dateEnd || '?');
-        document.getElementById('nrPreview').style.display = '';
-
-        if (source === 'supplier_api' || source === 'file_upload') {
-            document.getElementById('nrApiHintName').textContent = name;
-            document.getElementById('nrApiHint').style.display = '';
-            document.getElementById('nrManualHint').style.display = 'none';
-        } else {
-            document.getElementById('nrApiHint').style.display = 'none';
-            document.getElementById('nrManualHint').style.display = '';
-        }
-    }
-
-    function closeNewRecon() { closeModal(document.getElementById('newReconOverlay')); }
-
-    function confirmNewRecon() {
-        var selVal = document.getElementById('nrSupplier').value;
-        var dateStart = document.getElementById('nrDateStart').value;
-        var dateEnd = document.getElementById('nrDateEnd').value;
-        if (!selVal) { showToast('请选择对账对象', 'error'); return; }
-        if (!dateStart || !dateEnd) { showToast('请选择对账日期范围', 'error'); return; }
-
-        var parts = selVal.split('|');
-        var supplierId = parts[0], supplierName = parts[1], currency = parts[2], source = parts[3], periodType = parts[4];
-
-        // 生成对账单号
-        var now = new Date();
-        var seq = String(reconList.length + 1).padStart(3, '0');
-        var recNo = 'REC-' + now.getFullYear() + String(now.getMonth()+1).padStart(2,'0') + '-' + seq;
-
-        // 生成模拟的平台数据
-        var platCount = Math.floor(Math.random() * 500) + 100;
-        var platAmt = Math.floor(Math.random() * 3000000) + 50000;
-
-        var newItem = {
-            id: recNo, supplier: supplierName, supplierId: supplierId, currency: currency,
-            period: dateStart + ' ~ ' + dateEnd, periodType: periodType,
-            platformAmt: platAmt, partyAmt: 0, diffAmt: 0,
-            platformTxCount: platCount, partyTxCount: 0,
-            partyDataSource: source,
-            status: source === 'manual_input' ? 'pending' : 'reconciling',
-            mode: source === 'manual_input' ? 'manual' : 'auto',
-            diffDetails: []
-        };
-        reconList.unshift(newItem);
-
-        closeNewRecon();
-        renderTable(getFilteredData());
-        updateOverview();
-
-        if (source === 'manual_input') {
-            showToast('对账单 ' + recNo + ' 已生成（待手动录入）', 'success');
-        } else {
-            showToast('对账单 ' + recNo + ' 已生成，正在执行自动对账...', 'success');
-            // 自动执行对账流程
-            currentDetailId = recNo;
-            triggerAutoProgress();
-        }
-    }
-
-    // 快捷执行对账（从列表/详情中点击）
-    function executeReconForItem(id) {
-        var item = findItem(id);
-        if (!item) return;
-        if (item.partyDataSource === 'manual_input') {
-            openManualReconForItem(id);
-        } else {
-            item.status = 'reconciling';
-            currentDetailId = id;
-            renderTable(getFilteredData());
-            updateOverview();
-            triggerAutoProgress();
-            showToast('正在对 ' + item.supplier + ' 执行自动对账...', 'info');
-        }
-    }
-
-    // ================================================================
-    //  自动对账设置弹窗
-    // ================================================================
-    function openAutoReconConfig() {
-        document.getElementById('acSupplierSelect').selectedIndex = 0;
-        document.getElementById('acPeriodType').value = 'monthly';
-        document.getElementById('acNote').value = '';
-        updateAcPreview();
-        document.getElementById('autoReconConfigOverlay').classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function updateAcPreview() {
-        var selVal = document.getElementById('acSupplierSelect').value;
-        var periodType = document.getElementById('acPeriodType').value;
-        if (!selVal) {
-            document.getElementById('acSupplier').textContent = '请选择';
-            document.getElementById('acSchedule').textContent = '未设置';
-            document.getElementById('acStatus').textContent = '未配置';
-            document.getElementById('acStatus').style.color = '#D97706';
-            return;
-        }
-        var parts = selVal.split('|');
-        var name = parts[1], currency = parts[2];
-        var scheduleMap = { daily: '每日 T+1 06:00', weekly: '每周一 08:00', monthly: '每月 2 号 08:00' };
-        document.getElementById('acSupplier').textContent = name + ' (' + currency + ')';
-        document.getElementById('acSchedule').textContent = scheduleMap[periodType] || '待设置';
-        document.getElementById('acStatus').textContent = '待保存';
-        document.getElementById('acStatus').style.color = '#2563EB';
-    }
-
-    function closeAutoReconConfig() { closeModal(document.getElementById('autoReconConfigOverlay')); }
-
-    function saveAutoReconConfig() {
-        var selVal = document.getElementById('acSupplierSelect').value;
-        if (!selVal) { showToast('请选择对账对象', 'error'); return; }
-        var parts = selVal.split('|');
-        var name = parts[1];
-        var periodType = document.getElementById('acPeriodType').value;
-        var scheduleMap = { daily: '每日 T+1 06:00', weekly: '每周一 08:00', monthly: '每月 2 号 08:00' };
-
-        // 添加规则到列表
-        var ruleList = document.getElementById('acRuleList');
-        var div = document.createElement('div');
-        div.style.cssText = 'padding:12px;border-bottom:1px solid #F1F5F9;display:flex;justify-content:space-between;align-items:center;';
-        div.innerHTML = '<div><span style="font-weight:600;font-size:12px;">' + name + '</span>' +
-            '<span class="currency-tag" style="margin-left:8px;">' + parts[2] + '</span>' +
-            '<span style="font-size:11px;color:#94A3B8;margin-left:8px;">' + scheduleMap[periodType] + '</span></div>' +
-            '<div style="display:flex;align-items:center;gap:8px;">' +
-            '<span class="status-tag st-completed" style="font-size:10px;"><i class="fas fa-check"></i> 启用中</span>' +
-            '<button class="btn-action btn-action-danger" onclick="this.closest(\'div\').parentElement.remove();showToast(\'已删除自动对账规则\',\'info\')" style="font-size:10px;"><i class="fas fa-trash"></i></button></div>';
-        ruleList.appendChild(div);
-
-        document.getElementById('acSupplierSelect').selectedIndex = 0;
-        document.getElementById('acNote').value = '';
-        updateAcPreview();
-        showToast('自动对账规则已保存：' + name + '（' + scheduleMap[periodType] + '）', 'success');
-    }
-
-    // ================================================================
-    //  确认冲销弹窗
-    // ================================================================
-    function openWriteoffForItem(id) {
-        currentDetailId = id;
-        var item = findItem(id);
-        if (!item) return;
-        var sym = CURRENCY_SYMBOL[item.currency] || '¥';
-
-        document.getElementById('woRecNo').textContent = item.id;
-        document.getElementById('woDiffAmt').textContent = (item.diffAmt >= 0 ? '+' : '') + sym + formatMoney(item.diffAmt);
-        document.getElementById('woReason').selectedIndex = 0;
-
-        document.getElementById('writeoffOverlay').classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function closeWriteoff() { closeModal(document.getElementById('writeoffOverlay')); }
-
-    function confirmWriteoff() {
-        var reason = document.getElementById('woReason').value;
-        if (!reason) { showToast('请选择冲销原因', 'error'); return; }
-        var item = findItem(currentDetailId);
-        if (item) { item.status = 'completed'; item.diffAmt = 0; }
-        closeWriteoff(); closeDetail();
-        renderTable(getFilteredData()); updateOverview();
-        showToast('确认冲销成功，对账单已完成 → 进入结算流程', 'success');
-    }
-
-    // ================================================================
-    //  挂账弹窗
-    // ================================================================
-    function openSuspendForItem(id) {
-        currentDetailId = id;
-        var item = findItem(id);
-        if (!item) return;
-        var sym = CURRENCY_SYMBOL[item.currency] || '¥';
-
-        document.getElementById('susRecNo').textContent = item.id;
-        document.getElementById('susDiffAmt').textContent = (item.diffAmt >= 0 ? '+' : '') + sym + formatMoney(item.diffAmt);
-        document.getElementById('susReason').selectedIndex = 0;
-        document.getElementById('susNote').value = '';
-
-        document.getElementById('suspendOverlay').classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function closeSuspend() { closeModal(document.getElementById('suspendOverlay')); }
-
-    function confirmSuspend() {
-        var reason = document.getElementById('susReason').value;
-        if (!reason) { showToast('请选择挂账原因', 'error'); return; }
-        var item = findItem(currentDetailId);
-        if (item) { item.status = 'suspended'; }
-        closeSuspend(); closeDetail();
-        renderTable(getFilteredData()); updateOverview();
-        showToast('已挂账，后续需解挂处理', 'warning');
-    }
-
-    // ================================================================
-    //  解挂弹窗
-    // ================================================================
-    function openUnsuspendForItem(id) {
-        currentDetailId = id;
-        var item = findItem(id);
-        if (!item) return;
-        var sym = CURRENCY_SYMBOL[item.currency] || '¥';
-
-        document.getElementById('unsRecNo').textContent = item.id;
-        document.getElementById('unsDiffAmt').textContent = (item.diffAmt >= 0 ? '+' : '') + sym + formatMoney(item.diffAmt);
-        document.getElementById('unsHandleType').selectedIndex = 0;
-
-        document.getElementById('unsuspendOverlay').classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function closeUnsuspend() { closeModal(document.getElementById('unsuspendOverlay')); }
-
-    function confirmUnsuspend() {
-        var handleType = document.getElementById('unsHandleType').value;
-        var item = findItem(currentDetailId);
-        if (!item) return;
-        if (handleType === 'writeoff') {
-            item.status = 'completed'; item.diffAmt = 0;
-            showToast('解挂 + 冲销成功，对账单已完成', 'success');
-        } else {
-            item.status = 'adjusting';
-            showToast('解挂 + 提交调整，等待财务主管审批', 'warning');
-        }
-        closeUnsuspend(); closeDetail();
-        renderTable(getFilteredData()); updateOverview();
-    }
-
-    // ================================================================
-    //  手动调整弹窗
-    // ================================================================
-    function openAdjForItem(id) {
-        currentAdjId = id;
-        var item = findItem(id);
-        if (!item) return;
-        var sym = CURRENCY_SYMBOL[item.currency] || '¥';
-
-        document.getElementById('adjRecNo').textContent = item.id;
-        document.getElementById('adjCurDiff').textContent = (item.diffAmt >= 0 ? '+' : '') + sym + formatMoney(item.diffAmt);
-        document.getElementById('adjPlatAmt').textContent = sym + formatMoney(item.platformAmt);
-        document.getElementById('adjPartyAmt').textContent = sym + formatMoney(item.partyAmt);
-
-        document.getElementById('adjNewVal').value = '';
-        document.getElementById('adjReason').selectedIndex = 0;
-        document.getElementById('adjNote').value = '';
-
-        document.getElementById('adjOverlay').classList.add('show');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function closeAdj() { closeModal(document.getElementById('adjOverlay')); }
-
-    function confirmAdj() {
-        var newVal = document.getElementById('adjNewVal').value;
-        var reason = document.getElementById('adjReason').value;
-        if (!reason) { showToast('请选择调整原因', 'error'); return; }
-
-        var item = findItem(currentAdjId);
-        if (item) { item.status = 'adjusting'; }
-        closeAdj(); closeDetail();
-        renderTable(getFilteredData()); updateOverview();
-        showToast('手动调整已提交，等待财务主管审批', 'warning');
-    }
-
-    // ================================================================
-    //  回退到待对账
-    // ================================================================
-    function rollbackItem(id) {
-        var item = findItem(id);
-        if (!item) return;
-        confirmDialog('回退到待对账', '确定将此对账单回退到待对账状态？回退后需要重新执行对账流程。', function() {
-            item.status = 'pending'; item.diffAmt = 0; item.partyAmt = 0; item.diffDetails = [];
-            closeDetail();
-            renderTable(getFilteredData()); updateOverview();
-            showToast('已回退到待对账状态', 'info');
-        });
-    }
-
-    // ================================================================
-    //  自动对账进度弹窗
-    // ================================================================
-    function triggerAutoProgress() {
-        var ol = document.getElementById('autoProgressOverlay');
-        ol.classList.add('show'); document.body.style.overflow = 'hidden';
-        var bar = document.getElementById('autoProgressBar');
-        var txt = document.getElementById('autoProgressText');
-        bar.style.width = '0%'; txt.textContent = '初始化对账引擎...';
-        var pct = 0;
-        var steps = ['初始化对账引擎...', '调用供应商 API 拉取结算报告...', '拉取平台采购订单数据...', '逐笔比对数据...', '生成差异报告...', '写入对账结果...'];
-        autoReconcileInterval = setInterval(function() {
-            pct += Math.random() * 15 + 5;
-            if (pct > 100) pct = 100;
-            bar.style.width = pct + '%';
-            var stepIdx = Math.min(Math.floor(pct / 100 * steps.length), steps.length - 1);
-            txt.textContent = steps[stepIdx] + ' (' + Math.floor(pct) + '%)';
-            if (pct >= 100) {
-                clearInterval(autoReconcileInterval); autoReconcileInterval = null;
-                txt.textContent = '自动对账完成！';
-                var item = findItem(currentDetailId);
-                if (item) {
-                    // 模拟对账结果
-                    if (item.platformAmt === item.partyAmt) { item.status = 'completed'; item.diffAmt = 0; }
-                    else { item.status = 'processing'; item.diffAmt = item.platformAmt - item.partyAmt; }
-                }
-                setTimeout(function() {
-                    ol.classList.remove('show'); document.body.style.overflow = '';
-                    renderTable(getFilteredData()); updateOverview();
-                    showToast('自动对账完成', 'success');
-                }, 1500);
-            }
-        }, 400);
-    }
-
-    function closeAutoProgress() {
-        if (autoReconcileInterval) { clearInterval(autoReconcileInterval); autoReconcileInterval = null; }
-        document.getElementById('autoProgressOverlay').classList.remove('show');
-        document.body.style.overflow = '';
-    }
-
-    // ================================================================
-    //  批量操作
-    // ================================================================
-    function openBatchSelect() { showToast('请勾选要对账的记录后点击批量确认（功能开发中）', 'info'); }
-
-    // ================================================================
-    //  导出
-    // ================================================================
-    function exportRow(id) { showToast('导出：' + id, 'success'); }
-    function exportCurrentView() { showToast('导出当前筛选结果（' + getFilteredData().length + ' 条）', 'success'); }
-    function exportReport() { showToast('正在生成对账分析报告...', 'success'); }
-    function exportDetail() { showToast('导出详情：' + currentDetailId, 'success'); }
-    
-    // ================================================================
-    //  工具函数
-    // ================================================================
-    function formatMoney(n) {
-        if (n == null) return '0.00';
-        return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function showToast(msg, type) {
-        type = type || 'info';
-        var colors = { success:'#52c41a', error:'#ff4d4f', warning:'#faad14', info:'#1677FF' };
-        var icons = { success:'check-circle', error:'times-circle', warning:'exclamation-circle', info:'info-circle' };
-        var toast = document.createElement('div');
-        toast.style.cssText = 'position:fixed;top:20px;right:20px;z-index:10000;padding:12px 20px;border-radius:8px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.12);display:flex;align-items:center;gap:8px;font-size:14px;transform:translateX(120%);transition:transform .3s ease;border-left:4px solid ' + (colors[type] || colors.info) + ';';
-        toast.innerHTML = '<i class="fas fa-' + (icons[type] || icons.info) + '" style="color:' + (colors[type] || colors.info) + ';"></i> ' + msg;
-        document.body.appendChild(toast);
-        requestAnimationFrame(function() { toast.style.transform = 'translateX(0)'; });
-        setTimeout(function() { toast.style.transform = 'translateX(120%)'; setTimeout(function() { toast.remove(); }, 300); }, 2500);
-    }
-
-    function confirmDialog(title, msg, onOk) {
-        var ov = document.createElement('div');
-        ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);';
-        ov.innerHTML = '<div style="background:#fff;border-radius:12px;padding:24px;min-width:360px;max-width:480px;box-shadow:0 8px 32px rgba(0,0,0,.15);">' +
-            '<h3 style="margin:0 0 12px;font-size:16px;">' + title + '</h3>' +
-            '<p style="margin:0 0 20px;color:#666;font-size:14px;">' + msg + '</p>' +
-            '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
-            '<button id="__cfCancel" style="padding:8px 18px;border:1px solid #d9d9d9;border-radius:6px;background:#fff;cursor:pointer;font-size:14px;">取消</button>' +
-            '<button id="__cfOk" style="padding:8px 18px;border:none;border-radius:6px;background:#1677FF;color:#fff;cursor:pointer;font-size:14px;">确定</button></div></div>';
-        document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-        document.getElementById('__cfCancel').onclick = function() { document.body.style.overflow = ''; ov.remove(); };
-        document.getElementById('__cfOk').onclick = function() { document.body.style.overflow = ''; ov.remove(); if (onOk) onOk(); };
-        ov.onclick = function(e) { if (e.target === ov) { document.body.style.overflow = ''; ov.remove(); } };
-    }
-    </script>
+  });
+
+  document.getElementById('selectAll').addEventListener('change', function(){
+    document.querySelectorAll('.row-checkbox').forEach(function(cb){ cb.checked = document.getElementById('selectAll').checked; });
+    updateSelectedCount();
+  });
+  document.getElementById('recTbody').addEventListener('change', function(e){
+    if (e.target.classList.contains('row-checkbox')) updateSelectedCount();
+  });
+
+  renderKpi(); renderTable();
+</script>
+<script>
+  FuloMaTabs.register('reconciliation', '结算对账', '财务管理', 'reconciliation.html');
+  FuloMaTabs.openTab('reconciliation');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'reconciliation');
+</script>
 </body>
 </html>

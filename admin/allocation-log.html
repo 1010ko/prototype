@@ -1,495 +1,355 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 分配日志</title>
-
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <style>
-        .alloc-status-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:500; }
-        .alloc-status-badge.success { background:#ECFDF5; color:#059669; }
-        .alloc-status-badge.pending { background:#FFFBEB; color:#D97706; }
-        .alloc-status-badge.failed { background:#FEF2F2; color:#DC2626; }
-        .detail-row { display:flex; padding:10px 0; border-bottom:1px solid var(--border-primary); }
-        .detail-label { width:110px; font-weight:600; color:var(--text-tertiary); flex-shrink:0; }
-        .detail-value { flex:1; color:var(--text-primary); }
-        .timeline { position:relative; padding-left:24px; margin:12px 0; }
-        .timeline::before { content:''; position:absolute; left:8px; top:4px; bottom:4px; width:2px; background:var(--border-primary); }
-        .timeline-item { position:relative; padding:8px 0 8px 16px; }
-        .timeline-item::before { content:''; position:absolute; left:-20px; top:12px; width:10px; height:10px; border-radius:50%; background:var(--primary-500); border:2px solid var(--bg-primary); }
-        .timeline-item.success::before { background:var(--success-main); }
-        .timeline-item.warning::before { background:var(--warning-main); }
-        .timeline-item.error::before { background:var(--error-main); }
-        .timeline-item .t-time { font-size:11px; color:var(--text-tertiary); }
-        .timeline-item .t-title { font-size:13px; font-weight:500; color:var(--text-primary); margin:2px 0; }
-        .timeline-item .t-desc { font-size:12px; color:var(--text-tertiary); }
-        .chain-card { background:var(--neutral-50); border-radius:var(--radius-md); padding:12px; }
-        .chain-step { display:flex; align-items:center; gap:8px; padding:4px 0; }
-        .chain-step .step-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
-        .chain-step .step-dot.success { background:var(--success-main); }
-        .chain-step .step-arrow { color:var(--text-tertiary); font-size:12px; }        .dropdown-item:hover { background:var(--neutral-50); }
-        .action-wrap { position:relative; display:inline-block; }
-        @media (max-width:768px) {
-            .filter-bar { flex-direction:column; align-items:stretch; }
-            .filter-bar .filter-bar-left { flex-direction:column; }
-            .stat-cards-grid { grid-template-columns:1fr 1fr; }
-        }
-    </style>
-    <script src="common.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="../layout/shared-components.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分配日志 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+    .filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .table-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .table-toolbar__info { font-size: 13px; color: var(--text-secondary); }
+    .selected-count { color: var(--primary-color); font-weight: 500; }
+    .detail-section { margin-bottom: 20px; }
+    .detail-section__title { font-size: 14px; font-weight: 600; color: var(--text-primary); margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color-secondary); }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 24px; }
+    .detail-item { display: flex; flex-direction: column; gap: 4px; }
+    .detail-item__label { font-size: 12px; color: var(--text-tertiary); }
+    .detail-item__value { font-size: 14px; color: var(--text-primary); }
+    .topology { background: var(--neutral-3); border-radius: var(--radius-md); padding: 16px; margin-top: 8px; }
+    .topology-node { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--bg-container); border: 1px solid var(--primary-color); border-radius: var(--radius-md); font-size: 13px; color: var(--text-primary); margin: 4px; }
+    .topology-node.success { border-color: var(--color-success); color: var(--color-success); }
+    .topology-node.error { border-color: var(--color-error); color: var(--color-error); }
+    .topology-arrow { display: inline-block; color: var(--text-tertiary); margin: 0 4px; }
+    .rule-score { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; }
+    .rule-score__bar { flex: 1; height: 6px; background: var(--neutral-4); border-radius: 3px; overflow: hidden; }
+    .rule-score__fill { height: 100%; background: var(--primary-color); border-radius: 3px; }
+  </style>
 </head>
-<body>
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar">张</div>
-        </div>
+<body data-page="allocation-log">
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 管理平台</span></div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item active" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">订单风控</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">分配日志</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg><span class="badge" style="position:absolute;top:2px;right:2px;">7</span></a>
+        <div class="admin-header__icon-btn" title="帮助"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg></div>
+        <div class="dropdown"><div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;"><div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div><span style="font-size:14px;color:var(--text-secondary);">张经理</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="dropdown__menu"><a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a><a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a><div class="dropdown__divider"></div><a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a></div></div>
+      </div>
     </header>
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
-    <main class="main-content" role="main">
-        <section class="page-header" aria-labelledby="page-title">
-            <div class="page-header-left">
-                <h1 id="page-title" class="page-title">分配日志</h1>
-                <p class="page-subtitle">订单分配链路追踪 · 规则匹配记录 · 分配详情审计</p>
-            </div>
-            <div class="page-actions">
-            </div>
-        </section>
-        <div class="content">
-            <!-- Stat Cards 标准样式 -->
-            <div class="stat-cards-grid">
-                <div class="stat-card" data-href="enterprise-user-management.html">
-                    <div class="stat-icon blue"></div>
-                    <div class="stat-value">8,642</div>
-                    <div class="stat-label">总分配次数</div>
-                    <div class="stat-change up">较昨日 +5.2%</div>
-                </div>
-                <div class="stat-card success" data-href="enterprise-user-management.html">
-                    <div class="stat-icon green"></div>
-                    <div class="stat-value">8,526</div>
-                    <div class="stat-label">分配成功</div>
-                    <div class="stat-change up">成功率 98.7%</div>
-                </div>
-                <div class="stat-card warning" data-href="enterprise-user-management.html">
-                    <div class="stat-icon orange"></div>
-                    <div class="stat-value">89</div>
-                    <div class="stat-label">待重试</div>
-                    <div class="stat-change neutral">需人工介入</div>
-                </div>
-                <div class="stat-card danger" data-href="enterprise-user-management.html">
-                    <div class="stat-icon red"></div>
-                    <div class="stat-value">27</div>
-                    <div class="stat-label">分配失败</div>
-                    <div class="stat-change down">较昨日 -1.8%</div>
-                </div>
-            </div>
 
-            <!-- Filter Bar -->
-            <div class="filter-bar">
-                <div class="filter-bar-left">
-                    <input type="text" class="form-input" placeholder="搜索订单号..." id="searchOrder" aria-label="搜索订单" onkeyup="handleSearch(event)">
-                    <select class="form-select" onchange="filterStatus(this.value)" aria-label="分配状态">
-                        <option value="">全部状态</option>
-                        <option value="success">分配成功</option>
-                        <option value="pending">待重试</option>
-                        <option value="failed">分配失败</option>
-                    </select>
-                    <input type="date" class="form-input" style="width:135px;" aria-label="开始日期">
-                    <input type="date" class="form-input" style="width:135px;" aria-label="结束日期">
-                </div>
-                <div class="filter-bar-right">
-                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
-                    <button class="btn btn-primary btn-small" onclick="doSearch()">查询</button>
-                </div>
-            </div>
-
-            <!-- Export Button -->
-            <div style="display:flex;gap:var(--spacing-2);margin-bottom:var(--spacing-4);align-items:center;">
-                <button class="btn btn-outline btn-small" onclick="exportLogs()" aria-label="导出表格">导出表格</button>
-                <button class="btn btn-outline btn-small" onclick="batchExportSelected()" aria-label="导出选中"> 导出选中</button>
-            </div>
-
-            <!-- Allocation Log Table -->
-            <div class="content-card">
-                <div class="content-card-header">
-                    <div class="content-card-title">分配日志列表</div>
-                </div>
-                <div class="table-container">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
-                                <th>日志ID</th>
-                                <th>订单号</th>
-                                <th>匹配规则</th>
-                                <th>供应商</th>
-                                <th>企业用户</th>
-                                <th>分配状态</th>
-                                <th>分配耗时</th>
-                                <th>分配时间</th>
-                                <th>操作</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-001</code></td>
-                                <td><code>ORD-20260506-001</code></td>
-                                <td>供应商优选分配规则 (P1)</td>
-                                <td>中国移动官方旗舰店</td>
-                                <td>上海鼎盛贸易</td>
-                                <td><span class="alloc-status-badge success">分配成功</span></td>
-                                <td>12ms</td>
-                                <td>2026-05-06 09:30:19</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-001')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-001')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="viewRule('AL-20260506-001')">规则详情</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-002</code></td>
-                                <td><code>ORD-20260506-002</code></td>
-                                <td>区域就近分配规则 (R2)</td>
-                                <td>腾讯视频直营店</td>
-                                <td>广州百川商贸</td>
-                                <td><span class="alloc-status-badge success">分配成功</span></td>
-                                <td>8ms</td>
-                                <td>2026-05-06 09:28:22</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-002')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-002')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="viewRule('AL-20260506-002')">规则详情</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-003</code></td>
-                                <td><code>ORD-20260506-003</code></td>
-                                <td>供应商优选分配规则 (P1)</td>
-                                <td>网易游戏旗舰店</td>
-                                <td>深圳前海电商</td>
-                                <td><span class="alloc-status-badge pending">待重试</span></td>
-                                <td>—</td>
-                                <td>2026-05-06 09:25:30</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-003')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-003')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="retryAlloc('AL-20260506-003')">手动重试</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-004</code></td>
-                                <td><code>ORD-20260506-004</code></td>
-                                <td>成本优先分配规则 (C3)</td>
-                                <td>爱奇艺官方旗舰店</td>
-                                <td>北京华信科技</td>
-                                <td><span class="alloc-status-badge success">分配成功</span></td>
-                                <td>15ms</td>
-                                <td>2026-05-06 09:20:35</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-004')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-004')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="viewRule('AL-20260506-004')">规则详情</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-005</code></td>
-                                <td><code>ORD-20260506-005</code></td>
-                                <td>供应商优选分配规则 (P1)</td>
-                                <td>Spotify官方店</td>
-                                <td>上海鼎盛贸易</td>
-                                <td><span class="alloc-status-badge success">分配成功</span></td>
-                                <td>10ms</td>
-                                <td>2026-05-06 09:15:42</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-005')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-005')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="viewRule('AL-20260506-005')">规则详情</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-006</code></td>
-                                <td><code>ORD-20260506-006</code></td>
-                                <td>区域就近分配规则 (R2)</td>
-                                <td>中国移动官方旗舰店</td>
-                                <td>成都锦程贸易</td>
-                                <td><span class="alloc-status-badge failed">分配失败</span></td>
-                                <td>—</td>
-                                <td>2026-05-06 09:10:55</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-006')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-006')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="retryAlloc('AL-20260506-006')">手动重试</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-007</code></td>
-                                <td><code>ORD-20260506-007</code></td>
-                                <td>成本优先分配规则 (C3)</td>
-                                <td>腾讯视频直营店</td>
-                                <td>上海鼎盛贸易</td>
-                                <td><span class="alloc-status-badge pending">待重试</span></td>
-                                <td>—</td>
-                                <td>2026-05-06 08:55:10</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-007')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-007')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="retryAlloc('AL-20260506-007')">手动重试</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-008</code></td>
-                                <td><code>ORD-20260506-008</code></td>
-                                <td>供应商优选分配规则 (P1)</td>
-                                <td>网易游戏旗舰店</td>
-                                <td>深圳前海电商</td>
-                                <td><span class="alloc-status-badge success">分配成功</span></td>
-                                <td>9ms</td>
-                                <td>2026-05-06 08:50:28</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-008')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-008')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="viewRule('AL-20260506-008')">规则详情</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-009</code></td>
-                                <td><code>ORD-20260506-009</code></td>
-                                <td>区域就近分配规则 (R2)</td>
-                                <td>爱奇艺官方旗舰店</td>
-                                <td>北京华信科技</td>
-                                <td><span class="alloc-status-badge failed">分配失败</span></td>
-                                <td>—</td>
-                                <td>2026-05-06 08:45:15</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-009')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-009')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="retryAlloc('AL-20260506-009')">手动重试</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>
-                                <td><code>#AL-20260506-010</code></td>
-                                <td><code>ORD-20260506-010</code></td>
-                                <td>成本优先分配规则 (C3)</td>
-                                <td>腾讯视频直营店</td>
-                                <td>上海鼎盛贸易</td>
-                                <td><span class="alloc-status-badge success">分配成功</span></td>
-                                <td>11ms</td>
-                                <td>2026-05-06 08:30:20</td>
-                                <td>
-                                    <div class="action-wrap">
-                                        <button class="btn btn-text btn-text-primary" onclick="viewChain('AL-20260506-010')">查看链路</button>
-                                        <button type="button" class="btn btn-text btn-text-primary" onclick="viewDetail('AL-20260506-010')">查看详情</button>
-<button type="button" class="btn btn-text btn-text-primary" onclick="viewRule('AL-20260506-010')">规则详情</button>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Pagination -->
-            <div id="pg-allocation-log" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div>
-            </div>
-    </main>
-
-    <!-- Chain Timeline Modal -->
-    <div id="chainModal" class="modal-overlay" style="display:none;">
-        <div class="modal modal-lg">
-            <div class="modal-header">
-                <h3 class="modal-title">分配链路详情</h3>
-                <button class="modal-close" onclick="closeModal('chainModal')">&times;</button>
-            </div>
-            <div class="modal-body" style="max-height:60vh;overflow-y:auto;">
-                <div class="detail-row"><div class="detail-label">日志ID</div><div class="detail-value"><code>#AL-20260506-001</code></div></div>
-                <div class="detail-row"><div class="detail-label">订单号</div><div class="detail-value"><code>ORD-20260506-001</code></div></div>
-                <div class="detail-row"><div class="detail-label">匹配规则</div><div class="detail-value">供应商优选分配规则 (P1)</div></div>
-                <div class="detail-row"><div class="detail-label">分配耗时</div><div class="detail-value">12ms</div></div>
-                <div class="detail-row"><div class="detail-label">整体状态</div><div class="detail-value"><span class="alloc-status-badge success">分配成功</span></div></div>
-
-                <div style="margin-top:20px;padding-top:16px;border-top:2px solid var(--border-primary);">
-                    <h4 style="font-size:14px;font-weight:600;margin-bottom:16px;color:var(--text-primary);">分配链路时间线</h4>
-                    <div class="timeline">
-                        <div class="timeline-item success">
-                            <div class="t-time">09:30:15.123</div>
-                            <div class="t-title">订单创建成功</div>
-                            <div class="t-desc">订单 ORD-20260506-001 创建完成，进入分配队列</div>
-                        </div>
-                        <div class="timeline-item success">
-                            <div class="t-time">09:30:15.456</div>
-                            <div class="t-title">分配引擎接收</div>
-                            <div class="t-desc">分配引擎 (v2.3.1) 接收分配请求，开始规则匹配</div>
-                        </div>
-                        <div class="timeline-item success">
-                            <div class="t-time">09:30:16.002</div>
-                            <div class="t-title">规则匹配 — 供应商优选</div>
-                            <div class="t-desc">命中规则 P1（评分 98.5），匹配供应商：中国移动官方旗舰店</div>
-                        </div>
-                        <div class="timeline-item success">
-                            <div class="t-time">09:30:17.128</div>
-                            <div class="t-title">二级分配 — 企业用户</div>
-                            <div class="t-desc">依据区域就近原则，分配至上海鼎盛贸易</div>
-                        </div>
-                        <div class="timeline-item success">
-                            <div class="t-time">09:30:18.755</div>
-                            <div class="t-title">供应商确认接收</div>
-                            <div class="t-desc">中国移动官方旗舰店确认接收分配，库存预占成功</div>
-                        </div>
-                        <div class="timeline-item success">
-                            <div class="t-time">09:30:19.001</div>
-                            <div class="t-title">分配完成</div>
-                            <div class="t-desc">分配流程全部完成，总耗时 12ms</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="margin-top:20px;padding-top:16px;border-top:2px solid var(--border-primary);">
-                    <h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-primary);">分配链路拓扑</h4>
-                    <div class="chain-card">
-                        <div class="chain-step"><span class="step-dot success"></span><span><strong>订单</strong></span><span class="step-arrow">→</span></div>
-                        <div class="chain-step" style="padding-left:24px;"><span class="step-dot success"></span><span>分配引擎</span><span class="step-arrow">→</span></div>
-                        <div class="chain-step" style="padding-left:48px;"><span class="step-dot success"></span><span>上海鼎盛贸易</span><span class="step-arrow">→</span></div>
-                        <div class="chain-step" style="padding-left:72px;"><span class="step-dot success"></span><span>中国移动官方旗舰店</span></div>
-                    </div>
-                </div>
-
-                <div style="margin-top:16px;padding:12px;background:var(--neutral-50);border-radius:var(--radius-md);">
-                    <h4 style="font-size:13px;font-weight:600;margin-bottom:8px;">规则评分明细</h4>
-                    <div class="detail-row"><div class="detail-label">供应商评分</div><div class="detail-value">98.5/100</div></div>
-                    <div class="detail-row"><div class="detail-label">区域匹配</div><div class="detail-value">100/100（华东区域）</div></div>
-                    <div class="detail-row"><div class="detail-label">成本评分</div><div class="detail-value">92.3/100</div></div>
-                    <div class="detail-row" style="border-bottom:none;"><div class="detail-label">综合评分</div><div class="detail-value" style="font-weight:700;color:var(--primary-600);">96.9/100</div></div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('chainModal')">关闭</button>
-            </div>
-        </div>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
     </div>
 
-    <!-- Detail Modal -->
-    <div id="detailModal" class="modal-overlay" style="display:none;">
-        <div class="modal modal-md">
-            <div class="modal-header">
-                <h3 class="modal-title">分配详情</h3>
-                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="detail-row"><div class="detail-label">日志ID</div><div class="detail-value"><code>#AL-20260506-001</code></div></div>
-                <div class="detail-row"><div class="detail-label">订单号</div><div class="detail-value"><code>ORD-20260506-001</code></div></div>
-                <div class="detail-row"><div class="detail-label">商品</div><div class="detail-value">中国移动50元话费充值</div></div>
-                <div class="detail-row"><div class="detail-label">匹配规则</div><div class="detail-value">供应商优选分配规则 (P1)</div></div>
-                <div class="detail-row"><div class="detail-label">关联供应商</div><div class="detail-value">中国移动官方旗舰店</div></div>
-                <div class="detail-row"><div class="detail-label">企业用户</div><div class="detail-value">上海鼎盛贸易（企业用户ID: D-E-001）</div></div>
-                <div class="detail-row"><div class="detail-label">分配状态</div><div class="detail-value"><span class="alloc-status-badge success">分配成功</span></div></div>
-                <div class="detail-row"><div class="detail-label">分配耗时</div><div class="detail-value">12ms</div></div>
-                <div class="detail-row"><div class="detail-label">执行节点</div><div class="detail-value">allocation-engine-3 (v2.3.1)</div></div>
-                <div class="detail-row" style="border-bottom:none;"><div class="detail-label">备注</div><div class="detail-value">首次分配即成功</div></div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
-            </div>
+    <div style="padding:24px;flex:1;">
+      <!-- KPI -->
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <!-- 筛选 -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="fKeyword" style="width:220px;" type="text" placeholder="搜索订单号/供应商">
+          <select class="fl-select" id="fStatus" style="width:140px;"><option value="">全部状态</option><option value="分配成功">分配成功</option><option value="待重试">待重试</option><option value="分配失败">分配失败</option><option value="超时">超时</option></select>
+          <select class="fl-select" id="fRule" style="width:160px;"><option value="">全部规则</option><option value="R001 优先级分配">R001 优先级分配</option><option value="R002 区域就近">R002 区域就近</option><option value="R003 库存优先">R003 库存优先</option><option value="R004 成本最优">R004 成本最优</option></select>
+          <input class="fl-input" id="fStart" style="width:150px;" type="date" value="2026-07-28">
+          <input class="fl-input" id="fEnd" style="width:150px;" type="date" value="2026-07-28">
+          <button class="btn btn-primary" id="btnSearch">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+          <div class="toolbar-spacer"></div>
+          <button class="btn" id="btnExport">导出</button>
         </div>
+      </div>
+
+      <!-- 表格 -->
+      <div class="card" style="margin-bottom:0;">
+        <div class="table-toolbar">
+          <span class="table-toolbar__info">共 <span id="totalRecords">0</span> 条 · 已选 <span class="selected-count" id="selectedCount">0</span> 条</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="fl-table fl-table-bordered" id="logTable">
+            <thead>
+              <tr><th style="width:40px;"><input type="checkbox" class="select-all" id="selectAll"></th><th>时间</th><th>订单号</th><th>商品</th><th>分配供应商</th><th>匹配规则</th><th>分配结果</th><th>耗时</th><th>操作</th></tr>
+            </thead>
+            <tbody id="logTbody"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="2"/><path d="M22 32h20M32 22v20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">暂无分配日志</div>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
     </div>
+  </div>
+</div>
 
-    <script>
-        function getCheckedIds() {
-            var ids = [];
-            document.querySelectorAll('.row-checkbox:checked').forEach(function(cb) {
-                var tr = cb.closest('tr');
-                if (tr) {
-                    var code = tr.querySelector('code');
-                    if (code) ids.push(code.textContent.trim());
-                }
-            });
-            return ids;
-        }
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  FuloMaStore.init('logs', [
+    { id:'l1', time:'2026-07-28 14:25:12', orderNo:'ORD2026072814231', product:'Steam充值卡 ¥300', supplier:'卡赛科技', rule:'R001 优先级分配', status:'分配成功', cost:'128ms', reason:'', scores:[{name:'R001 优先级',score:92},{name:'R002 区域',score:78},{name:'R003 库存',score:65}] },
+    { id:'l2', time:'2026-07-28 14:24:08', orderNo:'ORD2026072814224', product:'iTunes礼品卡 $50', supplier:'恒生电子', rule:'R004 成本最优', status:'分配成功', cost:'156ms', reason:'', scores:[{name:'R001 优先级',score:71},{name:'R004 成本',score:88},{name:'R003 库存',score:80}] },
+    { id:'l3', time:'2026-07-28 14:23:45', orderNo:'ORD2026072814213', product:'PSN点卡 ¥1000', supplier:'', rule:'R001 优先级分配', status:'分配失败', cost:'2.1s', reason:'候选供应商库存不足，规则链全部未命中', scores:[{name:'R001 优先级',score:30},{name:'R002 区域',score:45},{name:'R003 库存',score:12}] },
+    { id:'l4', time:'2026-07-28 14:22:33', orderNo:'ORD2026072814200', product:'Google Play ¥100', supplier:'中数通', rule:'R002 区域就近', status:'分配成功', cost:'95ms', reason:'', scores:[{name:'R002 区域',score:94},{name:'R001 优先级',score:75},{name:'R003 库存',score:82}] },
+    { id:'l5', time:'2026-07-28 14:21:18', orderNo:'ORD2026072814185', product:'京东E卡 ¥500', supplier:'', rule:'R003 库存优先', status:'待重试', cost:'3.5s', reason:'供应商接口超时，等待重试', scores:[{name:'R003 库存',score:55},{name:'R001 优先级',score:48}] },
+    { id:'l6', time:'2026-07-28 14:20:05', orderNo:'ORD2026072814150', product:'商户订单-虚拟商品', supplier:'京东数科', rule:'R001 优先级分配', status:'分配成功', cost:'142ms', reason:'', scores:[{name:'R001 优先级',score:90},{name:'R004 成本',score:72}] },
+    { id:'l7', time:'2026-07-28 14:18:50', orderNo:'ORD2026072814128', product:'Steam充值卡 ¥100', supplier:'', rule:'R002 区域就近', status:'超时', cost:'5.0s', reason:'供应商响应超时', scores:[{name:'R002 区域',score:40}] }
+  ]);
 
-        function batchExportSelected() {
-            var ids = getCheckedIds();
-            if (ids.length === 0) { FuloMax.toast.show('请先选择要导出的项', 'warning'); return; }
-            FuloMax.toast.show('已导出 ' + ids.length + ' 条数据', 'success');
-        }
+  var statusTagMap = { '分配成功':'tag--success', '待重试':'tag--warning', '分配失败':'tag--error', '超时':'tag--default' };
+  var currentPage = 1, pageSize = 10;
 
-        function handleSearch(e) { if(e.key==='Enter') doSearch(); }
-        function filterStatus(v) { if(v) FuloMax.toast.show('已按状态筛选: '+v,'info'); }
-        function resetFilter() {
-            document.querySelectorAll('.filter-bar select, .filter-bar input').forEach(function(el){el.value='';});
-            FuloMax.toast.show('已重置筛选条件','success');
-        }
-        function doSearch() {
-            var kw = document.getElementById('searchOrder').value;
-            FuloMax.toast.show('搜索: '+(kw||'全部'),'info');
-        }
-        function refreshLogs() { FuloMax.toast.show('正在刷新分配日志...','info'); }
-        function exportLogs() {
-            FuloMax.toast.show('正在导出分配日志...','info');
-            setTimeout(function(){FuloMax.toast.show('分配日志导出成功！','success');},1000);
-        }
+  function renderKpi() {
+    var data = FuloMaStore.list('logs');
+    var total = data.length;
+    var success = data.filter(function(l){return l.status==='分配成功';}).length;
+    var retry = data.filter(function(l){return l.status==='待重试';}).length;
+    var fail = data.filter(function(l){return l.status==='分配失败'||l.status==='超时';}).length;
+    document.getElementById('kpiGrid').innerHTML = ''
+      + kpiCard('总分配次数', total, '↑ 12%', 'up')
+      + kpiCard('成功', success, '成功率 '+Math.round(success/total*100)+'%', 'up')
+      + kpiCard('待重试', retry, '需关注', 'warn')
+      + kpiCard('失败/超时', fail, '↓ 2 笔', 'down');
+  }
+  function kpiCard(label, value, trend, type) {
+    var cls = type==='up'?'stat-card__trend--up':type==='down'?'stat-card__trend--down':'';
+    var style = type==='warn'?'style="color:var(--color-warning);"':'';
+    return '<div class="stat-card"><div class="stat-card__label">'+label+'</div><div class="stat-card__value">'+value+'</div><div class="stat-card__trend '+cls+'" '+style+'>'+trend+'</div></div>';
+  }
 
-        function viewChain(id) { openModal('chainModal'); }
-        function viewDetail(id) { openModal('detailModal'); }
-        function viewRule(id) {
-            var ruleName = '';
-            var rows = document.querySelectorAll('table tbody tr');
-            for (var i = 0; i < rows.length; i++) {
-                var cells = rows[i].querySelectorAll('td');
-                if (cells.length >= 4) {
-                    var codeEl = cells[1].querySelector('code');
-                    if (codeEl && codeEl.textContent.trim() === id) {
-                        ruleName = cells[3].textContent.trim();
-                        break;
-                    }
-                }
-            }
-            window.location.href = 'allocation-rule-list.html?highlight=' + encodeURIComponent(ruleName || id);
+  function getFiltered() {
+    var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
+    var status = document.getElementById('fStatus').value;
+    var rule = document.getElementById('fRule').value;
+    return FuloMaStore.list('logs', function(l) {
+      if (kw && l.orderNo.toLowerCase().indexOf(kw)<0 && (l.supplier||'').toLowerCase().indexOf(kw)<0) return false;
+      if (status && l.status!==status) return false;
+      if (rule && l.rule!==rule) return false;
+      return true;
+    });
+  }
+
+  function renderTable() {
+    var list = getFiltered();
+    document.getElementById('totalRecords').textContent = list.length;
+    var tbody = document.getElementById('logTbody');
+    var empty = document.getElementById('emptyState');
+    var tbl = document.getElementById('logTable');
+    if (list.length===0) {
+      tbody.innerHTML=''; tbl.style.display='none'; empty.style.display='flex';
+      document.getElementById('pagination').innerHTML=''; updateSelectedCount(); return;
+    }
+    tbl.style.display=''; empty.style.display='none';
+    var start=(currentPage-1)*pageSize;
+    var pageData=list.slice(start,start+pageSize);
+    tbody.innerHTML = pageData.map(function(l){
+      var supplier = l.supplier || '<span style="color:var(--text-quaternary);">—</span>';
+      var ops = '<a class="action-link" data-action="detail" data-id="'+l.id+'">详情</a>';
+      if (l.status==='待重试'||l.status==='分配失败'||l.status==='超时') ops += '<a class="action-link" data-action="retry" data-id="'+l.id+'">重试</a>';
+      return '<tr>'
+        + '<td><input type="checkbox" class="row-checkbox" data-id="'+l.id+'"></td>'
+        + '<td style="font-size:12px;color:var(--text-tertiary);">'+l.time+'</td>'
+        + '<td style="font-family:monospace;font-size:13px;">'+l.orderNo+'</td>'
+        + '<td>'+l.product+'</td>'
+        + '<td>'+supplier+'</td>'
+        + '<td>'+l.rule+'</td>'
+        + '<td><span class="tag '+(statusTagMap[l.status]||'')+'">'+l.status+'</span></td>'
+        + '<td style="font-family:monospace;font-size:12px;">'+l.cost+'</td>'
+        + '<td style="white-space:nowrap;">'+ops+'</td>'
+        + '</tr>';
+    }).join('');
+    renderPagination(list.length);
+    updateSelectedCount();
+  }
+
+  function renderPagination(total) {
+    var pages=Math.ceil(total/pageSize);
+    if (pages<=1) { document.getElementById('pagination').innerHTML='<span class="page-size">共 '+total+' 条</span>'; return; }
+    var html='<span class="page-size">共 '+total+' 条</span><span class="page-item '+(currentPage===1?'disabled':'')+'" data-page="prev">‹</span>';
+    for (var i=1;i<=pages;i++) {
+      if (i===1||i===pages||(i>=currentPage-1&&i<=currentPage+1)) html+='<span class="page-item '+(i===currentPage?'active':'')+'" data-page="'+i+'">'+i+'</span>';
+      else if (i===currentPage-2||i===currentPage+2) html+='<span class="page-item disabled">…</span>';
+    }
+    html+='<span class="page-item '+(currentPage===pages?'disabled':'')+'" data-page="next">›</span>';
+    document.getElementById('pagination').innerHTML=html;
+  }
+
+  function updateSelectedCount() {
+    document.getElementById('selectedCount').textContent = document.querySelectorAll('.row-checkbox:checked').length;
+  }
+
+  function openDetail(id) {
+    var l = FuloMaStore.get('logs', id);
+    if (!l) return;
+    var supplier = l.supplier || '<span style="color:var(--text-quaternary);">未分配</span>';
+    var scoresHtml = l.scores.map(function(s){return '<div class="rule-score"><span style="width:120px;">'+s.name+'</span><div class="rule-score__bar"><div class="rule-score__fill" style="width:'+s.score+'%;"></div></div><span style="width:36px;text-align:right;font-weight:600;">'+s.score+'</span></div>';}).join('');
+    var topoNode = l.status==='分配成功' ? 'success' : (l.status==='分配失败'||l.status==='超时' ? 'error' : '');
+    var body = ''
+      + '<div class="detail-section"><div class="detail-section__title">基本信息</div><div class="detail-grid">'
+      + di('时间', l.time) + di('订单号', l.orderNo) + di('商品', l.product) + di('匹配规则', l.rule)
+      + di('分配供应商', supplier) + di('分配结果', '<span class="tag '+(statusTagMap[l.status]||'')+'">'+l.status+'</span>')
+      + di('耗时', l.cost) + di('原因', l.reason||'—')
+      + '</div></div>'
+      + '<div class="detail-section"><div class="detail-section__title">分配链路拓扑</div>'
+      + '<div class="topology"><span class="topology-node">订单创建</span><span class="topology-arrow">→</span><span class="topology-node">规则引擎</span><span class="topology-arrow">→</span><span class="topology-node '+topoNode+'">'+(l.supplier||'无匹配')+'</span>'+(l.status==='分配成功'?'<span class="topology-arrow">→</span><span class="topology-node success">履约</span>':'')+'</div>'
+      + '</div>'
+      + '<div class="detail-section"><div class="detail-section__title">规则评分回溯</div>'+scoresHtml+'</div>';
+    FuloMaDrawer.open({ title:'分配日志详情 · '+l.orderNo, body:body, footer:'<button class="btn" id="detailClose">关闭</button>' });
+    document.querySelector('.drawer-backdrop').addEventListener('click', function(e){ if(e.target===this) this.remove(); });
+    document.getElementById('detailClose').addEventListener('click', function(){ document.querySelector('.drawer-backdrop').remove(); });
+  }
+  function di(label, value) { return '<div class="detail-item"><span class="detail-item__label">'+label+'</span><span class="detail-item__value">'+value+'</span></div>'; }
+
+  document.getElementById('btnSearch').addEventListener('click', function(){ currentPage=1; renderTable(); });
+  document.getElementById('btnReset').addEventListener('click', function(){
+    document.getElementById('fKeyword').value=''; document.getElementById('fStatus').value=''; document.getElementById('fRule').value='';
+    currentPage=1; renderTable(); FuloMaToast.info('筛选已重置');
+  });
+  document.getElementById('btnExport').addEventListener('click', function(){ FuloMaToast.success('日志数据导出任务已创建'); });
+
+  document.getElementById('logTbody').addEventListener('click', function(e){
+    var el = e.target.closest('[data-action]'); if (!el) return;
+    var id = el.getAttribute('data-id'); var action = el.getAttribute('data-action');
+    if (action==='detail') openDetail(id);
+    else if (action==='retry') {
+      FuloMaConfirm.show({
+        title:'手动重试分配', content:'确认对订单 '+FuloMaStore.get('logs',id).orderNo+' 重新发起分配？',
+        onOk:function(){
+          FuloMaStore.update('logs', id, { status:'分配成功', cost:'112ms', reason:'手动重试成功' });
+          FuloMaToast.success('重试成功，订单已分配');
+          renderKpi(); renderTable();
         }
-        function retryAlloc(id) {
-            FuloMax.confirm.show('手动重试','确定要对 '+id+' 发起手动重试吗？',function(){
-                FuloMax.toast.show('已发起重试请求: '+id,'success');
-            });
-        }
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.action-wrap')) {
-                // dropdown removed
-            }
-        });
-    </script>  <script src="../annotation/annotation-engine.js"></script>
+      });
+    }
+  });
+
+  document.getElementById('selectAll').addEventListener('change', function(){
+    document.querySelectorAll('.row-checkbox').forEach(function(cb){ cb.checked = document.getElementById('selectAll').checked; });
+    updateSelectedCount();
+  });
+  document.getElementById('logTbody').addEventListener('change', function(e){
+    if (e.target.classList.contains('row-checkbox')) updateSelectedCount();
+  });
+  document.getElementById('pagination').addEventListener('click', function(e){
+    var item=e.target.closest('.page-item'); if(!item||item.classList.contains('disabled')) return;
+    var p=item.getAttribute('data-page'); var pages=Math.ceil(getFiltered().length/pageSize);
+    if (p==='prev') currentPage=Math.max(1,currentPage-1);
+    else if (p==='next') currentPage=Math.min(pages,currentPage+1);
+    else currentPage=parseInt(p);
+    renderTable();
+  });
+
+  renderKpi(); renderTable();
+</script>
+<script>
+  FuloMaTabs.register('allocation-log', '分配日志', '订单风控', 'allocation-log.html');
+  FuloMaTabs.openTab('allocation-log');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'allocation-log');
+</script>
 </body>
 </html>

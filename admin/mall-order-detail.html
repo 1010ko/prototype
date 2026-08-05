@@ -1,683 +1,564 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 虚拟商品订单详情</title>
-
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <style>
-        .order-detail-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: var(--spacing-5); }
-        .order-detail-header-left { flex: 1; }
-        .breadcrumb { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-bottom: 8px; }
-        .breadcrumb a { color: var(--primary-500); text-decoration: none; }
-        .order-title-row { display: flex; align-items: center; gap: 16px; }
-        .order-title { font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
-        .order-no { font-size: var(--font-size-sm); color: var(--text-secondary); font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace; background: var(--neutral-50); padding: 4px 10px; border-radius: var(--radius-md); }
-        .order-status-badge-large { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: var(--radius-md); font-size: 14px; font-weight: var(--font-weight-semibold); }
-        .order-status-badge-large i { font-size: 12px; }
-        /* 订单状态徽标（order_status，交易主线，7 态） */
-        .order-status-badge-large.pending-pay { background: linear-gradient(135deg, #FFFBEB, #FEF3C7); color: #D97706; }
-        .order-status-badge-large.paid { background: linear-gradient(135deg, #EFF6FF, #DBEAFE); color: #2563EB; }
-        .order-status-badge-large.completed { background: linear-gradient(135deg, #ECFDF5, #D1FAE5); color: #059669; }
-        .order-status-badge-large.completed-abnormal { background: linear-gradient(135deg, #FFF7ED, #FFEDD5); color: #C2410C; }
-        .order-status-badge-large.refunding { background: linear-gradient(135deg, #FFFBEB, #FEF3C7); color: #D97706; }
-        .order-status-badge-large.refunded { background: linear-gradient(135deg, #F3F4F6, #E5E7EB); color: #6B7280; }
-        .order-status-badge-large.cancelled { background: linear-gradient(135deg, #F3F4F6, #E5E7EB); color: #6B7280; }
-
-        /* 履约主线迷你进度条（fulfillment_status，独立字段） */
-        .stepper.stepper-sm { padding: 14px 12px 8px; margin-bottom: 0; border: none; }
-        .stepper.stepper-sm .stepper-dot { width: 26px; height: 26px; font-size: 12px; margin-bottom: 6px; }
-        .stepper.stepper-sm .stepper-label { font-size: 11px; }
-        .stepper.stepper-sm .stepper-line { top: 30px; }
-        .fulfill-note { margin-top: 10px; font-size: 12px; color: var(--text-tertiary); padding: 8px 10px; background: var(--neutral-50); border-radius: var(--radius-sm); }
-
-        .header-actions { display: flex; gap: 8px; align-items: center; }
-
-        .stepper { display: flex; align-items: center; justify-content: space-between; background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-lg); padding: 20px 28px; margin-bottom: var(--spacing-5); position: relative; }
-        .stepper-item { display: flex; flex-direction: column; align-items: center; position: relative; z-index: 1; flex: 1; }
-        .stepper-dot { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: var(--font-weight-semibold); margin-bottom: 8px; transition: all 0.3s ease; }
-        .stepper-dot.completed { background: var(--success-main); color: #fff; }
-        .stepper-dot.active { background: var(--primary-600); color: #fff; box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
-        .stepper-dot.pending { background: var(--neutral-100); color: var(--text-tertiary); border: 2px solid var(--border-primary); }
-        .stepper-dot.error { background: var(--error-main); color: #fff; }
-        .stepper-label { font-size: 12px; font-weight: var(--font-weight-medium); color: var(--text-secondary); }
-        .stepper-item.active .stepper-label { color: var(--primary-600); font-weight: var(--font-weight-semibold); }
-        .stepper-item.completed .stepper-label { color: var(--success-main); }
-        .stepper-line { position: absolute; top: 36px; left: 15%; right: 15%; height: 2px; background: var(--border-primary); z-index: 0; }
-        .stepper-line-fill { position: absolute; top: 0; left: 0; height: 100%; background: var(--success-main); transition: width 0.5s ease; border-radius: 1px; }
-
-        .detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--spacing-5); margin-bottom: var(--spacing-5); }
-
-        .main-column { display: flex; flex-direction: column; gap: var(--spacing-5); min-width: 0; }
-        .side-column { display: flex; flex-direction: column; gap: var(--spacing-5); }
-
-        .detail-card { background: var(--bg-primary); border-radius: var(--radius-lg); border: 1px solid var(--border-primary); overflow: hidden; }
-        .detail-card-header { padding: 16px 20px; border-bottom: 1px solid var(--border-primary); display: flex; justify-content: space-between; align-items: center; background: var(--neutral-50); }
-        .detail-card-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
-        .detail-card-title i { color: var(--primary-500); }
-        .detail-card-body { padding: 16px 20px; }
-
-        .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 20px; }
-        .info-item { display: flex; flex-direction: column; gap: 4px; }
-        .info-label { font-size: 12px; color: var(--text-tertiary); }
-        .info-value { font-size: 13px; color: var(--text-primary); font-weight: var(--font-weight-medium); }
-        .info-value code { background: var(--neutral-50); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
-
-        .product-table { width: 100%; border-collapse: collapse; }
-        .product-table th, .product-table td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--border-primary); }
-        .product-table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; }
-        .product-table td { font-size: var(--font-size-sm); color: var(--text-primary); vertical-align: middle; }
-        .product-table tbody tr:last-child td { border-bottom: none; }
-        .product-table tbody tr:hover td { background: var(--neutral-50); }
-        .product-table .col-name { min-width: 220px; }
-        .product-table .col-sku { width: 160px; }
-        .product-table .col-price { width: 100px; text-align: right; }
-        .product-table .col-qty { width: 80px; text-align: center; }
-        .product-table .col-subtotal { width: 110px; text-align: right; font-weight: var(--font-weight-semibold); }
-        .product-name-cell { display: flex; align-items: center; gap: 12px; }
-        .product-thumb { width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; flex-shrink: 0; }
-        .product-name { font-weight: var(--font-weight-medium); color: var(--text-primary); line-height: 1.4; }
-        .product-desc { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 2px; }
-
-        .amount-box { background: var(--neutral-50); border-radius: var(--radius-md); padding: 16px 20px; margin-top: 4px; }
-        .amount-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; }
-        .amount-row .amount-label { color: var(--text-tertiary); }
-        .amount-row .amount-value { color: var(--text-primary); font-weight: var(--font-weight-medium); }
-        .amount-row.total { border-top: 1px dashed var(--border-primary); padding-top: 12px; margin-top: 6px; }
-        .amount-row.total .amount-label { font-size: 14px; font-weight: var(--font-weight-semibold); color: var(--text-primary); }
-        .amount-row.total .amount-value { font-size: 20px; font-weight: var(--font-weight-bold); color: var(--error-main); }
-
-        .recharge-info-tag { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-size-xs); padding: 3px 10px; border-radius: 6px; font-weight: var(--font-weight-semibold); }
-        .recharge-info-tag.success { background: var(--success-50); color: var(--success-main); }
-        .recharge-info-tag.processing { background: #F5F3FF; color: #7C3AED; }
-        .recharge-info-tag.pending { background: var(--neutral-100); color: var(--text-secondary); }
-        .recharge-info-tag.failed { background: #FEF2F2; color: #DC2626; }
-
-        .detail-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border-primary); margin: 0 -20px; padding: 0 20px; }
-        .detail-tab { padding: 12px 16px; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--text-tertiary); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.2s ease; }
-        .detail-tab:hover { color: var(--text-secondary); }
-        .detail-tab.active { color: var(--primary-600); border-bottom-color: var(--primary-600); font-weight: var(--font-weight-semibold); }
-        .detail-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; background: var(--neutral-100); color: var(--text-tertiary); border-radius: 9999px; font-size: 11px; margin-left: 6px; }
-        .detail-tab.active .detail-tab-count { background: var(--primary-100); color: var(--primary-600); }
-        .tab-panel { padding-top: 16px; }
-        .tab-panel.hidden { display: none; }
-
-        .timeline { position: relative; padding-left: 28px; }
-        .timeline::before { content: ''; position: absolute; left: 10px; top: 4px; bottom: 0; width: 2px; background: var(--border-primary); }
-        .timeline-item { position: relative; padding-bottom: 22px; }
-        .timeline-item:last-child { padding-bottom: 0; }
-        .timeline-dot { position: absolute; left: -22px; top: 4px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid; z-index: 1; }
-        .timeline-dot.completed { background: var(--success-main); border-color: var(--success-main); }
-        .timeline-dot.active { background: var(--primary-600); border-color: var(--primary-600); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
-        .timeline-dot.pending { background: var(--bg-primary); border-color: #D1D5DB; }
-        .timeline-dot.error { background: var(--error-main); border-color: var(--error-main); }
-        .timeline-time { font-size: 11px; color: var(--text-quaternary); margin-bottom: 2px; }
-        .timeline-title { font-size: 13px; font-weight: var(--font-weight-semibold); color: var(--text-primary); }
-        .timeline-desc { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
-
-        .log-row { display: flex; padding: 12px 0; border-bottom: 1px solid var(--border-primary); font-size: 13px; }
-        .log-row:last-child { border-bottom: none; }
-        .log-time { width: 140px; color: var(--text-tertiary); flex-shrink: 0; font-size: 12px; }
-        .log-operator { width: 70px; color: var(--text-secondary); flex-shrink: 0; font-weight: var(--font-weight-medium); }
-        .log-action { flex: 1; color: var(--text-primary); }
-        .log-action .highlight { color: var(--primary-600); font-weight: var(--font-weight-semibold); }
-
-        .action-sidebar { position: sticky; top: 20px; }
-        .action-list { display: flex; flex-direction: column; gap: 8px; }
-        .action-list .btn { width: 100%; justify-content: center; }
-
-        @media (max-width: 1024px) {
-            .detail-layout { grid-template-columns: 1fr; }
-            .action-sidebar { position: static; }
-        }
-    </style>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>商城订单详情 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .detail-header { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:24px; margin-bottom:16px; }
+    .detail-header__top { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px; }
+    .detail-header__title { font-size:20px; font-weight:600; color:var(--text-primary); display:flex; align-items:center; gap:12px; }
+    .card-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+    .card-grid .card { margin-bottom:0; }
+    .section-title { font-size:14px; font-weight:600; color:var(--text-primary); margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border-color-secondary); display:flex; align-items:center; gap:8px; }
+    .section-title::before { content:''; display:inline-block; width:3px; height:14px; background:var(--primary-color); border-radius:2px; }
+    .info-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px 24px; }
+    .info-item { display:flex; flex-direction:column; gap:4px; }
+    .info-item__label { font-size:12px; color:var(--text-tertiary); }
+    .info-item__value { font-size:14px; color:var(--text-primary); }
+    .amount-row { display:flex; justify-content:space-between; padding:6px 0; font-size:14px; }
+    .amount-row--total { font-size:16px; font-weight:600; border-top:1px solid var(--border-color-secondary); margin-top:6px; padding-top:10px; }
+    .log-timeline { list-style:none; padding:0; margin:0; }
+    .log-timeline li { display:flex; gap:12px; padding:10px 0; border-bottom:1px solid var(--border-color-split); }
+    .log-timeline li:last-child { border-bottom:none; }
+    .log-timeline__time { font-size:12px; color:var(--text-tertiary); width:140px; flex-shrink:0; }
+    .log-timeline__content { flex:1; font-size:13px; color:var(--text-secondary); }
+    .delivery-item { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px dashed var(--border-color-split); }
+    .delivery-item:last-child { border-bottom:none; }
+    .footer-bar { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:16px 24px; display:flex; justify-content:space-between; align-items:center; }
+    .timeline { position:relative; padding-left:8px; }
+    .timeline-item { display:flex; gap:12px; padding:8px 0; position:relative; }
+    .timeline-item:not(:last-child)::after { content:''; position:absolute; left:11px; top:32px; bottom:-4px; width:2px; background:var(--border-color-split); }
+    .timeline-item__dot { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:12px; font-weight:600; z-index:1; }
+    .timeline-item--done .timeline-item__dot { background:var(--color-success); color:#fff; }
+    .timeline-item--done:not(:last-child)::after { background:var(--color-success); }
+    .timeline-item--active .timeline-item__dot { background:var(--primary-color); color:#fff; box-shadow:0 0 0 4px var(--primary-color-light); }
+    .timeline-item--pending .timeline-item__dot { background:var(--fill-color-secondary); color:var(--text-quaternary); border:2px solid var(--border-color-split); }
+    .timeline-item__body { flex:1; }
+    .timeline-item__title { font-size:14px; font-weight:500; color:var(--text-primary); }
+    .timeline-item__desc { font-size:12px; color:var(--text-tertiary); margin-top:2px; }
+    .timeline-item__time { font-size:12px; color:var(--text-quaternary); margin-top:2px; }
+    .timeline-item--pending .timeline-item__title { color:var(--text-quaternary); }
+    @media (max-width: 768px) { .card-grid { grid-template-columns:1fr; } .info-grid { grid-template-columns:1fr; } }
+  </style>
 </head>
-<body>
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar">管</div>
-        </div>
+<body data-page="mall-order-detail" data-parent-key="mall-orders">
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 管理平台</span></div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商城运营</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="mall-orders.html">商城订单管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">订单详情</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg><span class="badge" style="position:absolute;top:2px;right:2px;">7</span></a>
+        <div class="dropdown"><div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;"><div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div><span style="font-size:14px;color:var(--text-secondary);">张经理</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="dropdown__menu"><a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a><a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a><div class="dropdown__divider"></div><a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a></div></div>
+      </div>
     </header>
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
 
-    <main class="main-content" role="main">
-        <div class="order-detail-header">
-            <div class="order-detail-header-left">
-                <div class="breadcrumb"><a href="dashboard.html">首页</a> / <a href="mall-orders.html">商城运营</a> / <a href="mall-orders.html">商城订单管理</a> / 订单详情</div>
-                <div class="order-title-row">
-                    <h1 class="order-title">商城订单详情</h1>
-                    <span class="order-no" id="orderNo">MALL-20260501-001</span>
-                    <span id="orderStatusBadge" class="order-status-badge-large paid"><i class="fas fa-circle"></i> 已支付</span>
-                </div>
-            </div>
-            <div class="header-actions">
-                <button class="btn btn-default btn-small" onclick="goTo('mall-orders.html')"><i class="fas fa-arrow-left"></i> 返回列表</button>
-                <button class="btn btn-outline btn-small" onclick="printOrder()"><i class="fas fa-print"></i> 打印</button>
-            </div>
-        </div>
-
-        <!-- 交易主线（订单状态 order_status，7 态）流转；履约细节见下方「履约信息」卡片 -->
-        <div class="stepper" id="orderStepper">
-            <div class="stepper-line"><div class="stepper-line-fill" id="stepperFill" style="width:50%"></div></div>
-            <div class="stepper-item completed" data-step="1">
-                <div class="stepper-dot completed"><i class="fas fa-check"></i></div>
-                <div class="stepper-label">已下单</div>
-            </div>
-            <div class="stepper-item active" data-step="2">
-                <div class="stepper-dot active">2</div>
-                <div class="stepper-label">已支付</div>
-            </div>
-            <div class="stepper-item pending" data-step="3">
-                <div class="stepper-dot pending">3</div>
-                <div class="stepper-label">已完成</div>
-            </div>
-        </div>
-        <div id="orderTerminalNote" style="display:none;margin:-8px 0 var(--spacing-5);padding:10px 16px;border-radius:var(--radius-md);font-size:13px;"></div>
-
-        <div class="detail-layout">
-            <div class="main-column">
-                <div class="detail-card">
-                    <div class="detail-card-header">
-                        <div class="detail-card-title"><i class="fas fa-box"></i> 商品明细</div>
-                        <div style="font-size:12px;color:var(--text-tertiary);">共 <span id="productCount">2</span> 件商品 · 成交价按商城零售价</div>
-                    </div>
-                    <div class="detail-card-body" style="padding:0;">
-                        <div class="table-container">
-                            <table class="product-table">
-                                <thead>
-                                    <tr>
-                                        <th class="col-name">商品信息</th>
-                                        <th class="col-sku">SKU</th>
-                                        <th class="col-price">成交单价</th>
-                                        <th class="col-qty">数量</th>
-                                        <th class="col-subtotal">小计</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="productTableBody">
-                                    <tr>
-                                        <td>
-                                            <div class="product-name-cell">
-                                                <div class="product-thumb" style="background:linear-gradient(135deg,#667eea,#764ba2);"><i class="fas fa-mobile-alt"></i></div>
-                                                <div>
-                                                    <div class="product-name">中国移动50元话费充值</div>
-                                                    <div class="product-desc">话费充值 · 电子卡 · 直充</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td><code>SKU-CM-050</code></td>
-                                        <td class="col-price">¥50.00</td>
-                                        <td class="col-qty">2</td>
-                                        <td class="col-subtotal">¥100.00</td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <div class="product-name-cell">
-                                                <div class="product-thumb" style="background:linear-gradient(135deg,#f093fb,#f5576c);"><i class="fas fa-tv"></i></div>
-                                                <div>
-                                                    <div class="product-name">腾讯视频VIP月卡</div>
-                                                    <div class="product-desc">视频会员 · 自动续费 · CDKey</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td><code>SKU-TX-VIP</code></td>
-                                        <td class="col-price">¥29.80</td>
-                                        <td class="col-qty">1</td>
-                                        <td class="col-subtotal">¥29.80</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 履约主线（履约状态 fulfillment_status，独立于订单状态） -->
-                <div class="detail-card">
-                    <div class="detail-card-header">
-                        <div class="detail-card-title"><i class="fas fa-paper-plane"></i> 履约信息</div>
-                        <span id="deliveryStatus" class="recharge-info-tag processing">发放中</span>
-                    </div>
-                    <div class="detail-card-body">
-                        <!-- 履约主线 8 态迷你进度：未分配→待确认→已分配→已发货→待完成→发放完成 -->
-                        <div class="stepper stepper-sm" id="fulfillStepper">
-                            <div class="stepper-line"><div class="stepper-line-fill" id="fulfillStepperFill" style="width:0%"></div></div>
-                            <div class="stepper-item pending"><div class="stepper-dot pending">1</div><div class="stepper-label">未分配</div></div>
-                            <div class="stepper-item pending"><div class="stepper-dot pending">2</div><div class="stepper-label">待确认</div></div>
-                            <div class="stepper-item pending"><div class="stepper-dot pending">3</div><div class="stepper-label">已分配</div></div>
-                            <div class="stepper-item pending"><div class="stepper-dot pending">4</div><div class="stepper-label">已发货</div></div>
-                            <div class="stepper-item pending"><div class="stepper-dot pending">5</div><div class="stepper-label">待完成</div></div>
-                            <div class="stepper-item pending"><div class="stepper-dot pending">6</div><div class="stepper-label">发放完成</div></div>
-                        </div>
-                        <div id="fulfillNote" class="fulfill-note" style="display:none;"></div>
-                        <div class="info-grid" style="margin-top:16px;">
-                            <div class="info-item">
-                                <span class="info-label">履约状态</span>
-                                <span class="info-value" id="fulfillmentStatusText">已发货</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">发放对象</span>
-                                <span class="info-value" id="deliveryTarget">138****5678</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">发放类型</span>
-                                <span class="info-value" id="deliveryType">直充</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">发放数量</span>
-                                <span class="info-value">3 件</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">发放总价值</span>
-                                <span class="info-value">¥129.80</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">发放渠道</span>
-                                <span class="info-value" id="deliveryChannel">中国移动（供应商A）</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">预计到账</span>
-                                <span class="info-value" id="estimatedDelivery">即时到账（通常1-10分钟）</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="detail-card">
-                    <div class="detail-card-header" style="padding-bottom:0;">
-                        <div class="detail-tabs">
-                            <div class="detail-tab active" onclick="switchDetailTab('timeline')">订单时间线<span class="detail-tab-count">6</span></div>
-                            <div class="detail-tab" onclick="switchDetailTab('logs')">操作日志<span class="detail-tab-count">5</span></div>
-                        </div>
-                    </div>
-                    <div class="detail-card-body">
-                        <div class="tab-panel" id="tabTimeline">
-                            <!-- 两条线合并展示：交易主线（订单状态）+ 履约主线（履约状态）事件，倒序 -->
-                            <div class="timeline" id="orderTimeline">
-                                <div class="timeline-item">
-                                    <div class="timeline-dot active"></div>
-                                    <div class="timeline-time">2026-05-01 17:20:00</div>
-                                    <div class="timeline-title">履约 · 已发货</div>
-                                    <div class="timeline-desc">供应商已交付卡密，等待消费者确认收货</div>
-                                </div>
-                                <div class="timeline-item">
-                                    <div class="timeline-dot completed"></div>
-                                    <div class="timeline-time">2026-05-01 17:05:00</div>
-                                    <div class="timeline-title">履约 · 已分配</div>
-                                    <div class="timeline-desc">供应商确认接单，开始履约</div>
-                                </div>
-                                <div class="timeline-item">
-                                    <div class="timeline-dot completed"></div>
-                                    <div class="timeline-time">2026-05-01 15:00:00</div>
-                                    <div class="timeline-title">履约 · 待确认</div>
-                                    <div class="timeline-desc">分配引擎匹配到供应商，等待确认接单</div>
-                                </div>
-                                <div class="timeline-item">
-                                    <div class="timeline-dot completed"></div>
-                                    <div class="timeline-time">2026-05-01 14:31:00</div>
-                                    <div class="timeline-title">履约 · 未分配</div>
-                                    <div class="timeline-desc">支付后进入履约分配池</div>
-                                </div>
-                                <div class="timeline-item">
-                                    <div class="timeline-dot completed"></div>
-                                    <div class="timeline-time">2026-05-01 14:30:28</div>
-                                    <div class="timeline-title">交易 · 已支付</div>
-                                    <div class="timeline-desc">微信支付 ¥119.80，支付成功</div>
-                                </div>
-                                <div class="timeline-item">
-                                    <div class="timeline-dot completed"></div>
-                                    <div class="timeline-time">2026-05-01 14:30:25</div>
-                                    <div class="timeline-title">交易 · 已下单</div>
-                                    <div class="timeline-desc">消费者提交订单，等待支付</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="tab-panel hidden" id="tabLogs">
-                            <div class="log-row">
-                                <div class="log-time">05-01 18:30:00</div>
-                                <div class="log-operator">系统</div>
-                                <div class="log-action">订单状态变更为 <span class="highlight">已完成</span>，充值到账通知已发送</div>
-                            </div>
-                            <div class="log-row">
-                                <div class="log-time">05-01 17:20:00</div>
-                                <div class="log-operator">发放系统</div>
-                                <div class="log-action">系统 <span class="highlight">自动发放</span> 中，正在调用运营商接口</div>
-                            </div>
-                            <div class="log-row">
-                                <div class="log-time">05-01 14:30:28</div>
-                                <div class="log-operator">支付网关</div>
-                                <div class="log-action">微信支付 <span class="highlight">支付成功</span>，流水号 WXPAY-202605011430001</div>
-                            </div>
-                            <div class="log-row">
-                                <div class="log-time">05-01 14:30:25</div>
-                                <div class="log-operator">买家</div>
-                                <div class="log-action">买家 <span class="highlight">提交订单</span>，等待支付</div>
-                            </div>
-                            <div class="log-row">
-                                <div class="log-time">05-01 14:30:20</div>
-                                <div class="log-operator">风控系统</div>
-                                <div class="log-action">风控 <span class="highlight">审核通过</span>，无异常</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="side-column">
-                <div class="action-sidebar">
-                    <div class="detail-card" style="margin-bottom: var(--spacing-5);">
-                        <div class="detail-card-header">
-                            <div class="detail-card-title"><i class="fas fa-info-circle"></i> 订单信息</div>
-                        </div>
-                        <div class="detail-card-body">
-                            <div class="info-grid" style="grid-template-columns:1fr;gap:12px;">
-                                <div class="info-item">
-                                    <span class="info-label">下单时间</span>
-                                    <span class="info-value" id="orderTime">2026-05-01 14:30:25</span>
-                                </div>
-                                <div class="info-item">
-                                    <span class="info-label">支付方式</span>
-                                    <span class="info-value" id="payMethod">微信支付</span>
-                                </div>
-                                <div class="info-item">
-                                    <span class="info-label">支付流水号</span>
-                                    <span class="info-value"><code>WXPAY-202605011430001</code></span>
-                                </div>
-                                <div class="info-item">
-                                    <span class="info-label">支付时间</span>
-                                    <span class="info-value" id="payTime">2026-05-01 14:30:28</span>
-                                </div>
-                                <div class="info-item">
-                                    <span class="info-label">国家/地区</span>
-                                    <span class="info-value">中国 · CNY</span>
-                                </div>
-                                <div class="info-item">
-                                    <span class="info-label">手续费</span>
-                                    <span class="info-value">¥0.72</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="detail-card" style="margin-bottom: var(--spacing-5);">
-                        <div class="detail-card-header">
-                            <div class="detail-card-title"><i class="fas fa-calculator"></i> 金额明细</div>
-                        </div>
-                        <div class="detail-card-body">
-                            <div class="amount-box" style="margin-top:0;">
-                                <div class="amount-row">
-                                    <span class="amount-label">商品总额</span>
-                                    <span class="amount-value" id="goodsTotal">¥129.80</span>
-                                </div>
-                                <div class="amount-row">
-                                    <span class="amount-label">优惠金额</span>
-                                    <span class="amount-value" style="color:var(--success-main);" id="discountAmount">-¥10.00</span>
-                                </div>
-                                <div class="amount-row total">
-                                    <span class="amount-label">实付金额</span>
-                                    <span class="amount-value" id="paidAmount">¥119.80</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="detail-card">
-                        <div class="detail-card-header">
-                            <div class="detail-card-title"><i class="fas fa-cogs"></i> 订单操作</div>
-                        </div>
-                        <div class="detail-card-body">
-                            <div class="action-list" id="actionButtons">
-                                <button class="btn btn-primary" onclick="manualComplete()"><i class="fas fa-check-circle"></i> 手动完成</button>
-                                <button class="btn btn-default" onclick="FuloMax.toast.show('已备注订单', 'success')"><i class="fas fa-sticky-note"></i> 添加备注</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </main>
-
-    <div id="cancelOrderModal" class="modal-overlay" style="display:none;">
-        <div class="modal modal-md">
-            <div class="modal-header">
-                <h3 class="modal-title">取消订单</h3>
-                <button class="modal-close" onclick="FuloMax.modal.close('cancelOrderModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p style="color:var(--text-secondary);margin-bottom:16px;">确定要取消订单 <code id="cancelOrderNo">MALL-20260501-001</code> 吗？</p>
-                <div class="form-group">
-                    <label>取消原因 *</label>
-                    <select class="form-select" id="cancelReason">
-                        <option>用户主动取消</option>
-                        <option>库存不足</option>
-                        <option>支付超时</option>
-                        <option>重复订单</option>
-                        <option>风控拦截</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>备注</label>
-                    <textarea class="form-input" rows="3" placeholder="请输入备注信息" id="cancelNote"></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="FuloMax.modal.close('cancelOrderModal')">关闭</button>
-                <button class="btn btn-danger" onclick="confirmCancelOrder()">确认取消</button>
-            </div>
-        </div>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
     </div>
 
-    <script src="../common.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="../layout/shared-components.js"></script>
-    <script>
-        // 两个独立字段：订单状态（order_status，交易主线，7 态）与履约状态（fulfillment_status，履约主线，8 态）
-        // 取值与「订单管理」/建模基线逐字统一，不再收窄成 6 态
-        var currentOrderStatus = 'paid';
-        var currentFulfillment = 'shipped';
+    <div style="padding:24px;flex:1;">
 
-        // 订单状态 order_status（交易主线，7 态）
-        var ORDER_STATUS = {
-            wait_pay:           { label: '待支付',       cls: 'pending-pay' },
-            paid:               { label: '已支付',       cls: 'paid' },
-            completed:          { label: '已完成',       cls: 'completed' },
-            completed_abnormal: { label: '已完成(异常)', cls: 'completed-abnormal' },
-            refunding:          { label: '退款中',       cls: 'refunding' },
-            refunded:           { label: '已退款',       cls: 'refunded' },
-            cancelled:          { label: '已取消',       cls: 'cancelled' }
-        };
+      <!-- 页面头部：订单号 + 状态标签 + 操作按钮 -->
+      <div class="detail-header">
+        <div class="detail-header__top">
+          <div class="detail-header__title">
+            <span style="font-family:monospace;">MALL20260728001</span>
+            <span class="tag tag--success" id="tagOrderStatus">已完成</span>
+            <span class="tag tag--success" id="tagFulfillStatus">发放完成</span>
+          </div>
+          <div style="display:flex;gap:8px;" id="headerActions">
+            <button class="btn" id="btnPrint">打印订单</button>
+          </div>
+        </div>
+      </div>
 
-        // 履约状态 fulfillment_status（履约主线，8 态 + 未开始）；tagCls 映射到 recharge-info-tag 样式
-        var FULFILLMENT = {
-            unassigned:           { label: '未分配',      tagCls: 'pending' },
-            pending_confirmation: { label: '待确认',      tagCls: 'processing' },
-            assigned:             { label: '已分配',      tagCls: 'processing' },
-            shipped:              { label: '已发货',      tagCls: 'processing' },
-            pending_complete:     { label: '待完成',      tagCls: 'processing' },
-            fulfilled:            { label: '发放完成',    tagCls: 'success' },
-            fulfill_failed:       { label: '履约失败',    tagCls: 'failed' },
-            reallocate_pending:   { label: '待重新分配',  tagCls: 'processing' },
-            none:                 { label: '—（未开始）', tagCls: 'pending' }
-        };
+      <!-- 7.4.1 订单信息卡片 + 7.4.3 履约信息卡片 -->
+      <div class="card-grid">
+        <div class="card">
+          <h4 class="section-title">订单信息</h4>
+          <div class="info-grid">
+            <div class="info-item"><span class="info-item__label">订单号</span><span class="info-item__value" style="font-family:monospace;">MALL20260728001</span></div>
+            <div class="info-item"><span class="info-item__label">下单时间</span><span class="info-item__value">2026-07-28 14:23:05</span></div>
+            <div class="info-item"><span class="info-item__label">国家/地区</span><span class="info-item__value">中国大陆</span></div>
+            <div class="info-item"><span class="info-item__label">货币</span><span class="info-item__value">CNY</span></div>
+            <div class="info-item"><span class="info-item__label">支付方式</span><span class="info-item__value">支付宝</span></div>
+            <div class="info-item"><span class="info-item__label">支付流水号</span><span class="info-item__value" style="font-family:monospace;font-size:12px;">ALI20260728142305001</span></div>
+            <div class="info-item"><span class="info-item__label">支付金额</span><span class="info-item__value" style="font-weight:600;">¥358.00</span></div>
+            <div class="info-item"><span class="info-item__label">支付时间</span><span class="info-item__value">2026-07-28 14:23:30</span></div>
+            <div class="info-item"><span class="info-item__label">支付状态</span><span class="info-item__value"><span class="tag tag--success">支付成功</span></span></div>
+            <div class="info-item"><span class="info-item__label">手续费</span><span class="info-item__value">¥3.58</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4 class="section-title">履约信息</h4>
+          <div class="info-grid">
+            <div class="info-item"><span class="info-item__label">履约状态</span><span class="info-item__value"><span class="tag tag--success">发放完成</span></span></div>
+            <div class="info-item"><span class="info-item__label">发放对象</span><span class="info-item__value" style="font-family:monospace;">li***@163.com</span></div>
+            <div class="info-item"><span class="info-item__label">发放类型</span><span class="info-item__value">直充</span></div>
+            <div class="info-item"><span class="info-item__label">发放数量</span><span class="info-item__value">1</span></div>
+            <div class="info-item"><span class="info-item__label">发放价值</span><span class="info-item__value">¥358.00</span></div>
+            <div class="info-item"><span class="info-item__label">发放渠道</span><span class="info-item__value">卡赛科技</span></div>
+            <div class="info-item"><span class="info-item__label">预计到账</span><span class="info-item__value">即时到账</span></div>
+          </div>
+        </div>
+      </div>
 
-        // 履约主线主路径 6 节点（分支态 履约失败 / 待重新分配 另作 note 呈现）
-        var FULFILL_MAIN = ['unassigned', 'pending_confirmation', 'assigned', 'shipped', 'pending_complete', 'fulfilled'];
+      <!-- 7.4.2 商品信息卡片 -->
+      <div class="card" style="margin-bottom:16px;">
+        <h4 class="section-title">商品明细</h4>
+        <div style="overflow-x:auto;">
+          <table class="fl-table fl-table-bordered">
+            <thead>
+              <tr><th>商品名称</th><th>SKU</th><th>单价</th><th>数量</th><th>小计</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div style="display:flex;align-items:center;gap:8px;"><div style="width:32px;height:32px;border-radius:6px;background:var(--fill-color-secondary);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-tertiary);">S</div><div><div style="font-weight:500;">Steam 礼品卡 $50</div><div style="font-size:12px;color:var(--text-tertiary);">虚拟商品 · 游戏</div></div></div></td>
+                <td style="font-family:monospace;font-size:12px;">SKU-ST-GIFT-50</td>
+                <td>¥358.00</td>
+                <td style="text-align:center;">1</td>
+                <td style="font-weight:500;">¥358.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- 金额汇总 -->
+        <div style="display:flex;justify-content:flex-end;padding:12px 0 0;">
+          <div style="width:260px;">
+            <div class="amount-row"><span>商品总额</span><span>¥358.00</span></div>
+            <div class="amount-row"><span>优惠金额</span><span style="color:var(--color-success);">-¥0.00</span></div>
+            <div class="amount-row amount-row--total"><span>实付金额</span><span style="color:var(--color-error);font-size:18px;">¥358.00</span></div>
+          </div>
+        </div>
+      </div>
 
-        function switchDetailTab(tabName) {
-            document.querySelectorAll('.detail-tab').forEach(function(tab) {
-                tab.classList.remove('active');
-            });
-            document.querySelectorAll('.tab-panel').forEach(function(panel) {
-                panel.classList.add('hidden');
-            });
-            if (tabName === 'timeline') {
-                document.querySelectorAll('.detail-tab')[0].classList.add('active');
-                document.getElementById('tabTimeline').classList.remove('hidden');
-            } else {
-                document.querySelectorAll('.detail-tab')[1].classList.add('active');
-                document.getElementById('tabLogs').classList.remove('hidden');
-            }
-        }
+      <!-- 7.4.4 订单时间线（交易主线 + 履约主线） -->
+      <div class="card-grid">
+        <div class="card">
+          <h4 class="section-title">交易主线时间线</h4>
+          <div class="timeline" id="orderTimeline">
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">已下单</div>
+                <div class="timeline-item__desc">消费者提交订单（待支付）</div>
+                <div class="timeline-item__time">2026-07-28 14:23:05</div>
+              </div>
+            </div>
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">已支付</div>
+                <div class="timeline-item__desc">消费者完成支付，进入履约</div>
+                <div class="timeline-item__time">2026-07-28 14:23:30</div>
+              </div>
+            </div>
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">已完成</div>
+                <div class="timeline-item__desc">履约发放完成 + 消费者确认，订单交易结束</div>
+                <div class="timeline-item__time">2026-07-28 14:25:12</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h4 class="section-title">履约主线时间线</h4>
+          <div class="timeline" id="fulfillTimeline">
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">未分配</div>
+                <div class="timeline-item__desc">已支付，等待分配引擎匹配供应商</div>
+                <div class="timeline-item__time">2026-07-28 14:23:31</div>
+              </div>
+            </div>
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">待确认</div>
+                <div class="timeline-item__desc">已匹配供应商，等待供应商确认接单</div>
+                <div class="timeline-item__time">2026-07-28 14:23:35</div>
+              </div>
+            </div>
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">已分配</div>
+                <div class="timeline-item__desc">供应商已确认接单，正在履约</div>
+                <div class="timeline-item__time">2026-07-28 14:23:50</div>
+              </div>
+            </div>
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">已发货</div>
+                <div class="timeline-item__desc">供应商已交付，等待消费者确认</div>
+                <div class="timeline-item__time">2026-07-28 14:24:30</div>
+              </div>
+            </div>
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">待完成</div>
+                <div class="timeline-item__desc">等待消费者确认收货或 T+1 自动确认</div>
+                <div class="timeline-item__time">2026-07-28 14:24:45</div>
+              </div>
+            </div>
+            <div class="timeline-item timeline-item--done">
+              <div class="timeline-item__dot">✓</div>
+              <div class="timeline-item__body">
+                <div class="timeline-item__title">发放完成</div>
+                <div class="timeline-item__desc">履约交付完成，驱动订单状态 → 已完成</div>
+                <div class="timeline-item__time">2026-07-28 14:25:12</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
-        // ===== 交易主线：3 节点 已下单 / 已支付 / 已完成 =====
-        function getOrderSteps(s) {
-            switch (s) {
-                case 'wait_pay':           return { steps: ['active', 'pending', 'pending'], fill: '0%' };
-                case 'paid':               return { steps: ['completed', 'active', 'pending'], fill: '50%' };
-                case 'completed':          return { steps: ['completed', 'completed', 'completed'], fill: '100%' };
-                case 'completed_abnormal': return { steps: ['completed', 'completed', 'completed'], fill: '100%' };
-                case 'refunding':          return { steps: ['completed', 'completed', 'pending'], fill: '50%' };
-                case 'refunded':           return { steps: ['completed', 'completed', 'pending'], fill: '50%' };
-                case 'cancelled':          return { steps: ['error', 'pending', 'pending'], fill: '0%' };
-                default:                   return { steps: ['pending', 'pending', 'pending'], fill: '0%' };
-            }
-        }
+      <!-- 7.4.5 操作日志 -->
+      <div class="card" style="margin-bottom:16px;">
+        <h4 class="section-title">操作日志</h4>
+        <table class="fl-table">
+          <thead>
+            <tr><th style="width:180px;">时间</th><th style="width:120px;">操作人</th><th>操作内容</th></tr>
+          </thead>
+          <tbody>
+            <tr><td style="font-size:13px;color:var(--text-tertiary);">2026-07-28 14:23:05</td><td style="font-size:13px;">系统</td><td style="font-size:13px;">消费者下单 MALL20260728001</td></tr>
+            <tr><td style="font-size:13px;color:var(--text-tertiary);">2026-07-28 14:23:30</td><td style="font-size:13px;">系统</td><td style="font-size:13px;">支付宝支付成功 ¥358.00</td></tr>
+            <tr><td style="font-size:13px;color:var(--text-tertiary);">2026-07-28 14:23:35</td><td style="font-size:13px;">系统</td><td style="font-size:13px;">分配引擎匹配供应商「卡赛科技」</td></tr>
+            <tr><td style="font-size:13px;color:var(--text-tertiary);">2026-07-28 14:23:50</td><td style="font-size:13px;">卡赛科技</td><td style="font-size:13px;">供应商确认接单</td></tr>
+            <tr><td style="font-size:13px;color:var(--text-tertiary);">2026-07-28 14:24:30</td><td style="font-size:13px;">卡赛科技</td><td style="font-size:13px;">供应商已发货（直充到账）</td></tr>
+            <tr><td style="font-size:13px;color:var(--text-tertiary);">2026-07-28 14:25:12</td><td style="font-size:13px;">系统</td><td style="font-size:13px;">消费者确认收货，履约完成 → 订单已完成</td></tr>
+          </tbody>
+        </table>
+      </div>
 
-        function renderStepper(selector, fillId, conf) {
-            var items = document.querySelectorAll(selector + ' .stepper-item');
-            var dots = document.querySelectorAll(selector + ' .stepper-dot');
-            items.forEach(function(item, i) {
-                var st = conf.steps[i] || 'pending';
-                item.className = 'stepper-item ' + st;
-                if (dots[i]) {
-                    dots[i].className = 'stepper-dot ' + st;
-                    if (st === 'completed') { dots[i].innerHTML = '<i class="fas fa-check"></i>'; }
-                    else if (st === 'error') { dots[i].innerHTML = '<i class="fas fa-times"></i>'; }
-                    else { dots[i].textContent = (i + 1); }
-                }
-            });
-            document.getElementById(fillId).style.width = conf.fill;
-        }
+      <!-- 7.4.6 动态操作按钮区 -->
+      <div class="footer-bar">
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="btnBack">返回列表</button>
+        </div>
+        <div style="display:flex;gap:8px;" id="dynamicActions">
+          <button class="btn" id="btnAddRemark">添加备注</button>
+          <button class="btn btn-primary" id="btnPrint2">打印订单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-        function updateStepper(orderStatus) {
-            renderStepper('#orderStepper', 'stepperFill', getOrderSteps(orderStatus));
-        }
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  FuloMaTabs.register('mall-order-detail', '商城订单详情', '商城运营', 'mall-order-detail.html');
+  FuloMaTabs.openTab('mall-order-detail');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'mall-order-detail');
 
-        // 交易主线终态/异常提示条
-        function updateOrderTerminalNote(s) {
-            var el = document.getElementById('orderTerminalNote');
-            var conf = {
-                completed_abnormal: { text: '订单完成后触发异常（供应商反悔 / 售后回滚），可发起退款——退款走售后模块', bg: '#FFF7ED', color: '#C2410C' },
-                refunding:          { text: '退款流程进行中，完成后订单关闭', bg: '#FFFBEB', color: '#D97706' },
-                refunded:           { text: '退款已完成，订单已关闭（终态）', bg: '#F3F4F6', color: '#6B7280' },
-                cancelled:          { text: '订单已取消（终态），不可恢复', bg: '#F3F4F6', color: '#6B7280' }
-            };
-            var c = conf[s];
-            if (c) { el.style.display = 'block'; el.textContent = c.text; el.style.background = c.bg; el.style.color = c.color; }
-            else { el.style.display = 'none'; }
-        }
+  // ── 状态映射 ──
+  var ORDER_STATUS_MAP = {
+    wait_pay:           { label:'待支付',        tag:'tag--warning' },
+    paid:               { label:'已支付',        tag:'tag--info' },
+    completed:          { label:'已完成',        tag:'tag--success' },
+    completed_abnormal: { label:'已完成(异常)',  tag:'tag--warning' },
+    refunding:          { label:'退款中',        tag:'tag--warning' },
+    refunded:           { label:'已退款',        tag:'tag--default' },
+    cancelled:          { label:'已取消',        tag:'tag--default' }
+  };
+  var FULFILL_STATUS_MAP = {
+    unassigned:           { label:'未分配',     tag:'tag--default' },
+    pending_confirmation: { label:'待确认',     tag:'tag--warning' },
+    assigned:             { label:'已分配',     tag:'tag--info' },
+    shipped:              { label:'已发货',     tag:'tag--info' },
+    pending_complete:     { label:'待完成',     tag:'tag--info' },
+    fulfilled:            { label:'发放完成',   tag:'tag--success' },
+    fulfill_failed:       { label:'履约失败',   tag:'tag--error' },
+    reallocate_pending:   { label:'待重新分配', tag:'tag--info' }
+  };
 
-        // ===== 履约主线：6 节点迷你进度 + 分支态提示 =====
-        function getFulfillSteps(f) {
-            if (f === 'reallocate_pending') return { steps: ['completed', 'error', 'pending', 'pending', 'pending', 'pending'], fill: '20%', note: '供应商超时未确认 / 分配失败，等待重新分配（待重新分配）' };
-            if (f === 'fulfill_failed')     return { steps: ['completed', 'completed', 'error', 'pending', 'pending', 'pending'], fill: '40%', note: '供应商履约失败，待人工处理（取消 / 发起退款）' };
-            var idx = FULFILL_MAIN.indexOf(f);
-            if (idx < 0) return { steps: ['pending', 'pending', 'pending', 'pending', 'pending', 'pending'], fill: '0%', note: '订单未支付或已终止，履约尚未开始' };
-            var steps = [];
-            for (var i = 0; i < 6; i++) {
-                steps.push(i < idx ? 'completed' : (i === idx ? (f === 'fulfilled' ? 'completed' : 'active') : 'pending'));
-            }
-            return { steps: steps, fill: (idx <= 0 ? 0 : Math.round(idx / 5 * 100)) + '%', note: '' };
-        }
+  // 当前订单状态（模拟已完成订单，对应 7.4.6 操作按钮：添加备注 + 打印订单）
+  var currentOrderStatus = 'completed';
+  var currentFulfillStatus = 'fulfilled';
 
-        function updateFulfillmentDisplay(f) {
-            var info = FULFILLMENT[f] || FULFILLMENT.none;
-            var tag = document.getElementById('deliveryStatus');
-            tag.textContent = info.label;
-            tag.className = 'recharge-info-tag ' + info.tagCls;
-            var textEl = document.getElementById('fulfillmentStatusText');
-            if (textEl) textEl.textContent = info.label;
-            var conf = getFulfillSteps(f);
-            renderStepper('#fulfillStepper', 'fulfillStepperFill', conf);
-            var noteEl = document.getElementById('fulfillNote');
-            if (conf.note) { noteEl.style.display = 'block'; noteEl.textContent = conf.note; }
-            else { noteEl.style.display = 'none'; }
-        }
+  // ── 动态渲染头部状态标签 ──
+  function renderStatusTags() {
+    var osInfo = ORDER_STATUS_MAP[currentOrderStatus];
+    var fsInfo = currentFulfillStatus ? FULFILL_STATUS_MAP[currentFulfillStatus] : null;
+    var osEl = document.getElementById('tagOrderStatus');
+    var fsEl = document.getElementById('tagFulfillStatus');
+    osEl.className = 'tag ' + osInfo.tag;
+    osEl.textContent = osInfo.label;
+    if (fsInfo) {
+      fsEl.className = 'tag ' + fsInfo.tag;
+      fsEl.textContent = fsInfo.label;
+      fsEl.style.display = '';
+    } else {
+      fsEl.style.display = 'none';
+    }
+  }
 
-        // 操作按钮矩阵（按订单状态；退款/争议走售后模块，已支付起不可直接取消）
-        function updateActionButtons(orderStatus) {
-            var container = document.getElementById('actionButtons');
-            var noteBtn = '<button class="btn btn-default" onclick="FuloMax.toast.show(\'已备注订单\', \'success\')"><i class="fas fa-sticky-note"></i> 添加备注</button>';
-            var completeBtn = '<button class="btn btn-primary" onclick="manualComplete()"><i class="fas fa-check-circle"></i> 手动完成</button>';
-            var cancelBtn = '<button class="btn btn-outline" onclick="openCancelModal()"><i class="fas fa-times-circle"></i> 取消订单</button>';
-            var printBtn = '<button class="btn btn-default" onclick="printOrder()"><i class="fas fa-print"></i> 打印订单</button>';
-            var html = '';
-            switch (orderStatus) {
-                case 'wait_pay':
-                    html = cancelBtn + noteBtn;
-                    break;
-                case 'paid':
-                    html = completeBtn + noteBtn;
-                    break;
-                case 'completed':
-                case 'refunded':
-                    html = noteBtn + printBtn;
-                    break;
-                case 'completed_abnormal':
-                case 'refunding':
-                    html = noteBtn;
-                    break;
-                case 'cancelled':
-                    html = '<span style="color:var(--text-tertiary);font-size:13px;text-align:center;padding:8px 0;">该订单已取消，无需操作</span>';
-                    break;
-                default:
-                    html = noteBtn;
-            }
-            container.innerHTML = html;
-        }
+  // ── 动态渲染操作按钮（7.4.6） ──
+  function renderDynamicActions() {
+    var headerActions = document.getElementById('headerActions');
+    var dynamicActions = document.getElementById('dynamicActions');
+    var headerHtml = '';
+    var dynHtml = '';
 
-        function initOrder(orderStatus, fulfillment) {
-            currentOrderStatus = orderStatus || 'paid';
-            currentFulfillment = fulfillment || 'none';
-            var info = ORDER_STATUS[currentOrderStatus] || ORDER_STATUS.wait_pay;
-            var badge = document.getElementById('orderStatusBadge');
-            badge.className = 'order-status-badge-large ' + info.cls;
-            badge.innerHTML = '<i class="fas fa-circle"></i> ' + info.label;
-            updateStepper(currentOrderStatus);
-            updateOrderTerminalNote(currentOrderStatus);
-            updateActionButtons(currentOrderStatus);
-            updateFulfillmentDisplay(currentFulfillment);
-        }
+    if (currentOrderStatus === 'wait_pay') {
+      headerHtml += '<button class="btn btn-danger" id="btnCancel">取消订单</button>';
+      dynHtml += '<button class="btn" id="btnAddRemark">添加备注</button>';
+    } else if (currentOrderStatus === 'paid') {
+      // 履约达「待完成/发放完成」时可手动完成
+      if (currentFulfillStatus === 'pending_complete' || currentFulfillStatus === 'fulfilled') {
+        headerHtml += '<button class="btn btn-primary" id="btnComplete">手动完成</button>';
+      }
+      dynHtml += '<button class="btn" id="btnAddRemark">添加备注</button>';
+    } else if (currentOrderStatus === 'completed') {
+      dynHtml += '<button class="btn" id="btnAddRemark">添加备注</button>';
+      dynHtml += '<button class="btn btn-primary" id="btnPrint2">打印订单</button>';
+      headerHtml += '<button class="btn" id="btnPrint">打印订单</button>';
+    } else if (currentOrderStatus === 'completed_abnormal') {
+      dynHtml += '<button class="btn" id="btnAddRemark">添加备注</button>';
+    } else if (currentOrderStatus === 'refunding') {
+      dynHtml += '<button class="btn" id="btnAddRemark">添加备注</button>';
+    } else if (currentOrderStatus === 'refunded') {
+      dynHtml += '<button class="btn" id="btnAddRemark">添加备注</button>';
+      dynHtml += '<button class="btn btn-primary" id="btnPrint2">打印订单</button>';
+      headerHtml += '<button class="btn" id="btnPrint">打印订单</button>';
+    } else if (currentOrderStatus === 'cancelled') {
+      dynHtml = '<span style="font-size:14px;color:var(--text-tertiary);">该订单已取消，无可用操作</span>';
+    }
 
-        function openCancelModal() {
-            document.getElementById('cancelOrderNo').textContent = document.getElementById('orderNo').textContent;
-            FuloMax.modal.open('cancelOrderModal');
-        }
+    headerActions.innerHTML = headerHtml;
+    dynamicActions.innerHTML = dynHtml;
+    bindDynamicActions();
+  }
 
-        function confirmCancelOrder() {
-            FuloMax.modal.close('cancelOrderModal');
-            initOrder('cancelled', 'none');
-            FuloMax.toast.show('订单 ' + document.getElementById('orderNo').textContent + ' 已取消', 'success');
-        }
-
-        function manualComplete() {
-            FuloMax.confirm.show('手动完成订单', '确定要将订单 ' + document.getElementById('orderNo').textContent + ' 标记为已完成吗？此操作表示虚拟商品已成功到账。', function() {
-                initOrder('completed', 'fulfilled');
-                FuloMax.toast.show('订单已标记为完成，虚拟商品已到账', 'success');
-            });
-        }
-
-        function printOrder() {
-            window.print();
-        }
-
-        window.addEventListener('DOMContentLoaded', function () {
-            var params = new URLSearchParams(window.location.search);
-            var id = params.get('id');
-            if (id) {
-                console.log('加载商城订单详情: ' + id);
-                document.getElementById('orderNo').textContent = id;
-            }
-            // 默认展示：已支付 + 履约「已发货」（两条线均在进行中）
-            initOrder('paid', 'shipped');
-            console.log('mall-order-detail.html 初始化完成');
+  // ── 绑定动态按钮事件 ──
+  function bindDynamicActions() {
+    var btnComplete = document.getElementById('btnComplete');
+    if (btnComplete) {
+      btnComplete.addEventListener('click', function() {
+        FuloMaConfirm.show({
+          title: '手动完成',
+          content: '确认将订单直接标记为已完成（不等 T+1 自动确认）？',
+          onOk: function() {
+            currentOrderStatus = 'completed';
+            renderStatusTags();
+            renderDynamicActions();
+            FuloMaToast.success('订单已标记为已完成');
+          }
         });
-    </script>  <script src="../annotation/annotation-engine.js"></script>
+      });
+    }
+    var btnCancel = document.getElementById('btnCancel');
+    if (btnCancel) {
+      btnCancel.addEventListener('click', function() {
+        openCancelModal();
+      });
+    }
+    var btnAddRemark = document.getElementById('btnAddRemark');
+    if (btnAddRemark) {
+      btnAddRemark.addEventListener('click', function() {
+        openRemarkModal();
+      });
+    }
+    var btnPrint = document.getElementById('btnPrint');
+    if (btnPrint) {
+      btnPrint.addEventListener('click', function() { FuloMaToast.info('正在准备打印…'); });
+    }
+    var btnPrint2 = document.getElementById('btnPrint2');
+    if (btnPrint2) {
+      btnPrint2.addEventListener('click', function() { FuloMaToast.info('正在准备打印…'); });
+    }
+  }
+
+  // ── 取消订单弹窗（7.5.1） ──
+  function openCancelModal() {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.display = 'flex';
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML =
+      '<div class="modal__header"><span>取消订单</span><span class="drawer__close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;color:var(--text-tertiary);">×</span></div>'+
+      '<div class="modal__body">'+
+        '<div class="form-item" style="margin-bottom:16px;">'+
+          '<label class="form-item__label form-item__label--required">取消原因</label>'+
+          '<select class="fl-select" id="cancelReason" style="width:100%;">'+
+            '<option value="">请选择取消原因</option>'+
+            '<option value="user_cancel">用户主动取消</option>'+
+            '<option value="no_stock">库存不足</option>'+
+            '<option value="pay_timeout">支付超时</option>'+
+            '<option value="duplicate">重复订单</option>'+
+            '<option value="risk_block">风控拦截</option>'+
+          '</select>'+
+          '<div class="form-item__error" id="cancelReasonErr"></div>'+
+        '</div>'+
+        '<div class="form-item" style="margin-bottom:0;">'+
+          '<label class="form-item__label">备注</label>'+
+          '<textarea class="fl-textarea" id="cancelRemark" placeholder="内部备注信息（选填）" style="width:100%;min-height:80px;resize:vertical;"></textarea>'+
+        '</div>'+
+      '</div>'+
+      '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-danger" data-modal-save>确认取消</button></div>';
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    function close() { backdrop.remove(); }
+    modal.querySelector('[data-modal-close]').addEventListener('click', close);
+    backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
+    modal.querySelector('[data-modal-save]').addEventListener('click', function() {
+      var reason = document.getElementById('cancelReason').value;
+      var errEl = document.getElementById('cancelReasonErr');
+      if (!reason) { errEl.textContent = '请选择取消原因'; return; }
+      errEl.textContent = '';
+      currentOrderStatus = 'cancelled';
+      currentFulfillStatus = '';
+      renderStatusTags();
+      renderDynamicActions();
+      close();
+      FuloMaToast.warning('订单已取消');
+    });
+  }
+
+  // ── 添加备注弹窗 ──
+  function openRemarkModal() {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.display = 'flex';
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML =
+      '<div class="modal__header"><span>添加备注</span><span class="drawer__close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;color:var(--text-tertiary);">×</span></div>'+
+      '<div class="modal__body"><div class="form-item" style="margin-bottom:0;"><label class="form-item__label">备注内容</label><textarea class="fl-textarea" id="remarkInput" placeholder="请输入订单备注…" style="width:100%;min-height:96px;resize:vertical;"></textarea></div></div>'+
+      '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-primary" data-modal-save>保存</button></div>';
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    function close() { backdrop.remove(); }
+    modal.querySelector('[data-modal-close]').addEventListener('click', close);
+    backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
+    modal.querySelector('[data-modal-save]').addEventListener('click', function() {
+      close();
+      FuloMaToast.success('备注已添加');
+    });
+  }
+
+  // ── 返回列表 ──
+  document.getElementById('btnBack').addEventListener('click', function() {
+    window.location.href = 'mall-orders.html';
+  });
+
+  // ── 初始化渲染 ──
+  renderStatusTags();
+  renderDynamicActions();
+</script>
 </body>
 </html>

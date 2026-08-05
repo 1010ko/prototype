@@ -1,412 +1,837 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>供应商 - 订单详情</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <style>
-        .overtime-warning {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 14px 20px;
-            background: linear-gradient(135deg, #FEF2F2, #FEE2E2);
-            border: 1px solid #FECACA;
-            border-radius: 8px;
-            margin-bottom: 16px;
-            animation: warningPulse 2s ease-in-out infinite;
-        }
-        .overtime-warning-icon { font-size: 20px; flex-shrink: 0; }
-        .overtime-warning-text { font-size: 14px; font-weight: 600; color: #DC2626; }
-        @keyframes warningPulse {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.2); }
-            50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
-        }
-    </style>
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="common.js"></script></head>
-<body>
-    <!-- 顶部导航 -->
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <button class="header-icon-btn" onclick="goTo('notification.html')" aria-label="通知" title="通知">
-                <i class="fas fa-bell"></i>
-                <span class="badge">3</span>
-            </button>
-            <button class="header-icon-btn" onclick="goTo('notification.html')" aria-label="消息" title="消息">
-                <i class="fas fa-envelope"></i>
-                <span class="badge">5</span>
-            </button>
-            <div class="lang-switch">
-                <span>中文</span>
-                <i class="fas fa-chevron-down"></i>
-            </div>
-            <div class="admin-avatar avatar avatar-orange">供</div>
-        </div>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>订单详情 - FuloMa供应商平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    body[data-page="order-detail"] { margin: 0; }
+
+    /* ── Top Action Bar ── */
+    .action-bar {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg-container);
+      border-bottom: 1px solid var(--border-color-secondary);
+      padding: 12px 24px;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      box-shadow: var(--shadow-card);
+    }
+    .action-bar__back { display: flex; align-items: center; gap: 4px; }
+    .action-bar__divider { width: 1px; height: 20px; background: var(--border-color-split); margin: 0 4px; }
+    .action-bar__status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+    .action-bar__id { font-family: 'SF Mono', Monaco, monospace; font-size: 12px; color: var(--text-tertiary); }
+
+    .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+    /* ── Overtime Warning Banner ── */
+    .overtime-banner {
+      margin: 16px 24px 0;
+      padding: 12px 20px;
+      background: linear-gradient(135deg, #FEF2F2, #FEE2E2);
+      border: 1px solid #FCA5A5;
+      border-radius: var(--radius-md);
+      color: #B91C1C;
+      font-size: 14px;
+      display: none;
+      align-items: center; gap: 8px;
+      animation: pulse 2s infinite;
+    }
+    .overtime-banner--show { display: flex; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+
+    /* ── Detail Grid ── */
+    .detail-grid { display: grid; grid-template-columns: 1fr 320px; gap: 16px; padding: 16px 24px; }
+    .info-card { background: var(--bg-container); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 20px 24px; margin-bottom: 16px; }
+    .info-card__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color-secondary); }
+    .info-card__title { font-size: 15px; font-weight: 600; color: var(--text-primary); margin: 0; }
+    .info-card__title::before { content: ''; display: inline-block; width: 3px; height: 14px; background: var(--primary-color); margin-right: 8px; vertical-align: -2px; border-radius: 2px; }
+
+    .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 24px; }
+    .info-grid--2col { grid-template-columns: repeat(2, 1fr); }
+    .info-item__label { font-size: 12px; color: var(--text-tertiary); margin-bottom: 4px; }
+    .info-item__value { font-size: 14px; color: var(--text-primary); word-break: break-all; }
+    .info-item__value--price { font-size: 18px; font-weight: 600; color: var(--color-error); }
+    .info-item__value--mono { font-family: 'SF Mono', Monaco, monospace; font-size: 13px; }
+    .info-item__value--muted { color: var(--text-secondary); }
+
+    /* ── Product Table ── */
+    .product-table { width: 100%; border-collapse: collapse; }
+    .product-table th { background: var(--bg-body); font-size: 12px; color: var(--text-tertiary); font-weight: 500; padding: 10px 12px; text-align: left; }
+    .product-table td { padding: 12px; font-size: 14px; border-top: 1px solid var(--border-color-split); }
+    .product-table tr:hover td { background: var(--bg-body); }
+
+    /* ── Element Values ── */
+    .element-list { display: flex; flex-direction: column; gap: 10px; }
+    .element-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; background: var(--bg-body); border-radius: var(--radius-md); border: 1px solid var(--border-color-secondary); }
+    .element-row__label { flex-shrink: 0; width: 110px; font-size: 13px; color: var(--text-tertiary); }
+    .element-row__value { flex: 1; font-size: 14px; color: var(--text-primary); word-break: break-all; }
+    .element-row__mapped { font-size: 12px; color: var(--primary-color); background: var(--primary-color-bg); padding: 2px 8px; border-radius: 4px; margin-left: 8px; }
+    .element-warning { font-size: 12px; color: var(--color-warning); margin-top: 8px; padding: 6px 10px; background: var(--color-warning-bg); border-radius: 4px; }
+
+    /* ── Card Secret Upload ── */
+    .secret-upload { display: flex; flex-direction: column; gap: 12px; }
+    .secret-upload__hint { font-size: 12px; color: var(--text-tertiary); }
+    .secret-upload__textarea { width: 100%; min-height: 100px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-family: 'SF Mono', Monaco, monospace; font-size: 13px; resize: vertical; }
+    .secret-upload__textarea:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 2px var(--primary-color-bg); }
+    .secret-upload__actions { display: flex; gap: 8px; align-items: center; }
+    .secret-preview { background: var(--bg-body); border: 1px dashed var(--border-color-split); border-radius: var(--radius-md); padding: 12px; }
+    .secret-preview__title { font-size: 12px; color: var(--text-tertiary); margin-bottom: 8px; }
+    .secret-preview__item { font-family: 'SF Mono', Monaco, monospace; font-size: 13px; color: var(--text-primary); padding: 4px 0; border-bottom: 1px dashed var(--border-color-split); }
+    .secret-preview__item:last-child { border-bottom: none; }
+    .secret-preview__total { font-size: 12px; color: var(--text-secondary); margin-top: 8px; font-weight: 500; }
+    .secret-preview__empty { font-size: 13px; color: var(--text-tertiary); text-align: center; padding: 16px 0; }
+
+    /* ── Timeline ── */
+    .timeline { list-style: none; padding: 0; margin: 0; position: relative; padding-left: 24px; }
+    .timeline::before { content: ''; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; background: var(--border-color-split); }
+    .timeline__item { position: relative; padding-bottom: 20px; }
+    .timeline__item:last-child { padding-bottom: 0; }
+    .timeline__dot { position: absolute; left: -24px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--neutral-3); border: 2px solid var(--bg-container); }
+    .timeline__dot--done { background: var(--primary-color); }
+    .timeline__dot--pending { background: var(--neutral-4); }
+    .timeline__dot--error { background: var(--color-error); }
+    .timeline__title { font-size: 14px; font-weight: 500; color: var(--text-primary); margin: 0 0 4px; }
+    .timeline__title--pending { color: var(--text-tertiary); font-weight: 400; }
+    .timeline__time { font-size: 12px; color: var(--text-tertiary); }
+    .timeline__desc { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+    /* ── Side Cards ── */
+    .side-card { background: var(--bg-container); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 20px; margin-bottom: 12px; }
+    .side-card__title { font-size: 14px; font-weight: 600; color: var(--text-primary); margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color-secondary); }
+    .status-line { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; }
+    .status-line__label { color: var(--text-secondary); }
+    .status-line__value { color: var(--text-primary); font-weight: 500; }
+    .action-stack { display: flex; flex-direction: column; gap: 8px; }
+    .action-stack .btn { width: 100%; }
+
+    /* ── Custom Modal ── */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: none; align-items: center; justify-content: center; }
+    .modal-backdrop--show { display: flex; }
+    .modal { background: var(--bg-container); border-radius: var(--radius-lg); width: 480px; max-width: 92vw; max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-dropdown); }
+    .modal__header { padding: 16px 20px; border-bottom: 1px solid var(--border-color-secondary); font-size: 16px; font-weight: 600; color: var(--text-primary); display: flex; justify-content: space-between; align-items: center; }
+    .modal__close { cursor: pointer; color: var(--text-tertiary); font-size: 22px; line-height: 1; }
+    .modal__close:hover { color: var(--text-primary); }
+    .modal__body { padding: 20px; overflow-y: auto; flex: 1; }
+    .modal__footer { padding: 12px 20px; border-top: 1px solid var(--border-color-secondary); display: flex; justify-content: flex-end; gap: 8px; }
+    .form-item { margin-bottom: 14px; }
+    .form-item__label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; display: block; }
+    .form-item__label .required { color: var(--color-error); margin-left: 2px; }
+    .form-item__control { width: 100%; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 14px; font-family: inherit; box-sizing: border-box; }
+    .form-item__control:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 2px var(--primary-color-bg); }
+    .form-item__error { font-size: 12px; color: var(--color-error); margin-top: 4px; display: none; }
+    .form-item--error .form-item__control { border-color: var(--color-error); }
+    .form-item--error .form-item__error { display: block; }
+    textarea.form-item__control { min-height: 80px; resize: vertical; font-family: inherit; }
+
+    /* ── Empty State ── */
+    .not-found { padding: 80px 24px; text-align: center; }
+    .not-found__icon { font-size: 48px; color: var(--neutral-4); margin-bottom: 16px; }
+    .not-found__text { font-size: 16px; color: var(--text-secondary); margin-bottom: 16px; }
+
+    @media (max-width: 1200px) {
+      .detail-grid { grid-template-columns: 1fr; }
+      .info-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 768px) {
+      .info-grid { grid-template-columns: 1fr; }
+      .action-bar { padding: 10px 12px; }
+    }
+  </style>
+</head>
+<body data-page="order-detail" data-parent-key="orders">
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">F</div>
+      <span class="sidebar-logo-text">FuloMa 供应商</span>
+    </div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>工作台</a>
+      <div class="menu-group-title">商品与库存</div>
+      <a class="menu-item" data-nav-key="products" href="products.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>我的供货项</a>
+      <a class="menu-item" data-nav-key="inventory" href="inventory.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M9 3v18M3 9h18" stroke="currentColor" stroke-width="2"/></svg>库存管理</a>
+      <div class="menu-group-title">订单管理</div>
+      <a class="menu-item active" data-nav-key="orders" href="orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" stroke="currentColor" stroke-width="2"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="2"/></svg>订单管理</a>
+      <div class="menu-group-title">履约管理</div>
+      <a class="menu-item" data-nav-key="fulfillment" href="fulfillment.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 12h20" stroke="currentColor" stroke-width="2"/></svg>履约管理</a>
+      <a class="menu-item" data-nav-key="circuit-breaker" href="circuit-breaker.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>熔断状态</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="wallet" href="wallet.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/></svg>我的钱包</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="2"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="2"/></svg>结算管理</a>
+      <div class="menu-group-title">售后与风控</div>
+      <a class="menu-item" data-nav-key="after-sales" href="after-sales.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="9 14 4 9 9 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-7a4 4 0 0 0-4-4H4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>售后申请</a>
+      <a class="menu-item" data-nav-key="refund-management" href="refund-management.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="9 14 4 9 9 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-7a4 4 0 0 0-4-4H4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>退款处理</a>
+      <div class="menu-group-title">账户设置</div>
+      <a class="menu-item" data-nav-key="profile-settings" href="profile-settings.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2"/></svg>基本信息</a>
+      <a class="menu-item" data-nav-key="notification" href="notification.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" stroke-width="2"/><path d="M13.7 21a2 2 0 0 1-3.4 0" stroke="currentColor" stroke-width="2"/></svg>通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><polyline points="12 6 12 12 16 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>操作日志</a>
+    </nav>
+  </aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="orders.html">订单管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">订单详情</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索订单号…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg><span class="badge" style="position:absolute;top:2px;right:2px;">5</span></a>
+        <div class="dropdown"><div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;"><div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">星</div><span style="font-size:14px;color:var(--text-secondary);">星辰科技</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="dropdown__menu"><a class="dropdown__item" href="profile-settings.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a><div class="dropdown__divider"></div><a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a></div></div>
+      </div>
     </header>
-    
-    <!-- 侧边栏 -->
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
-    
-    <!-- 主内容区 -->
-    <main class="main-content">
-        <div class="page-header">
-            <div class="page-header-left">
-                <div class="page-title">订单详情</div>
-                <div class="page-subtitle">查看和处理订单的详细信息</div>
-            </div>
-            <div class="page-actions">
-                <button class="btn btn-outline" onclick="history.back()">
-                    <i class="fas fa-arrow-left"></i>
-                    <span>返回</span>
-                </button>
-            </div>
-        </div>
-            
-        <div class="content">
-            <!-- 履约超时警告 -->
-            <div class="overtime-warning" id="overtimeWarning" style="display:none;">
-                <div class="overtime-warning-icon">⚠️</div>
-                <div class="overtime-warning-text">该订单已超过预计履约时间，请尽快处理</div>
-            </div>
-            
-            <div class="content-card mb-6">
-                <div class="content-card-title">
-                    <span>订单信息</span>
-                    <span class="status-badge status-processing">待发货</span>
-                </div>
-                <div class="content-card-body">
-                    <div class="grid grid-cols-2 gap-6">
-                        <div>
-                            <div class="form-group">
-                                <label class="form-label">订单编号</label>
-                                <div class="form-value">PO-S20260407-001</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">下单时间</label>
-                                <div class="form-value">2026-04-07 14:30:25</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">订单金额</label>
-                                <div class="form-value text-primary font-bold">¥8,400.00</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">支付方式</label>
-                                <div class="form-value">银行转账</div>
-                            </div>
-                        </div>
-                        <div>
-                            <div class="form-group">
-                                <label class="form-label">采购方</label>
-                                <div class="form-value">北京优选科技</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">采购方类型</label>
-                                <div class="form-value">企业用户</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">联系人</label>
-                                <div class="form-value">李经理</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">联系电话</label>
-                                <div class="form-value">138****5678</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="content-card mb-6">
-                <div class="content-card-title">
-                    <span>商品信息</span>
-                </div>
-                <div class="content-card-body">
-                    <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>商品名称</th>
-                                    <th>商品编码</th>
-                                    <th>单价</th>
-                                    <th>数量</th>
-                                    <th>小计</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>视频VIP年卡（通用）</td>
-                                    <td>VID-YEAR-001</td>
-                                    <td>¥168.00</td>
-                                    <td>50</td>
-                                    <td>¥8,400.00</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="content-card mb-6">
-                <div class="content-card-title">
-                    <span>物流信息</span>
-                </div>
-                <div class="content-card-body">
-                    <div class="grid grid-cols-2 gap-6">
-                        <div>
-                            <div class="form-group">
-                                <label class="form-label">物流方式</label>
-                                <div class="form-value">电子交付</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">交付方式</label>
-                                <div class="form-value">卡密</div>
-                            </div>
-                        </div>
-                        <div>
-                            <div class="form-group">
-                                <label class="form-label">交付时间</label>
-                                <div class="form-value">2026-04-07 16:00前</div>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">交付状态</label>
-                                <div class="form-value">待交付</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="content-card mb-6">
-                <div class="content-card-title">
-                    <span>卡密信息</span>
-                </div>
-                <div class="content-card-body">
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium mb-2">卡密上传</label>
-                        <input type="file" class="form-input">
-                        <p class="text-xs text-text-tertiary mt-1">支持CSV、TXT格式，每行一个卡密</p>
-                    </div>
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium mb-2">卡密预览</label>
-                        <div class="bg-gray-50 p-4 rounded-md">
-                            <div class="mb-2">VID-YEAR-001-001: ABC123DEF456</div>
-                            <div class="mb-2">VID-YEAR-001-002: GHI789JKL012</div>
-                            <div class="mb-2">VID-YEAR-001-003: MNO345PQR678</div>
-                            <div class="text-sm text-text-tertiary">... 共50个卡密</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="content-card mb-6">
-                <div class="content-card-title">
-                    <span>操作记录</span>
-                </div>
-                <div class="content-card-body">
-                    <div class="space-y-3">
-                        <div class="flex items-start gap-3">
-                            <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-500">1</div>
-                            <div>
-                                <div class="font-medium">订单创建</div>
-                                <div class="text-sm text-text-tertiary">2026-04-07 14:30:25</div>
-                                <div class="text-sm mt-1">系统自动创建订单</div>
-                            </div>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-500">2</div>
-                            <div>
-                                <div class="font-medium">订单确认</div>
-                                <div class="text-sm text-text-tertiary">2026-04-07 14:35:12</div>
-                                <div class="text-sm mt-1">供应商确认订单</div>
-                            </div>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <div class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-400">3</div>
-                            <div>
-                                <div class="font-medium text-gray-400">卡密交付</div>
-                                <div class="text-sm text-text-tertiary">待处理</div>
-                                <div class="text-sm mt-1 text-gray-400">等待供应商上传卡密</div>
-                            </div>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <div class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-400">4</div>
-                            <div>
-                                <div class="font-medium text-gray-400">订单完成</div>
-                                <div class="text-sm text-text-tertiary">待处理</div>
-                                <div class="text-sm mt-1 text-gray-400">等待采购方确认收货</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="flex justify-end gap-3">
-                <button class="btn btn-outline" onclick="history.back()">返回</button>
-                <button class="btn btn-danger" id="btnReject" onclick="openRejectModal()">拒绝接单</button>
-                <button class="btn btn-primary" data-action="confirm">确认交付</button>
-            </div>
-        </div>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
     </div>
 
-    <!-- 拒单确认弹窗 -->
-    <div class="modal-overlay" id="rejectModal" style="display:none;">
-        <div class="modal modal-md">
-            <div class="modal-header">
-                <h3 class="modal-title">⚠️ 拒绝接单</h3>
-                <button class="modal-close" onclick="closeRejectModal()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">拒单原因 <span class="text-danger">*</span></label>
-                    <select id="rejectReasonSelect" class="form-select">
-                        <option value="">请选择拒单原因</option>
-                        <option value="out_of_stock">库存不足</option>
-                        <option value="price_error">价格异常</option>
-                        <option value="region_limit">地区限制</option>
-                        <option value="product_offline">商品已下架</option>
-                        <option value="other">其他原因</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">详细说明</label>
-                    <textarea id="rejectReasonDetail" class="form-input" rows="3" placeholder="请详细描述拒单原因..."></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeRejectModal()">取消</button>
-                <button class="btn btn-danger" onclick="confirmReject()">确认拒绝</button>
-            </div>
-        </div>
+    <!-- ════════════ Action Bar ════════════ -->
+    <div class="action-bar">
+      <button class="btn btn-sm" id="backBtn"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="vertical-align:-2px;margin-right:4px;"><path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>返回</button>
+      <div class="action-bar__divider"></div>
+      <button class="btn btn-sm btn-danger" id="rejectBtn" disabled>拒绝接单</button>
+      <button class="btn btn-sm btn-primary" id="confirmBtn" disabled>确认交付</button>
+      <button class="btn btn-sm" id="extendBtn" disabled>申请延期</button>
+      <div class="action-bar__divider"></div>
+      <button class="btn btn-sm" id="printBtn">打印订单</button>
+      <button class="btn btn-sm" id="exportBtn">导出 PDF</button>
+      <button class="btn btn-sm" id="contactBtn">联系平台</button>
+      <button class="btn btn-sm" id="reportBtn">反馈问题</button>
+      <div class="action-bar__status">
+        <span class="action-bar__id" id="orderIdLabel">—</span>
+        <span id="statusBadge"></span>
+      </div>
     </div>
 
-    <script src="../layout/base.js"></script>
-    <script>
-        function openRejectModal() {
-            document.getElementById('rejectReasonSelect').value = '';
-            document.getElementById('rejectReasonDetail').value = '';
-            document.getElementById('rejectModal').style.display = 'flex';
-            document.getElementById('rejectModal').classList.add('show');
-        }
+    <!-- Overtime Banner -->
+    <div class="overtime-banner" id="overtimeBanner">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 9v4M12 17v.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span>该订单已超过预计履约时间，请尽快处理</span>
+    </div>
 
-        function closeRejectModal() {
-            document.getElementById('rejectModal').style.display = 'none';
-            document.getElementById('rejectModal').classList.remove('show');
-        }
+    <!-- ════════════ Main Content ════════════ -->
+    <div id="detailContainer"></div>
 
-        function confirmReject() {
-            var reason = document.getElementById('rejectReasonSelect').value;
-            if (!reason) {
-                showToast('请选择拒单原因', 'error');
-                return;
-            }
-            closeRejectModal();
-            var statusBadge = document.querySelector('.status-badge');
-            if (statusBadge) {
-                statusBadge.className = 'status-badge status-rejected';
-                statusBadge.textContent = '已拒绝';
-            }
-            var btnReject = document.getElementById('btnReject');
-            if (btnReject) btnReject.style.display = 'none';
-            var btnConfirm = document.querySelector('[data-action="confirm"]');
-            if (btnConfirm) btnConfirm.style.display = 'none';
-            showToast('订单已拒绝，原因: ' + ensureReasonLabel(reason), 'success');
-        }
+    <div id="notFound" class="not-found" style="display:none;">
+      <div class="not-found__icon">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" style="opacity:0.4;"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div class="not-found__text">订单不存在或已被移除</div>
+      <button class="btn btn-primary" onclick="window.location.href='orders.html'">返回订单管理</button>
+    </div>
+  </div>
+</div>
 
-        function ensureReasonLabel(val) {
-            var map = { out_of_stock:'库存不足', price_error:'价格异常', region_limit:'地区限制', product_offline:'商品已下架', other:'其他原因' };
-            return map[val] || val;
-        }
+<!-- ════════════ Reject Modal ════════════ -->
+<div class="modal-backdrop" id="rejectModal">
+  <div class="modal">
+    <div class="modal__header">
+      <span>拒绝接单</span>
+      <span class="modal__close" data-close="rejectModal">×</span>
+    </div>
+    <div class="modal__body">
+      <div class="form-item">
+        <label class="form-item__label">拒单原因<span class="required">*</span></label>
+        <select class="form-item__control" id="rejectReason" data-rule="required">
+          <option value="">请选择拒单原因</option>
+          <option value="库存不足">库存不足</option>
+          <option value="价格异常">价格异常</option>
+          <option value="无法履约">无法履约</option>
+          <option value="账号异常">账号异常</option>
+          <option value="其他">其他</option>
+        </select>
+        <div class="form-item__error">请选择拒单原因</div>
+      </div>
+      <div class="form-item">
+        <label class="form-item__label">详细说明<span class="required">*</span></label>
+        <textarea class="form-item__control" id="rejectDetail" placeholder="请描述拒单详细原因（不少于 10 字）" data-rule="required"></textarea>
+        <div class="form-item__error">请填写详细说明</div>
+      </div>
+      <div class="form-item">
+        <label class="form-item__label">退款责任</label>
+        <div style="display:flex;gap:16px;padding-top:4px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;"><input type="radio" name="refundResp" value="supplier" checked> 供应商承担</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;"><input type="radio" name="refundResp" value="platform"> 平台承担</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;"><input type="radio" name="refundResp" value="negotiate"> 协商处理</label>
+        </div>
+      </div>
+      <div style="padding:10px 12px;background:var(--color-warning-bg);border-radius:6px;font-size:12px;color:var(--color-warning);margin-top:8px;">
+        ⚠ 拒绝接单将退回平台重新分配，每次拒单影响供应商健康评分（-5 分）
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-close="rejectModal">取消</button>
+      <button class="btn btn-danger" id="rejectSubmit">确认拒单</button>
+    </div>
+  </div>
+</div>
 
-        function submitDelivery() {
-            showToast('正在提交卡密交付...', 'info');
-            setTimeout(() => {
-                showToast('✅ 卡密交付成功！订单状态已更新为待确认收货', 'success');
-            }, 1500);
-        }
+<!-- ════════════ Confirm Delivery Modal ════════════ -->
+<div class="modal-backdrop" id="confirmModal">
+  <div class="modal">
+    <div class="modal__header">
+      <span id="confirmModalTitle">确认交付</span>
+      <span class="modal__close" data-close="confirmModal">×</span>
+    </div>
+    <div class="modal__body">
+      <div id="confirmModalBody"></div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-close="confirmModal">取消</button>
+      <button class="btn btn-primary" id="confirmSubmit">提交交付</button>
+    </div>
+  </div>
+</div>
 
-        function goBack() {
-            if (confirm('确定要返回订单列表吗？')) {
-                window.history.back();
-            }
-        }
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  // ── Extended order seed data (extends orders.html with detail fields) ──
+  var seedOrders = [
+    {
+      id: 'PO20260728153198', customer: '深圳优品科技', customerType: '企业用户', contact: '李经理', phone: '138****8888',
+      productName: 'Steam礼品卡 $10 (US)', productCode: 'STM-US-10', productUnit: 9.50, qty: 5, amount: 47.50, currency: 'USD',
+      type: '商户分销', status: '已完成', statusCode: 'fulfilled', deliveryForm: '发码到邮箱',
+      paymentMethod: '支付宝', time: '2026-07-28 13:45', priority: 'low',
+      deliveryTime: '2026-07-28 13:48', deliveryStatus: '已交付',
+      elementValues: [],
+      timeline: [
+        { step: 1, name: '订单创建', time: '2026-07-28 13:45', status: 'done', desc: '系统自动创建订单' },
+        { step: 2, name: '订单确认', time: '2026-07-28 13:46', status: 'done', desc: '供应商确认接单' },
+        { step: 3, name: '交付', time: '2026-07-28 13:48', status: 'done', desc: '卡密已上传并发送至采购方邮箱' },
+        { step: 4, name: '订单完成', time: '2026-07-28 14:02', status: 'done', desc: '采购方确认收货' }
+      ]
+    },
+    {
+      id: 'PO20260728152044', customer: '北京云上生活', customerType: '企业用户', contact: '王总监', phone: '139****2233',
+      productName: '《原神》60元创世结晶', productCode: 'GNSH-60-CN', productUnit: 60.00, qty: 10, amount: 600.00, currency: 'CNY',
+      type: '平台商城', status: '待履约', statusCode: 'assigned', deliveryForm: '直充类',
+      paymentMethod: '微信支付', time: '2026-07-28 11:18', priority: 'normal',
+      deliveryTime: '—', deliveryStatus: '待履约',
+      elementValues: [
+        { label: '充值账号', value: 'player_bj2024@163.com' },
+        { label: '区服', value: '国服官服 (CN-Official)', mappedValue: 'CN-01', hasMapping: true },
+        { label: '角色名', value: '云上旅人' },
+        { label: '角色ID', value: '2001845927' }
+      ],
+      timeline: [
+        { step: 1, name: '订单创建', time: '2026-07-28 11:18', status: 'done', desc: '系统自动创建订单' },
+        { step: 2, name: '订单确认', time: '2026-07-28 11:20', status: 'done', desc: '供应商确认接单' },
+        { step: 3, name: '交付', time: '—', status: 'pending', desc: '等待供应商完成充值并回填结果' },
+        { step: 4, name: '订单完成', time: '—', status: 'pending', desc: '等待采购方确认收货' }
+      ]
+    },
+    {
+      id: 'PO20260728150892', customer: '广州文创联盟', customerType: '商户', contact: '陈主管', phone: '137****6677',
+      productName: 'Google Play礼品卡 $5 (US)', productCode: 'GP-US-5', productUnit: 4.80, qty: 8, amount: 38.40, currency: 'USD',
+      type: '商户分销', status: '处理中', statusCode: 'shipped', deliveryForm: '直充类',
+      paymentMethod: '银联', time: '2026-07-28 10:02', priority: 'urgent',
+      deliveryTime: '—', deliveryStatus: '充值中',
+      elementValues: [
+        { label: '充值账号', value: 'gzwenchuang@gmail.com' },
+        { label: '区服', value: '美服 (US)', mappedValue: 'NA-01', hasMapping: true }
+      ],
+      timeline: [
+        { step: 1, name: '订单创建', time: '2026-07-28 10:02', status: 'done', desc: '系统自动创建订单' },
+        { step: 2, name: '订单确认', time: '2026-07-28 10:05', status: 'done', desc: '供应商确认接单' },
+        { step: 3, name: '交付', time: '—', status: 'pending', desc: '正在执行账号充值，等待回填结果' },
+        { step: 4, name: '订单完成', time: '—', status: 'pending', desc: '等待采购方确认收货' }
+      ]
+    },
+    {
+      id: 'PO20260728142187', customer: '成都世纪科技', customerType: '企业用户', contact: '赵总', phone: '136****4567',
+      productName: '《王者荣耀》60点券', productCode: 'WZRY-60-CN', productUnit: 6.00, qty: 30, amount: 180.00, currency: 'CNY',
+      type: '商户分销', status: '处理中', statusCode: 'shipped', deliveryForm: '直充类',
+      paymentMethod: '支付宝', time: '2026-07-28 08:45', priority: 'urgent',
+      deliveryTime: '—', deliveryStatus: '充值中',
+      elementValues: [
+        { label: '充值账号', value: 'cdsj_kj@qq.com' },
+        { label: '区服', value: '微信区 (WeChat)', mappedValue: 'WX-ASIA', hasMapping: true },
+        { label: '角色名', value: '世纪之光' }
+      ],
+      timeline: [
+        { step: 1, name: '订单创建', time: '2026-07-28 08:45', status: 'done', desc: '系统自动创建订单' },
+        { step: 2, name: '订单确认', time: '2026-07-28 08:47', status: 'done', desc: '供应商确认接单' },
+        { step: 3, name: '交付', time: '—', status: 'pending', desc: '正在执行账号充值，等待回填结果' },
+        { step: 4, name: '订单完成', time: '—', status: 'pending', desc: '等待采购方确认收货' }
+      ]
+    },
+    {
+      id: 'PO20260728140158', customer: '南京游戏工作室', customerType: '企业用户', contact: '孙经理', phone: '135****1234',
+      productName: 'Spotify Premium 3个月', productCode: 'SP-3M-US', productUnit: 29.99, qty: 5, amount: 149.95, currency: 'USD',
+      type: '企业采购', status: '待履约', statusCode: 'assigned', deliveryForm: '发码到邮箱',
+      paymentMethod: 'PayPal', time: '2026-07-28 08:22', priority: 'normal',
+      deliveryTime: '—', deliveryStatus: '待履约',
+      elementValues: [],
+      timeline: [
+        { step: 1, name: '订单创建', time: '2026-07-28 08:22', status: 'done', desc: '系统自动创建订单' },
+        { step: 2, name: '订单确认', time: '2026-07-28 08:25', status: 'done', desc: '供应商确认接单' },
+        { step: 3, name: '交付', time: '—', status: 'pending', desc: '等待上传卡密' },
+        { step: 4, name: '订单完成', time: '—', status: 'pending', desc: '等待采购方确认收货' }
+      ]
+    },
+    {
+      id: 'PO20260728091522', customer: '天津极速电商', customerType: '商户', contact: '周老板', phone: '133****8989',
+      productName: 'iTunes礼品卡 $10 (US)', productCode: 'IT-US-10', productUnit: 9.60, qty: 12, amount: 115.20, currency: 'USD',
+      type: '商户分销', status: '售后中', statusCode: 'fulfill_failed', deliveryForm: '发码到邮箱',
+      paymentMethod: '支付宝', time: '2026-07-28 08:50', priority: 'normal',
+      deliveryTime: '2026-07-28 08:55', deliveryStatus: '已交付（异常）',
+      elementValues: [],
+      timeline: [
+        { step: 1, name: '订单创建', time: '2026-07-28 08:50', status: 'done', desc: '系统自动创建订单' },
+        { step: 2, name: '订单确认', time: '2026-07-28 08:52', status: 'done', desc: '供应商确认接单' },
+        { step: 3, name: '交付', time: '2026-07-28 08:55', status: 'error', desc: '卡密已发送，但采购方反馈无法兑换，进入售后处理' },
+        { step: 4, name: '订单完成', time: '—', status: 'pending', desc: '等待售后处理结果' }
+      ]
+    },
+    {
+      id: 'PO20260728145621', customer: '杭州数联科技', customerType: '企业用户', contact: '吴经理', phone: '138****5566',
+      productName: 'PSN充值卡 $20 (US)', productCode: 'PSN-US-20', productUnit: 19.20, qty: 3, amount: 57.60, currency: 'USD',
+      type: '企业采购', status: '已取消', statusCode: 'cancelled', deliveryForm: '发码到邮箱',
+      paymentMethod: '—', time: '2026-07-28 09:36', priority: 'low',
+      deliveryTime: '—', deliveryStatus: '已取消',
+      elementValues: [],
+      timeline: [
+        { step: 1, name: '订单创建', time: '2026-07-28 09:36', status: 'done', desc: '系统自动创建订单' },
+        { step: 2, name: '订单确认', time: '—', status: 'pending', desc: '订单已取消，未执行确认' },
+        { step: 3, name: '交付', time: '—', status: 'pending', desc: '订单已取消' },
+        { step: 4, name: '订单完成', time: '2026-07-28 09:40', status: 'done', desc: '采购方取消订单，已退款' }
+      ]
+    }
+  ];
+  FuloMaStore.init('orders', seedOrders);
 
-        function refreshOrderStatus() {
-            showToast('正在刷新订单状态...', 'info');
-            setTimeout(() => {
-                showToast('✅ 订单状态已更新', 'success');
-            }, 1000);
-        }
+  // ── Helpers ──
+  function curSym(c) { return c === 'CNY' ? '¥' : (c === 'USD' ? '$' : '€'); }
 
-        function printOrder() {
-            if (confirm('确定要打印订单详情吗？\n\n打印内容：\n- 订单基本信息\n- 商品清单\n- 支付信息\n- 履约信息')) {
-                showAlert('正在准备打印...\n\n请确保打印机已连接');
-            }
-        }
+  var STATUS_META = {
+    pending_confirmation: { label: '待确认', tag: 'warning' },
+    assigned:             { label: '待履约', tag: 'info' },
+    shipped:              { label: '处理中', tag: 'info' },
+    pending_complete:     { label: '待完成', tag: 'primary' },
+    fulfilled:            { label: '已完成', tag: 'success' },
+    fulfil_failed:        { label: '异常',   tag: 'error' },
+    cancelled:            { label: '已取消', tag: 'default' }
+  };
 
-        function exportOrder() {
-            showAlert('导出订单信息\n\n导出格式：PDF\n文件名：supplier_order_' + Date.now() + '.pdf\n\n包含内容：\n- 完整订单信息\n- 履约凭证\n- 结算记录');
-        }
+  // ── Load order by URL id ──
+  var params = new URLSearchParams(location.search);
+  var orderId = params.get('id');
+  var order = orderId ? FuloMaStore.get('orders', orderId) : null;
+  // Fallback: default to the 待履约/直充类 demo order so the page is meaningful on direct visit
+  if (!order) order = FuloMaStore.get('orders', 'PO20260728152044');
 
-        function contactPlatform() {
-            showAlert('联系平台客服\n\n联系方式：\n- 在线客服：9:00-21:00\n- 客服热线：400-XXX-XXXX\n- 工单系统：提交工单\n\n常见问题：\n- 订单异常处理\n- 结算问题咨询\n- 系统故障报修');
-        }
+  // ── Render ──
+  function render() {
+    var container = document.getElementById('detailContainer');
+    var notFound = document.getElementById('notFound');
+    if (!order) {
+      container.innerHTML = '';
+      notFound.style.display = 'block';
+      return;
+    }
+    notFound.style.display = 'none';
+    document.getElementById('orderIdLabel').textContent = order.id;
+    document.getElementById('statusBadge').innerHTML = '<span class="tag tag--' + (STATUS_META[order.statusCode] ? STATUS_META[order.statusCode].tag : 'default') + '">' + order.status + '</span>';
 
-        function viewDeliveryHistory() {
-            showAlert('履约历史记录\n\n时间线：\n✓ 04-08 10:30 订单创建\n✓ 04-08 10:35 自动分配至本供应商\n✓ 04-08 10:40 供应商接单确认\n✓ 04-08 14:00 提交卡密交付\n⏳ 04-09 11:30 待客户确认收货\n\n当前状态：待确认收货\nSLA剩余时间：18小时');
-        }
+    // Action buttons availability per PRD 5.1
+    var sc = order.statusCode;
+    var canReject  = (sc === 'pending_confirmation' || sc === 'assigned');
+    var canConfirm = (sc === 'assigned');
+    var canExtend  = (sc === 'assigned');
+    setBtn('rejectBtn', canReject);
+    setBtn('confirmBtn', canConfirm);
+    setBtn('extendBtn', canExtend);
 
-        function requestExtension() {
-            if (confirm('确定要申请履约延期吗？\n\n申请原因将影响供应商评级，请谨慎操作。')) {
-                var reason = prompt('请输入延期原因：', '库存调配中/系统维护/其他不可抗力');
-                var hours = prompt('请申请延长时间（小时）：', '12');
-                if (reason && hours && !isNaN(hours)) {
-                    showAlert('延期申请已提交\n\n延期原因：' + reason + '\n申请时长：' + hours + '小时\n预计审核时间：2小时内\n申请编号：EXT-' + Date.now());
-                }
-            }
-        }
+    // Overtime banner
+    var isOvertime = checkOvertime();
+    document.getElementById('overtimeBanner').classList.toggle('overtime-banner--show', isOvertime);
 
-        function reportIssue() {
-            var issueType = prompt('请选择问题类型：\n1. 订单信息错误\n2. 价格异常\n3. 客户恶意下单\n4. 系统故障\n5. 其他问题\n\n请输入序号：', '1');
-            var description = prompt('请详细描述问题：');
-            if (issueType && description) {
-                showAlert('问题反馈已提交\n\n问题类型：' + issueType + '\n问题描述：' + description + '\n处理时效：24小时内响应\n工单号：ISSUE-' + Date.now());
-            }
-        }
+    // Build 6 cards
+    var isCardMode = (order.deliveryForm === '发码到邮箱');
+    var html = '';
 
-        function checkOvertime() {
-            var statusBadge = document.querySelector('.status-badge');
-            if (!statusBadge) return;
-            var statusText = statusBadge.textContent.trim();
-            var fulfillingStates = ['待发货', '待确认', '履约中', 'processing'];
-            if (fulfillingStates.indexOf(statusText) === -1) return;
+    html += '<div class="detail-grid"><div>';
 
-            var labels = document.querySelectorAll('.form-label');
-            var timeValue = null;
-            labels.forEach(function(label) {
-                if (label.textContent.trim() === '下单时间') {
-                    timeValue = label.nextElementSibling;
-                }
-            });
-            if (!timeValue) return;
-            var match = timeValue.textContent.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
-            if (!match) return;
-            var createdTime = new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], +match[6]);
-            var now = new Date();
-            var diffMinutes = (now - createdTime) / 1000 / 60;
+    // 1. 订单信息
+    html += '<div class="info-card">' +
+      '<div class="info-card__header"><h3 class="info-card__title">订单信息</h3></div>' +
+      '<div class="info-grid">' +
+        infoItem('订单编号', order.id, 'mono') +
+        infoItem('下单时间', order.time) +
+        infoItem('订单金额', curSym(order.currency) + order.amount.toFixed(2), 'price') +
+        infoItem('支付方式', order.paymentMethod) +
+        infoItem('采购方', order.customer) +
+        infoItem('采购方类型', order.customerType) +
+        infoItem('联系人', order.contact) +
+        infoItem('联系电话', order.phone, 'mono') +
+        infoItem('订单类型', order.type) +
+      '</div></div>';
 
-            if (diffMinutes > 30) {
-                document.getElementById('overtimeWarning').style.display = 'flex';
-            }
-        }
+    // 2. 商品信息
+    var subtotal = order.productUnit * order.qty;
+    html += '<div class="info-card">' +
+      '<div class="info-card__header"><h3 class="info-card__title">商品信息</h3></div>' +
+      '<table class="product-table"><thead><tr><th>商品名称</th><th>商品编码</th><th>单价</th><th>数量</th><th>小计</th></tr></thead><tbody>' +
+      '<tr><td>' + order.productName + '</td><td style="font-family:monospace;font-size:13px;">' + order.productCode + '</td><td>' + curSym(order.currency) + order.productUnit.toFixed(2) + '</td><td>' + order.qty + '</td><td style="font-weight:600;">' + curSym(order.currency) + subtotal.toFixed(2) + '</td></tr>' +
+      '</tbody></table></div>';
 
-        checkOvertime();
-    </script>
-    </main></body>
+    // 3a. 下单要素 (only when 交付形态 ≠ 发码到邮箱)
+    if (!isCardMode) {
+      var elemHtml = '';
+      if (order.elementValues && order.elementValues.length) {
+        elemHtml = '<div class="element-list">';
+        order.elementValues.forEach(function(ev) {
+          var mapped = ev.hasMapping ? '<span class="element-row__mapped">本家服码：' + ev.mappedValue + '</span>' : '';
+          elemHtml += '<div class="element-row">' +
+            '<div class="element-row__label">' + ev.label + '</div>' +
+            '<div class="element-row__value">' + ev.value + mapped + '</div>' +
+          '</div>';
+        });
+        elemHtml += '</div>';
+        elemHtml += '<div class="element-warning">⚠ 要素值为下单时快照（只读），含买家个人信息，仅本供应商可见。供应商不可编辑要素值。</div>';
+      } else {
+        elemHtml = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:13px;">本订单未保留下单要素快照，请联系平台</div>';
+      }
+      html += '<div class="info-card">' +
+        '<div class="info-card__header"><h3 class="info-card__title">下单要素</h3><span style="font-size:12px;color:var(--text-tertiary);">交付形态：' + order.deliveryForm + '</span></div>' +
+        elemHtml + '</div>';
+    }
+
+    // 3b. 卡密信息 (only when 交付形态 = 发码到邮箱)
+    if (isCardMode) {
+      var secretHtml = '<div class="secret-upload">' +
+        '<div class="secret-upload__hint">支持 CSV/TXT 格式，每行一个卡密（卡号,密码）。也可直接粘贴至下方文本框。</div>' +
+        '<textarea class="secret-upload__textarea" id="secretTextarea" placeholder="例如：\nABCD1234EFGH,567890\nIJKL9012MNOP,123456\n..."></textarea>' +
+        '<div class="secret-upload__actions">' +
+          '<button class="btn btn-sm" id="parseSecretBtn">解析卡密</button>' +
+          '<button class="btn btn-sm" id="uploadFileBtn">上传 CSV/TXT 文件</button>' +
+          '<input type="file" id="secretFile" accept=".csv,.txt" style="display:none;">' +
+          '<span style="font-size:12px;color:var(--text-tertiary);margin-left:auto;">卡号≥8 位，密码≥6 位</span>' +
+        '</div>' +
+        '<div class="secret-preview" id="secretPreview">' +
+          '<div class="secret-preview__title">卡密预览</div>' +
+          '<div class="secret-preview__empty">尚未上传卡密</div>' +
+        '</div>' +
+      '</div>';
+      html += '<div class="info-card">' +
+        '<div class="info-card__header"><h3 class="info-card__title">卡密信息</h3><span style="font-size:12px;color:var(--text-tertiary);">交付形态：' + order.deliveryForm + '</span></div>' +
+        secretHtml + '</div>';
+    }
+
+    // 4. 交付信息
+    html += '<div class="info-card">' +
+      '<div class="info-card__header"><h3 class="info-card__title">交付信息</h3></div>' +
+      '<div class="info-grid info-grid--2col">' +
+        infoItem('交付方式', order.deliveryForm) +
+        infoItem('交付时间', order.deliveryTime) +
+        infoItem('交付状态', order.deliveryStatus) +
+        infoItem('履约状态', order.status) +
+      '</div></div>';
+
+    // 5. 操作记录
+    var tlHtml = '<ul class="timeline">';
+    order.timeline.forEach(function(t) {
+      var dotCls = t.status === 'done' ? 'timeline__dot--done' : (t.status === 'error' ? 'timeline__dot--error' : 'timeline__dot--pending');
+      var titleCls = t.status === 'pending' ? 'timeline__title--pending' : '';
+      tlHtml += '<li class="timeline__item">' +
+        '<div class="timeline__dot ' + dotCls + '"></div>' +
+        '<div class="timeline__title ' + titleCls + '">' + t.name + '</div>' +
+        '<div class="timeline__time">' + t.time + '</div>' +
+        '<div class="timeline__desc">' + t.desc + '</div>' +
+      '</li>';
+    });
+    tlHtml += '</ul>';
+    html += '<div class="info-card">' +
+      '<div class="info-card__header"><h3 class="info-card__title">操作记录</h3></div>' +
+      tlHtml + '</div>';
+
+    html += '</div>'; // end main col
+
+    // ── Side column ──
+    html += '<div>' +
+      '<div class="side-card">' +
+        '<h3 class="side-card__title">订单状态</h3>' +
+        '<div class="status-line"><span class="status-line__label">履约状态</span><span class="status-line__value">' + order.status + '</span></div>' +
+        '<div class="status-line"><span class="status-line__label">交付形态</span><span class="status-line__value">' + order.deliveryForm + '</span></div>' +
+        '<div class="status-line"><span class="status-line__label">订单类型</span><span class="status-line__value">' + order.type + '</span></div>' +
+        '<div class="status-line"><span class="status-line__label">下单时间</span><span class="status-line__value" style="font-size:12px;">' + order.time + '</span></div>' +
+      '</div>' +
+      '<div class="side-card">' +
+        '<h3 class="side-card__title">金额信息</h3>' +
+        '<div class="status-line"><span class="status-line__label">商品金额</span><span class="status-line__value">' + curSym(order.currency) + subtotal.toFixed(2) + '</span></div>' +
+        '<div class="status-line"><span class="status-line__label">数量</span><span class="status-line__value">' + order.qty + '</span></div>' +
+        '<div class="status-line"><span class="status-line__label">币种</span><span class="status-line__value">' + order.currency + '</span></div>' +
+      '</div>' +
+      '<div class="side-card">' +
+        '<h3 class="side-card__title">联系信息</h3>' +
+        '<div class="status-line"><span class="status-line__label">采购方</span><span class="status-line__value">' + order.customer + '</span></div>' +
+        '<div class="status-line"><span class="status-line__label">联系人</span><span class="status-line__value">' + order.contact + '</span></div>' +
+        '<div class="status-line"><span class="status-line__label">电话</span><span class="status-line__value" style="font-family:monospace;font-size:12px;">' + order.phone + '</span></div>' +
+      '</div>' +
+    '</div>';
+
+    html += '</div>'; // end detail-grid
+    container.innerHTML = html;
+
+    bindSecretHandlers();
+  }
+
+  function infoItem(label, value, cls) {
+    return '<div><div class="info-item__label">' + label + '</div><div class="info-item__value' + (cls ? ' info-item__value--' + cls : '') + '">' + value + '</div></div>';
+  }
+
+  function setBtn(id, enabled) {
+    var btn = document.getElementById(id);
+    if (enabled) {
+      btn.disabled = false;
+      btn.removeAttribute('title');
+    } else {
+      btn.disabled = true;
+      btn.setAttribute('title', '当前订单状态不支持此操作');
+    }
+  }
+
+  // ── Overtime check: 待发货/待确认/履约中 + 下单超 30 分钟 ──
+  function checkOvertime() {
+    if (!order) return false;
+    var activeStates = ['pending_confirmation', 'assigned', 'shipped'];
+    if (activeStates.indexOf(order.statusCode) < 0) return false;
+    // Parse order time (YYYY-MM-DD HH:mm)
+    var t = new Date(order.time.replace(/-/g, '/').replace(' ', 'T'));
+    if (isNaN(t.getTime())) return false;
+    var diffMin = (Date.now() - t.getTime()) / 60000;
+    return diffMin > 30;
+  }
+
+  // ── Action button handlers ──
+  document.getElementById('backBtn').addEventListener('click', function() {
+    if (history.length > 1) history.back(); else window.location.href = 'orders.html';
+  });
+
+  document.getElementById('rejectBtn').addEventListener('click', function() {
+    if (this.disabled) return;
+    openModal('rejectModal');
+  });
+
+  document.getElementById('confirmBtn').addEventListener('click', function() {
+    if (this.disabled) return;
+    buildConfirmModalBody();
+    openModal('confirmModal');
+  });
+
+  document.getElementById('extendBtn').addEventListener('click', function() {
+    if (this.disabled) return;
+    FuloMaConfirm.show({
+      title: '申请履约延期',
+      content: '确认申请履约延期？延期申请将影响供应商评级，平台审核通过后将延长履约时限。',
+      okText: '提交申请',
+      onOk: function() { FuloMaToast.success('延期申请已提交，等待平台审核'); }
+    });
+  });
+
+  document.getElementById('printBtn').addEventListener('click', function() { window.print(); });
+  document.getElementById('exportBtn').addEventListener('click', function() { FuloMaToast.success('PDF 正在生成，完成后将自动下载'); });
+  document.getElementById('contactBtn').addEventListener('click', function() {
+    FuloMaDrawer.open({
+      title: '联系平台客服',
+      body: '<div style="padding:8px 0;font-size:14px;line-height:1.8;color:var(--text-secondary);">' +
+        '<div>平台客服电话：<strong style="color:var(--text-primary);">400-888-XXXX</strong></div>' +
+        '<div>客服邮箱：<strong style="color:var(--text-primary);">support@fuloma.com</strong></div>' +
+        '<div>工作时间：09:00 - 21:00（全年无休）</div>' +
+        '<div style="margin-top:12px;padding:10px;background:var(--bg-body);border-radius:6px;font-size:13px;">当前订单：' + (order ? order.id : '—') + '</div>' +
+        '</div>',
+      footer: '<button class="btn" onclick="document.querySelector(\'.drawer-backdrop\').remove()">关闭</button>'
+    });
+  });
+  document.getElementById('reportBtn').addEventListener('click', function() {
+    FuloMaDrawer.open({
+      title: '反馈订单问题',
+      body:
+        '<div class="form-item"><label class="form-item__label">问题类型<span class="required" style="color:var(--color-error);">*</span></label>' +
+          '<select class="form-item__control" id="reportType"><option value="">请选择</option><option>卡密无法兑换</option><option>账号异常</option><option>金额错误</option><option>系统异常</option><option>其他</option></select>' +
+        '</div>' +
+        '<div class="form-item"><label class="form-item__label">问题描述<span class="required" style="color:var(--color-error);">*</span></label>' +
+          '<textarea class="form-item__control" id="reportDesc" placeholder="请详细描述遇到的问题"></textarea>' +
+        '</div>',
+      footer: '<button class="btn" onclick="document.querySelector(\'.drawer-backdrop\').remove()">取消</button><button class="btn btn-primary" id="reportSubmit">提交反馈</button>'
+    });
+    setTimeout(function() {
+      var submit = document.getElementById('reportSubmit');
+      if (submit) submit.addEventListener('click', function() {
+        var type = document.getElementById('reportType').value;
+        var desc = document.getElementById('reportDesc').value.trim();
+        if (!type) { FuloMaToast.warning('请选择问题类型'); return; }
+        if (!desc) { FuloMaToast.warning('请填写问题描述'); return; }
+        document.querySelector('.drawer-backdrop').remove();
+        FuloMaToast.success('反馈已提交，平台将在 24 小时内回复');
+      });
+    }, 50);
+  });
+
+  // ── Modal helpers ──
+  function openModal(id) { document.getElementById(id).classList.add('modal-backdrop--show'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('modal-backdrop--show'); }
+  document.querySelectorAll('[data-close]').forEach(function(el) {
+    el.addEventListener('click', function() { closeModal(el.getAttribute('data-close')); });
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(function(bd) {
+    bd.addEventListener('click', function(e) { if (e.target === bd) bd.classList.remove('modal-backdrop--show'); });
+  });
+
+  // Reject submit
+  document.getElementById('rejectSubmit').addEventListener('click', function() {
+    var form = document.querySelector('#rejectModal .modal__body');
+    var valid = FuloMaForm.validate(form);
+    if (!valid) { FuloMaToast.error('请填写完整拒单信息'); return; }
+    var reason = document.getElementById('rejectReason').value;
+    var detail = document.getElementById('rejectDetail').value.trim();
+    if (detail.length < 10) {
+      FuloMaToast.warning('详细说明不少于 10 字');
+      return;
+    }
+    FuloMaStore.update('orders', order.id, { status: '已取消', statusCode: 'cancelled', deliveryStatus: '已拒单' });
+    closeModal('rejectModal');
+    FuloMaToast.success('已拒绝接单，订单已退回平台重新分配（健康评分 -5）');
+    setTimeout(function() { window.location.href = 'orders.html'; }, 1000);
+  });
+
+  // Build confirm delivery modal body based on delivery form
+  function buildConfirmModalBody() {
+    var body = document.getElementById('confirmModalBody');
+    if (order.deliveryForm === '发码到邮箱') {
+      document.getElementById('confirmModalTitle').textContent = '确认交付（卡密上传）';
+      body.innerHTML =
+        '<div style="margin-bottom:12px;padding:10px;background:var(--bg-body);border-radius:6px;font-size:13px;color:var(--text-secondary);">' +
+          '订单号：<strong style="color:var(--text-primary);">' + order.id + '</strong> · 商品：<strong style="color:var(--text-primary);">' + order.productName + '</strong> · 数量：<strong style="color:var(--text-primary);">' + order.qty + '</strong></div>' +
+        '<div class="form-item"><label class="form-item__label">卡密内容<span class="required" style="color:var(--color-error);">*</span></label>' +
+          '<textarea class="form-item__control" id="confirmSecret" placeholder="每行一个卡密，格式：卡号,密码（共 ' + order.qty + ' 个）" data-rule="required"></textarea>' +
+          '<div class="form-item__error">请填写卡密内容</div>' +
+        '</div>' +
+        '<div style="font-size:12px;color:var(--text-tertiary);">提交后状态将变为"待完成"，等待采购方确认收货</div>';
+    } else {
+      document.getElementById('confirmModalTitle').textContent = '确认交付（充值结果回填）';
+      body.innerHTML =
+        '<div style="margin-bottom:12px;padding:10px;background:var(--bg-body);border-radius:6px;font-size:13px;color:var(--text-secondary);">' +
+          '订单号：<strong style="color:var(--text-primary);">' + order.id + '</strong> · 充值账号：<strong style="color:var(--text-primary);">' + (order.elementValues[0] ? order.elementValues[0].value : '—') + '</strong></div>' +
+        '<div class="form-item"><label class="form-item__label">充值结果<span class="required" style="color:var(--color-error);">*</span></label>' +
+          '<select class="form-item__control" id="rechargeResult" data-rule="required"><option value="">请选择</option><option value="success">充值成功</option><option value="failed">充值失败</option></select>' +
+          '<div class="form-item__error">请选择充值结果</div>' +
+        '</div>' +
+        '<div class="form-item"><label class="form-item__label">充值凭证/备注</label>' +
+          '<textarea class="form-item__control" id="rechargeNote" placeholder="可填写充值流水号或备注信息"></textarea>' +
+        '</div>';
+    }
+  }
+
+  document.getElementById('confirmSubmit').addEventListener('click', function() {
+    var form = document.querySelector('#confirmModal .modal__body');
+    var valid = FuloMaForm.validate(form);
+    if (!valid) { FuloMaToast.error('请填写完整交付信息'); return; }
+
+    if (order.deliveryForm === '发码到邮箱') {
+      var secret = document.getElementById('confirmSecret').value.trim();
+      var lines = secret.split(/\n/).filter(function(l) { return l.trim(); });
+      if (lines.length < order.qty) {
+        FuloMaToast.warning('卡密数量不足，需要 ' + order.qty + ' 个，当前 ' + lines.length + ' 个');
+        return;
+      }
+      // Validate each card
+      var bad = [];
+      lines.forEach(function(line, i) {
+        var parts = line.split(',');
+        if (parts.length < 2 || parts[0].trim().length < 8 || parts[1].trim().length < 6) bad.push(i + 1);
+      });
+      if (bad.length) { FuloMaToast.error('第 ' + bad.join('、') + ' 行卡密格式错误（卡号≥8 位，密码≥6 位）'); return; }
+    } else {
+      var result = document.getElementById('rechargeResult').value;
+      if (result !== 'success') {
+        FuloMaToast.warning('请选择充值成功后再提交交付');
+        return;
+      }
+    }
+
+    FuloMaStore.update('orders', order.id, { status: '待完成', statusCode: 'pending_complete', deliveryStatus: '已交付' });
+    closeModal('confirmModal');
+    FuloMaToast.success('已确认交付，订单状态变更为"待完成"');
+    order = FuloMaStore.get('orders', order.id);
+    setTimeout(render, 600);
+  });
+
+  // ── Card secret upload handlers (only when card mode) ──
+  function bindSecretHandlers() {
+    var parseBtn = document.getElementById('parseSecretBtn');
+    var uploadBtn = document.getElementById('uploadFileBtn');
+    var fileInput = document.getElementById('secretFile');
+    if (!parseBtn) return;
+
+    parseBtn.addEventListener('click', function() {
+      var text = document.getElementById('secretTextarea').value.trim();
+      if (!text) { FuloMaToast.warning('请先输入卡密内容'); return; }
+      var lines = text.split(/\n/).filter(function(l) { return l.trim(); });
+      var valid = [], invalid = [];
+      lines.forEach(function(line, i) {
+        var parts = line.split(',');
+        if (parts.length >= 2 && parts[0].trim().length >= 8 && parts[1].trim().length >= 6) valid.push(line);
+        else invalid.push(i + 1);
+      });
+      renderSecretPreview(valid);
+      if (invalid.length) FuloMaToast.warning('第 ' + invalid.join('、') + ' 行格式不规范已忽略');
+      else FuloMaToast.success('解析成功，共 ' + valid.length + ' 个卡密');
+    });
+
+    uploadBtn.addEventListener('click', function() { fileInput.click(); });
+    fileInput.addEventListener('change', function(e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      if (!/\.(csv|txt)$/i.test(file.name)) { FuloMaToast.error('请使用 CSV/TXT 格式文件'); return; }
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        document.getElementById('secretTextarea').value = ev.target.result;
+        FuloMaToast.info('文件已加载，点击"解析卡密"按钮校验');
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  function renderSecretPreview(validLines) {
+    var preview = document.getElementById('secretPreview');
+    if (!validLines.length) {
+      preview.innerHTML = '<div class="secret-preview__title">卡密预览</div><div class="secret-preview__empty">尚未上传有效卡密</div>';
+      return;
+    }
+    var need = order.qty;
+    var html = '<div class="secret-preview__title">卡密预览（前 3 个）</div>';
+    validLines.slice(0, 3).forEach(function(line) {
+      var parts = line.split(',');
+      var card = parts[0] ? parts[0].trim() : '';
+      var pwd = parts[1] ? parts[1].trim() : '';
+      // Mask password
+      var masked = pwd ? pwd.substring(0, 2) + '****' : '';
+      html += '<div class="secret-preview__item">' + card + ' · ' + masked + '</div>';
+    });
+    var statusColor = validLines.length >= need ? 'var(--color-success)' : 'var(--color-warning)';
+    html += '<div class="secret-preview__total" style="color:' + statusColor + ';">共 ' + validLines.length + ' 个卡密 · 需求 ' + need + ' 个' + (validLines.length >= need ? ' ✓' : '（不足）') + '</div>';
+    preview.innerHTML = html;
+  }
+
+  // ── Initial render ──
+  render();
+
+  // ── Tabs registration ──
+  FuloMaTabs.register('order-detail', '订单详情', '订单管理', 'order-detail.html');
+  FuloMaTabs.openTab('order-detail');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'order-detail');
+</script>
+</body>
 </html>

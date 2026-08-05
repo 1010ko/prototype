@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>操作日志 - FuloMa商户端</title>
+<link rel="stylesheet" href="../layout/fuloma-design.css">
+<style>
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+  .stat-card { padding: 16px 20px; }
+  .stat-card__header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .stat-card__label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+  .stat-card__value { font-size: 24px; font-weight: 600; color: var(--text-primary); line-height: 1.2; }
+  .stat-card__sub { font-size: 12px; color: var(--text-tertiary); margin-top: 6px; }
+  .stat-card__icon { width: 36px; height: 36px; border-radius: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .icon-blue { background: #e6f0ff; color: #0068e0; }
+  .icon-green { background: #f6ffed; color: #52c41a; }
+  .icon-red { background: #fff2f0; color: #ff4d4f; }
+  .icon-orange { background: #fff7e6; color: #fa8c16; }
+
+  .filter-card { margin-bottom: 16px; }
+  .filter-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 12px; }
+  .filter-row:last-child { margin-bottom: 0; }
+  .filter-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .date-shortcuts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .date-shortcut { font-size: 12px; padding: 2px 8px; border: 1px solid var(--border-color); border-radius: 3px; cursor: pointer; color: var(--text-secondary); background: var(--bg-container); }
+  .date-shortcut.active { border-color: var(--primary-color); color: var(--primary-color); background: var(--primary-color-bg); }
+  .date-shortcut:hover { border-color: var(--primary-color); color: var(--primary-color); }
+
+  .op-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .op-bar__left { font-size: 13px; color: var(--text-secondary); }
+  .op-bar__right { display: flex; gap: 8px; }
+
+  .table-wrap { background: var(--bg-container); border: 1px solid var(--border-color-secondary); border-radius: 8px; overflow: visible; }
+  .table-wrap .fl-table { margin: 0; }
+  .operator-cell { display: inline-flex; align-items: center; gap: 6px; font-family: monospace; font-size: 12px; color: var(--text-secondary); }
+  .tag-main { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--primary-color-bg); color: var(--primary-color); border: 1px solid var(--primary-color-light); }
+  .module-tag { display: inline-block; padding: 2px 8px; font-size: 12px; border-radius: 4px; font-weight: 500; }
+  .module-login { background: #e6f0ff; color: #0068e0; }
+  .module-product { background: #f6ffed; color: #52c41a; }
+  .module-order { background: #fff7e6; color: #fa8c16; }
+  .module-account { background: #f9f0ff; color: #722ed1; }
+  .module-finance { background: #fff2f0; color: #ff4d4f; }
+  .module-permission { background: #e6fffb; color: #13c2c2; }
+  .result-tag { display: inline-block; padding: 2px 8px; font-size: 12px; border-radius: 10px; font-weight: 500; }
+  .result-success { background: var(--color-success-bg); color: var(--color-success); }
+  .result-fail { background: var(--color-error-bg); color: var(--color-error); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-tertiary); }
+  .empty-state__icon { width: 64px; height: 64px; margin: 0 auto 16px; opacity: 0.4; }
+
+  .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 16px; }
+  .pagination .page-item { min-width: 32px; height: 32px; border: 1px solid var(--border-color); background: var(--bg-container); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; padding: 0 8px; }
+  .pagination .page-item.active { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+  .pagination .page-item:hover:not(.active):not(.disabled) { border-color: var(--primary-color); color: var(--primary-color); }
+  .pagination .page-item.disabled { color: var(--text-quaternary); cursor: not-allowed; }
+  .pagination .page-total { font-size: 13px; color: var(--text-secondary); margin-right: 12px; }
+
+  /* 详情弹窗 */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1000; }
+  .modal { background: var(--bg-container); border-radius: 8px; width: 800px; max-width: 92vw; max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
+  .modal__header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border-color-secondary); }
+  .modal__title { font-size: 16px; font-weight: 600; }
+  .modal__close { font-size: 20px; color: var(--text-tertiary); cursor: pointer; line-height: 1; }
+  .modal__body { padding: 20px; overflow-y: auto; flex: 1; }
+  .modal__footer { padding: 12px 20px; border-top: 1px solid var(--border-color-secondary); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .modal__footer-right { display: flex; gap: 8px; margin-left: auto; }
+
+  .detail-section { margin-bottom: 20px; }
+  .detail-section__title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; padding-left: 8px; border-left: 3px solid var(--primary-color); }
+  .detail-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; background: var(--neutral-3); border-radius: 6px; padding: 12px; }
+  .detail-info-item__label { font-size: 12px; color: var(--text-tertiary); margin-bottom: 4px; }
+  .detail-info-item__value { font-size: 13px; color: var(--text-primary); font-weight: 500; }
+
+  .json-block { position: relative; background: var(--neutral-1); border: 1px solid var(--border-color-secondary); border-radius: 6px; padding: 12px; }
+  .json-block--error { background: var(--color-error-bg); border-color: var(--color-error-border); }
+  .json-block__toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .json-block__title { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+  .json-block__actions { display: flex; gap: 6px; }
+  .json-block__content { font-family: 'SF Mono', Monaco, monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; color: var(--text-primary); max-height: 200px; overflow-y: auto; }
+  .json-block__content--error { color: var(--color-error); }
+
+  .desc-block { padding: 10px 12px; background: var(--neutral-3); border-radius: 6px; font-size: 13px; color: var(--text-primary); line-height: 1.6; }
+
+  @media (max-width: 1200px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } .filter-row { grid-template-columns: repeat(2, 1fr); } .detail-info-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 768px) { .stat-grid { grid-template-columns: 1fr; } .filter-row { grid-template-columns: 1fr; } .table-wrap { overflow-x: auto; } .detail-info-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="operation-log">
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 商户端</span></div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>工作台</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="products" href="products.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>商品列表</a>
+      <div class="menu-group-title">订单管理</div>
+      <a class="menu-item" data-nav-key="orders" href="orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>订单列表</a>
+      <div class="menu-group-title">账号管理</div>
+      <a class="menu-item" data-nav-key="account-overview" href="account-overview.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="1.8"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="1.8"/></svg>账户总览</a>
+      <a class="menu-item" data-nav-key="account-info" href="account-info.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/></svg>账号信息</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M8 4v4M16 4v4" stroke="currentColor" stroke-width="1.8"/></svg>对账单</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M19 8v6M22 11h-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>操作员列表</a>
+      <a class="menu-item" data-nav-key="permission-config" href="permission-config.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/></svg>权限配置</a>
+      <a class="menu-item active" data-nav-key="operation-log" href="operation-log.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/></svg>操作日志</a>
+    </nav>
+  </aside>
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">权限管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item">操作日志</span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索商品、订单…">
+        <div class="admin-header__icon-btn" title="刷新" onclick="location.reload()"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 10a8 8 0 0 1 13.66-5.66L17 6M17 3v3h-3M18 10a8 8 0 0 1-13.66 5.66L3 14M3 17v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">盛</div>
+            <span style="font-size:14px;color:var(--text-secondary);">盛通数码</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+    </div>
+    <div class="admin-content">
+      <!-- 统计卡片 -->
+      <div class="stat-grid">
+        <div class="card stat-card">
+          <div class="stat-card__header">
+            <div><div class="stat-card__label">今日操作</div><div class="stat-card__value" id="statToday">0</div><div class="stat-card__sub">条日志</div></div>
+            <div class="stat-card__icon icon-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-card__header">
+            <div><div class="stat-card__label">近7天操作</div><div class="stat-card__value" id="statWeek">0</div><div class="stat-card__sub">条日志</div></div>
+            <div class="stat-card__icon icon-green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M16 2v4M8 2v4M3 10h18" stroke="currentColor" stroke-width="2"/></svg></div>
+          </div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-card__header">
+            <div><div class="stat-card__label">失败操作</div><div class="stat-card__value" id="statFail">0</div><div class="stat-card__sub">近7天</div></div>
+            <div class="stat-card__icon icon-red"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="M15 9l-6 6M9 9l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-card__header">
+            <div><div class="stat-card__label">活跃操作员</div><div class="stat-card__value" id="statOps">0</div><div class="stat-card__sub">近7天</div></div>
+            <div class="stat-card__icon icon-orange"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="2"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 筛选 -->
+      <div class="card filter-card">
+        <div class="filter-row">
+          <div class="form-item" style="margin:0;">
+            <label class="form-item__label">操作人</label>
+            <input class="fl-input" id="filterOperator" placeholder="搜索账号/姓名" maxlength="30">
+          </div>
+          <div class="form-item" style="margin:0;">
+            <label class="form-item__label">操作模块</label>
+            <select class="fl-select" id="filterModule" onchange="onModuleChange()">
+              <option value="">全部</option>
+              <option value="登录">登录</option>
+              <option value="商品管理">商品管理</option>
+              <option value="订单管理">订单管理</option>
+              <option value="账户管理">账户管理</option>
+              <option value="财务管理">财务管理</option>
+              <option value="权限管理">权限管理</option>
+            </select>
+          </div>
+          <div class="form-item" style="margin:0;">
+            <label class="form-item__label">操作类型</label>
+            <select class="fl-select" id="filterType">
+              <option value="">全部</option>
+            </select>
+          </div>
+          <div class="form-item" style="margin:0;">
+            <label class="form-item__label">操作结果</label>
+            <select class="fl-select" id="filterResult">
+              <option value="">全部</option>
+              <option value="成功">成功</option>
+              <option value="失败">失败</option>
+            </select>
+          </div>
+          <div class="form-item" style="margin:0;display:flex;align-items:flex-end;">
+            <div class="filter-actions" style="width:100%;">
+              <button class="btn" onclick="resetFilter()">重置</button>
+              <button class="btn btn-primary" onclick="renderTable()">查询</button>
+            </div>
+          </div>
+        </div>
+        <div class="filter-row">
+          <div class="form-item" style="margin:0;grid-column:span 5;">
+            <label class="form-item__label">操作时间</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input class="fl-input" id="filterDateStart" type="date" style="flex:1;">
+              <span style="color:var(--text-tertiary);">至</span>
+              <input class="fl-input" id="filterDateEnd" type="date" style="flex:1;">
+              <div class="date-shortcuts">
+                <span class="date-shortcut" onclick="setDateShortcut('today', this)">今天</span>
+                <span class="date-shortcut" onclick="setDateShortcut('yesterday', this)">昨天</span>
+                <span class="date-shortcut active" onclick="setDateShortcut('week', this)">近7天</span>
+                <span class="date-shortcut" onclick="setDateShortcut('month', this)">近30天</span>
+                <span class="date-shortcut" onclick="setDateShortcut('thisMonth', this)">本月</span>
+                <span class="date-shortcut" onclick="setDateShortcut('lastMonth', this)">上月</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 操作栏 -->
+      <div class="op-bar">
+        <div class="op-bar__left" id="opBarCount">共 0 条记录</div>
+        <div class="op-bar__right">
+          <button class="btn" onclick="exportLogs()" id="exportBtn">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="vertical-align:-2px;margin-right:4px;"><path d="M8 1v9M4.5 6.5L8 10l3.5-3.5M2 12v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>导出
+          </button>
+        </div>
+      </div>
+
+      <!-- 列表 -->
+      <div class="table-wrap">
+        <div class="table-scroll">
+        <table class="fl-table">
+          <thead>
+            <tr>
+              <th style="width:160px;">操作时间</th>
+              <th style="width:140px;">操作人</th>
+              <th style="width:110px;">操作模块</th>
+              <th style="width:100px;">操作类型</th>
+              <th>操作描述</th>
+              <th style="width:140px;">操作IP</th>
+              <th style="width:80px;">结果</th>
+              <th style="width:80px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+        </div>
+        <div class="empty-state" id="emptyState" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/></svg>
+          <div>未找到匹配的日志记录，请调整筛选条件</div>
+        </div>
+      </div>
+
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 日志详情弹窗 -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal">
+    <div class="modal__header">
+      <span class="modal__title">操作日志详情</span>
+      <span class="modal__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body" id="detailBody"></div>
+    <div class="modal__footer">
+      <span style="font-size:12px;color:var(--text-tertiary);" id="detailLogId"></span>
+      <div class="modal__footer-right">
+        <button class="btn" onclick="copyDetail()">复制全部</button>
+        <button class="btn btn-primary" data-modal-close>关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  // 注册Tab
+  FuloMaTabs.register('operation-log', '操作日志', '权限管理', 'operation-log.html');
+  FuloMaTabs.openTab('operation-log');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'operation-log');
+
+  // 模块-类型映射
+  var MODULE_TYPES = {
+    '登录': ['登录', '登出'],
+    '商品管理': ['上架', '下架', '批量上下架', '库存预警设置', 'API测试'],
+    '订单管理': ['创建订单', '取消订单', '支付订单', '重试发放', '申请退款', '导出'],
+    '账户管理': ['充值申请', '取消充值', '修改密码', '重置密钥', 'IP白名单配置', '谷歌验证器绑定', '谷歌验证器解绑', '预警设置', '回调地址修改'],
+    '财务管理': ['确认账单', '申诉账单', '导出'],
+    '权限管理': ['创建角色', '编辑角色', '删除角色', '权限配置', '成员分配', '新增操作员', '编辑操作员', '启用/禁用操作员', '删除操作员', '重置密码']
+  };
+
+  // 种子数据 - 操作日志
+  var SEED_LOGS = [
+    { id: 'log_001', time: '2026-07-28 09:12:35', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '登录', type: '登录', desc: '登录商户端', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 245, req: { account: 'shengtong', timestamp: '2026-07-28T09:12:35+08:00' }, resp: { code: 0, msg: 'success', data: { token: 'eyJhbGciOiJIUzI1NiIs***', expireIn: 7200 } } },
+    { id: 'log_002', time: '2026-07-28 10:05:18', operator: 'zhoumin', opName: '周敏', isMain: false, module: '财务管理', type: '确认账单', desc: '确认对账单 RB2026070001', ip: '218.81.14.93', ipLoc: '上海市 联通', result: '成功', cost: 412, req: { billId: 'RB2026070001', action: 'confirm' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_003', time: '2026-07-28 10:02:42', operator: 'lifang', opName: '李芳', isMain: false, module: '订单管理', type: '创建订单', desc: '创建订单 OD20260728001（商品：Apple Card USD 10 (US) ×5）', ip: '116.231.20.35', ipLoc: '上海市 电信', result: '成功', cost: 1583, req: { productId: 'P_JD_100', quantity: 5, account: '13800138000' }, resp: { code: 0, msg: 'success', data: { orderId: 'OD20260728001', amount: 500.00 } } },
+    { id: 'log_004', time: '2026-07-28 09:55:11', operator: 'wangqiang', opName: '王强', isMain: false, module: '订单管理', type: '重试发放', desc: '重试发放订单 OD20260727098', ip: '117.136.12.78', ipLoc: '上海市 移动', result: '成功', cost: 2341, req: { orderId: 'OD20260727098' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_005', time: '2026-07-28 09:30:24', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '商品管理', type: '库存预警设置', desc: '修改商品 P_JD_100 库存预警阈值为 50', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 198, req: { productId: 'P_JD_100', threshold: 50 }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_006', time: '2026-07-28 09:15:02', operator: 'sunwei', opName: '孙伟', isMain: false, module: '账户管理', type: '充值申请', desc: '提交充值申请 ¥5,000.00（对公转账）', ip: '218.81.14.92', ipLoc: '上海市 联通', result: '成功', cost: 287, req: { amount: 5000, method: 'bank_transfer' }, resp: { code: 0, msg: 'success', data: { rechargeId: 'RC20260728001' } } },
+    { id: 'log_007', time: '2026-07-28 08:45:02', operator: 'wangqiang', opName: '王强', isMain: false, module: '登录', type: '登录', desc: '登录商户端', ip: '117.136.12.78', ipLoc: '上海市 移动', result: '成功', cost: 312, req: { account: 'wangqiang' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_008', time: '2026-07-28 08:42:55', operator: 'unknown', opName: '匿名账号', isMain: false, module: '登录', type: '登录', desc: '尝试登录账号 zhaojing（密码错误）', ip: '218.81.14.95', ipLoc: '上海市 联通', result: '失败', cost: 156, req: { account: 'zhaojing', reason: 'password_error' }, resp: { code: 401, msg: '账号或密码错误，剩余尝试次数 4' } },
+    { id: 'log_009', time: '2026-07-27 18:24:11', operator: 'lifang', opName: '李芳', isMain: false, module: '订单管理', type: '取消订单', desc: '取消订单 OD20260727045', ip: '116.231.20.35', ipLoc: '上海市 电信', result: '成功', cost: 268, req: { orderId: 'OD20260727045', reason: '客户取消' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_010', time: '2026-07-27 17:50:33', operator: 'sunwei', opName: '孙伟', isMain: false, module: '财务管理', type: '导出', desc: '导出对账单 RB2026060002', ip: '218.81.14.92', ipLoc: '上海市 联通', result: '成功', cost: 5423, req: { billId: 'RB2026060002' }, resp: { code: 0, msg: 'success', data: { fileUrl: '/download/RB2026060002.xlsx' } } },
+    { id: 'log_011', time: '2026-07-27 16:30:18', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '权限管理', type: '新增操作员', desc: '新增操作员 wulei（客服专员）', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 425, req: { account: 'wulei', name: '吴磊', roleId: 'role_cs' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_012', time: '2026-07-27 15:22:08', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '权限管理', type: '创建角色', desc: '创建角色 客服专员', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 312, req: { roleName: '客服专员', perms: ['dashboard:view','product:view','order:view','order:cancel'] }, resp: { code: 0, msg: 'success', data: { roleId: 'role_cs' } } },
+    { id: 'log_013', time: '2026-07-27 14:33:09', operator: 'wulei', opName: '吴磊', isMain: false, module: '订单管理', type: '创建订单', desc: '创建订单 OD20260727088（商品：Razer Gold Direct Top-Up PIN (MY) 50 ×1）', ip: '114.88.42.107', ipLoc: '杭州市 电信', result: '失败', cost: 5012, req: { productId: 'P_PHONE_50', quantity: 1, account: '13900139000' }, resp: { code: 5002, msg: '上游通道繁忙，请稍后重试', data: { upstreamError: 'channel_timeout' } } },
+    { id: 'log_014', time: '2026-07-27 11:20:55', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '账户管理', type: '修改密码', desc: '修改登录密码', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 198, req: { action: 'change_password' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_015', time: '2026-07-27 10:08:32', operator: 'zhoumin', opName: '周敏', isMain: false, module: '财务管理', type: '申诉账单', desc: '申诉对账单 RB2026060002（差异金额 ¥120.00）', ip: '218.81.14.93', ipLoc: '上海市 联通', result: '成功', cost: 345, req: { billId: 'RB2026060002', diffAmount: 120, desc: '订单 RB2026060002-08 金额不一致' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_016', time: '2026-07-26 17:50:33', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '商品管理', type: 'API测试', desc: 'API对接测试 P_JD_100（成功）', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 825, req: { productId: 'P_JD_100', testAccount: '13800138000' }, resp: { code: 0, msg: 'success', data: { cardNo: 'JD****8901', status: 'valid' } } },
+    { id: 'log_017', time: '2026-07-26 16:45:18', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '账户管理', type: 'IP白名单配置', desc: '新增IP白名单 192.168.1.100', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 187, req: { ip: '192.168.1.100', action: 'add' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_018', time: '2026-07-26 14:22:08', operator: 'lifang', opName: '李芳', isMain: false, module: '订单管理', type: '导出', desc: '导出订单列表（共 142 条）', ip: '116.231.20.35', ipLoc: '上海市 电信', result: '成功', cost: 4231, req: { filter: { status: '已支付', dateRange: '2026-07' } }, resp: { code: 0, msg: 'success', data: { fileUrl: '/download/orders_20260726.xlsx', count: 142 } } },
+    { id: 'log_019', time: '2026-07-26 11:30:18', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '商品管理', type: '上架', desc: '上架商品 P_PHONE_100', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 156, req: { productId: 'P_PHONE_100', action: 'online' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_020', time: '2026-07-26 09:15:02', operator: 'sunwei', opName: '孙伟', isMain: false, module: '登录', type: '登录', desc: '登录商户端', ip: '218.81.14.92', ipLoc: '上海市 联通', result: '成功', cost: 287, req: { account: 'sunwei' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_021', time: '2026-07-26 08:45:11', operator: 'lifang', opName: '李芳', isMain: false, module: '账户管理', type: '谷歌验证器绑定', desc: '绑定谷歌验证器', ip: '116.231.20.35', ipLoc: '上海市 电信', result: '成功', cost: 312, req: { action: 'bind_otp' }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_022', time: '2026-07-25 18:33:42', operator: 'shengtong', opName: '陈盛通', isMain: true, module: '权限管理', type: '编辑角色', desc: '修改普通操作员角色权限', ip: '116.231.20.34', ipLoc: '上海市 电信', result: '成功', cost: 268, req: { roleId: 'role_operator', perms: ['dashboard:view','product:view','order:view','order:pay','order:retry','account:view'] }, resp: { code: 0, msg: 'success' } },
+    { id: 'log_023', time: '2026-07-25 14:33:09', operator: 'wulei', opName: '吴磊', isMain: false, module: '订单管理', type: '创建订单', desc: '创建订单 OD20260725076（商品：Nintendo eShop USD 50 ×3）', ip: '114.88.42.107', ipLoc: '杭州市 电信', result: '成功', cost: 1320, req: { productId: 'P_JD_200', quantity: 3, account: '13800138001' }, resp: { code: 0, msg: 'success', data: { orderId: 'OD20260725076', amount: 600.00 } } }
+  ];
+  FuloMaStore.init('logs', SEED_LOGS);
+
+  // 分页
+  var currentPage = 1;
+  var pageSize = 15;
+  var currentDetailId = null;
+
+  // 渲染统计
+  function renderStats() {
+    var today = '2026-07-28';
+    var weekAgo = '2026-07-22';
+    var logs = FuloMaStore.list('logs');
+    var todayLogs = logs.filter(function(l) { return l.time.startsWith(today); });
+    var weekLogs = logs.filter(function(l) { return l.time >= weekAgo; });
+    var failLogs = weekLogs.filter(function(l) { return l.result === '失败'; });
+    var activeOps = {};
+    weekLogs.forEach(function(l) { activeOps[l.operator] = true; });
+    document.getElementById('statToday').textContent = todayLogs.length;
+    document.getElementById('statWeek').textContent = weekLogs.length;
+    document.getElementById('statFail').textContent = failLogs.length;
+    document.getElementById('statOps').textContent = Object.keys(activeOps).length;
+  }
+
+  // 模块联动
+  function onModuleChange() {
+    var module = document.getElementById('filterModule').value;
+    var typeSelect = document.getElementById('filterType');
+    var types = module ? MODULE_TYPES[module] : [];
+    var html = '<option value="">全部</option>';
+    types.forEach(function(t) { html += '<option value="' + t + '">' + t + '</option>'; });
+    typeSelect.innerHTML = html;
+  }
+
+  // 初始化全量类型下拉（默认显示所有类型）
+  function initTypeSelect() {
+    var allTypes = {};
+    Object.values(MODULE_TYPES).forEach(function(arr) {
+      arr.forEach(function(t) { allTypes[t] = true; });
+    });
+    var html = '<option value="">全部</option>';
+    Object.keys(allTypes).forEach(function(t) { html += '<option value="' + t + '">' + t + '</option>'; });
+    document.getElementById('filterType').innerHTML = html;
+  }
+
+  // 获取筛选后的日志
+  function getFiltered() {
+    var op = document.getElementById('filterOperator').value.trim().toLowerCase();
+    var module = document.getElementById('filterModule').value;
+    var type = document.getElementById('filterType').value;
+    var result = document.getElementById('filterResult').value;
+    var start = document.getElementById('filterDateStart').value;
+    var end = document.getElementById('filterDateEnd').value;
+    return FuloMaStore.list('logs').filter(function(l) {
+      if (op && l.operator.toLowerCase().indexOf(op) === -1 && l.opName.toLowerCase().indexOf(op) === -1) return false;
+      if (module && l.module !== module) return false;
+      if (type && l.type !== type) return false;
+      if (result && l.result !== result) return false;
+      var logDate = l.time.substring(0, 10);
+      if (start && logDate < start) return false;
+      if (end && logDate > end) return false;
+      return true;
+    });
+  }
+
+  // 渲染表格
+  function renderTable() {
+    var data = getFiltered();
+    // 按时间倒序
+    data.sort(function(a, b) { return b.time.localeCompare(a.time); });
+    document.getElementById('opBarCount').textContent = '共 ' + data.length + ' 条记录';
+    var tbody = document.getElementById('tableBody');
+    var empty = document.getElementById('emptyState');
+
+    if (data.length === 0) {
+      tbody.innerHTML = '';
+      empty.style.display = '';
+      renderPagination(0);
+      return;
+    }
+    empty.style.display = 'none';
+
+    var totalPages = Math.max(1, Math.ceil(data.length / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+    var start = (currentPage - 1) * pageSize;
+    var pageData = data.slice(start, start + pageSize);
+
+    tbody.innerHTML = pageData.map(function(l) {
+      var moduleClass = 'module-' + (
+        l.module === '登录' ? 'login' :
+        l.module === '商品管理' ? 'product' :
+        l.module === '订单管理' ? 'order' :
+        l.module === '账户管理' ? 'account' :
+        l.module === '财务管理' ? 'finance' : 'permission'
+      );
+      var opHtml = '<span class="operator-cell">' + escapeHtml(l.operator) + (l.isMain ? '<span class="tag-main">主账号</span>' : '') + '</span><div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">' + escapeHtml(l.opName) + '</div>';
+      var ipHtml = '<span style="font-family:monospace;font-size:12px;color:var(--text-secondary);">' + escapeHtml(l.ip) + '</span><div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">' + escapeHtml(l.ipLoc || '') + '</div>';
+      var resultHtml = '<span class="result-tag result-' + (l.result === '成功' ? 'success' : 'fail') + '">' + l.result + '</span>';
+      return '<tr>' +
+        '<td style="font-size:12px;color:var(--text-secondary);">' + l.time + '</td>' +
+        '<td>' + opHtml + '</td>' +
+        '<td><span class="module-tag ' + moduleClass + '">' + l.module + '</span></td>' +
+        '<td style="font-size:12px;">' + escapeHtml(l.type) + '</td>' +
+        '<td style="font-size:13px;color:var(--text-primary);">' + escapeHtml(l.desc) + '</td>' +
+        '<td>' + ipHtml + '</td>' +
+        '<td>' + resultHtml + '</td>' +
+        '<td><button class="btn btn-text" onclick="openDetail(\'' + l.id + '\')">详情</button></td>' +
+      '</tr>';
+    }).join('');
+
+    renderPagination(data.length);
+  }
+
+  // 渲染分页
+  function renderPagination(total) {
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
+    var html = '<span class="page-total">共 ' + total + ' 条 / ' + totalPages + ' 页</span>';
+    html += '<button class="page-item ' + (currentPage === 1 ? 'disabled' : '') + '" onclick="goPage(' + (currentPage - 1) + ')">‹</button>';
+    for (var i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || Math.abs(i - currentPage) <= 1) {
+        html += '<button class="page-item ' + (i === currentPage ? 'active' : '') + '" onclick="goPage(' + i + ')">' + i + '</button>';
+      } else if (i === 2 || i === totalPages - 1) {
+        html += '<span class="page-item" style="border:none;cursor:default;">…</span>';
+      }
+    }
+    html += '<button class="page-item ' + (currentPage === totalPages ? 'disabled' : '') + '" onclick="goPage(' + (currentPage + 1) + ')">›</button>';
+    html += '<select class="fl-select" style="width:80px;margin-left:8px;" onchange="changePageSize(this.value)">';
+    [15, 30, 50].forEach(function(s) {
+      html += '<option value="' + s + '"' + (s === pageSize ? ' selected' : '') + '>' + s + '/页</option>';
+    });
+    html += '</select>';
+    document.getElementById('pagination').innerHTML = html;
+  }
+  function goPage(p) { currentPage = p; renderTable(); }
+  function changePageSize(s) { pageSize = Number(s); currentPage = 1; renderTable(); }
+
+  // 日期快捷选择
+  function setDateShortcut(type, el) {
+    document.querySelectorAll('.date-shortcut').forEach(function(e) { e.classList.remove('active'); });
+    if (el) el.classList.add('active');
+    var today = new Date('2026-07-28T00:00:00+08:00');
+    var start, end;
+    end = today.toISOString().substring(0, 10);
+    if (type === 'today') {
+      start = end;
+    } else if (type === 'yesterday') {
+      var y = new Date(today.getTime() - 86400000);
+      start = y.toISOString().substring(0, 10);
+      end = start;
+    } else if (type === 'week') {
+      start = new Date(today.getTime() - 6 * 86400000).toISOString().substring(0, 10);
+    } else if (type === 'month') {
+      start = new Date(today.getTime() - 29 * 86400000).toISOString().substring(0, 10);
+    } else if (type === 'thisMonth') {
+      start = '2026-07-01';
+    } else if (type === 'lastMonth') {
+      start = '2026-06-01';
+      end = '2026-06-30';
+    }
+    document.getElementById('filterDateStart').value = start;
+    document.getElementById('filterDateEnd').value = end;
+    renderTable();
+  }
+
+  // 重置筛选
+  function resetFilter() {
+    document.getElementById('filterOperator').value = '';
+    document.getElementById('filterModule').value = '';
+    document.getElementById('filterResult').value = '';
+    initTypeSelect();
+    setDateShortcut('week', document.querySelectorAll('.date-shortcut')[2]);
+    currentPage = 1;
+    renderTable();
+  }
+
+  // ============ 详情 ============
+  function openDetail(id) {
+    var log = FuloMaStore.get('logs', id);
+    if (!log) return;
+    currentDetailId = id;
+    var moduleClass = 'module-' + (
+      log.module === '登录' ? 'login' :
+      log.module === '商品管理' ? 'product' :
+      log.module === '订单管理' ? 'order' :
+      log.module === '账户管理' ? 'account' :
+      log.module === '财务管理' ? 'finance' : 'permission'
+    );
+    var reqJson = JSON.stringify(log.req, null, 2);
+    var respJson = JSON.stringify(log.resp, null, 2);
+    var isFail = log.result === '失败';
+    var html = '<div class="detail-section">' +
+      '<div class="detail-section__title">基本信息</div>' +
+      '<div class="detail-info-grid">' +
+        '<div><div class="detail-info-item__label">操作时间</div><div class="detail-info-item__value">' + log.time + '</div></div>' +
+        '<div><div class="detail-info-item__label">操作人</div><div class="detail-info-item__value">' + escapeHtml(log.opName) + ' (' + escapeHtml(log.operator) + ')</div></div>' +
+        '<div><div class="detail-info-item__label">操作模块</div><div class="detail-info-item__value"><span class="module-tag ' + moduleClass + '">' + log.module + '</span></div></div>' +
+        '<div><div class="detail-info-item__label">操作类型</div><div class="detail-info-item__value">' + escapeHtml(log.type) + '</div></div>' +
+        '<div><div class="detail-info-item__label">操作IP</div><div class="detail-info-item__value" style="font-family:monospace;font-size:12px;">' + escapeHtml(log.ip) + (log.ipLoc ? ' ' + escapeHtml(log.ipLoc) : '') + '</div></div>' +
+        '<div><div class="detail-info-item__label">操作结果</div><div class="detail-info-item__value"><span class="result-tag result-' + (isFail ? 'fail' : 'success') + '">' + log.result + '</span></div></div>' +
+        '<div><div class="detail-info-item__label">耗时</div><div class="detail-info-item__value">' + log.cost + ' ms</div></div>' +
+      '</div>' +
+    '</div>';
+    html += '<div class="detail-section">' +
+      '<div class="detail-section__title">操作描述</div>' +
+      '<div class="desc-block">' + escapeHtml(log.desc) + '</div>' +
+    '</div>';
+    html += '<div class="detail-section">' +
+      '<div class="detail-section__title">请求参数</div>' +
+      '<div class="json-block">' +
+        '<div class="json-block__toolbar"><span class="json-block__title">Request Body</span>' +
+          '<div class="json-block__actions"><button class="btn btn-text" onclick="copyJson(\'req\')">复制参数</button></div>' +
+        '</div>' +
+        '<div class="json-block__content" id="reqJson">' + escapeHtml(reqJson) + '</div>' +
+      '</div>' +
+    '</div>';
+    html += '<div class="detail-section" style="margin-bottom:0;">' +
+      '<div class="detail-section__title">响应结果</div>' +
+      '<div class="json-block ' + (isFail ? 'json-block--error' : '') + '">' +
+        '<div class="json-block__toolbar"><span class="json-block__title">Response Body' + (isFail ? '（失败）' : '') + '</span>' +
+          '<div class="json-block__actions"><button class="btn btn-text" onclick="copyJson(\'resp\')">复制结果</button></div>' +
+        '</div>' +
+        '<div class="json-block__content ' + (isFail ? 'json-block__content--error' : '') + '" id="respJson">' + escapeHtml(respJson) + '</div>' +
+      '</div>' +
+    '</div>';
+    document.getElementById('detailBody').innerHTML = html;
+    document.getElementById('detailLogId').textContent = '日志ID：' + log.id;
+    openModal('detailModal');
+  }
+
+  function copyJson(type) {
+    var log = FuloMaStore.get('logs', currentDetailId);
+    if (!log) return;
+    var text = JSON.stringify(type === 'req' ? log.req : log.resp, null, 2);
+    copyText(text, '已复制' + (type === 'req' ? '请求参数' : '响应结果'));
+  }
+
+  function copyDetail() {
+    var log = FuloMaStore.get('logs', currentDetailId);
+    if (!log) return;
+    var text = '日志ID：' + log.id + '\n' +
+      '操作时间：' + log.time + '\n' +
+      '操作人：' + log.opName + ' (' + log.operator + ')\n' +
+      '操作模块：' + log.module + '\n' +
+      '操作类型：' + log.type + '\n' +
+      '操作描述：' + log.desc + '\n' +
+      '操作IP：' + log.ip + ' ' + (log.ipLoc || '') + '\n' +
+      '操作结果：' + log.result + '\n' +
+      '耗时：' + log.cost + ' ms\n' +
+      '请求参数：' + JSON.stringify(log.req, null, 2) + '\n' +
+      '响应结果：' + JSON.stringify(log.resp, null, 2);
+    copyText(text, '已复制完整日志');
+  }
+
+  function copyText(text, tip) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(function() { FuloMaToast.success(tip || '已复制'); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); FuloMaToast.success(tip || '已复制'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+
+  // 导出
+  function exportLogs() {
+    var data = getFiltered();
+    if (data.length === 0) { FuloMaToast.warning('暂无可导出数据'); return; }
+    if (data.length > 50000) { FuloMaToast.warning('导出数据不能超过50000条，请缩小筛选范围'); return; }
+    FuloMaConfirm.show({
+      title: '导出确认',
+      content: '将导出当前筛选条件下的 ' + data.length + ' 条操作日志，确定导出吗？文件命名：操作日志_yyyyMMddHHmm.xlsx',
+      okText: '确认导出',
+      onOk: function() {
+        FuloMaToast.success('导出成功，文件：操作日志_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.xlsx');
+      }
+    });
+  }
+
+  // ============ 通用弹窗工具 ============
+  function openModal(id) {
+    document.getElementById(id).style.display = 'flex';
+  }
+  function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+  }
+  document.querySelectorAll('[data-modal-close]').forEach(function(el) {
+    el.addEventListener('click', function() {
+      var modal = el.closest('.modal-backdrop');
+      if (modal) modal.style.display = 'none';
+    });
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(function(bd) {
+    bd.addEventListener('click', function(e) {
+      if (e.target === bd) bd.style.display = 'none';
+    });
+  });
+
+  function escapeHtml(s) {
+    if (s == null) return '';
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+    });
+  }
+
+  // 初始化
+  initTypeSelect();
+  setDateShortcut('week', document.querySelectorAll('.date-shortcut')[2]);
+  renderStats();
+  renderTable();
+</script>
+</body>
+</html>

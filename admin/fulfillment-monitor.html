@@ -1,923 +1,522 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 履约监控</title>
-
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <style>
-        .fulfill-status-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:500; }
-        .fulfill-status-badge.pending { background:#FFFBEB; color:#D97706; }
-        .fulfill-status-badge.processing { background:#EFF6FF; color:#2563EB; }
-        .fulfill-status-badge.completed { background:#ECFDF5; color:#059669; }
-        .fulfill-status-badge.failed { background:#FEF2F2; color:#DC2626; }
-        .fulfill-status-badge.timeout { background:#FCE7F3; color:#DB2777; }
-        .detail-row { display:flex; padding:10px 0; border-bottom:1px solid var(--border-primary); }
-        .detail-label { width:120px; font-weight:600; color:var(--text-tertiary); flex-shrink:0; }
-        .detail-value { flex:1; color:var(--text-primary); }
-        .contact-item { display:flex; align-items:center; gap:6px; padding:4px 0; font-size:13px; }
-        .contact-item i { width:16px; color:var(--primary-500); }
-        .progress-bar { width:100%; height:6px; background:var(--neutral-100); border-radius:3px; overflow:hidden; margin-top:4px; }
-        .progress-bar .progress-fill { height:100%; border-radius:3px; transition:width 0.3s; }
-        .progress-fill.green { background:var(--success-main); }
-        .progress-fill.blue { background:var(--primary-500); }
-        .progress-fill.orange { background:var(--warning-main); }
-        .product-cell { display:flex; align-items:center; gap:10px; }
-        .product-icon { width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:12px; color:#fff; flex-shrink:0; }        .dropdown-item:hover { background:var(--neutral-50); }        .dropdown-item.danger:hover { background:var(--error-light); }
-        .action-wrap { position:relative; display:inline-block; }
-        .fulfill-type-tag { display:inline-flex; align-items:center; gap:3px; padding:2px 8px; border-radius:var(--radius-sm); font-size:11px; font-weight:500; white-space:nowrap; }
-        .fulfill-type-tag.normal { background:#F3F4F6; color:#6B7280; }
-        .fulfill-type-tag.api { background:#EFF6FF; color:#2563EB; }
-        .fulfill-type-tag.kami-api { background:#ECFEFF; color:#0E7490; }
-        .fulfill-type-tag.topup-api { background:#FFF7ED; color:#C2410C; }
-        .fulfill-type-tag.merchant { background:#FFF7ED; color:#EA580C; }
-        .callback-status { display:inline-flex; align-items:center; gap:3px; padding:2px 8px; border-radius:var(--radius-sm); font-size:11px; font-weight:500; }
-        .callback-status.pending { background:#FFFBEB; color:#D97706; }
-        .callback-status.success { background:#ECFDF5; color:#059669; }
-        .callback-status.failed { background:#FEF2F2; color:#DC2626; }
-        .callback-status.timeout { background:#FCE7F3; color:#DB2777; }
-        .api-section { margin-top:16px; padding-top:16px; border-top:2px solid var(--border-primary); }
-        .api-section h4 { font-size:14px; font-weight:600; margin-bottom:12px; color:var(--text-primary); display:flex; align-items:center; gap:6px; }
-        .api-section h4 i { font-size:13px; }
-        .retry-btn { display:inline-flex; align-items:center; gap:4px; padding:4px 12px; border-radius:var(--radius-sm); font-size:12px; font-weight:500; background:#EFF6FF; color:#2563EB; border:1px solid #BFDBFE; cursor:pointer; transition:all 0.2s; }
-        .retry-btn:hover { background:#DBEAFE; border-color:#93C5FD; }
-        .stat-card.danger-border { border:2px solid #FCA5A5; }
-        @media (max-width:768px) {
-            .filter-bar { flex-direction:column; align-items:stretch; }
-            .filter-bar .filter-bar-left { flex-direction:column; }
-            .stat-cards-grid { grid-template-columns:1fr 1fr; }
-        }
-    </style>
-    <script src="common.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="../layout/shared-components.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  <link rel="stylesheet" href="../annotation/annotation-engine.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>供应商履约监控 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .kpi-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; margin-bottom:16px; }
+    .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; }
+    .kpi-card--alert { border:2px solid var(--color-error-border); }
+    .kpi-card__label { font-size:13px; color:var(--text-secondary); }
+    .kpi-card__value { font-size:28px; font-weight:600; color:var(--text-primary); line-height:1.2; }
+    .kpi-card__trend { font-size:12px; color:var(--text-tertiary); }
+    .kpi-card__icon { width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; position:absolute; right:20px; top:20px; }
+    .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+    .table-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .progress-bar { width:80px; height:6px; background:var(--neutral-4); border-radius:3px; overflow:hidden; display:inline-block; vertical-align:middle; }
+    .progress-bar__fill { height:100%; border-radius:3px; }
+    .row-warning { background:var(--color-warning-bg) !important; }
+    .row-danger { background:var(--color-error-bg) !important; }
+    .desc-grid { display:grid; grid-template-columns:120px 1fr; gap:10px 16px; font-size:13px; }
+    .desc-grid dt { color:var(--text-tertiary); }
+    .desc-grid dd { margin:0; color:var(--text-primary); }
+    .detail-section { margin-bottom:20px; }
+    .detail-section__title { font-size:14px; font-weight:600; color:var(--text-primary); margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--border-color-secondary); }
+    .callback-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:var(--radius-sm); font-size:11px; font-weight:500; }
+    .adapter-tag { display:inline-flex; align-items:center; padding:2px 8px; border-radius:var(--radius-sm); font-size:11px; font-weight:500; background:var(--color-info-bg); color:var(--color-info); }
+  </style>
 </head>
-<body>
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar">张</div>
+<body data-page="fulfillment-monitor">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">F</div>
+      <span class="sidebar-logo-text">FuloMa 管理平台</span>
+    </div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item active" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="fulfillment-monitor.html">供应商管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">履约监控</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
         </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
     </header>
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
-    <main class="main-content" role="main">
-        <section class="page-header" aria-labelledby="page-title">
-            <div class="page-header-left">
-                <h1 id="page-title" class="page-title">履约监控</h1>
-                <p class="page-subtitle">订单履约全流程监控 · 供应商履约追踪</p>
-            </div>
-            <div class="page-actions">
-            </div>
-        </section>
-        <div class="content">
-            <!-- Stat Cards 标准样式 -->
-            <div class="stat-cards-grid">
-                <div class="stat-card" data-href="order-management.html">
-                    <div class="stat-icon blue"></div>
-                    <div class="stat-value">892</div>
-                    <div class="stat-label">履约中</div>
-                    <div class="stat-change neutral">供应商处理中</div>
-                </div>
-                <div class="stat-card success" data-href="order-management.html">
-                    <div class="stat-icon green"></div>
-                    <div class="stat-value">1,786</div>
-                    <div class="stat-label">履约完成</div>
-                    <div class="stat-change up">完成率 62.5%</div>
-                </div>
-                <div class="stat-card warning" data-href="order-monitor.html">
-                    <div class="stat-icon orange"></div>
-                    <div class="stat-value">38</div>
-                    <div class="stat-label">即将超时</div>
-                    <div class="stat-change neutral">需关注催促</div>
-                </div>
-                <div class="stat-card danger" data-href="order-monitor.html">
-                    <div class="stat-icon red"></div>
-                    <div class="stat-value">12</div>
-                    <div class="stat-label">履约异常</div>
-                    <div class="stat-change down">需及时处理</div>
-                </div>
-                <div class="stat-card danger-border" data-href="order-monitor.html">
-                    <div class="stat-icon red"></div>
-                    <div class="stat-value" id="apiCallbackAbnormal">4</div>
-                    <div class="stat-label">API回调异常</div>
-                    <div class="stat-change down">回调失败+超时</div>
-                </div>
-            </div>
 
-            <!-- Filter Bar -->
-            <div class="filter-bar">
-                <div class="filter-bar-left">
-                    <input type="text" class="form-input" placeholder="搜索订单号..." id="searchOrder" aria-label="搜索订单" onkeyup="handleSearch(event)">
-                    <select class="form-select" id="filterAdapter" onchange="filterAdapter(this.value)" aria-label="适配器">
-                        <option value="">全部适配器</option>
-                        <option value="manual">manual（卡密库）</option>
-                        <option value="kami-api">kami-api（接口）</option>
-                        <option value="topup-api">topup-api（接口）</option>
-                    </select>
-                    <select class="form-select" id="filterCallbackStatus" onchange="filterCallbackStatus(this.value)" aria-label="回调状态" style="display:none;">
-                        <option value="">全部回调状态</option>
-                        <option value="pending">待回调</option>
-                        <option value="success">已回调</option>
-                        <option value="failed">回调失败</option>
-                        <option value="timeout">回调超时</option>
-                    </select>
-                    <select class="form-select" onchange="filterStatus(this.value)" aria-label="履约状态">
-                        <option value="">全部状态</option>
-                        <option value="pending">待履约</option>
-                        <option value="processing">履约中</option>
-                        <option value="completed">已完成</option>
-                        <option value="failed">履约失败</option>
-                        <option value="timeout">超时未履约</option>
-                    </select>
-                    <select class="form-select" onchange="filterSupplier(this.value)" aria-label="供应商">
-                        <option value="">全部供应商</option>
-                        <option>中国移动</option>
-                        <option>腾讯视频</option>
-                        <option>网易游戏</option>
-                        <option>爱奇艺</option>
-                        <option>Spotify</option>
-                    </select>
-                    <input type="date" class="form-input" style="width:135px;" aria-label="开始日期">
-                    <input type="date" class="form-input" style="width:135px;" aria-label="结束日期">
-                </div>
-                <div class="filter-bar-right">
-                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
-                    <button class="btn btn-primary btn-small" onclick="doSearch()">查询</button>
-                </div>
-            </div>
-
-            <!-- Fulfillment Table -->
-            <div class="content-card">
-                <div class="content-card-header">
-                    <div class="content-card-title">履约列表</div>
-                </div>
-                <div class="table-container">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th style="width:40px;"><input type="checkbox" onclick="toggleSelectAll(this)" aria-label="全选"></th>
-                                <th>订单号</th>
-                                <th>订单类型</th>
-                                <th>商品信息</th>
-                                <th>供应商</th>
-                                <th>供应商联系方式</th>
-                                <th>履约状态</th>
-                                <th>回调状态</th>
-                                <th>超时剩余</th>
-                                <th>履约进度</th>
-                                <th>下单时间</th>
-                                <th>操作</th>
-                            </tr>
-                        </thead>
-                        <tbody id="fulfillTableBody">
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Pagination -->
-            <div id="pg-fulfillment" class="pagination-container" data-pg-table=".table" data-pg-size="10"></div>
-            </div>
-    </main>
-
-    <!-- Detail Modal -->
-    <div id="detailModal" class="modal-overlay" style="display:none;">
-        <div class="modal modal-md">
-            <div class="modal-header">
-                <h3 class="modal-title">履约详情</h3>
-                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
-            </div>
-            <div class="modal-body" id="detailModalBody">
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('detailModal')">关闭</button>
-                <button class="btn btn-primary" onclick="contactSupplier();closeModal('detailModal')">联系供应商</button>
-            </div>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
     </div>
 
-    <!-- Report Issue Modal -->
-    <div id="issueModal" class="modal-overlay" style="display:none;">
-        <div class="modal modal-sm">
-            <div class="modal-header">
-                <h3 class="modal-title">上报履约异常</h3>
-                <button class="modal-close" onclick="closeModal('issueModal')">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="detail-row"><div class="detail-label">订单号</div><div class="detail-value"><code>ORD-20260506-007</code></div></div>
-                <div class="detail-row"><div class="detail-label">当前状态</div><div class="detail-value"><span class="fulfill-status-badge failed">履约失败</span></div></div>
-                <div style="margin-top:16px;">
-                    <div class="form-group">
-                        <label>异常类型</label>
-                        <select class="form-select">
-                            <option>供应商取消履约</option>
-                            <option>商品库存不足</option>
-                            <option>系统对接失败</option>
-                            <option>供应商未响应</option>
-                            <option>其他异常</option>
-                        </select>
-                    </div>
-                    <div class="form-group" style="margin-top:12px;">
-                        <label>异常描述</label>
-                        <textarea class="form-input" rows="4" placeholder="请详细描述异常情况..."></textarea>
-                    </div>
-                    <div class="form-group" style="margin-top:12px;">
-                        <label>处理优先级</label>
-                        <select class="form-select">
-                            <option>P0 - 紧急</option>
-                            <option>P1 - 高优先级</option>
-                            <option>P2 - 普通</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-default" onclick="closeModal('issueModal')">取消</button>
-                <button class="btn btn-primary" onclick="submitIssue()">提交上报</button>
-            </div>
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-card__label">履约中</div>
+          <div class="kpi-card__value" style="color:var(--color-info);">42</div>
+          <div class="kpi-card__trend">供应商处理中</div>
+          <div class="kpi-card__icon" style="background:var(--color-info-bg);color:var(--color-info);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
         </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">履约完成</div>
+          <div class="kpi-card__value" style="color:var(--color-success);">186</div>
+          <div class="kpi-card__trend" style="color:var(--color-success);">完成率 96.4%</div>
+          <div class="kpi-card__icon" style="background:var(--color-success-bg);color:var(--color-success);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M7 10l2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">即将超时</div>
+          <div class="kpi-card__value" style="color:var(--color-warning);">8</div>
+          <div class="kpi-card__trend" style="color:var(--color-warning);">需关注催促</div>
+          <div class="kpi-card__icon" style="background:var(--color-warning-bg);color:var(--color-warning);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4M10 13v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">履约异常</div>
+          <div class="kpi-card__value" style="color:var(--color-error);">3</div>
+          <div class="kpi-card__trend" style="color:var(--color-error);">需及时处理</div>
+          <div class="kpi-card__icon" style="background:var(--color-error-bg);color:var(--color-error);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4M10 13v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <div class="kpi-card kpi-card--alert">
+          <div class="kpi-card__label">API 回调异常</div>
+          <div class="kpi-card__value" style="color:var(--color-error);">5</div>
+          <div class="kpi-card__trend" style="color:var(--color-error);">回调失败 3 + 超时 2</div>
+          <div class="kpi-card__icon" style="background:var(--color-error-bg);color:var(--color-error);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 10l4 4 10-10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M10 2l8 14H2L10 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 8v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" type="text" placeholder="搜索订单号" style="width:200px;">
+          <select class="fl-select">
+            <option value="">全部适配器</option>
+            <option value="manual">manual</option>
+            <option value="g2a">g2a-api</option>
+            <option value="kinguin">kinguin-api</option>
+            <option value="codeswholesale">codeswholesale-api</option>
+          </select>
+          <select class="fl-select">
+            <option value="">全部履约状态</option>
+            <option value="pending">待履约</option>
+            <option value="processing">履约中</option>
+            <option value="completed">已完成</option>
+            <option value="failed">履约失败</option>
+            <option value="timeout">超时未履约</option>
+          </select>
+          <select class="fl-select">
+            <option value="">全部回调状态</option>
+            <option value="pending">待回调</option>
+            <option value="success">已回调</option>
+            <option value="failed">回调失败</option>
+            <option value="timeout">回调超时</option>
+          </select>
+          <select class="fl-select">
+            <option value="">全部供应商</option>
+            <option>MOL Accessportal Sdn Bhd</option>
+            <option>Razer Online Pte Ltd</option>
+            <option>G2A 全球数字商品</option>
+            <option>Kinguin 游戏分发</option>
+          </select>
+          <input class="fl-input" type="date" style="width:140px;">
+          <span style="color:var(--text-quaternary);">~</span>
+          <input class="fl-input" type="date" style="width:140px;">
+          <button class="btn btn-primary">查询</button>
+          <button class="btn">重置</button>
+          <div style="flex:1;"></div>
+          <button class="btn">批量催单</button>
+          <button class="btn">批量上报异常</button>
+        </div>
+      </div>
+
+      <!-- Fulfillment Table -->
+      <div class="table-wrap">
+        <table class="fl-table">
+          <thead>
+            <tr>
+              <th style="width:36px;"><input type="checkbox" class="select-all"></th>
+              <th>订单号</th>
+              <th>适配器</th>
+              <th>商品信息</th>
+              <th>供应商</th>
+              <th>履约状态</th>
+              <th>回调状态</th>
+              <th>超时剩余</th>
+              <th>履约进度</th>
+              <th>下单时间</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="fulfillmentTbody"></tbody>
+        </table>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-top:1px solid var(--border-color-split);">
+          <div style="font-size:13px;color:var(--text-secondary);">共 244 条记录，第 1-7 条</div>
+          <div class="pagination" style="padding:0;">
+            <div class="page-item disabled">‹</div>
+            <div class="page-item active">1</div>
+            <div class="page-item">2</div>
+            <div class="page-item">3</div>
+            <div class="page-item">…</div>
+            <div class="page-item">35</div>
+            <div class="page-item">›</div>
+          </div>
+        </div>
+      </div>
+
     </div>
+  </div>
+</div>
 
-    <script>
-        // ========== 履约数据 ==========
-        var fulfillData = [
-            {
-                id: 'ORD-20260506-001',
-                product: '中国移动50元话费',
-                productIcon: 'linear-gradient(135deg,#3b82f6,#1d4ed8)',
-                supplier: '中国移动',
-                supplierContact: '138****1001',
-                status: 'completed',
-                statusText: '已完成',
-                timeoutRemain: '',
-                progress: 100,
-                progressColor: 'green',
-                progressTextColor: 'var(--success-main)',
-                orderTime: '2026-05-06 09:30',
-                amount: '50.00',
-                adapter: 'manual',
-                callbackStatus: '',
-                supplierName: '中国移动通信集团',
-                supplierId: 'SUP-001',
-                contactPerson: '李经理',
-                contactPhone: '138-xxxx-1001',
-                contactEmail: 'lim@chinamobile.com',
-                supplierStatus: '正常',
-                fulfillRecord: '今日完成 156 单 · 成功率 99.3%',
-                timeline: {
-                    orderTime: '2026-05-06 09:30:15',
-                    assignTime: '2026-05-06 09:30:19',
-                    acceptTime: '2026-05-06 09:30:22',
-                    fulfillTime: '2026-05-06 09:30:23',
-                    completeTime: '2026-05-06 09:30:25'
-                }
-            },
-            {
-                id: 'ORD-20260506-002',
-                product: '腾讯视频VIP月卡',
-                productIcon: 'linear-gradient(135deg,#8b5cf6,#6d28d9)',
-                supplier: '腾讯视频',
-                supplierContact: '139****2002',
-                status: 'processing',
-                statusText: '履约中',
-                timeoutRemain: '23:45',
-                progress: 45,
-                progressColor: 'blue',
-                progressTextColor: 'var(--primary-500)',
-                orderTime: '2026-05-06 09:28',
-                amount: '30.00',
-                adapter: 'kami-api',
-                callbackStatus: 'pending',
-                supplierName: '腾讯视频科技有限公司',
-                supplierId: 'SUP-002',
-                contactPerson: '王经理',
-                contactPhone: '139-xxxx-2002',
-                contactEmail: 'wangm@tencent.com',
-                supplierStatus: '正常',
-                fulfillRecord: '今日完成 89 单 · 成功率 97.8%',
-                apiEndpoint: '/api/v1/video/vip/activate',
-                apiDuration: '1250ms',
-                httpStatus: '200',
-                responseCode: 'PROCESSING',
-                errorMsg: '',
-                callbackUrl: 'https://partner.example.com/callback/order',
-                callbackCount: 0,
-                lastCallbackTime: '',
-                callbackResponseCode: '',
-                retryMaxCount: 3,
-                retryInterval: '30s',
-                retriedCount: 0,
-                timeline: {
-                    orderTime: '2026-05-06 09:28:10',
-                    assignTime: '2026-05-06 09:28:14',
-                    apiCallTime: '2026-05-06 09:28:15',
-                    apiReturnTime: '2026-05-06 09:28:17',
-                    callbackTime: '',
-                    completeTime: ''
-                }
-            },
-            {
-                id: 'ORD-20260506-003',
-                product: '网易云音乐黑胶VIP季卡',
-                productIcon: 'linear-gradient(135deg,#10b981,#047857)',
-                supplier: '网易游戏',
-                supplierContact: '137****3003',
-                status: 'pending',
-                statusText: '待履约',
-                timeoutRemain: '47:30',
-                progress: 5,
-                progressColor: 'orange',
-                progressTextColor: 'var(--warning-main)',
-                orderTime: '2026-05-06 09:25',
-                amount: '45.00',
-                adapter: 'manual',
-                callbackStatus: '',
-                supplierName: '网易（杭州）网络有限公司',
-                supplierId: 'SUP-003',
-                contactPerson: '张经理',
-                contactPhone: '137-xxxx-3003',
-                contactEmail: 'zhangm@netease.com',
-                supplierStatus: '正常',
-                fulfillRecord: '今日完成 67 单 · 成功率 98.5%',
-                timeline: {
-                    orderTime: '2026-05-06 09:25:30',
-                    assignTime: '2026-05-06 09:25:35',
-                    acceptTime: '',
-                    fulfillTime: '',
-                    completeTime: ''
-                }
-            },
-            {
-                id: 'ORD-20260506-004',
-                product: '爱奇艺黄金VIP年卡',
-                productIcon: 'linear-gradient(135deg,#ef4444,#b91c1c)',
-                supplier: '爱奇艺',
-                supplierContact: '136****4004',
-                status: 'timeout',
-                statusText: '超时未履约',
-                timeoutRemain: '',
-                progress: 30,
-                progressColor: 'orange',
-                progressTextColor: 'var(--error-main)',
-                orderTime: '2026-05-06 09:20',
-                amount: '198.00',
-                adapter: 'kami-api',
-                callbackStatus: 'timeout',
-                supplierName: '北京爱奇艺科技有限公司',
-                supplierId: 'SUP-004',
-                contactPerson: '赵经理',
-                contactPhone: '136-xxxx-4004',
-                contactEmail: 'zhaom@iqiyi.com',
-                supplierStatus: '异常',
-                fulfillRecord: '今日完成 45 单 · 成功率 82.3%',
-                apiEndpoint: '/api/v1/iqiyi/vip/annual',
-                apiDuration: '8500ms',
-                httpStatus: '200',
-                responseCode: 'TIMEOUT',
-                errorMsg: '供应商处理超时，48小时未返回结果',
-                callbackUrl: 'https://merchant.example.com/webhook/fulfill',
-                callbackCount: 3,
-                lastCallbackTime: '2026-05-06 11:20:00',
-                callbackResponseCode: '504',
-                retryMaxCount: 3,
-                retryInterval: '60s',
-                retriedCount: 3,
-                timeline: {
-                    orderTime: '2026-05-06 09:20:05',
-                    assignTime: '2026-05-06 09:20:08',
-                    apiCallTime: '2026-05-06 09:20:10',
-                    apiReturnTime: '',
-                    callbackTime: '',
-                    completeTime: ''
-                }
-            },
-            {
-                id: 'ORD-20260506-005',
-                product: 'Spotify Premium 1个月',
-                productIcon: 'linear-gradient(135deg,#f59e0b,#d97706)',
-                supplier: 'Spotify',
-                supplierContact: '135****5005',
-                status: 'completed',
-                statusText: '已完成',
-                timeoutRemain: '',
-                progress: 100,
-                progressColor: 'green',
-                progressTextColor: 'var(--success-main)',
-                orderTime: '2026-05-06 09:15',
-                amount: '15.00',
-                adapter: 'kami-api',
-                callbackStatus: 'success',
-                supplierName: 'Spotify Technology S.A.',
-                supplierId: 'SUP-005',
-                contactPerson: 'Chen Manager',
-                contactPhone: '135-xxxx-5005',
-                contactEmail: 'chenm@spotify.com',
-                supplierStatus: '正常',
-                fulfillRecord: '今日完成 210 单 · 成功率 99.5%',
-                apiEndpoint: '/api/v1/spotify/premium/activate',
-                apiDuration: '320ms',
-                httpStatus: '200',
-                responseCode: 'SUCCESS',
-                errorMsg: '',
-                callbackUrl: 'https://api.partner.com/notify/fulfillment',
-                callbackCount: 1,
-                lastCallbackTime: '2026-05-06 09:15:28',
-                callbackResponseCode: '200',
-                retryMaxCount: 3,
-                retryInterval: '30s',
-                retriedCount: 0,
-                timeline: {
-                    orderTime: '2026-05-06 09:15:10',
-                    assignTime: '2026-05-06 09:15:12',
-                    apiCallTime: '2026-05-06 09:15:13',
-                    apiReturnTime: '2026-05-06 09:15:14',
-                    callbackTime: '2026-05-06 09:15:28',
-                    completeTime: '2026-05-06 09:15:30'
-                }
-            },
-            {
-                id: 'ORD-20260506-006',
-                product: '星巴克电子礼品卡100元',
-                productIcon: 'linear-gradient(135deg,#6366f1,#4338ca)',
-                supplier: '中国移动',
-                supplierContact: '138****1001',
-                status: 'processing',
-                statusText: '履约中',
-                timeoutRemain: '11:20',
-                progress: 60,
-                progressColor: 'blue',
-                progressTextColor: 'var(--primary-500)',
-                orderTime: '2026-05-06 09:10',
-                amount: '100.00',
-                adapter: 'manual',
-                callbackStatus: '',
-                supplierName: '中国移动通信集团',
-                supplierId: 'SUP-001',
-                contactPerson: '李经理',
-                contactPhone: '138-xxxx-1001',
-                contactEmail: 'lim@chinamobile.com',
-                supplierStatus: '正常',
-                fulfillRecord: '今日完成 156 单 · 成功率 99.3%',
-                timeline: {
-                    orderTime: '2026-05-06 09:10:05',
-                    assignTime: '2026-05-06 09:10:08',
-                    acceptTime: '2026-05-06 09:10:12',
-                    fulfillTime: '2026-05-06 09:10:15',
-                    completeTime: ''
-                }
-            },
-            {
-                id: 'ORD-20260506-007',
-                product: '哔哩哔哩大会员季卡',
-                productIcon: 'linear-gradient(135deg,#ec4899,#db2777)',
-                supplier: '腾讯视频',
-                supplierContact: '139****2002',
-                status: 'failed',
-                statusText: '履约失败',
-                timeoutRemain: '',
-                progress: 0,
-                progressColor: 'orange',
-                progressTextColor: 'var(--error-main)',
-                orderTime: '2026-05-06 08:55',
-                amount: '58.00',
-                adapter: 'kami-api',
-                callbackStatus: 'failed',
-                supplierName: '腾讯视频科技有限公司',
-                supplierId: 'SUP-002',
-                contactPerson: '王经理',
-                contactPhone: '139-xxxx-2002',
-                contactEmail: 'wangm@tencent.com',
-                supplierStatus: '异常',
-                fulfillRecord: '今日完成 89 单 · 成功率 97.8%',
-                apiEndpoint: '/api/v1/bilibili/vip/quarterly',
-                apiDuration: '5200ms',
-                httpStatus: '500',
-                responseCode: 'INTERNAL_ERROR',
-                errorMsg: '供应商内部系统异常，账户激活失败',
-                callbackUrl: 'https://partner.example.com/callback/order',
-                callbackCount: 2,
-                lastCallbackTime: '2026-05-06 09:30:00',
-                callbackResponseCode: '500',
-                retryMaxCount: 3,
-                retryInterval: '30s',
-                retriedCount: 2,
-                timeline: {
-                    orderTime: '2026-05-06 08:55:10',
-                    assignTime: '2026-05-06 08:55:13',
-                    apiCallTime: '2026-05-06 08:55:15',
-                    apiReturnTime: '2026-05-06 08:55:21',
-                    callbackTime: '',
-                    completeTime: ''
-                }
-            },
-            {
-                id: 'ORD-20260506-008',
-                product: '微信读书无限卡月卡',
-                productIcon: 'linear-gradient(135deg,#14b8a6,#0d9488)',
-                supplier: '网易游戏',
-                supplierContact: '137****3003',
-                status: 'completed',
-                statusText: '已完成',
-                timeoutRemain: '',
-                progress: 100,
-                progressColor: 'green',
-                progressTextColor: 'var(--success-main)',
-                orderTime: '2026-05-06 08:50',
-                amount: '19.00',
-                adapter: 'manual',
-                callbackStatus: '',
-                supplierName: '网易（杭州）网络有限公司',
-                supplierId: 'SUP-003',
-                contactPerson: '张经理',
-                contactPhone: '137-xxxx-3003',
-                contactEmail: 'zhangm@netease.com',
-                supplierStatus: '正常',
-                fulfillRecord: '今日完成 67 单 · 成功率 98.5%',
-                timeline: {
-                    orderTime: '2026-05-06 08:50:20',
-                    assignTime: '2026-05-06 08:50:23',
-                    acceptTime: '2026-05-06 08:50:25',
-                    fulfillTime: '2026-05-06 08:50:27',
-                    completeTime: '2026-05-06 08:50:30'
-                }
-            },
-            {
-                id: 'ORD-20260506-009',
-                product: '京东E卡200元',
-                productIcon: 'linear-gradient(135deg,#f97316,#ea580c)',
-                supplier: '爱奇艺',
-                supplierContact: '136****4004',
-                status: 'processing',
-                statusText: '履约中',
-                timeoutRemain: '35:10',
-                progress: 20,
-                progressColor: 'blue',
-                progressTextColor: 'var(--primary-500)',
-                orderTime: '2026-05-06 08:45',
-                amount: '200.00',
-                adapter: 'kami-api',
-                callbackStatus: 'failed',
-                supplierName: '北京爱奇艺科技有限公司',
-                supplierId: 'SUP-004',
-                contactPerson: '赵经理',
-                contactPhone: '136-xxxx-4004',
-                contactEmail: 'zhaom@iqiyi.com',
-                supplierStatus: '正常',
-                fulfillRecord: '今日完成 45 单 · 成功率 82.3%',
-                apiEndpoint: '/api/v1/jd/ecard/issue',
-                apiDuration: '3800ms',
-                httpStatus: '200',
-                responseCode: 'PARTIAL_SUCCESS',
-                errorMsg: '卡密发放部分成功，需人工确认',
-                callbackUrl: 'https://merchant.example.com/webhook/fulfill',
-                callbackCount: 2,
-                lastCallbackTime: '2026-05-06 09:15:00',
-                callbackResponseCode: '500',
-                retryMaxCount: 3,
-                retryInterval: '60s',
-                retriedCount: 2,
-                timeline: {
-                    orderTime: '2026-05-06 08:45:05',
-                    assignTime: '2026-05-06 08:45:08',
-                    apiCallTime: '2026-05-06 08:45:10',
-                    apiReturnTime: '2026-05-06 08:45:14',
-                    callbackTime: '',
-                    completeTime: ''
-                }
-            },
-            {
-                id: 'ORD-20260506-010',
-                product: 'QQ音乐豪华绿钻年卡',
-                productIcon: 'linear-gradient(135deg,#8b5cf6,#7c3aed)',
-                supplier: '腾讯视频',
-                supplierContact: '139****2002',
-                status: 'completed',
-                statusText: '已完成',
-                timeoutRemain: '',
-                progress: 100,
-                progressColor: 'green',
-                progressTextColor: 'var(--success-main)',
-                orderTime: '2026-05-06 08:30',
-                amount: '128.00',
-                adapter: 'manual',
-                callbackStatus: '',
-                supplierName: '腾讯视频科技有限公司',
-                supplierId: 'SUP-002',
-                contactPerson: '王经理',
-                contactPhone: '139-xxxx-2002',
-                contactEmail: 'wangm@tencent.com',
-                supplierStatus: '正常',
-                fulfillRecord: '今日完成 89 单 · 成功率 97.8%',
-                timeline: {
-                    orderTime: '2026-05-06 08:30:05',
-                    assignTime: '2026-05-06 08:30:08',
-                    acceptTime: '2026-05-06 08:30:10',
-                    fulfillTime: '2026-05-06 08:30:12',
-                    completeTime: '2026-05-06 08:30:15'
-                }
-            }
-        ];
+<!-- ════════════ 履约详情弹窗 ════════════ -->
+<div class="modal-backdrop" id="detailModal" style="display:none;">
+  <div class="modal modal--xl">
+    <div class="modal__header">
+      <span>履约详情 — ORD20260728001</span>
+      <span class="tab-close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;">×</span>
+    </div>
+    <div class="modal__body">
+      <!-- 基本信息 -->
+      <div class="detail-section">
+        <div class="detail-section__title">基本信息</div>
+        <dl class="desc-grid">
+          <dt>订单号</dt><dd>ORD20260728001</dd>
+          <dt>适配器</dt><dd><span class="adapter-tag">g2a-api</span></dd>
+          <dt>商品名称</dt><dd>Steam 充值卡 $20</dd>
+          <dt>采购金额</dt><dd>¥138.00</dd>
+          <dt>履约状态</dt><dd><span class="tag tag--processing">履约中</span></dd>
+          <dt>履约进度</dt><dd>65%</dd>
+          <dt>超时剩余</dt><dd style="color:var(--color-warning);font-weight:500;">12分30秒</dd>
+        </dl>
+      </div>
 
-        // ========== 工具函数 ==========
-        // 2026-07-17 用户裁决：原「订单来源」(normal/api/dist/merchant) 整个维度废弃——
-        // 它与适配器冗余（normal⇒卡密库、api⇒接口 被焊死），且 dist 是 v4.0 已删的分销商端化石。
-        // 本页要分的是「履约手段」，判据 = 承接供应商的适配器声明的库存来源。
-        var adapterMap = {
-            'manual':    { text: 'manual',    cls: 'manual',    stock: '卡密库' },
-            'kami-api':  { text: 'kami-api',  cls: 'kami-api',  stock: '接口' },
-            'topup-api': { text: 'topup-api', cls: 'topup-api', stock: '接口' }
-        };
-        function isInterface(a) { return (adapterMap[a] || {}).stock === '接口'; }
+      <!-- 供应商信息 -->
+      <div class="detail-section">
+        <div class="detail-section__title">供应商信息</div>
+        <dl class="desc-grid">
+          <dt>供应商名称</dt><dd>G2A 全球数字商品平台</dd>
+          <dt>供应商ID</dt><dd>SUP-002</dd>
+          <dt>适配器</dt><dd><span class="adapter-tag">g2a-api</span>（库存来源：接口）</dd>
+          <dt>联系人</dt><dd>王雪梅</dd>
+          <dt>联系电话</dt><dd>13900139002</dd>
+          <dt>邮箱</dt><dd>contact@g2a.com</dd>
+          <dt>运营状态</dt><dd><span class="tag tag--success">正常</span></dd>
+          <dt>健康态</dt><dd><span class="tag tag--warning">预警</span></dd>
+          <dt>连接状态</dt><dd><span class="tag tag--success">正常</span></dd>
+        </dl>
+      </div>
 
-        var callbackStatusMap = {
-            'pending': { text: '待回调', cls: 'pending' },
-            'success': { text: '已回调', cls: 'success' },
-            'failed': { text: '回调失败', cls: 'failed' },
-            'timeout': { text: '回调超时', cls: 'timeout' }
-        };
+      <!-- API 调用详情（仅接口类） -->
+      <div class="detail-section">
+        <div class="detail-section__title">API 调用详情</div>
+        <dl class="desc-grid">
+          <dt>API 端点</dt><dd>https://api.g2a.com/v1/order/fulfill</dd>
+          <dt>请求耗时</dt><dd>1,250ms</dd>
+          <dt>HTTP 状态码</dt><dd>200</dd>
+          <dt>响应码</dt><dd>SUCCESS</dd>
+          <dt>错误信息</dt><dd>—</dd>
+        </dl>
+      </div>
 
-        function getAdapterTag(type) {
-            var info = adapterMap[type];
-            if (!info) return '';
-            return '<span class="fulfill-type-tag ' + info.cls + '">' + info.text + '</span>';
-        }
+      <!-- 回调记录 -->
+      <div class="detail-section">
+        <div class="detail-section__title">回调记录</div>
+        <dl class="desc-grid">
+          <dt>回调状态</dt><dd><span class="callback-badge" style="background:var(--color-warning-bg);color:var(--color-warning);">待回调</span></dd>
+          <dt>回调 URL</dt><dd>https://api.fuloma.com/callback/g2a</dd>
+          <dt>回调次数</dt><dd>0</dd>
+          <dt>最近回调时间</dt><dd>—</dd>
+          <dt>回调响应码</dt><dd>—</dd>
+          <dt>重试策略</dt><dd>自动重试 3 次（间隔 5min / 15min / 30min）</dd>
+        </dl>
+        <button class="btn btn-sm" style="margin-top:12px;">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          手动重试
+        </button>
+      </div>
 
-        function getCallbackStatusTag(status) {
-            if (!status) return '—';
-            var info = callbackStatusMap[status];
-            if (!info) return '—';
-            return '<span class="callback-status ' + info.cls + '">' + info.text + '</span>';
-        }
+      <!-- 履约时间线 -->
+      <div class="detail-section" style="margin-bottom:0;">
+        <div class="detail-section__title">履约时间线</div>
+        <ul class="timeline">
+          <li class="timeline__item">
+            <div class="timeline__dot timeline__dot--success"></div>
+            <div class="timeline__content">
+              <div class="timeline__title">下单</div>
+              <div class="timeline__time">2026-07-28 09:15:00</div>
+            </div>
+          </li>
+          <li class="timeline__item">
+            <div class="timeline__dot timeline__dot--success"></div>
+            <div class="timeline__content">
+              <div class="timeline__title">分配成功</div>
+              <div class="timeline__time">2026-07-28 09:15:02 · 分配至 G2A（优先级 0）</div>
+            </div>
+          </li>
+          <li class="timeline__item">
+            <div class="timeline__dot timeline__dot--success"></div>
+            <div class="timeline__content">
+              <div class="timeline__title">API 调用</div>
+              <div class="timeline__time">2026-07-28 09:15:03 · 耗时 1,250ms · 200 SUCCESS</div>
+            </div>
+          </li>
+          <li class="timeline__item">
+            <div class="timeline__dot" style="border-color:var(--color-warning);"></div>
+            <div class="timeline__content">
+              <div class="timeline__title">等待回调</div>
+              <div class="timeline__time">2026-07-28 09:15:03 · 当前状态：待回调</div>
+              <div class="timeline__desc" style="color:var(--color-warning);">即将超时（剩余 12分30秒）</div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>关闭</button>
+      <button class="btn btn-primary">催单</button>
+    </div>
+  </div>
+</div>
 
-        // ========== 渲染表格 ==========
-        function renderTable(data) {
-            var tbody = document.getElementById('fulfillTableBody');
-            var html = '';
-            for (var i = 0; i < data.length; i++) {
-                var d = data[i];
-                var progressText = d.progress === 0 && d.status === 'failed' ? '失败' : d.progress + '%';
-                html += '<tr data-adapter="' + d.adapter + '" data-callback-status="' + (d.callbackStatus || '') + '">';
-                html += '<td><input type="checkbox" class="row-checkbox" aria-label="选择"></td>';
-                html += '<td><code>' + d.id + '</code></td>';
-                html += '<td>' + getAdapterTag(d.adapter) + '</td>';
-                html += '<td><div class="product-cell"><div class="product-icon" style="background:' + d.productIcon + ';"></div><div>' + d.product + '</div></div></td>';
-                html += '<td>' + d.supplier + '</td>';
-                html += '<td class="supplier-contact">' + d.supplierContact + '</td>';
-                html += '<td><span class="fulfill-status-badge ' + d.status + '">' + d.statusText + '</span></td>';
-                html += '<td>' + getCallbackStatusTag(d.callbackStatus) + '</td>';
-                html += '<td>' + (d.timeoutRemain || '—') + '</td>';
-                html += '<td><div class="progress-bar"><div class="progress-fill ' + d.progressColor + '" style="width:' + d.progress + '%;"></div></div><span style="font-size:11px;color:' + d.progressTextColor + ';">' + progressText + '</span></td>';
-                html += '<td>' + d.orderTime + '</td>';
-                html += '<td><div class="action-wrap">';
-                html += '<button class="btn btn-text btn-text-primary" onclick="viewDetail(\'' + d.id + '\')">查看</button>';
-                html += '<button type="button" class="btn btn-text btn-text-primary" onclick="remindSupplier(\'' + d.id + '\')">催单</button>';
-                html += '<button type="button" class="btn btn-text btn-text-primary" onclick="reportIssue(\'' + d.id + '\')">上报异常</button>';
-                html += '</div></td>';
-                html += '</tr>';
-            }
-            tbody.innerHTML = html;
-        }
+<!-- ════════════ 上报异常弹窗 ════════════ -->
+<div class="modal-backdrop" id="exceptionModal" style="display:none;">
+  <div class="modal">
+    <div class="modal__header">
+      <span>上报履约异常</span>
+      <span class="tab-close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;">×</span>
+    </div>
+    <div class="modal__body">
+      <div class="field">
+        <label class="field-label">订单号</label>
+        <input class="fl-input" value="ORD20260728004" readonly style="background:var(--neutral-3);">
+      </div>
+      <div class="field">
+        <label class="field-label">当前状态</label>
+        <div><span class="tag tag--error">超时未履约</span></div>
+      </div>
+      <div class="field">
+        <label class="field-label field-required">异常类型</label>
+        <select class="fl-select" style="width:100%;">
+          <option value="">请选择异常类型</option>
+          <option value="cancel">供应商取消履约</option>
+          <option value="stock">商品库存不足</option>
+          <option value="system">系统对接失败</option>
+          <option value="noresponse">供应商未响应</option>
+          <option value="other">其他异常</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label field-required">异常描述</label>
+        <textarea class="fl-textarea" placeholder="请详细描述异常情况…" style="min-height:80px;"></textarea>
+      </div>
+      <div class="field">
+        <label class="field-label field-required">处理优先级</label>
+        <select class="fl-select" style="width:100%;">
+          <option value="">请选择优先级</option>
+          <option value="p0">P0 紧急</option>
+          <option value="p1">P1 高优先级</option>
+          <option value="p2">P2 普通</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" data-modal-close>提交上报</button>
+    </div>
+  </div>
+</div>
 
-        // ========== 统计API回调异常数 ==========
-        function updateApiCallbackAbnormal() {
-            var count = 0;
-            for (var i = 0; i < fulfillData.length; i++) {
-                if (fulfillData[i].callbackStatus === 'failed' || fulfillData[i].callbackStatus === 'timeout') {
-                    count++;
-                }
-            }
-            var el = document.getElementById('apiCallbackAbnormal');
-            if (el) el.textContent = count;
-        }
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  FuloMaTabs.register('fulfillment-monitor', '履约监控', '供应商管理', 'fulfillment-monitor.html');
+  FuloMaTabs.openTab('fulfillment-monitor');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'fulfillment-monitor');
 
-        // ========== 筛选逻辑 ==========
-        function filterAdapter(v) {
-            var callbackSelect = document.getElementById('filterCallbackStatus');
-            if (v === 'api') {
-                callbackSelect.style.display = '';
-            } else {
-                callbackSelect.style.display = 'none';
-                callbackSelect.value = '';
-            }
-            applyFilters();
-            if (v) FuloMax.toast.show('已按适配器筛选: ' + adapterMap[v].text, 'info');
-        }
+  // ── FuloMaStore seed data ──
+  var SEED_FULFILLMENTS = [
+    { id:1, orderId:'ORD20260728001', adapter:'g2a-api', adapterStyle:'', product:'Steam 充值卡 $20', supplier:'G2A 全球数字商品', fulfillTag:'tag--processing', fulfillLabel:'履约中', callbackBg:'var(--color-warning-bg)', callbackColor:'var(--color-warning)', callbackLabel:'待回调', timeout:'12分30秒', timeoutColor:'var(--color-warning)', progressW:'65%', progressColor:'var(--color-info)', progressPct:'65%', time:'2026-07-28 09:15', rowClass:'row-warning', canUrge:true, canException:false },
+    { id:2, orderId:'ORD20260728002', adapter:'manual', adapterStyle:'background:var(--neutral-3);color:var(--text-secondary);', product:'MARVEL Duel 60 Stardust', supplier:'Razer Online Pte Ltd', fulfillTag:'tag--processing', fulfillLabel:'履约中', callbackBg:'', callbackColor:'', callbackLabel:'—', timeout:'45分00秒', timeoutColor:'var(--text-tertiary)', progressW:'30%', progressColor:'var(--color-info)', progressPct:'30%', time:'2026-07-28 09:22', rowClass:'', canUrge:true, canException:false },
+    { id:3, orderId:'ORD20260728003', adapter:'kinguin-api', adapterStyle:'', product:'PlayStation Plus 12个月', supplier:'Kinguin 游戏分发', fulfillTag:'tag--success', fulfillLabel:'已完成', callbackBg:'var(--color-success-bg)', callbackColor:'var(--color-success)', callbackLabel:'已回调', timeout:'—', timeoutColor:'', progressW:'100%', progressColor:'var(--color-success)', progressPct:'100%', time:'2026-07-28 08:30', rowClass:'', canUrge:false, canException:false },
+    { id:4, orderId:'ORD20260728004', adapter:'g2a-api', adapterStyle:'', product:'Netflix 礼品卡 $30', supplier:'G2A 全球数字商品', fulfillTag:'tag--error', fulfillLabel:'超时未履约', callbackBg:'var(--color-error-bg)', callbackColor:'var(--color-error)', callbackLabel:'回调超时', timeout:'已超时', timeoutColor:'var(--color-error)', progressW:'45%', progressColor:'var(--color-error)', progressPct:'45%', time:'2026-07-28 08:15', rowClass:'row-danger', canUrge:false, canException:true },
+    { id:5, orderId:'ORD20260728005', adapter:'manual', adapterStyle:'background:var(--neutral-3);color:var(--text-secondary);', product:'Razer Gold Direct Top-Up PIN (MY) 100', supplier:'MOL Accessportal Sdn Bhd', fulfillTag:'tag--warning', fulfillLabel:'待履约', callbackBg:'', callbackColor:'', callbackLabel:'—', timeout:'58分00秒', timeoutColor:'var(--text-tertiary)', progressW:'0%', progressColor:'', progressPct:'0%', time:'2026-07-28 09:35', rowClass:'', canUrge:true, canException:false },
+    { id:6, orderId:'ORD20260728006', adapter:'codeswholesale-api', adapterStyle:'', product:'Xbox Game Pass 3个月', supplier:'CodesWholesale 数字分销', fulfillTag:'tag--error', fulfillLabel:'履约失败', callbackBg:'var(--color-error-bg)', callbackColor:'var(--color-error)', callbackLabel:'回调失败', timeout:'—', timeoutColor:'', progressW:'80%', progressColor:'var(--color-error)', progressPct:'80%', time:'2026-07-28 08:50', rowClass:'', canUrge:false, canException:true },
+    { id:7, orderId:'ORD20260728007', adapter:'manual', adapterStyle:'background:var(--neutral-3);color:var(--text-secondary);', product:'NordVPN Standard 1-Year', supplier:'MOL Accessportal Sdn Bhd', fulfillTag:'tag--success', fulfillLabel:'已完成', callbackBg:'', callbackColor:'', callbackLabel:'—', timeout:'—', timeoutColor:'', progressW:'100%', progressColor:'var(--color-success)', progressPct:'100%', time:'2026-07-28 07:20', rowClass:'', canUrge:false, canException:false }
+  ];
+  FuloMaStore.init('fulfillments', SEED_FULFILLMENTS);
 
-        function filterCallbackStatus(v) {
-            applyFilters();
-            if (v) FuloMax.toast.show('已按回调状态筛选: ' + callbackStatusMap[v].text, 'info');
-        }
+  function renderFulfillmentTable() {
+    var list = FuloMaStore.list('fulfillments');
+    var tbody = document.getElementById('fulfillmentTbody');
+    tbody.innerHTML = list.map(function(f) {
+      var adapterHtml = '<span class="adapter-tag" style="' + (f.adapterStyle ? f.adapterStyle : '') + '">' + f.adapter + '</span>';
+      var callbackHtml = f.callbackBg ? '<span class="callback-badge" style="background:' + f.callbackBg + ';color:' + f.callbackColor + ';">' + f.callbackLabel + '</span>' : '<span style="color:var(--text-quaternary);">' + f.callbackLabel + '</span>';
+      var timeoutHtml = '<span style="color:' + f.timeoutColor + ';font-weight:500;">' + f.timeout + '</span>';
+      var progressHtml = '<span class="progress-bar"><span class="progress-bar__fill" style="width:' + f.progressW + ';' + (f.progressColor ? 'background:' + f.progressColor + ';' : '') + '"></span></span><span style="font-size:12px;color:var(--text-secondary);margin-left:6px;">' + f.progressPct + '</span>';
+      var actions = '<a class="action-link" data-modal-open="detailModal">查看</a>';
+      if (f.canUrge) actions += '<a class="action-link" data-act="urge" data-id="' + f.id + '">催单</a>';
+      if (f.canException) actions += '<a class="action-link" data-modal-open="exceptionModal">上报异常</a>';
+      return '<tr class="' + f.rowClass + '"><td><input type="checkbox" class="row-checkbox"></td><td><a class="action-link" data-modal-open="detailModal" style="margin:0;">' + f.orderId + '</a></td><td>' + adapterHtml + '</td><td>' + f.product + '</td><td>' + f.supplier + '</td><td><span class="tag ' + f.fulfillTag + '">' + f.fulfillLabel + '</span></td><td>' + callbackHtml + '</td><td style="color:' + f.timeoutColor + ';font-weight:500;">' + f.timeout + '</td><td>' + progressHtml + '</td><td>' + f.time + '</td><td style="text-align:right;" class="table-actions">' + actions + '</td></tr>';
+    }).join('');
+  }
 
-        function filterStatus(v) {
-            applyFilters();
-            if (v) FuloMax.toast.show('已按履约状态筛选: ' + v, 'info');
-        }
+  renderFulfillmentTable();
 
-        function filterSupplier(v) {
-            applyFilters();
-            if (v) FuloMax.toast.show('已按供应商筛选: ' + v, 'info');
-        }
-
-        function applyFilters() {
-            var adapter = document.getElementById('filterAdapter').value;
-            var callbackStatus = document.getElementById('filterCallbackStatus').value;
-            var statusSelects = document.querySelectorAll('.filter-bar select');
-            var statusVal = '';
-            var supplierVal = '';
-            for (var s = 0; s < statusSelects.length; s++) {
-                var sel = statusSelects[s];
-                if (sel.getAttribute('aria-label') === '履约状态') statusVal = sel.value;
-                if (sel.getAttribute('aria-label') === '供应商') supplierVal = sel.value;
-            }
-            var searchKw = document.getElementById('searchOrder').value.trim().toLowerCase();
-
-            var filtered = [];
-            for (var i = 0; i < fulfillData.length; i++) {
-                var d = fulfillData[i];
-                var match = true;
-                if (adapter && d.adapter !== adapter) match = false;
-                if (callbackStatus && d.callbackStatus !== callbackStatus) match = false;
-                if (statusVal && d.status !== statusVal) match = false;
-                if (supplierVal && d.supplier !== supplierVal) match = false;
-                if (searchKw && d.id.toLowerCase().indexOf(searchKw) === -1 && d.product.toLowerCase().indexOf(searchKw) === -1) match = false;
-                if (match) filtered.push(d);
-            }
-            renderTable(filtered);
-        }
-
-        // ========== 详情弹窗 ==========
-        function viewDetail(id) {
-            var d = null;
-            for (var i = 0; i < fulfillData.length; i++) {
-                if (fulfillData[i].id === id) { d = fulfillData[i]; break; }
-            }
-            if (!d) { openModal('detailModal'); return; }
-
-            var html = '';
-            // 基本信息
-            html += '<div class="detail-row"><div class="detail-label">订单号</div><div class="detail-value"><code>' + d.id + '</code></div></div>';
-            html += '<div class="detail-row"><div class="detail-label">适配器</div><div class="detail-value">' + getAdapterTag(d.adapter) + '</div></div>';
-            html += '<div class="detail-row"><div class="detail-label">商品</div><div class="detail-value">' + d.product + '</div></div>';
-            html += '<div class="detail-row"><div class="detail-label">采购金额</div><div class="detail-value">&yen;' + d.amount + '</div></div>';
-            html += '<div class="detail-row"><div class="detail-label">履约状态</div><div class="detail-value"><span class="fulfill-status-badge ' + d.status + '">' + d.statusText + '</span></div></div>';
-            html += '<div class="detail-row"><div class="detail-label">履约进度</div><div class="detail-value">';
-            html += '<div class="progress-bar" style="width:200px;display:inline-block;"><div class="progress-fill ' + d.progressColor + '" style="width:' + d.progress + '%;"></div></div>';
-            html += '<span style="font-size:12px;margin-left:8px;color:' + d.progressTextColor + ';">' + (d.progress === 0 && d.status === 'failed' ? '失败' : d.progress + '%') + '</span>';
-            html += '</div></div>';
-            html += '<div class="detail-row"><div class="detail-label">超时剩余</div><div class="detail-value">' + (d.timeoutRemain || '—') + '</div></div>';
-
-            // 供应商信息
-            html += '<div style="margin-top:16px;padding-top:16px;border-top:2px solid var(--border-primary);">';
-            html += '<h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-primary);">供应商信息</h4>';
-            html += '<div class="detail-row"><div class="detail-label">供应商名称</div><div class="detail-value">' + d.supplierName + '</div></div>';
-            html += '<div class="detail-row"><div class="detail-label">供应商ID</div><div class="detail-value"><code>' + d.supplierId + '</code></div></div>';
-            html += '<div class="detail-row"><div class="detail-label">联系人</div><div class="detail-value"><div class="contact-item">' + d.contactPerson + '</div></div></div>';
-            html += '<div class="detail-row"><div class="detail-label">联系电话</div><div class="detail-value"><div class="contact-item">' + d.contactPhone + '</div></div></div>';
-            html += '<div class="detail-row"><div class="detail-label">邮箱</div><div class="detail-value"><div class="contact-item">' + d.contactEmail + '</div></div></div>';
-            html += '<div class="detail-row"><div class="detail-label">供应商履约状态</div><div class="detail-value"><span class="tag tag-' + (d.supplierStatus === '正常' ? 'success' : 'danger') + '">' + d.supplierStatus + '</span></div></div>';
-            html += '<div class="detail-row" style="border-bottom:none;"><div class="detail-label">履约记录</div><div class="detail-value">' + d.fulfillRecord + '</div></div>';
-            html += '</div>';
-
-            // API专属区域
-            if (isInterface(d.adapter)) {
-                // API调用详情
-                html += '<div class="api-section">';
-                html += '<h4><i class="fas fa-plug"></i> API调用详情</h4>';
-                html += '<div class="detail-row"><div class="detail-label">API端点</div><div class="detail-value"><code>' + (d.apiEndpoint || '—') + '</code></div></div>';
-                html += '<div class="detail-row"><div class="detail-label">请求耗时</div><div class="detail-value">' + (d.apiDuration || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">HTTP状态码</div><div class="detail-value"><code>' + (d.httpStatus || '—') + '</code></div></div>';
-                html += '<div class="detail-row"><div class="detail-label">响应码</div><div class="detail-value"><code>' + (d.responseCode || '—') + '</code></div></div>';
-                html += '<div class="detail-row" style="border-bottom:none;"><div class="detail-label">错误信息</div><div class="detail-value" style="color:' + (d.errorMsg ? '#DC2626' : 'var(--text-tertiary)') + ';">' + (d.errorMsg || '无') + '</div></div>';
-                html += '</div>';
-
-                // 回调记录
-                html += '<div class="api-section">';
-                html += '<h4><i class="fas fa-reply"></i> 回调记录</h4>';
-                html += '<div class="detail-row"><div class="detail-label">回调状态</div><div class="detail-value">' + getCallbackStatusTag(d.callbackStatus) + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">回调URL</div><div class="detail-value"><code style="font-size:11px;word-break:break-all;">' + (d.callbackUrl || '—') + '</code></div></div>';
-                html += '<div class="detail-row"><div class="detail-label">回调次数</div><div class="detail-value">' + (d.callbackCount !== undefined ? d.callbackCount : '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">最近回调时间</div><div class="detail-value">' + (d.lastCallbackTime || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">回调响应码</div><div class="detail-value"><code>' + (d.callbackResponseCode || '—') + '</code></div></div>';
-                html += '<div class="detail-row"><div class="detail-label">重试策略</div><div class="detail-value">最大重试 ' + (d.retryMaxCount || 0) + ' 次 / 间隔 ' + (d.retryInterval || '—') + ' / 已重试 ' + (d.retriedCount || 0) + ' 次</div></div>';
-                html += '<div class="detail-row" style="border-bottom:none;"><div class="detail-label">操作</div><div class="detail-value">';
-                if (d.callbackStatus === 'failed' || d.callbackStatus === 'timeout') {
-                    html += '<button class="retry-btn" onclick="retryCallback(\'' + d.id + '\')"><i class="fas fa-redo"></i> 手动重试</button>';
-                } else {
-                    html += '<span style="color:var(--text-tertiary);font-size:12px;">无需重试</span>';
-                }
-                html += '</div></div>';
-                html += '</div>';
-            }
-
-            // 履约时间线
-            html += '<div style="margin-top:16px;padding-top:16px;border-top:2px solid var(--border-primary);">';
-            html += '<h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-primary);">履约时间线</h4>';
-
-            if (isInterface(d.adapter)) {
-                // 库存来源=接口 的时间线：下单→分配→API调用→API返回→回调→完成
-                html += '<div class="detail-row"><div class="detail-label">下单时间</div><div class="detail-value">' + (d.timeline.orderTime || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">分配时间</div><div class="detail-value">' + (d.timeline.assignTime || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">API调用时间</div><div class="detail-value">' + (d.timeline.apiCallTime || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">API返回时间</div><div class="detail-value">' + (d.timeline.apiReturnTime || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">回调时间</div><div class="detail-value">' + (d.timeline.callbackTime || '—') + '</div></div>';
-                html += '<div class="detail-row" style="border-bottom:none;"><div class="detail-label">完成时间</div><div class="detail-value">' + (d.timeline.completeTime || '—') + '</div></div>';
-            } else {
-                // 普通订单时间线：下单→分配→接单→履约→完成
-                html += '<div class="detail-row"><div class="detail-label">下单时间</div><div class="detail-value">' + (d.timeline.orderTime || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">分配时间</div><div class="detail-value">' + (d.timeline.assignTime || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">供应商接单</div><div class="detail-value">' + (d.timeline.acceptTime || '—') + '</div></div>';
-                html += '<div class="detail-row"><div class="detail-label">开始履约</div><div class="detail-value">' + (d.timeline.fulfillTime || '—') + '</div></div>';
-                html += '<div class="detail-row" style="border-bottom:none;"><div class="detail-label">完成时间</div><div class="detail-value">' + (d.timeline.completeTime || '—') + '</div></div>';
-            }
-            html += '</div>';
-
-            document.getElementById('detailModalBody').innerHTML = html;
-            openModal('detailModal');
-        }
-
-        // ========== 手动重试回调 ==========
-        function retryCallback(id) {
-            FuloMax.confirm.show('重试确认', '确定要对该订单重新发起回调吗？', function() {
-                FuloMax.toast.show('已发起手动回调重试，订单号: ' + id, 'success');
-            });
-        }
-
-        // ========== 原有功能 ==========
-        function getCheckedIds() {
-            var ids = [];
-            document.querySelectorAll('.row-checkbox:checked').forEach(function(cb) {
-                var tr = cb.closest('tr');
-                if (tr) {
-                    var code = tr.querySelector('code');
-                    if (code) ids.push(code.textContent.trim());
-                }
-            });
-            return ids;
-        }
-
-        function batchExportSelected() {
-            var ids = getCheckedIds();
-            if (ids.length === 0) { FuloMax.toast.show('请先选择要导出的项', 'warning'); return; }
-            FuloMax.toast.show('已导出 ' + ids.length + ' 条数据', 'success');
-        }
-
-        function handleSearch(e) { if(e.key==='Enter') doSearch(); }
-
-        function resetFilter() {
-            document.querySelectorAll('.filter-bar select, .filter-bar input').forEach(function(el){el.value='';});
-            document.getElementById('filterCallbackStatus').style.display = 'none';
-            renderTable(fulfillData);
-            FuloMax.toast.show('已重置筛选条件','success');
-        }
-
-        function doSearch() {
-            applyFilters();
-            var kw = document.getElementById('searchOrder').value;
-            FuloMax.toast.show('搜索: '+(kw||'全部'),'info');
-        }
-
-        function refreshData() { FuloMax.toast.show('正在刷新履约数据...','info'); }
-        function exportData() {
-            FuloMax.toast.show('正在导出履约数据...','info');
-            setTimeout(function(){FuloMax.toast.show('履约数据导出成功！','success');},1000);
-        }
-
-        function remindSupplier(id) {
-            FuloMax.confirm.show('催单确认','确定要向供应商发送催单通知吗？',function(){
-                FuloMax.toast.show('已发送催单通知给供应商','success');
-            });
-        }
-        function reportIssue(id) {
-            openModal('issueModal');
-        }
-        function submitIssue() {
-            FuloMax.confirm.show('确认上报','确定要提交履约异常上报吗？',function(){
-                FuloMax.toast.show('异常上报成功，已通知相关处理团队','success');
-                closeModal('issueModal');
-            });
-        }
-        function contactSupplier() {
-            FuloMax.toast.show('已向供应商发送联系请求','info');
-        }
-
-        // ========== 初始化 ==========
-        document.addEventListener('DOMContentLoaded', function() {
-            renderTable(fulfillData);
-            updateApiCallbackAbnormal();
-        });
-
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.action-wrap')) {
-                // dropdown removed
-            }
-        });
-    </script>  <script src="../annotation/annotation-engine.js"></script>
+  // ── 行级操作事件委托（urge 催单） ──
+  document.addEventListener('click', function(e) {
+    var link = e.target.closest('[data-act="urge"]');
+    if (!link) return;
+    var tr = link.closest('tr');
+    if (!tr) return;
+    var tds = tr.querySelectorAll('td');
+    if (tds.length !== 11) return;
+    var orderId = tds[1].textContent.trim();
+    var product = tds[3].textContent.trim();
+    var supplier = tds[4].textContent.trim();
+    FuloMaConfirm.show({
+      title: '确认催单',
+      content: '确定要对订单「' + orderId + '」（' + product + ' · ' + supplier + '）发送催单通知吗？催单将通知供应商加快履约。',
+      okText: '发送催单',
+      onOk: function() {
+        FuloMaToast.success('已发送催单通知');
+      }
+    });
+  });
+</script>
 </body>
 </html>

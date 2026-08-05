@@ -1,1937 +1,396 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FuloMax - 数字报表</title>
-    <link rel="stylesheet" href="../layout/base.css">
-    <link rel="stylesheet" href="../layout/admin-common.css">
-    <link rel="stylesheet" href="../layout/shared-components.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="../annotation/annotation-engine.css">
-    <style>
-        .page-subtitle { font-size: var(--font-size-sm); color: var(--text-tertiary); margin-top: var(--spacing-1); }
-        .filter-bar { background: var(--bg-primary); padding: var(--spacing-4) var(--spacing-5); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; margin-bottom: var(--spacing-5); box-shadow: var(--shadow-sm); }
-        .filter-bar-left { display: flex; flex-wrap: wrap; gap: var(--spacing-3); align-items: center; flex: 1; }
-        .filter-bar-left .filter-input { min-width: 160px; }
-        .filter-bar-left .filter-select { min-width: 140px; }
-        .filter-bar-right { display: flex; gap: var(--spacing-2); }
-        .content-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); overflow: hidden; margin-bottom: var(--spacing-5); }
-        .content-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-4); flex-wrap: wrap; gap: var(--spacing-3); }
-        .content-card-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
-        .table-container { overflow-x: auto; }
-        .table { width: 100%; border-collapse: collapse; }
-        .table th { background: var(--neutral-50); font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.05em; padding: var(--spacing-3) var(--spacing-4); text-align: left; border-bottom: 2px solid var(--border-primary); white-space: nowrap; }
-        .table td { padding: var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--border-primary); vertical-align: middle; color: var(--text-primary); font-size: var(--font-size-sm); }
-        .table tr:hover { background: var(--neutral-50); }
-
-        .main-tabs { display: flex; gap: var(--spacing-2); margin-bottom: var(--spacing-5); border-bottom: 2px solid var(--border-primary); overflow-x: auto; }
-        .main-tab-btn { padding: var(--spacing-3) var(--spacing-6); border: none; background: none; cursor: pointer; font-size: var(--font-size-base); font-weight: var(--font-weight-medium); color: var(--text-tertiary); border-bottom: 3px solid transparent; transition: all var(--transition-fast); white-space: nowrap; }
-        .main-tab-btn:hover { background: var(--neutral-50); color: var(--text-secondary); }
-        .main-tab-btn.active { color: var(--primary-500); border-bottom-color: var(--primary-500); background: var(--primary-50); }
-        .main-section { display: none; }
-        .main-section.active { display: block; }
-
-        /* 币种口径切换：金额类 KPI 按币种分组统计，或按公示汇率换算并标注口径（铁律③ / 预置原则 P03） */
-        .currency-scope-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-3); background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-3) var(--spacing-4); margin-bottom: var(--spacing-4); }
-        .currency-scope-tabs { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
-        .currency-scope-btn { padding: var(--spacing-1) var(--spacing-3); border: 1px solid var(--border-primary); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-tertiary); font-size: var(--font-size-xs); cursor: pointer; transition: all var(--transition-fast); white-space: nowrap; }
-        .currency-scope-btn:hover { border-color: var(--primary-500); color: var(--primary-500); }
-        .currency-scope-btn.active { background: var(--primary-500); color: #fff; border-color: var(--primary-500); }
-        .currency-scope-note { font-size: var(--font-size-xs); color: var(--text-tertiary); display: flex; align-items: center; gap: var(--spacing-1); }
-        .currency-scope-note i { color: var(--warning-main); }
-        /* 区块级口径标注：说明该区块金额跟随口径切换，还是逐笔原币不做合计（P03） */
-        .block-scope-note { font-size: var(--font-size-xs); font-weight: var(--font-weight-normal); color: var(--text-tertiary); margin-left: var(--spacing-2); }
-        .block-scope-note::before { content: '·'; margin-right: var(--spacing-2); }
-        .table-scope-note { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: var(--spacing-3); line-height: 1.6; }
-        .table-scope-note i { color: var(--warning-main); margin-right: var(--spacing-1); }
-        .currency-code { font-size: var(--font-size-xs); color: var(--text-tertiary); font-weight: var(--font-weight-medium); }
-        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--spacing-4); margin-bottom: var(--spacing-5); }
-        .kpi-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); position: relative; overflow: hidden; transition: transform var(--transition-fast), box-shadow var(--transition-fast); }
-        .kpi-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-        .kpi-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: var(--spacing-3); }
-        .kpi-card-icon { width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 20px; }
-        .kpi-card-icon.blue { background: linear-gradient(135deg, rgba(37,99,235,0.12), rgba(37,99,235,0.04)); color: #2563eb; }
-        .kpi-card-icon.green { background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(16,185,129,0.04)); color: #10b981; }
-        .kpi-card-icon.orange { background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(245,158,11,0.04)); color: #f59e0b; }
-        .kpi-card-icon.purple { background: linear-gradient(135deg, rgba(139,92,246,0.12), rgba(139,92,246,0.04)); color: #8b5cf6; }
-        .kpi-card-icon.red { background: linear-gradient(135deg, rgba(239,68,68,0.12), rgba(239,68,68,0.04)); color: #ef4444; }
-        .kpi-card-icon.cyan { background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(6,182,212,0.04)); color: #06b6d4; }
-        .kpi-card-label { font-size: var(--font-size-sm); color: var(--text-tertiary); font-weight: var(--font-weight-medium); }
-        .kpi-card-value { font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); color: var(--text-primary); margin-bottom: var(--spacing-2); line-height: 1.2; }
-        .kpi-card-trend { display: flex; align-items: center; gap: var(--spacing-1); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
-        .kpi-card-trend.up { color: #10b981; }
-        .kpi-card-trend.down { color: #ef4444; }
-        .kpi-card-trend.neutral { color: var(--text-tertiary); }
-        .kpi-sparkline { position: absolute; bottom: 0; left: 0; right: 0; height: 40px; opacity: 0.15; }
-
-        .chart-grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--spacing-5); margin-bottom: var(--spacing-5); }
-        .chart-card { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-5); }
-        .chart-title { font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-bottom: var(--spacing-4); }
-        .chart-container { position: relative; height: 280px; }
-        .bar-chart { display: flex; align-items: flex-end; justify-content: space-around; height: 220px; padding-top: 20px; border-bottom: 2px solid var(--border-primary); }
-        .bar-group { display: flex; flex-direction: column; align-items: center; flex: 1; max-width: 60px; }
-        .bar-wrapper { display: flex; align-items: flex-end; gap: 2px; height: 200px; width: 100%; justify-content: center; }
-        .bar { width: 18px; border-radius: 3px 3px 0 0; transition: height var(--transition-normal); position: relative; cursor: pointer; }
-        .bar.income { background: linear-gradient(to top, #2563eb, #60a5fa); }
-        .bar.expense { background: linear-gradient(to top, #f59e0b, #fbbf24); }
-        .bar.profit { background: linear-gradient(to top, #10b981, #34d399); }
-        .bar:hover { opacity: 0.85; }
-        .bar-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: var(--spacing-2); text-align: center; }
-        .bar-value { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: var(--font-weight-semibold); color: var(--text-secondary); white-space: nowrap; opacity: 0; transition: opacity var(--transition-fast); }
-        .bar:hover .bar-value { opacity: 1; }
-
-        .donut-chart { display: flex; align-items: center; justify-content: center; gap: var(--spacing-5); height: 100%; }
-        .donut-svg { width: 160px; height: 160px; transform: rotate(-90deg); }
-        .donut-legend { display: flex; flex-direction: column; gap: var(--spacing-3); }
-        .legend-item { display: flex; align-items: center; gap: var(--spacing-2); font-size: var(--font-size-sm); }
-        .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
-        .legend-label { color: var(--text-secondary); }
-        .legend-value { font-weight: var(--font-weight-semibold); color: var(--text-primary); margin-left: auto; }
-
-        .metric-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--spacing-4); margin-bottom: var(--spacing-5); }
-        .metric-item { background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); padding: var(--spacing-4); display: flex; align-items: center; gap: var(--spacing-3); }
-        .metric-icon { width: 40px; height: 40px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
-        .metric-info { flex: 1; }
-        .metric-label { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-bottom: 2px; }
-        .metric-value { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); color: var(--text-primary); }
-        .metric-sub { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 2px; }
-
-        .progress-bar-container { margin-top: var(--spacing-2); }
-        .progress-bar-label { display: flex; justify-content: space-between; font-size: var(--font-size-xs); color: var(--text-secondary); margin-bottom: var(--spacing-1); }
-        .progress-bar { height: 8px; background: var(--neutral-100); border-radius: var(--radius-full); overflow: hidden; }
-        .progress-fill { height: 100%; border-radius: var(--radius-full); transition: width var(--transition-normal); }
-        .progress-fill.blue { background: linear-gradient(to right, #2563eb, #60a5fa); }
-        .progress-fill.green { background: linear-gradient(to right, #10b981, #34d399); }
-        .progress-fill.orange { background: linear-gradient(to right, #f59e0b, #fbbf24); }
-        .progress-fill.purple { background: linear-gradient(to right, #8b5cf6, #a78bfa); }
-        .progress-fill.red { background: linear-gradient(to right, #ef4444, #f87171); }
-
-        .status-badge { display: inline-flex; align-items: center; gap: var(--spacing-1); padding: 3px 10px; border-radius: var(--radius-full); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
-        .status-badge.success { background: var(--success-light); color: var(--success-dark); }
-        .status-badge.warning { background: #fef3c7; color: #d97706; }
-        .status-badge.danger { background: #fee2e2; color: #dc2626; }
-        .status-badge.info { background: var(--primary-50); color: var(--primary-700); }
-
-        .rank-list { display: flex; flex-direction: column; gap: var(--spacing-3); }
-        .rank-item { display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-3); background: var(--neutral-50); border-radius: var(--radius-md); }
-        .rank-number { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); flex-shrink: 0; }
-        .rank-number.top1 { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #fff; }
-        .rank-number.top2 { background: linear-gradient(135deg, #9ca3af, #d1d5db); color: #fff; }
-        .rank-number.top3 { background: linear-gradient(135deg, #cd7c2f, #d97706); color: #fff; }
-        .rank-number.normal { background: var(--neutral-200); color: var(--text-secondary); }
-        .rank-info { flex: 1; }
-        .rank-name { font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--text-primary); }
-        .rank-sub { font-size: var(--font-size-xs); color: var(--text-tertiary); }
-        .rank-value { font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); color: var(--text-primary); }
-
-        .heatmap-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-        .heatmap-cell { aspect-ratio: 1; border-radius: 2px; cursor: pointer; transition: transform var(--transition-fast); position: relative; }
-        .heatmap-cell:hover { transform: scale(1.3); z-index: 1; }
-        .heatmap-level-0 { background: var(--neutral-100); }
-        .heatmap-level-1 { background: #c6f6d5; }
-        .heatmap-level-2 { background: #9ae6b4; }
-        .heatmap-level-3 { background: #68d391; }
-        .heatmap-level-4 { background: #48bb78; }
-
-        .data-table-highlight td { font-weight: var(--font-weight-medium); }
-        .data-table-positive { color: #10b981; }
-        .data-table-negative { color: #ef4444; }
-
-        .export-btns { display: flex; gap: var(--spacing-2); }
-
-        @media (max-width: 1024px) {
-            .chart-grid { grid-template-columns: 1fr; }
-            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-        }
-        @media (max-width: 768px) {
-            .filter-bar { flex-direction: column; align-items: stretch; }
-            .filter-bar-left { flex-direction: column; }
-            .filter-bar-left .filter-input,
-            .filter-bar-left .filter-select { width: 100%; min-width: auto; }
-            .filter-bar-right { width: 100%; justify-content: flex-end; }
-            .main-tabs { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; }
-            .kpi-grid { grid-template-columns: 1fr; }
-            .metric-row { grid-template-columns: 1fr; }
-        }
-    </style>
-    <script src="../layout/transition.js"></script>
-    <script src="../layout/sidebar.js"></script>
-    <script src="../layout/header-enhanced.js"></script>
-    <script src="../layout/i18n.js"></script>
-    <script src="../layout/shared-components.js"></script>
-    <script src="common.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数字报表 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+    .stat-card { position: relative; overflow: hidden; }
+    .stat-card__trend { display: flex; align-items: center; gap: 4px; font-size: 12px; margin-top: 4px; }
+    .stat-card__trend--up { color: var(--color-success); }
+    .stat-card__trend--down { color: var(--color-error); }
+    .stat-card__trend--flat { color: var(--text-tertiary); }
+    .stat-card__sparkline { position: absolute; right: 12px; bottom: 12px; opacity: .6; }
+    .filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width: auto; min-width: 130px; }
+    .chart-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .chart-card { background: #fff; border-radius: var(--radius-md); padding: 16px; border: 1px solid var(--border-color-secondary); }
+    .chart-card__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .chart-card__title { font-size: 15px; font-weight: 600; margin: 0; }
+    .chart-container { width: 100%; min-height: 240px; display: flex; align-items: center; justify-content: center; }
+    .chart-container--donut { min-height: 200px; }
+    .donut-legend { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .donut-legend__item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .donut-legend__dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .donut-legend__label { flex: 1; color: var(--text-secondary); }
+    .donut-legend__value { font-weight: 600; color: var(--text-primary); }
+    .rank-num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: 600; background: var(--bg-secondary); color: var(--text-secondary); }
+    .rank-1 { background: #fff7e6; color: #fa8c16; }
+    .rank-2 { background: #f0f0f0; color: #8c8c8c; }
+    .rank-3 { background: #fff2e8; color: #d4380d; }
+    .progress-bar { display: inline-block; width: 100px; height: 6px; background: var(--bg-secondary); border-radius: 3px; overflow: hidden; vertical-align: middle; }
+    .progress-bar__fill { display: block; height: 100%; background: linear-gradient(90deg, var(--primary-color), #69b1ff); border-radius: 3px; }
+    .trend-up { color: var(--color-success); }
+    .trend-down { color: var(--color-error); }
+    .trend-flat { color: var(--text-tertiary); }
+  </style>
 </head>
-<body>
-    <header class="header" role="banner">
-        <div class="logo">FuloMax</div>
-        <div class="header-right" role="navigation" aria-label="顶部导航" style="color: #666;">
-            <div class="header-icon-btn"><i class="fas fa-bell"></i><span class="badge">3</span></div>
-            <div class="lang-switch"><span>中文</span></div>
-            <div class="admin-avatar">张</div>
-        </div>
+<body data-page="digital-report">
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 管理平台</span></div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html">供应商列表</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html">分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html">履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html">供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html">供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html">供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html">库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html">商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html">分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html">商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html">供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item" data-nav-key="mall-list" href="mall-list.html">商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html">商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html">充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
+      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html">商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html">商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html">充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html">企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html">企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html">充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html">商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html">客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html">路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html">路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html">支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html">支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html">渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html">支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html">支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html">订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html">分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html">分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html">退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html">结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html">供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html">供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html">供应商提现审核</a>
+      <a class="menu-item" data-nav-key="settlement-rules" href="settlement-rules.html">结算规则</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html">平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item active" data-nav-key="digital-report" href="digital-report.html">数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html">投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html">投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html">渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html">域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html">角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html">操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html">通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html">操作日志</a>
+      <a class="menu-item" data-nav-key="params" href="params.html">系统参数</a>
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html">标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html">全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html">上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html">存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html">下拉字典</a>
+    </nav>
+  </aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="#">统计</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">数字报表</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg><span class="badge" style="position:absolute;top:2px;right:2px;">7</span></a>
+        <div class="admin-header__icon-btn" title="帮助"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg></div>
+        <div class="dropdown"><div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;"><div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div><span style="font-size:14px;color:var(--text-secondary);">张经理</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="dropdown__menu"><a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a><a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a><div class="dropdown__divider"></div><a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a></div></div>
+      </div>
     </header>
-    <aside id="sidebar" role="navigation" aria-label="主菜单"></aside>
-    <main class="main-content" role="main">
-        <section class="page-header" aria-labelledby="page-title">
-            <div class="page-header-left">
-                <h1 id="page-title" class="page-title">数字报表</h1>
-                <p class="page-subtitle">结算与财务 · 数据可视化 · 多维分析 · 实时监控</p>
-            </div>
-            <div class="page-actions">
-                <div class="export-btns">
-                    <button class="btn btn-outline btn-small" onclick="exportData('pdf')"><i class="fas fa-file-pdf"></i> 导出PDF</button>
-                    <button class="btn btn-outline btn-small" onclick="exportData('excel')"><i class="fas fa-file-excel"></i> 导出Excel</button>
-                    <button class="btn btn-default btn-small" onclick="refreshData()"><i class="fas fa-sync-alt"></i> 刷新</button>
-                </div>
-            </div>
-        </section>
 
-        <div class="content">
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+    </div>
 
-            <!-- 币种口径切换：禁跨币种直接加总，默认按币种分组。口径作用于全页所有汇总类金额（各 Tab 的 KPI / 明细汇总表 / 金额图表）；
-                 支付流水明细为逐笔原币流水，不参与切换，改为逐行标注币种代码、不做合计（铁律③ / 预置原则 P03） -->
-            <div class="currency-scope-bar">
-                <div class="currency-scope-tabs" role="group" aria-label="币种口径切换">
-                    <button class="currency-scope-btn active" onclick="switchReportCurrency('CNY', this)">CNY 人民币</button>
-                    <button class="currency-scope-btn" onclick="switchReportCurrency('USD', this)">USD 美元</button>
-                    <button class="currency-scope-btn" onclick="switchReportCurrency('EUR', this)">EUR 欧元</button>
-                    <button class="currency-scope-btn" onclick="switchReportCurrency('BASE', this)">本位币合计（换算口径）</button>
-                </div>
-                <span class="currency-scope-note" id="currencyScopeNote"><i class="fas fa-circle-info"></i> 当前口径：CNY 单币种原币统计，未做汇率换算</span>
-            </div>
-            <div class="table-scope-note" style="margin-bottom: var(--spacing-4);"><i class="fas fa-circle-info"></i>该口径作用于<strong>全页汇总类金额</strong>：各 Tab 的金额 KPI、结算/趋势/品类/热销/API/供应商等汇总表的金额列、以及标注了单位的金额图表，均随此切换。<strong>支付流水明细</strong>为逐笔原币流水，不参与切换（逐行标注币种代码，不做跨币种合计）。<strong>非金额指标</strong>（订单数、转化率、用户数、结算/供货周期、成功率等）为全量口径，不随币种拆分。</div>
-
-            <!-- KPI Cards -->
-            <div class="kpi-grid">
-                <div class="kpi-card">
-                    <div class="kpi-card-header">
-                        <div>
-                            <div class="kpi-card-label">总收入</div>
-                            <div class="kpi-card-value" id="kpiRevenue">¥12,856,300</div>
-                        </div>
-                        <div class="kpi-card-icon blue"><i class="fas fa-chart-line"></i></div>
-                    </div>
-                    <div class="kpi-card-trend up">
-                        <i class="fas fa-arrow-up"></i> 较上月 <span id="kpiRevenueTrend">+15.3%</span>
-                    </div>
-                    <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none">
-                        <polyline fill="none" stroke="#2563eb" stroke-width="2" points="0,35 25,28 50,32 75,18 100,22 125,12 150,15 175,8 200,5"/>
-                    </svg>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-card-header">
-                        <div>
-                            <div class="kpi-card-label">总支出</div>
-                            <div class="kpi-card-value" id="kpiExpense">¥9,234,500</div>
-                        </div>
-                        <div class="kpi-card-icon orange"><i class="fas fa-chart-pie"></i></div>
-                    </div>
-                    <div class="kpi-card-trend up">
-                        <i class="fas fa-arrow-up"></i> 较上月 <span id="kpiExpenseTrend">+8.7%</span>
-                    </div>
-                    <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none">
-                        <polyline fill="none" stroke="#f59e0b" stroke-width="2" points="0,30 25,25 50,28 75,22 100,25 125,18 150,20 175,14 200,12"/>
-                    </svg>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-card-header">
-                        <div>
-                            <div class="kpi-card-label">净利润</div>
-                            <div class="kpi-card-value" id="kpiProfit">¥3,621,800</div>
-                        </div>
-                        <div class="kpi-card-icon green"><i class="fas fa-coins"></i></div>
-                    </div>
-                    <div class="kpi-card-trend up">
-                        <i class="fas fa-arrow-up"></i> 较上月 <span id="kpiProfitTrend">+28.6%</span>
-                    </div>
-                    <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none">
-                        <polyline fill="none" stroke="#10b981" stroke-width="2" points="0,38 25,32 50,30 75,25 100,22 125,18 150,14 175,10 200,6"/>
-                    </svg>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-card-header">
-                        <div>
-                            <div class="kpi-card-label">结算总额</div>
-                            <div class="kpi-card-value" id="kpiSettlement">¥8,234,500</div>
-                        </div>
-                        <div class="kpi-card-icon purple"><i class="fas fa-hand-holding-usd"></i></div>
-                    </div>
-                    <div class="kpi-card-trend up">
-                        <i class="fas fa-arrow-up"></i> 较上月 <span id="kpiSettlementTrend">+10.5%</span>
-                    </div>
-                    <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none">
-                        <polyline fill="none" stroke="#8b5cf6" stroke-width="2" points="0,33 25,30 50,28 75,24 100,26 125,20 150,18 175,13 200,10"/>
-                    </svg>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-card-header">
-                        <div>
-                            <div class="kpi-card-label">平均结算周期</div>
-                            <div class="kpi-card-value">3.2天</div>
-                        </div>
-                        <div class="kpi-card-icon red"><i class="fas fa-clock"></i></div>
-                    </div>
-                    <div class="kpi-card-trend down">
-                        <i class="fas fa-arrow-down"></i> 较上月 -0.8天
-                    </div>
-                    <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none">
-                        <polyline fill="none" stroke="#ef4444" stroke-width="2" points="0,10 25,14 50,12 75,18 100,20 125,24 150,26 175,30 200,33"/>
-                    </svg>
-                </div>
-            </div>
-
-            <!-- Tabs -->
-            <div class="main-tabs">
-                <button class="main-tab-btn active" onclick="switchTab('overview')">数据总览</button>
-                <button class="main-tab-btn" onclick="switchTab('settlement')">结算分析</button>
-                <button class="main-tab-btn" onclick="switchTab('payment')">支付流水</button>
-                <button class="main-tab-btn" onclick="switchTab('trend')">趋势对比</button>
-                <button class="main-tab-btn" onclick="switchTab('product')">商品分析</button>
-                <button class="main-tab-btn" onclick="switchTab('apiProduct')">API商品分析</button>
-                <button class="main-tab-btn" onclick="switchTab('userAnalysis')">用户分析</button>
-                <button class="main-tab-btn" onclick="switchTab('supplierAnalysis')">供应商分析</button>
-            </div>
-
-            <!-- Filter -->
-            <div class="filter-bar">
-                <div class="filter-bar-left">
-                    <input type="date" class="form-input filter-input" id="dateStart" aria-label="开始日期" value="2026-04-01">
-                    <input type="date" class="form-input filter-input" id="dateEnd" aria-label="结束日期" value="2026-04-30">
-                    <select class="form-select filter-select" id="dimensionFilter" aria-label="维度筛选">
-                        <option value="">全部维度</option>
-                        <option value="supplier">按供应商</option>
-                        <option value="channel">按渠道</option>
-                        <option value="product">按品类</option>
-                        <option value="region">按地区</option>
-                    </select>
-                    <select class="form-select filter-select" id="periodFilter" aria-label="周期筛选">
-                        <option value="">全部周期</option>
-                        <option value="daily">日报</option>
-                        <option value="weekly">周报</option>
-                        <option value="monthly">月报</option>
-                        <option value="quarterly">季报</option>
-                    </select>
-                </div>
-                <div class="filter-bar-right">
-                    <button class="btn btn-default btn-small" onclick="resetFilter()">重置</button>
-                    <button class="btn btn-primary btn-small" onclick="applyFilter()">查询</button>
-                </div>
-            </div>
-
-            <!-- Tab: 数据总览 -->
-            <div id="section-overview" class="main-section active">
-
-                <!-- Charts Row -->
-                <div class="chart-grid">
-                    <div class="chart-card" data-cur-mix="0.1433 0.0533">
-                        <div class="chart-title"><i class="fas fa-chart-bar" style="margin-right:8px;color:#2563eb;"></i>收入与支出趋势（近6个月）<span class="block-scope-note">金额随顶部币种口径切换</span></div>
-                        <div class="chart-container">
-                            <div class="bar-chart" id="revenueChart">
-                                <div class="bar-group">
-                                    <div class="bar-wrapper">
-                                        <div class="bar income" style="height:120px;"><span class="bar-value" data-cny="9800000" data-fmt="wan">¥980万</span></div>
-                                        <div class="bar expense" style="height:85px;"><span class="bar-value" data-cny="7200000" data-fmt="wan">¥720万</span></div>
-                                    </div>
-                                    <span class="bar-label">11月</span>
-                                </div>
-                                <div class="bar-group">
-                                    <div class="bar-wrapper">
-                                        <div class="bar income" style="height:135px;"><span class="bar-value" data-cny="10500000" data-fmt="wan">¥1,050万</span></div>
-                                        <div class="bar expense" style="height:92px;"><span class="bar-value" data-cny="7800000" data-fmt="wan">¥780万</span></div>
-                                    </div>
-                                    <span class="bar-label">12月</span>
-                                </div>
-                                <div class="bar-group">
-                                    <div class="bar-wrapper">
-                                        <div class="bar income" style="height:148px;"><span class="bar-value" data-cny="11200000" data-fmt="wan">¥1,120万</span></div>
-                                        <div class="bar expense" style="height:98px;"><span class="bar-value" data-cny="8300000" data-fmt="wan">¥830万</span></div>
-                                    </div>
-                                    <span class="bar-label">1月</span>
-                                </div>
-                                <div class="bar-group">
-                                    <div class="bar-wrapper">
-                                        <div class="bar income" style="height:158px;"><span class="bar-value" data-cny="11800000" data-fmt="wan">¥1,180万</span></div>
-                                        <div class="bar expense" style="height:105px;"><span class="bar-value" data-cny="8700000" data-fmt="wan">¥870万</span></div>
-                                    </div>
-                                    <span class="bar-label">2月</span>
-                                </div>
-                                <div class="bar-group">
-                                    <div class="bar-wrapper">
-                                        <div class="bar income" style="height:170px;"><span class="bar-value" data-cny="11150000" data-fmt="wan">¥1,115万</span></div>
-                                        <div class="bar expense" style="height:108px;"><span class="bar-value" data-cny="8500000" data-fmt="wan">¥850万</span></div>
-                                    </div>
-                                    <span class="bar-label">3月</span>
-                                </div>
-                                <div class="bar-group">
-                                    <div class="bar-wrapper">
-                                        <div class="bar income" style="height:185px;"><span class="bar-value" data-cny="12860000" data-fmt="wan">¥1,286万</span></div>
-                                        <div class="bar expense" style="height:115px;"><span class="bar-value" data-cny="9230000" data-fmt="wan">¥923万</span></div>
-                                    </div>
-                                    <span class="bar-label">4月</span>
-                                </div>
-                            </div>
-                            <div style="display:flex;justify-content:center;gap:var(--spacing-4);margin-top:var(--spacing-3);">
-                                <span style="display:flex;align-items:center;gap:4px;font-size:var(--font-size-xs);color:var(--text-secondary);"><span style="width:12px;height:12px;border-radius:2px;background:linear-gradient(to top,#2563eb,#60a5fa);"></span> 收入</span>
-                                <span style="display:flex;align-items:center;gap:4px;font-size:var(--font-size-xs);color:var(--text-secondary);"><span style="width:12px;height:12px;border-radius:2px;background:linear-gradient(to top,#f59e0b,#fbbf24);"></span> 支出</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-pie" style="margin-right:8px;color:#8b5cf6;"></i>支出构成</div>
-                        <div class="chart-container">
-                            <div class="donut-chart">
-                                <svg class="donut-svg" viewBox="0 0 160 160">
-                                    <circle cx="80" cy="80" r="60" fill="none" stroke="#e5e7eb" stroke-width="20"/>
-                                    <circle cx="80" cy="80" r="60" fill="none" stroke="#2563eb" stroke-width="20" stroke-dasharray="188 377" stroke-dashoffset="0"/>
-                                    <circle cx="80" cy="80" r="60" fill="none" stroke="#f59e0b" stroke-width="20" stroke-dasharray="113 377" stroke-dashoffset="-188"/>
-                                    <circle cx="80" cy="80" r="60" fill="none" stroke="#10b981" stroke-width="20" stroke-dasharray="76 377" stroke-dashoffset="-301"/>
-                                    <circle cx="80" cy="80" r="60" fill="none" stroke="#8b5cf6" stroke-width="20" stroke-dasharray="56 377" stroke-dashoffset="-377"/>
-                                </svg>
-                                <div class="donut-legend">
-                                    <div class="legend-item">
-                                        <span class="legend-dot" style="background:#2563eb;"></span>
-                                        <span class="legend-label">供应商结算</span>
-                                        <span class="legend-value">50%</span>
-                                    </div>
-                                    <div class="legend-item">
-                                        <span class="legend-dot" style="background:#10b981;"></span>
-                                        <span class="legend-label">运营成本</span>
-                                        <span class="legend-value">20%</span>
-                                    </div>
-                                    <div class="legend-item">
-                                        <span class="legend-dot" style="background:#8b5cf6;"></span>
-                                        <span class="legend-label">其他</span>
-                                        <span class="legend-value">15%</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Metric Row -->
-                <div class="metric-row" data-cur-mix="0.1433 0.0533">
-                    <div class="metric-item">
-                        <div class="metric-icon" style="background:linear-gradient(135deg,rgba(37,99,235,0.12),rgba(37,99,235,0.04));color:#2563eb;">
-                            <i class="fas fa-file-invoice-dollar"></i>
-                        </div>
-                        <div class="metric-info">
-                            <div class="metric-label">待结算金额</div>
-                            <div class="metric-value" data-cny="2156800">¥2,156,800</div>
-                            <div class="metric-sub">3笔 · 审核中</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon" style="background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(16,185,129,0.04));color:#10b981;">
-                            <i class="fas fa-check-circle"></i>
-                        </div>
-                        <div class="metric-info">
-                            <div class="metric-label">本月已结算</div>
-                            <div class="metric-value" data-cny="8234500" data-usd="1184300" data-eur="441500">¥8,234,500</div>
-                            <div class="metric-sub">完成率 89.2%</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon" style="background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(245,158,11,0.04));color:#f59e0b;">
-                            <i class="fas fa-exclamation-triangle"></i>
-                        </div>
-                        <div class="metric-info">
-                            <div class="metric-label">异常账单</div>
-                            <div class="metric-value">2</div>
-                            <div class="metric-sub">需人工处理</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon" style="background:linear-gradient(135deg,rgba(139,92,246,0.12),rgba(139,92,246,0.04));color:#8b5cf6;">
-                            <i class="fas fa-percentage"></i>
-                        </div>
-                        <div class="metric-info">
-                            <div class="metric-label">利润率</div>
-                            <div class="metric-value">28.2%</div>
-                            <div class="metric-sub">较上月 +3.1pp</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Top Suppliers Table -->
-                <div class="content-card" data-cur-mix="0.1433 0.0533">
-                    <div class="content-card-header">
-                        <div class="content-card-title"><i class="fas fa-crown" style="margin-right:8px;color:#f59e0b;"></i>供应商结算排行 TOP 10</div>
-                    </div>
-                    <div class="table-scope-note"><i class="fas fa-circle-info"></i>结算金额随顶部币种口径切换：CNY/USD/EUR 档为该币种原币结算额，「本位币合计」档按公示汇率（USD 1=7.1200，EUR 1=7.7500，2026-07-17 09:30）换算求和。占比为币种内部结构，跨口径不变。</div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>排名</th>
-                                    <th>供应商名称</th>
-                                    <th>结算金额</th>
-                                    <th>订单数</th>
-                                    <th>占比</th>
-                                    <th>状态</th>
-                                    <th>趋势</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr class="data-table-highlight">
-                                    <td><span class="rank-number top1">1</span></td>
-                                    <td><strong>网易游戏充值中心</strong></td>
-                                    <td data-cny="3456200">¥3,456,200</td>
-                                    <td>34,562</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar-label"><span>42.0%</span></div>
-                                            <div class="progress-bar"><div class="progress-fill blue" style="width:42%"></div></div>
-                                        </div>
-                                    </td>
-                                    <td><span class="status-badge success">已结算</span></td>
-                                    <td class="data-table-positive"><i class="fas fa-arrow-up"></i> +12.3%</td>
-                                </tr>
-                                <tr class="data-table-highlight">
-                                    <td><span class="rank-number top2">2</span></td>
-                                    <td><strong>京东E卡代理</strong></td>
-                                    <td data-cny="2345000">¥2,345,000</td>
-                                    <td>23,450</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar-label"><span>28.5%</span></div>
-                                            <div class="progress-bar"><div class="progress-fill green" style="width:28.5%"></div></div>
-                                        </div>
-                                    </td>
-                                    <td><span class="status-badge success">已结算</span></td>
-                                    <td class="data-table-positive"><i class="fas fa-arrow-up"></i> +8.7%</td>
-                                </tr>
-                                <tr class="data-table-highlight">
-                                    <td><span class="rank-number top3">3</span></td>
-                                    <td><strong>腾讯视频VIP代理</strong></td>
-                                    <td data-cny="2156800">¥2,156,800</td>
-                                    <td>21,568</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar-label"><span>26.2%</span></div>
-                                            <div class="progress-bar"><div class="progress-fill purple" style="width:26.2%"></div></div>
-                                        </div>
-                                    </td>
-                                    <td><span class="status-badge info">审核中</span></td>
-                                    <td class="data-table-positive"><i class="fas fa-arrow-up"></i> +15.2%</td>
-                                </tr>
-                                <tr>
-                                    <td><span class="rank-number normal">4</span></td>
-                                    <td>中国移动官方旗舰店</td>
-                                    <td data-cny="1285600">¥1,285,600</td>
-                                    <td>12,856</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar-label"><span>15.6%</span></div>
-                                            <div class="progress-bar"><div class="progress-fill orange" style="width:15.6%"></div></div>
-                                        </div>
-                                    </td>
-                                    <td><span class="status-badge success">已结算</span></td>
-                                    <td class="data-table-negative"><i class="fas fa-arrow-down"></i> -2.1%</td>
-                                </tr>
-                                <tr>
-                                    <td><span class="rank-number normal">5</span></td>
-                                    <td>爱奇艺官方</td>
-                                    <td data-cny="1892400">¥1,892,400</td>
-                                    <td>18,924</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar-label"><span>23.0%</span></div>
-                                            <div class="progress-bar"><div class="progress-fill blue" style="width:23%"></div></div>
-                                        </div>
-                                    </td>
-                                    <td><span class="status-badge success">已结算</span></td>
-                                    <td class="data-table-positive"><i class="fas fa-arrow-up"></i> +5.6%</td>
-                                </tr>
-                                <tr>
-                                    <td><span class="rank-number normal">6</span></td>
-                                    <td>哔哩哔哩大会员</td>
-                                    <td data-cny="734500">¥734,500</td>
-                                    <td>7,345</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar-label"><span>8.9%</span></div>
-                                            <div class="progress-bar"><div class="progress-fill green" style="width:8.9%"></div></div>
-                                        </div>
-                                    </td>
-                                    <td><span class="status-badge success">已结算</span></td>
-                                    <td class="data-table-positive"><i class="fas fa-arrow-up"></i> +18.9%</td>
-                                </tr>
-                                <tr>
-                                    <td><span class="rank-number normal">7</span></td>
-                                    <td>中国联通合作伙伴</td>
-                                    <td data-cny="856300">¥856,300</td>
-                                    <td>8,563</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar-label"><span>10.4%</span></div>
-                                            <div class="progress-bar"><div class="progress-fill purple" style="width:10.4%"></div></div>
-                                        </div>
-                                    </td>
-                                    <td><span class="status-badge success">已结算</span></td>
-                                    <td class="data-table-negative"><i class="fas fa-arrow-down"></i> -3.4%</td>
-                                </tr>
-                                <tr>
-                                    <td><span class="rank-number normal">8</span></td>
-                                    <td>Spotify官方授权</td>
-                                    <td data-cny="523100">¥523,100</td>
-                                    <td>5,231</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar-label"><span>6.4%</span></div>
-                                            <div class="progress-bar"><div class="progress-fill red" style="width:6.4%"></div></div>
-                                        </div>
-                                    </td>
-                                    <td><span class="status-badge danger">异常</span></td>
-                                    <td class="data-table-negative"><i class="fas fa-arrow-down"></i> -8.2%</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tab: 结算分析 -->
-            <div id="section-settlement" class="main-section">
-                <div class="content-card">
-                    <div class="content-card-header">
-                        <div class="content-card-title">结算数据分析</div>
-                    </div>
-                    <div class="table-scope-note"><i class="fas fa-circle-info"></i>仅「结算总额」为金额指标，随顶部币种口径切换——其环比/同比/目标值/达成率一并切换（各币种基期不同，比率不共用）；「本位币合计」档按公示汇率（USD 1=7.1200，EUR 1=7.7500，2026-07-17 09:30）换算求和后再算比率。其余行为非金额指标（结算周期/成功率/覆盖率/时效），不分币种。</div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>指标项</th>
-                                    <th>本期值</th>
-                                    <th>上期值</th>
-                                    <th>环比变化</th>
-                                    <th>同比变化</th>
-                                    <th>目标值</th>
-                                    <th>达成率</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td><strong>结算总额</strong></td>
-                                    <td data-cny="8234500" data-usd="1184300" data-eur="441500">¥8,234,500</td>
-                                    <td data-cny="7452300" data-usd="1084500" data-eur="413400">¥7,452,300</td>
-                                    <td class="data-table-positive" data-scope-text="settle-mom">+10.5%</td>
-                                    <td class="data-table-positive" data-scope-text="settle-yoy">+22.3%</td>
-                                    <td data-cny="9000000" data-usd="1300000" data-eur="480000">¥9,000,000</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar"><div class="progress-fill blue" style="width:91.5%" data-scope-width="settle-goalrate"></div></div>
-                                        </div>
-                                        <span style="font-size:var(--font-size-xs);color:var(--text-secondary);" data-scope-text="settle-goalrate">91.5%</span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td><strong>平均结算周期</strong></td>
-                                    <td>3.2天</td>
-                                    <td>4.0天</td>
-                                    <td class="data-table-positive">-20.0%</td>
-                                    <td class="data-table-positive">-35.2%</td>
-                                    <td>≤3.0天</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar"><div class="progress-fill orange" style="width:93.8%"></div></div>
-                                        </div>
-                                        <span style="font-size:var(--font-size-xs);color:var(--text-secondary);">93.8%</span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td><strong>结算成功率</strong></td>
-                                    <td>96.8%</td>
-                                    <td>94.2%</td>
-                                    <td class="data-table-positive">+2.6pp</td>
-                                    <td class="data-table-positive">+4.1pp</td>
-                                    <td>≥95.0%</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar"><div class="progress-fill green" style="width:100%"></div></div>
-                                        </div>
-                                        <span style="font-size:var(--font-size-xs);color:#10b981;">✓ 已达标</span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td><strong>供应商覆盖率</strong></td>
-                                    <td>87.5%</td>
-                                    <td>82.3%</td>
-                                    <td class="data-table-positive">+5.2pp</td>
-                                    <td class="data-table-positive">+8.7pp</td>
-                                    <td>≥90.0%</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar"><div class="progress-fill purple" style="width:97.2%"></div></div>
-                                        </div>
-                                        <span style="font-size:var(--font-size-xs);color:var(--warning-main);">97.2%</span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td><strong>异常处理时效</strong></td>
-                                    <td>1.8小时</td>
-                                    <td>2.5小时</td>
-                                    <td class="data-table-positive">-28.0%</td>
-                                    <td class="data-table-positive">-40.0%</td>
-                                    <td>≤2.0小时</td>
-                                    <td>
-                                        <div class="progress-bar-container">
-                                            <div class="progress-bar"><div class="progress-fill green" style="width:100%"></div></div>
-                                        </div>
-                                        <span style="font-size:var(--font-size-xs);color:#10b981;">✓ 已达标</span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="chart-grid">
-                    <div class="chart-card" data-cur-mix="0.1438 0.0536">
-                        <div class="chart-title">各渠道结算分布<span class="block-scope-note">金额随顶部币种口径切换，占比为币种内部结构</span></div>
-                        <div class="chart-container" style="height:auto;padding:var(--spacing-4) 0;">
-                            <div style="display:flex;flex-direction:column;gap:var(--spacing-4);">
-                                <div>
-                                    <div class="progress-bar-label"><span>App端</span><span><span data-cny="4117250">¥4,117,250</span> (50%)</span></div>
-                                    <div class="progress-bar" style="height:16px;"><div class="progress-fill blue" style="width:50%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="progress-bar-label"><span>H5端</span><span><span data-cny="2470350">¥2,470,350</span> (30%)</span></div>
-                                    <div class="progress-bar" style="height:16px;"><div class="progress-fill green" style="width:30%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="progress-bar-label"><span>小程序</span><span><span data-cny="1236900">¥1,236,900</span> (15%)</span></div>
-                                    <div class="progress-bar" style="height:16px;"><div class="progress-fill purple" style="width:15%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="progress-bar-label"><span>API接口</span><span><span data-cny="410000">¥410,000</span> (5%)</span></div>
-                                    <div class="progress-bar" style="height:16px;"><div class="progress-fill orange" style="width:5%"></div></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="chart-card">
-                        <div class="chart-title">结算状态分布</div>
-                        <div class="chart-container" style="height:auto;display:flex;align-items:center;justify-content:center;">
-                            <div class="rank-list" style="width:100%;">
-                                <div class="rank-item">
-                                    <span class="status-badge success">已完成</span>
-                                    <span class="rank-name">正常结算</span>
-                                    <span class="rank-value">128笔</span>
-                                </div>
-                                <div class="rank-item">
-                                    <span class="status-badge info">审核中</span>
-                                    <span class="rank-name">等待审核</span>
-                                    <span class="rank-value">12笔</span>
-                                </div>
-                                <div class="rank-item">
-                                    <span class="status-badge warning">待支付</span>
-                                    <span class="rank-name">审核通过</span>
-                                    <span class="rank-value">5笔</span>
-                                </div>
-                                <div class="rank-item">
-                                    <span class="status-badge danger">异常</span>
-                                    <span class="rank-name">需处理</span>
-                                    <span class="rank-value">2笔</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tab: 支付流水 -->
-            <div id="section-payment" class="main-section">
-                <div class="content-card">
-                    <div class="content-card-header">
-                        <div class="content-card-title">支付流水明细</div>
-                    </div>
-                    <div class="table-scope-note"><i class="fas fa-circle-info"></i>口径：<strong>逐笔原币记录，不做跨币种合计</strong>——每行按「币种」列标注原币代码，收入/支出/余额均为该币种原币金额；「余额」是该币种资金账户的独立滚动余额，不与其他币种相加。本表不随顶部币种口径切换（顶部口径只作用于汇总类金额）；如需跨币种合计，请到顶部 KPI 选「本位币合计（换算口径）」档查看换算结果。</div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>流水号</th>
-                                    <th>交易时间</th>
-                                    <th>交易类型</th>
-                                    <th>对方账户</th>
-                                    <th>币种</th>
-                                    <th>收入</th>
-                                    <th>支出</th>
-                                    <th>余额（该币种账户）</th>
-                                    <th>状态</th>
-                                    <th>备注</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td><code>PAY-20260401-001</code></td>
-                                    <td>2026-04-01 09:15:30</td>
-                                    <td><span class="status-badge warning">结算付款</span></td>
-                                    <td>中国移动官方旗舰店</td>
-                                    <td><span class="currency-code">CNY</span></td>
-                                    <td>--</td>
-                                    <td style="color:#ef4444;font-weight:600;">-¥1,285,600</td>
-                                    <td>¥3,456,200</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>4月结算</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260402-001</code></td>
-                                    <td>2026-04-02 10:30:00</td>
-                                    <td><span class="status-badge warning">结算付款</span></td>
-                                    <td>爱奇艺官方</td>
-                                    <td><span class="currency-code">CNY</span></td>
-                                    <td>--</td>
-                                    <td style="color:#ef4444;font-weight:600;">-¥1,892,400</td>
-                                    <td>¥1,563,800</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>4月结算</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260403-001</code></td>
-                                    <td>2026-04-03 14:20:00</td>
-                                    <td><span class="status-badge warning">结算付款</span></td>
-                                    <td>Spotify官方授权</td>
-                                    <td><span class="currency-code">USD</span></td>
-                                    <td>--</td>
-                                    <td style="color:#ef4444;font-weight:600;">-$186,400</td>
-                                    <td>$742,300</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>4月结算（美元账户）</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260406-001</code></td>
-                                    <td>2026-04-06 16:10:30</td>
-                                    <td><span class="status-badge warning">结算付款</span></td>
-                                    <td>京东E卡代理</td>
-                                    <td><span class="currency-code">CNY</span></td>
-                                    <td>--</td>
-                                    <td style="color:#ef4444;font-weight:600;">-¥2,345,000</td>
-                                    <td style="color:#ef4444;font-weight:600;">-¥875,200</td>
-                                    <td><span class="status-badge danger">失败</span></td>
-                                    <td>余额不足</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260407-001</code></td>
-                                    <td>2026-04-07 11:20:00</td>
-                                    <td><span class="status-badge success">充值入账</span></td>
-                                    <td>银行转账</td>
-                                    <td><span class="currency-code">CNY</span></td>
-                                    <td style="color:#10b981;font-weight:600;">+¥5,000,000</td>
-                                    <td>--</td>
-                                    <td>¥4,124,800</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>运营资金</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260408-001</code></td>
-                                    <td>2026-04-08 09:40:00</td>
-                                    <td><span class="status-badge success">充值入账</span></td>
-                                    <td>银行转账</td>
-                                    <td><span class="currency-code">USD</span></td>
-                                    <td style="color:#10b981;font-weight:600;">+$500,000</td>
-                                    <td>--</td>
-                                    <td>$1,242,300</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>补充资金（美元账户）</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260410-001</code></td>
-                                    <td>2026-04-10 13:45:00</td>
-                                    <td><span class="status-badge warning">结算付款</span></td>
-                                    <td>哔哩哔哩大会员</td>
-                                    <td><span class="currency-code">CNY</span></td>
-                                    <td>--</td>
-                                    <td style="color:#ef4444;font-weight:600;">-¥734,500</td>
-                                    <td>¥3,365,200</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>4月结算</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260411-001</code></td>
-                                    <td>2026-04-11 15:05:00</td>
-                                    <td><span class="status-badge warning">结算付款</span></td>
-                                    <td>Deezer Europe SA</td>
-                                    <td><span class="currency-code">EUR</span></td>
-                                    <td>--</td>
-                                    <td style="color:#ef4444;font-weight:600;">-€128,600</td>
-                                    <td>€313,900</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>4月结算（欧元账户）</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260412-001</code></td>
-                                    <td>2026-04-12 10:00:00</td>
-                                    <td><span class="status-badge warning">结算付款</span></td>
-                                    <td>网易游戏充值中心</td>
-                                    <td><span class="currency-code">CNY</span></td>
-                                    <td>--</td>
-                                    <td style="color:#ef4444;font-weight:600;">-¥3,456,200</td>
-                                    <td style="color:#ef4444;font-weight:600;">-¥91,000</td>
-                                    <td><span class="status-badge danger">失败</span></td>
-                                    <td>余额不足</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260415-001</code></td>
-                                    <td>2026-04-15 09:00:00</td>
-                                    <td><span class="status-badge success">充值入账</span></td>
-                                    <td>银行转账</td>
-                                    <td><span class="currency-code">CNY</span></td>
-                                    <td style="color:#10b981;font-weight:600;">+¥3,000,000</td>
-                                    <td>--</td>
-                                    <td>¥2,909,000</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>补充资金</td>
-                                </tr>
-                                <tr>
-                                    <td><code>PAY-20260416-001</code></td>
-                                    <td>2026-04-16 10:15:00</td>
-                                    <td><span class="status-badge success">充值入账</span></td>
-                                    <td>银行转账</td>
-                                    <td><span class="currency-code">EUR</span></td>
-                                    <td style="color:#10b981;font-weight:600;">+€200,000</td>
-                                    <td>--</td>
-                                    <td>€513,900</td>
-                                    <td><span class="status-badge success">成功</span></td>
-                                    <td>补充资金（欧元账户）</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div id="pg-payment-flow" class="pagination-container" data-pg-table="#section-payment .table" data-pg-size="10"></div>
-                </div>
-            </div>
-
-            <!-- Tab: 趋势对比 -->
-            <div id="section-trend" class="main-section">
-                <div class="kpi-grid" style="margin-bottom: var(--spacing-5);">
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">本期总收入</div>
-                                <div class="kpi-card-value" data-cny="12856300" data-usd="1842600" data-eur="684900">¥12,856,300</div>
-                            </div>
-                            <div class="kpi-card-icon blue"><i class="fas fa-chart-line"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> <span data-scope-text="trend-rev-kpi">环比 +15.3% | 同比 +22.3%</span></div>
-                        <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none"><polyline fill="none" stroke="#2563eb" stroke-width="2" points="0,35 25,28 50,32 75,18 100,22 125,12 150,15 175,8 200,5"/></svg>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">本期订单量</div>
-                                <div class="kpi-card-value">132,450</div>
-                            </div>
-                            <div class="kpi-card-icon green"><i class="fas fa-shopping-cart"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 环比 +12.0% | 同比 +25.4%</div>
-                        <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none"><polyline fill="none" stroke="#10b981" stroke-width="2" points="0,32 25,26 50,28 75,20 100,18 125,14 150,12 175,8 200,6"/></svg>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">本期活跃用户</div>
-                                <div class="kpi-card-value">456,789</div>
-                            </div>
-                            <div class="kpi-card-icon orange"><i class="fas fa-users"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 环比 +8.7% | 同比 +18.5%</div>
-                        <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none"><polyline fill="none" stroke="#f59e0b" stroke-width="2" points="0,33 25,30 50,26 75,24 100,22 125,18 150,16 175,12 200,10"/></svg>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">本期转化率</div>
-                                <div class="kpi-card-value">8.56%</div>
-                            </div>
-                            <div class="kpi-card-icon purple"><i class="fas fa-percentage"></i></div>
-                        </div>
-                        <div class="kpi-card-trend down"><i class="fas fa-arrow-down"></i> 环比 -0.3pp | 同比 +1.2pp</div>
-                        <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none"><polyline fill="none" stroke="#8b5cf6" stroke-width="2" points="0,15 25,18 50,16 75,20 100,22 125,18 150,20 175,24 200,26"/></svg>
-                    </div>
-                </div>
-
-                <div class="chart-grid">
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-bar" style="margin-right:8px;color:#2563eb;"></i>收入/支出/利润 趋势对比（近6个月）</div>
-                        <div class="chart-container" style="height:320px;">
-                            <canvas id="trendFinanceChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-area" style="margin-right:8px;color:#10b981;"></i>订单/用户/转化率 多维趋势</div>
-                        <div class="chart-container" style="height:320px;">
-                            <canvas id="trendMultiChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="chart-grid">
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-layer-group" style="margin-right:8px;color:#f59e0b;"></i>各业务线收入占比对比</div>
-                        <div class="chart-container" style="height:280px;">
-                            <canvas id="trendBusinessLineChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-bullseye" style="margin-right:8px;color:#ef4444;"></i>渠道效果趋势对比</div>
-                        <div class="chart-container" style="height:280px;">
-                            <canvas id="trendChannelChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="content-card">
-                    <div class="content-card-header">
-                        <div class="content-card-title">多维度同比环比分析</div>
-                    </div>
-                    <div class="table-scope-note"><i class="fas fa-circle-info"></i>财务维度（总收入/总支出/净利润）与客单价为金额指标，随顶部币种口径切换，对应的环比/同比变化一并按该口径重算（各币种基期不同，比率不共用）；「本位币合计」档按公示汇率（USD 1=7.1200，EUR 1=7.7500，2026-07-17 09:30）换算求和后再算比率。运营/用户维度的订单量、转化率、新增/活跃用户为非金额指标，为全量口径、不随币种拆分——故「客单价 × 订单量 ≠ 总收入」，客单价为该币种收入 ÷ 该币种订单数（合计档为收入加权均价）。</div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th rowspan="2">时间周期</th>
-                                    <th colspan="3">财务维度</th>
-                                    <th colspan="3">运营维度</th>
-                                    <th colspan="2">用户维度</th>
-                                </tr>
-                                <tr>
-                                    <th>总收入</th><th>总支出</th><th>净利润</th>
-                                    <th>订单量</th><th>客单价</th><th>转化率</th>
-                                    <th>新增用户</th><th>活跃用户</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr style="background:#f0f9ff;">
-                                    <td><strong>2026年4月（本期）</strong></td>
-                                    <td><strong data-cny="12856300" data-usd="1842600" data-eur="684900">¥12,856,300</strong></td>
-                                    <td data-cny="9234500" data-usd="1326400" data-eur="498200">¥9,234,500</td>
-                                    <td style="color:#10b981;font-weight:600;" data-cny="3621800" data-usd="516200" data-eur="186700">¥3,621,800</td>
-                                    <td><strong>132,450</strong></td>
-                                    <td data-cny="97.06" data-usd="85.30" data-eur="71.60" data-base="191.19" data-fmt="unit">¥97.06</td>
-                                    <td>8.56%</td>
-                                    <td><strong>45,678</strong></td>
-                                    <td><strong>456,789</strong></td>
-                                </tr>
-                                <tr>
-                                    <td>2026年3月（上期/环比基期）</td>
-                                    <td data-cny="11152800" data-usd="1643700" data-eur="636500">¥11,152,800</td>
-                                    <td data-cny="8493200" data-usd="1246600" data-eur="474000">¥8,493,200</td>
-                                    <td data-cny="2659600" data-usd="397100" data-eur="162500">¥2,659,600</td>
-                                    <td>118,320</td>
-                                    <td data-cny="94.24" data-usd="82.85" data-eur="69.51" data-base="188.60" data-fmt="unit">¥94.24</td>
-                                    <td>8.86%</td>
-                                    <td>38,542</td>
-                                    <td>420,234</td>
-                                </tr>
-                                <tr style="background:#fef3c7;">
-                                    <td><strong>环比变化</strong></td>
-                                    <td class="data-table-positive"><strong data-scope-text="mom-rev">+15.3%</strong></td>
-                                    <td class="data-table-positive" data-scope-text="mom-exp">+8.7%</td>
-                                    <td class="data-table-positive"><strong data-scope-text="mom-prof">+36.2%</strong></td>
-                                    <td class="data-table-positive"><strong>+12.0%</strong></td>
-                                    <td class="data-table-positive" data-scope-text="mom-aov">+3.0%</td>
-                                    <td class="data-table-negative">-0.3pp</td>
-                                    <td class="data-table-positive"><strong>+18.5%</strong></td>
-                                    <td class="data-table-positive"><strong>+8.7%</strong></td>
-                                </tr>
-                                <tr>
-                                    <td>2025年4月（同期/同比基期）</td>
-                                    <td data-cny="10512600" data-usd="1506600" data-eur="560000">¥10,512,600</td>
-                                    <td data-cny="8134200" data-usd="1168600" data-eur="438900">¥8,134,200</td>
-                                    <td data-cny="2378400" data-usd="338000" data-eur="121100">¥2,378,400</td>
-                                    <td>105,680</td>
-                                    <td data-cny="99.46" data-usd="87.42" data-eur="73.36" data-base="195.92" data-fmt="unit">¥99.46</td>
-                                    <td>7.34%</td>
-                                    <td>32,156</td>
-                                    <td>385,456</td>
-                                </tr>
-                                <tr style="background:#dcfce7;">
-                                    <td><strong>同比变化</strong></td>
-                                    <td class="data-table-positive"><strong data-scope-text="yoy-rev">+22.3%</strong></td>
-                                    <td class="data-table-positive" data-scope-text="yoy-exp">+13.5%</td>
-                                    <td class="data-table-positive"><strong data-scope-text="yoy-prof">+52.3%</strong></td>
-                                    <td class="data-table-positive"><strong>+25.4%</strong></td>
-                                    <td class="data-table-negative" data-scope-text="yoy-aov">-2.4%</td>
-                                    <td class="data-table-positive"><strong>+1.22pp</strong></td>
-                                    <td class="data-table-positive"><strong>+42.1%</strong></td>
-                                    <td class="data-table-positive"><strong>+18.5%</strong></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="content-card" data-cur-mix="0.1425 0.0528">
-                    <div class="content-card-header">
-                        <div class="content-card-title">商品品类销售趋势对比</div>
-                    </div>
-                    <div class="table-scope-note"><i class="fas fa-circle-info"></i>销售额随顶部币种口径切换；「本位币合计」档按公示汇率（USD 1=7.1200，EUR 1=7.7500，2026-07-17 09:30）换算求和。本区块各品类采用同一币种结构，故环比/同比/贡献占比跨口径不变。</div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>商品品类</th>
-                                    <th>本期销售额</th>
-                                    <th>上期销售额</th>
-                                    <th>环比</th>
-                                    <th>同期销售额</th>
-                                    <th>同比</th>
-                                    <th>贡献占比</th>
-                                    <th>趋势</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td><i class="fas fa-crown" style="color:#f59e0b;margin-right:6px;"></i>会员服务</td>
-                                    <td><strong data-cny="3856800">¥3,856,800</strong></td>
-                                    <td data-cny="3245600">¥3,245,600</td>
-                                    <td class="data-table-positive">+18.8%</td>
-                                    <td data-cny="2890000">¥2,890,000</td>
-                                    <td class="data-table-positive">+33.4%</td>
-                                    <td>30.0%</td>
-                                    <td><span class="status-badge success">📈 强劲增长</span></td>
-                                </tr>
-                                <tr>
-                                    <td><i class="fas fa-laptop-code" style="color:#2563eb;margin-right:6px;"></i>SaaS工具</td>
-                                    <td><strong data-cny="2567900">¥2,567,900</strong></td>
-                                    <td data-cny="2123400">¥2,123,400</td>
-                                    <td class="data-table-positive">+20.9%</td>
-                                    <td data-cny="1987600">¥1,987,600</td>
-                                    <td class="data-table-positive">+29.2%</td>
-                                    <td>20.0%</td>
-                                    <td><span class="status-badge success">📈 稳定增长</span></td>
-                                </tr>
-                                <tr>
-                                    <td><i class="fas fa-graduation-cap" style="color:#10b981;margin-right:6px;"></i>在线教育</td>
-                                    <td><strong data-cny="1923400">¥1,923,400</strong></td>
-                                    <td data-cny="1756800">¥1,756,800</td>
-                                    <td class="data-table-positive">+9.5%</td>
-                                    <td data-cny="1543200">¥1,543,200</td>
-                                    <td class="data-table-positive">+24.6%</td>
-                                    <td>15.0%</td>
-                                    <td><span class="status-badge info">➡️ 平稳</span></td>
-                                </tr>
-                                <tr>
-                                    <td><i class="fas fa-cloud" style="color:#8b5cf6;margin-right:6px;"></i>云服务</td>
-                                    <td><strong data-cny="1534500">¥1,534,500</strong></td>
-                                    <td data-cny="1398700">¥1,398,700</td>
-                                    <td class="data-table-positive">+9.7%</td>
-                                    <td data-cny="1234500">¥1,234,500</td>
-                                    <td class="data-table-positive">+24.3%</td>
-                                    <td>11.9%</td>
-                                    <td><span class="status-badge success">📈 稳步上升</span></td>
-                                </tr>
-                                <tr>
-                                    <td><i class="fas fa-box" style="color:#ef4444;margin-right:6px;"></i>实物商品</td>
-                                    <td><strong data-cny="1289300">¥1,289,300</strong></td>
-                                    <td data-cny="1345600">¥1,345,600</td>
-                                    <td class="data-table-negative">-4.2%</td>
-                                    <td data-cny="1456700">¥1,456,700</td>
-                                    <td class="data-table-negative">-11.5%</td>
-                                    <td>10.0%</td>
-                                    <td><span class="status-badge warning">⚠️ 需关注</span></td>
-                                </tr>
-                                <tr>
-                                    <td><i class="fas fa-ellipsis-h" style="color:#6b7280;margin-right:6px;"></i>其他品类</td>
-                                    <td><strong data-cny="1684400">¥1,684,400</strong></td>
-                                    <td data-cny="1482300">¥1,482,300</td>
-                                    <td class="data-table-positive">+13.6%</td>
-                                    <td data-cny="1399600">¥1,399,600</td>
-                                    <td class="data-table-positive">+20.4%</td>
-                                    <td>13.1%</td>
-                                    <td><span class="status-badge success">📈 增长良好</span></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="metric-row" data-cur-mix="0.1433 0.0533">
-                    <div class="metric-item">
-                        <div class="metric-icon blue"><i class="fas fa-calendar-check"></i></div>
-                        <div class="metric-info">
-                            <div class="metric-label">日均交易额</div>
-                            <div class="metric-value" data-cny="4285000" data-fmt="wan1">¥428.5万</div>
-                            <div class="metric-sub" data-scope-text="daily-gmv-sub">较上月日均 +52.3万</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon green"><i class="fas fa-shopping-basket"></i></div>
-                        <div class="metric-info">
-                            <div class="metric-label">日均订单量</div>
-                            <div class="metric-value">4,415单</div>
-                            <div class="metric-sub">较上月日均 +531单</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon orange"><i class="fas fa-user-plus"></i></div>
-                        <div class="metric-info">
-                            <div class="metric-label">日均新增用户</div>
-                            <div class="metric-value">1,523人</div>
-                            <div class="metric-sub">较上月日均 +238人</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon purple"><i class="fas fa-redo"></i></div>
-                        <div class="metric-info">
-                            <div class="metric-label">用户复购率</div>
-                            <div class="metric-value">35.6%</div>
-                            <div class="metric-sub">较上月 +2.3pp</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tab: 商品分析 -->
-            <div id="section-product" class="main-section" data-cur-mix="0.1450 0.0540">
-                <div class="kpi-grid" style="margin-bottom: var(--spacing-5);">
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">商品总数</div>
-                                <div class="kpi-card-value">12,458</div>
-                            </div>
-                            <div class="kpi-card-icon blue"><i class="fas fa-box"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +5.2%</div>
-                        <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none"><polyline fill="none" stroke="#2563eb" stroke-width="2" points="0,30 25,26 50,28 75,20 100,22 125,16 150,18 175,12 200,8"/></svg>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">在售商品</div>
-                                <div class="kpi-card-value">10,234</div>
-                            </div>
-                            <div class="kpi-card-icon green"><i class="fas fa-check-circle"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +3.8%</div>
-                        <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none"><polyline fill="none" stroke="#10b981" stroke-width="2" points="0,32 25,28 50,26 75,22 100,20 125,16 150,14 175,10 200,6"/></svg>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">商品总销售额</div>
-                                <div class="kpi-card-value" data-cny="856000000" data-fmt="yi2">¥8.56亿</div>
-                            </div>
-                            <div class="kpi-card-icon orange"><i class="fas fa-yen-sign"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +18.3%</div>
-                        <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none"><polyline fill="none" stroke="#f59e0b" stroke-width="2" points="0,35 25,30 50,28 75,22 100,20 125,14 150,12 175,8 200,4"/></svg>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">平均客单价</div>
-                                <div class="kpi-card-value" data-cny="328" data-fmt="unit">¥328</div>
-                            </div>
-                            <div class="kpi-card-icon purple"><i class="fas fa-shopping-cart"></i></div>
-                        </div>
-                        <div class="kpi-card-trend down"><i class="fas fa-arrow-down"></i> 较上月 -2.1%</div>
-                        <svg class="kpi-sparkline" viewBox="0 0 200 40" preserveAspectRatio="none"><polyline fill="none" stroke="#8b5cf6" stroke-width="2" points="0,10 25,14 50,12 75,18 100,20 125,24 150,26 175,30 200,33"/></svg>
-                    </div>
-                </div>
-
-                <div class="chart-grid">
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-line" style="margin-right:8px;color:#2563eb;"></i>商品销售趋势（近30天）</div>
-                        <div class="chart-container" style="height:300px;">
-                            <canvas id="productTrendChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-pie" style="margin-right:8px;color:#10b981;"></i>品类销售占比</div>
-                        <div class="chart-container" style="height:300px;">
-                            <canvas id="categoryPieChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="content-card">
-                    <div class="content-card-header">
-                        <div class="content-card-title">热销商品TOP10</div>
-                    </div>
-                    <div class="table-scope-note"><i class="fas fa-circle-info"></i>销售额随顶部币种口径切换；「本位币合计」档按公示汇率（USD 1=7.1200，EUR 1=7.7500，2026-07-17 09:30）换算求和。本区块各行采用同一币种结构，故占比/转化率等比率指标跨口径不变。</div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead><tr><th>排名</th><th>商品名称</th><th>品类</th><th>销量</th><th>销售额</th><th>库存</th><th>转化率</th></tr></thead>
-                            <tbody>
-                                <tr><td><span class="status-badge success">TOP1</span></td><td>FuloMax Pro年度会员</td><td>会员服务</td><td>2,356</td><td data-cny="471200">¥471,200</td><td>充足</td><td>12.5%</td></tr>
-                                <tr><td><span class="status-badge info">TOP2</span></td><td>AI写作助手月卡</td><td>SaaS工具</td><td>1,892</td><td data-cny="189200">¥189,200</td><td>充足</td><td>9.8%</td></tr>
-                                <tr><td><span class="status-badge warning">TOP3</span></td><td>企业版协作套件</td><td>办公软件</td><td>1,567</td><td data-cny="469900">¥469,900</td><td>适中</td><td>8.2%</td></tr>
-                                <tr><td><span class="rank-number normal">4</span></td><td>数据分析培训课程</td><td>在线教育</td><td>1,234</td><td data-cny="123400">¥123,400</td><td>充足</td><td>7.6%</td></tr>
-                                <tr><td><span class="rank-number normal">5</span></td><td>云存储扩容包（1TB）</td><td>云服务</td><td>1,089</td><td data-cny="108900">¥108,900</td><td>充足</td><td>6.9%</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tab: API商品分析 -->
-            <div id="section-apiProduct" class="main-section" data-cur-mix="0.1620 0.0610">
-                <div class="kpi-grid" style="margin-bottom: var(--spacing-5);">
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">API商品数</div>
-                                <div class="kpi-card-value">3,256</div>
-                            </div>
-                            <div class="kpi-card-icon cyan"><i class="fas fa-code"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +12.5%</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">API调用量</div>
-                                <div class="kpi-card-value">856万次</div>
-                            </div>
-                            <div class="kpi-card-icon blue"><i class="fas fa-exchange-alt"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +23.6%</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">API销售额</div>
-                                <div class="kpi-card-value" data-cny="234000000" data-fmt="yi2">¥2.34亿</div>
-                            </div>
-                            <div class="kpi-card-icon green"><i class="fas fa-dollar-sign"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +15.8%</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">接入商户数</div>
-                                <div class="kpi-card-value">1,289</div>
-                            </div>
-                            <div class="kpi-card-icon purple"><i class="fas fa-store"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +8.9%</div>
-                    </div>
-                </div>
-
-                <div class="chart-grid">
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-area" style="margin-right:8px;color:#06b6d4;"></i>API调用量趋势</div>
-                        <div class="chart-container" style="height:300px;"><canvas id="apiCallChart"></canvas></div>
-                    </div>
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-bar" style="margin-right:8px;color:#8b5cf6;"></i>API类型分布</div>
-                        <div class="chart-container" style="height:300px;"><canvas id="apiTypeChart"></canvas></div>
-                    </div>
-                </div>
-
-                <div class="content-card">
-                    <div class="content-card-header">
-                        <div class="content-card-title">热门API接口排行</div>
-                    </div>
-                    <div class="table-scope-note"><i class="fas fa-circle-info"></i>收入随顶部币种口径切换；「本位币合计」档按公示汇率（USD 1=7.1200，EUR 1=7.7500，2026-07-17 09:30）换算求和。本区块各行采用同一币种结构，故占比/转化率等比率指标跨口径不变。</div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead><tr><th>API名称</th><th>分类</th><th>调用量</th><th>成功率</th><th>平均响应时间</th><th>收入</th></tr></thead>
-                            <tbody>
-                                <tr><td>商品查询API</td><td>商品服务</td><td>234万次</td><td>99.8%</td><td>45ms</td><td data-cny="568000">¥568,000</td></tr>
-                                <tr><td>订单创建API</td><td>订单服务</td><td>189万次</td><td>99.6%</td><td>68ms</td><td data-cny="456000">¥456,000</td></tr>
-                                <tr><td>用户认证API</td><td>用户服务</td><td>156万次</td><td>99.9%</td><td>32ms</td><td data-cny="312000">¥312,000</td></tr>
-                                <tr><td>支付结算API</td><td>支付服务</td><td>134万次</td><td>99.5%</td><td>120ms</td><td data-cny="402000">¥402,000</td></tr>
-                                <tr><td>物流追踪API</td><td>物流服务</td><td>98万次</td><td>99.7%</td><td>85ms</td><td data-cny="196000">¥196,000</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tab: 用户分析 -->
-            <div id="section-userAnalysis" class="main-section">
-                <div class="kpi-grid" style="margin-bottom: var(--spacing-5);">
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">累计用户</div>
-                                <div class="kpi-card-value">128.5万</div>
-                            </div>
-                            <div class="kpi-card-icon blue"><i class="fas fa-users"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +12.3%</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">新增用户</div>
-                                <div class="kpi-card-value">8,234</div>
-                            </div>
-                            <div class="kpi-card-icon green"><i class="fas fa-user-plus"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +18.5%</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">活跃用户</div>
-                                <div class="kpi-card-value">45.6万</div>
-                            </div>
-                            <div class="kpi-card-icon orange"><i class="fas fa-chart-line"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +8.7%</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">次日留存率</div>
-                                <div class="kpi-card-value">68.5%</div>
-                            </div>
-                            <div class="kpi-card-icon purple"><i class="fas fa-redo"></i></div>
-                        </div>
-                        <div class="kpi-card-trend down"><i class="fas fa-arrow-down"></i> 较上月 -1.2%</div>
-                    </div>
-                </div>
-
-                <div class="chart-grid">
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-line" style="margin-right:8px;color:#2563eb;"></i>用户增长趋势</div>
-                        <div class="chart-container" style="height:300px;"><canvas id="userGrowthChart"></canvas></div>
-                    </div>
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-user-friends" style="margin-right:8px;color:#f59e0b;"></i>用户画像分布</div>
-                        <div class="chart-container" style="height:300px;"><canvas id="userProfileChart"></canvas></div>
-                    </div>
-                </div>
-
-                <div class="metric-row">
-                    <div class="metric-item">
-                        <div class="metric-icon blue"><i class="fas fa-mobile-alt"></i></div>
-                        <div class="metric-info">
-                            <div class="metric-label">移动端用户占比</div>
-                            <div class="metric-value">72.3%</div>
-                            <div class="metric-sub">较上月 +2.1%</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon green"><i class="fas fa-desktop"></i></div>
-                        <div class="metric-info">
-                            <div class="metric-label">PC端用户占比</div>
-                            <div class="metric-value">24.8%</div>
-                            <div class="metric-sub">较上月 -1.5%</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon orange"><i class="fas fa-tablet-alt"></i></div>
-                        <div class="metric-info">
-                            <div class="metric-label">平板端用户占比</div>
-                            <div class="metric-value">2.9%</div>
-                            <div class="metric-sub">较上月 -0.6%</div>
-                        </div>
-                    </div>
-                    <div class="metric-item">
-                        <div class="metric-icon purple"><i class="fas fa-clock"></i></div>
-                        <div class="metric-info">
-                            <div class="metric-label">人均使用时长</div>
-                            <div class="metric-value">18.5分</div>
-                            <div class="metric-sub">较上月 +1.2分</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tab: 供应商分析 -->
-            <div id="section-supplierAnalysis" class="main-section" data-cur-mix="0.1180 0.0450">
-                <div class="kpi-grid" style="margin-bottom: var(--spacing-5);">
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">合作供应商</div>
-                                <div class="kpi-card-value">368</div>
-                            </div>
-                            <div class="kpi-card-icon blue"><i class="fas fa-truck"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +15家</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">采购总额</div>
-                                <div class="kpi-card-value" data-cny="567000000" data-fmt="yi2">¥5.67亿</div>
-                            </div>
-                        <div class="kpi-card-icon green"><i class="fas fa-file-invoice-dollar"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +10.2%</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">平均供货周期</div>
-                                <div class="kpi-card-value">2.8天</div>
-                            </div>
-                            <div class="kpi-card-icon orange"><i class="fas fa-clock"></i></div>
-                        </div>
-                        <div class="kpi-card-trend down"><i class="fas fa-arrow-down"></i> 较上月 -0.3天</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-card-header">
-                            <div>
-                                <div class="kpi-card-label">供应商满意度</div>
-                                <div class="kpi-card-value">94.2%</div>
-                            </div>
-                            <div class="kpi-card-icon purple"><i class="fas fa-star"></i></div>
-                        </div>
-                        <div class="kpi-card-trend up"><i class="fas fa-arrow-up"></i> 较上月 +1.5%</div>
-                    </div>
-                </div>
-
-                <div class="chart-grid">
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-chart-bar" style="margin-right:8px;color:#2563eb;"></i>供应商采购金额TOP10</div>
-                        <div class="chart-container" style="height:300px;"><canvas id="supplierPurchaseChart"></canvas></div>
-                    </div>
-                    <div class="chart-card">
-                        <div class="chart-title"><i class="fas fa-th" style="margin-right:8px;color:#10b981;"></i>供应商品类分布</div>
-                        <div class="chart-container" style="height:300px;"><canvas id="supplierCategoryChart"></canvas></div>
-                    </div>
-                </div>
-
-                <div class="content-card">
-                    <div class="content-card-header">
-                        <div class="content-card-title">核心供应商列表</div>
-                    </div>
-                    <div class="table-scope-note"><i class="fas fa-circle-info"></i>采购额随顶部币种口径切换；「本位币合计」档按公示汇率（USD 1=7.1200，EUR 1=7.7500，2026-07-17 09:30）换算求和。本区块各行采用同一币种结构，故占比/转化率等比率指标跨口径不变。</div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead><tr><th>供应商名称</th><th>主营品类</th><th>采购额</th><th>供货周期</th><th>合格率</th><th>状态</th></tr></thead>
-                            <tbody>
-                                <tr><td>华为技术有限公司</td><td>数码电子</td><td data-cny="85600000" data-fmt="wan">¥8,560万</td><td>2天</td><td>99.8%</td><td><span class="status-badge success">优质</span></td></tr>
-                                <tr><td>小米科技有限责任公司</td><td>智能硬件</td><td data-cny="62300000" data-fmt="wan">¥6,230万</td><td>3天</td><td>99.5%</td><td><span class="status-badge success">优质</span></td></tr>
-                                <tr><td>京东物流集团</td><td>供应链服务</td><td data-cny="45600000" data-fmt="wan">¥4,560万</td><td>1天</td><td>99.9%</td><td><span class="status-badge success">优质</span></td></tr>
-                                <tr><td>阿里巴巴集团</td><td>云计算服务</td><td data-cny="32800000" data-fmt="wan">¥3,280万</td><td>即时</td><td>99.99%</td><td><span class="status-badge success">优质</span></td></tr>
-                                <tr><td>顺丰速运有限公司</td><td>物流配送</td><td data-cny="28900000" data-fmt="wan">¥2,890万</td><td>1天</td><td>98.6%</td><td><span class="status-badge warning">正常</span></td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
+    <div style="padding:24px;flex:1;">
+      <!-- 筛选区 -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="filter-bar">
+          <label style="font-size:13px;color:var(--text-secondary);">开始日期</label>
+          <input class="fl-input" id="fStartDate" type="date" value="2026-06-28" style="width:150px;">
+          <label style="font-size:13px;color:var(--text-secondary);">结束日期</label>
+          <input class="fl-input" id="fEndDate" type="date" value="2026-07-28" style="width:150px;">
+          <select class="fl-select" id="fDimension"><option value="">全部维度</option><option>按供应商</option><option>按渠道</option><option>按品类</option><option>按地区</option></select>
+          <select class="fl-select" id="fPeriod"><option value="">全部周期</option><option>日报</option><option>周报</option><option>月报</option><option>季报</option></select>
+          <button class="btn btn-primary" id="btnSearch">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+          <button class="btn" id="btnRefresh" title="刷新数据"></button>
+          <div class="toolbar-spacer"></div>
+          <button class="btn" id="btnExportPdf">导出 PDF</button>
+          <button class="btn" id="btnExportExcel">导出 Excel</button>
         </div>
-    </main>
+      </div>
 
-    <script src="../layout/base.js"></script>
-    <script>
-        function switchTab(tab) {
-            document.querySelectorAll('.main-tab-btn').forEach(function(btn) { btn.classList.remove('active'); });
-            document.querySelectorAll('.main-section').forEach(function(s) { s.classList.remove('active'); });
-            var targetBtn = Array.from(document.querySelectorAll('.main-tab-btn')).find(function(b) {
-                return b.getAttribute('onclick').includes("'" + tab + "'");
-            });
-            if (targetBtn) targetBtn.classList.add('active');
-            var targetSection = document.getElementById('section-' + tab);
-            if (targetSection) targetSection.classList.add('active');
-        }
+      <!-- KPI 卡片 -->
+      <div class="kpi-grid" id="kpiGrid"></div>
 
-        // ===== 全页金额口径引擎（铁律③ / 预置原则 P03）=====
-        // 页面顶部的币种口径切换条统辖全页所有"汇总类"金额：切换时按币种分组显示原币，
-        // "本位币合计"档按公示汇率换算求和并在口径说明里标注汇率与时点。
-        // 逐笔原币记录（支付流水明细）不参与切换，改为逐行标注币种代码、不做跨币种合计。
-        var REPORT_FX = { CNY: 1, USD: 7.12, EUR: 7.75 };
-        var REPORT_FX_SYMBOL = { CNY: '¥', USD: '$', EUR: '€', BASE: '¥' };
-        var reportCurrentScope = 'CNY';
+      <!-- 图表区 -->
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-card__header">
+            <h3 class="chart-card__title">收入与支出趋势</h3>
+            <div style="display:flex;gap:8px;align-items:center;font-size:12px;">
+              <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;background:var(--primary-color);border-radius:2px;"></span>收入</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;background:var(--color-warning);border-radius:2px;"></span>支出</span>
+            </div>
+          </div>
+          <div class="chart-container" id="trendChart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card__header">
+            <h3 class="chart-card__title">支出构成</h3>
+          </div>
+          <div class="chart-container chart-container--donut" id="donutChart"></div>
+          <div class="donut-legend" id="donutLegend"></div>
+        </div>
+      </div>
 
-        // 取某金额元素的四档口径数值：
-        // data-cny 必填；data-usd/data-eur 缺省时按最近祖先 data-cur-mix="<usd系数> <eur系数>" 推出该区块的币种结构；
-        // BASE = CNY + USD×7.12 + EUR×7.75（可用 data-base 覆盖，供客单价这类"不可加总"的单价指标用加权口径）
-        function reportAmountValues(el) {
-            var cny = parseFloat(el.getAttribute('data-cny'));
-            var usdAttr = el.getAttribute('data-usd');
-            var eurAttr = el.getAttribute('data-eur');
-            var usd, eur;
-            if (usdAttr !== null && eurAttr !== null) {
-                usd = parseFloat(usdAttr);
-                eur = parseFloat(eurAttr);
-            } else {
-                var mixHost = el.closest('[data-cur-mix]');
-                var mix = mixHost ? mixHost.getAttribute('data-cur-mix').split(/\s+/) : ['0', '0'];
-                usd = usdAttr !== null ? parseFloat(usdAttr) : Math.round(cny * parseFloat(mix[0]));
-                eur = eurAttr !== null ? parseFloat(eurAttr) : Math.round(cny * parseFloat(mix[1]));
-            }
-            var baseAttr = el.getAttribute('data-base');
-            var baseVal = baseAttr !== null
-                ? parseFloat(baseAttr)
-                : cny + usd * REPORT_FX.USD + eur * REPORT_FX.EUR;
-            return { CNY: cny, USD: usd, EUR: eur, BASE: baseVal };
-        }
+      <div class="chart-card" style="margin-bottom:16px;">
+        <div class="chart-card__header">
+          <h3 class="chart-card__title">月度收支对比（万元）</h3>
+        </div>
+        <div class="chart-container" id="barChart"></div>
+      </div>
 
-        function reportFormatAmount(value, scope, fmt) {
-            var sym = REPORT_FX_SYMBOL[scope];
-            switch (fmt) {
-                case 'wan':
-                    return sym + Math.round(value / 10000).toLocaleString('en-US') + '万';
-                case 'wan1':
-                    return sym + (value / 10000).toFixed(1) + '万';
-                case 'yi2':
-                    return sym + (value / 100000000).toFixed(2) + '亿';
-                case 'unit':
-                    return sym + (+value.toFixed(2)).toLocaleString('en-US', { maximumFractionDigits: 2 });
-                default:
-                    return sym + Math.round(value).toLocaleString('en-US');
-            }
-        }
+      <!-- 供应商结算排行 TOP10 -->
+      <div class="card" style="margin-bottom:0;">
+        <div class="chart-card__header" style="margin-bottom:12px;padding:0;">
+          <h3 class="chart-card__title">供应商结算排行 TOP10</h3>
+          <span style="font-size:13px;color:var(--text-tertiary);">按本期结算金额降序</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="fl-table fl-table-bordered" id="rankTable">
+            <thead>
+              <tr><th style="width:60px;">排名</th><th>供应商名称</th><th>结算金额</th><th>订单数</th><th>占比</th><th>状态</th><th>趋势</th></tr>
+            </thead>
+            <tbody id="rankTbody"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="2"/><path d="M22 28h20M22 36h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">暂无排行数据</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-        // 跨口径会变化的派生百分比（环比/同比/达成率）——逐档预置，避免不同币种共用一个比率造成假自洽
-        var reportScopeTexts = {
-            'settle-mom':      { CNY: '+10.5%', USD: '+9.2%',  EUR: '+6.8%',  BASE: '+9.3%' },
-            'settle-yoy':      { CNY: '+22.3%', USD: '+20.3%', EUR: '+16.5%', BASE: '+20.4%' },
-            'settle-goalrate': { CNY: '91.5%',  USD: '91.1%',  EUR: '92.0%',  BASE: '91.4%' },
-            'trend-rev-kpi':   {
-                CNY: '环比 +15.3% | 同比 +22.3%', USD: '环比 +12.1% | 同比 +22.3%',
-                EUR: '环比 +7.6% | 同比 +22.3%',  BASE: '环比 +12.6% | 同比 +22.3%'
-            },
-            'mom-rev':  { CNY: '+15.3%', USD: '+12.1%', EUR: '+7.6%',  BASE: '+12.6%' },
-            'mom-exp':  { CNY: '+8.7%',  USD: '+6.4%',  EUR: '+5.1%',  BASE: '+7.1%' },
-            'mom-prof': { CNY: '+36.2%', USD: '+30.0%', EUR: '+14.9%', BASE: '+29.6%' },
-            'mom-aov':  { CNY: '+3.0%',  USD: '+3.0%',  EUR: '+3.0%',  BASE: '+1.4%' },
-            'yoy-rev':  { CNY: '+22.3%', USD: '+22.3%', EUR: '+22.3%', BASE: '+22.3%' },
-            'yoy-exp':  { CNY: '+13.5%', USD: '+13.5%', EUR: '+13.5%', BASE: '+13.5%' },
-            'yoy-prof': { CNY: '+52.3%', USD: '+52.7%', EUR: '+54.2%', BASE: '+52.8%' },
-            'yoy-aov':  { CNY: '-2.4%',  USD: '-2.4%',  EUR: '-2.4%',  BASE: '-2.4%' },
-            'daily-gmv-sub': {
-                CNY: '较上月日均 +52.3万', USD: '较上月日均 +7.5万',
-                EUR: '较上月日均 +2.8万',  BASE: '较上月日均 +127.3万'
-            }
-        };
-        var reportScopeWidths = {
-            'settle-goalrate': { CNY: '91.5%', USD: '91.1%', EUR: '92.0%', BASE: '91.4%' }
-        };
+<script src="../layout/fuloma-design.js"></script>
+<script>
+  // 种子数据
+  FuloMaStore.init('reportKpi', [
+    { id:'k1', label:'总收入', value:18526800, unit:'元', trend:12.5, sparkline:[120,135,128,142,156,168,172] },
+    { id:'k2', label:'总支出', value:14256800, unit:'元', trend:8.3, sparkline:[95,102,110,105,118,125,130] },
+    { id:'k3', label:'净利润', value:4270000, unit:'元', trend:15.8, sparkline:[28,32,35,30,38,42,45] },
+    { id:'k4', label:'结算总额', value:9856400, unit:'元', trend:6.2, sparkline:[68,72,75,80,82,88,92] },
+    { id:'k5', label:'平均结算周期', value:7.2, unit:'天', trend:-5.1, sparkline:[9,8.5,8,7.8,7.5,7.3,7.2] },
+    { id:'k6', label:'商品总数', value:1286, unit:'个', trend:3.2, sparkline:[1180,1200,1220,1240,1255,1270,1286] },
+    { id:'k7', label:'API调用量', value:856200, unit:'次', trend:22.6, sparkline:[520,580,640,690,750,810,856] },
+    { id:'k8', label:'活跃用户数', value:32680, unit:'人', trend:9.4, sparkline:[26800,28500,29800,30500,31200,31900,32680] }
+  ]);
 
-        // 图表里的金额系列：同一区块内各系列按同一币种结构缩放，故占比/趋势形状跨口径不变
-        var reportChartMoneySeries = [];
-        function reportRegisterChartMoney(chart, datasetIndex, labelPrefix, mix) {
-            if (!chart) return;
-            reportChartMoneySeries.push({
-                chart: chart,
-                datasetIndex: datasetIndex,
-                labelPrefix: labelPrefix,
-                mix: mix,
-                baseData: chart.data.datasets[datasetIndex].data.slice(),
-                decimals: 1
-            });
-        }
-        function reportScopeFactor(mix) {
-            return { CNY: 1, USD: mix[0], EUR: mix[1], BASE: 1 + mix[0] * REPORT_FX.USD + mix[1] * REPORT_FX.EUR };
-        }
+  FuloMaStore.init('reportRankings', [
+    { id:'rk1', supplier:'网易游戏充值中心', amount:2356800, orderCount:1256, status:'已结算', trend:15.2 },
+    { id:'rk2', supplier:'腾讯游戏', amount:1856300, orderCount:892, status:'已结算', trend:8.6 },
+    { id:'rk3', supplier:'米哈游', amount:1568900, orderCount:658, status:'已结算', trend:22.1 },
+    { id:'rk4', supplier:'GCash Partner', amount:1028500, orderCount:456, status:'已结算', trend:-3.2 },
+    { id:'rk5', supplier:'MoMo (Vietnam)', amount:856200, orderCount:120, status:'审核中', trend:5.8 },
+    { id:'rk6', supplier:'小型供应商', amount:456800, orderCount:78, status:'已结算', trend:1.5 },
+    { id:'rk7', supplier:'Steam充值', amount:389600, orderCount:215, status:'已结算', trend:12.3 },
+    { id:'rk8', supplier:'Sony PSN', amount:325400, orderCount:98, status:'已结算', trend:-1.8 },
+    { id:'rk9', supplier:'Nintendo', amount:268900, orderCount:65, status:'审核中', trend:7.2 },
+    { id:'rk10', supplier:'Xbox Game Pass', amount:198500, orderCount:42, status:'已结算', trend:18.9 }
+  ]);
 
-        function applyReportCurrencyScope(scope) {
-            reportCurrentScope = scope;
-            document.querySelectorAll('[data-cny]').forEach(function(el) {
-                var vals = reportAmountValues(el);
-                el.textContent = reportFormatAmount(vals[scope], scope, el.getAttribute('data-fmt') || 'full');
-            });
-            document.querySelectorAll('[data-scope-text]').forEach(function(el) {
-                var map = reportScopeTexts[el.getAttribute('data-scope-text')];
-                if (map) el.textContent = map[scope];
-            });
-            document.querySelectorAll('[data-scope-width]').forEach(function(el) {
-                var map = reportScopeWidths[el.getAttribute('data-scope-width')];
-                if (map) el.style.width = map[scope];
-            });
-            reportChartMoneySeries.forEach(function(entry) {
-                var factor = reportScopeFactor(entry.mix)[scope];
-                entry.chart.data.datasets[entry.datasetIndex].data = entry.baseData.map(function(v) {
-                    return +(v * factor).toFixed(entry.decimals || 0);
-                });
-                entry.chart.data.datasets[entry.datasetIndex].label = entry.labelPrefix + '(' + REPORT_FX_SYMBOL[scope] + ',万)';
-                entry.chart.update();
-            });
-        }
+  function fmtMoney(amount) {
+    if (amount >= 10000000) return '¥' + (amount/10000000).toFixed(2) + '千万';
+    if (amount >= 10000) return '¥' + (amount/10000).toFixed(2) + '万';
+    return '¥' + amount.toLocaleString('zh-CN');
+  }
+  function fmtNum(n) { return n.toLocaleString('zh-CN'); }
 
-        // 金额类 KPI 按币种分组统计；"本位币合计"走公示汇率换算并标注口径与汇率时点（铁律③ / 预置原则 P03）
-        var reportKpiByCurrency = {
-            CNY: {
-                revenue: '¥12,856,300', expense: '¥9,234,500', profit: '¥3,621,800', settlement: '¥8,234,500',
-                revenueTrend: '+15.3%', expenseTrend: '+8.7%', profitTrend: '+28.6%', settlementTrend: '+10.5%',
-                note: '当前口径：CNY 单币种原币统计，未做汇率换算'
-            },
-            USD: {
-                revenue: '$1,842,600', expense: '$1,326,400', profit: '$516,200', settlement: '$1,184,300',
-                revenueTrend: '+12.1%', expenseTrend: '+6.4%', profitTrend: '+22.8%', settlementTrend: '+9.2%',
-                note: '当前口径：USD 单币种原币统计，未做汇率换算'
-            },
-            EUR: {
-                revenue: '€684,900', expense: '€498,200', profit: '€186,700', settlement: '€441,500',
-                revenueTrend: '+7.6%', expenseTrend: '+5.1%', profitTrend: '+14.3%', settlementTrend: '+6.8%',
-                note: '当前口径：EUR 单币种原币统计，未做汇率换算'
-            },
-            BASE: {
-                revenue: '¥31,283,587', expense: '¥22,539,518', profit: '¥8,744,069', settlement: '¥20,088,341',
-                revenueTrend: '+13.8%', expenseTrend: '+7.5%', profitTrend: '+25.1%', settlementTrend: '+9.7%',
-                note: '换算口径：以 CNY 为本位币，按 2026-07-17 09:30 公示中间价换算（USD 1=7.1200，EUR 1=7.7500）；换算值仅供合计参考，原币数据以各币种页签为准'
-            }
-        };
-        function switchReportCurrency(currency, btn) {
-            var data = reportKpiByCurrency[currency];
-            if (!data) return;
-            document.querySelectorAll('.currency-scope-btn').forEach(function(b) { b.classList.remove('active'); });
-            if (btn) btn.classList.add('active');
-            document.getElementById('kpiRevenue').textContent = data.revenue;
-            document.getElementById('kpiExpense').textContent = data.expense;
-            document.getElementById('kpiProfit').textContent = data.profit;
-            document.getElementById('kpiSettlement').textContent = data.settlement;
-            document.getElementById('kpiRevenueTrend').textContent = data.revenueTrend;
-            document.getElementById('kpiExpenseTrend').textContent = data.expenseTrend;
-            document.getElementById('kpiProfitTrend').textContent = data.profitTrend;
-            document.getElementById('kpiSettlementTrend').textContent = data.settlementTrend;
-            document.getElementById('currencyScopeNote').innerHTML = '<i class="fas fa-circle-info"></i> ' + data.note;
-            // 同一口径贯彻到其余 Tab 的汇总金额（支付流水明细为逐笔原币，不参与切换）
-            applyReportCurrencyScope(currency);
-        }
+  function kpiCard(k) {
+    var trendClass = k.trend>0 ? 'stat-card__trend--up' : (k.trend<0 ? 'stat-card__trend--down' : 'stat-card__trend--flat');
+    var trendIcon = k.trend>0 ? '↑' : (k.trend<0 ? '↓' : '→');
+    var valueDisplay = k.unit==='元' ? fmtMoney(k.value) : fmtNum(k.value)+' '+k.unit;
+    var colorMap = { '总收入':'var(--primary-color)', '总支出':'var(--color-warning)', '净利润':'var(--color-success)', '结算总额':'#722ed1', '平均结算周期':'var(--color-error)', '商品总数':'var(--color-info)', 'API调用量':'var(--primary-color)', '活跃用户数':'var(--color-success)' };
+    return '<div class="stat-card">'
+      + '<div class="stat-card__label">'+k.label+'</div>'
+      + '<div class="stat-card__value" style="color:'+(colorMap[k.label]||'var(--primary-color)')+';">'+valueDisplay+'</div>'
+      + '<div class="stat-card__trend '+trendClass+'">'+trendIcon+' '+Math.abs(k.trend)+'% 环比'+(k.trend>0?'增长':'减少')+'</div>'
+      + '<svg class="stat-card__sparkline" width="56" height="24" viewBox="0 0 56 24">'
+      + sparklinePath(k.sparkline)
+      + '</svg>'
+      + '</div>';
+  }
 
-        function exportData(format) {
-            showToast('正在导出' + (format === 'pdf' ? 'PDF' : 'Excel') + '格式报表...', 'info');
-            setTimeout(function() {
-                showToast(format === 'pdf' ? 'PDF报表导出成功，共15页' : 'Excel报表导出成功，包含5个工作表', 'success');
-            }, 2000);
-        }
+  function sparklinePath(data) {
+    var max = Math.max.apply(null, data), min = Math.min.apply(null, data), range = max-min || 1;
+    var w = 56, h = 24, step = w/(data.length-1);
+    var points = data.map(function(v,i){ return (i*step)+','+(h-2-(v-min)/range*(h-4)); });
+    return '<polyline points="'+points.join(' ')+'" fill="none" stroke="var(--primary-color)" stroke-width="1.5" opacity="0.6"/>'
+      + '<circle cx="'+((data.length-1)*step)+'" cy="'+(h-2-(data[data.length-1]-min)/range*(h-4))+'" r="2" fill="var(--primary-color)"/>';
+  }
 
-        function refreshData() {
-            showToast('正在刷新数据...', 'info');
-            setTimeout(function() {
-                showToast('数据已更新至最新', 'success');
-            }, 1500);
-        }
+  function renderKpi() {
+    var data = FuloMaStore.list('reportKpi');
+    document.getElementById('kpiGrid').innerHTML = data.map(kpiCard).join('');
+  }
 
-        function resetFilter() {
-            document.getElementById('dateStart').value = '2026-04-01';
-            document.getElementById('dateEnd').value = '2026-04-30';
-            document.getElementById('dimensionFilter').value = '';
-            document.getElementById('periodFilter').value = '';
-            showToast('筛选条件已重置', 'success');
-        }
+  function renderTrendChart() {
+    var data = [
+      {label:'06-28', value:285}, {label:'07-01', value:312}, {label:'07-04', value:298},
+      {label:'07-07', value:345}, {label:'07-10', value:368}, {label:'07-13', value:352},
+      {label:'07-16', value:398}, {label:'07-19', value:425}, {label:'07-22', value:412},
+      {label:'07-25', value:456}, {label:'07-28', value:478}
+    ];
+    var container = document.getElementById('trendChart');
+    FuloMaChart.lineChart(container, data, { width: Math.min(container.offsetWidth||700, 720), height: 260 });
+  }
 
-        function applyFilter() {
-            var start = document.getElementById('dateStart').value;
-            var end = document.getElementById('dateEnd').value;
-            var dimension = document.getElementById('dimensionFilter').value;
-            var period = document.getElementById('periodFilter').value;
-            showToast('查询中：' + (start || '全部开始') + ' ~ ' + (end || '全部结束') + (dimension ? ' | 维度:' + dimension : '') + (period ? ' | 周期:' + period : ''), 'info');
-            setTimeout(function() {
-                showToast('查询完成，共返回 147 条记录', 'success');
-            }, 1000);
-        }
+  function renderDonutChart() {
+    var data = [
+      {label:'供应商结算', value:60},
+      {label:'运营成本', value:25},
+      {label:'其他支出', value:15}
+    ];
+    var container = document.getElementById('donutChart');
+    FuloMaChart.donutChart(container, data, { size: 160 });
+    var colors = ['var(--primary-color)', 'var(--color-success)', 'var(--color-warning)'];
+    var total = data.reduce(function(s,d){return s+d.value;},0);
+    document.getElementById('donutLegend').innerHTML = data.map(function(d,i){
+      return '<div class="donut-legend__item">'
+        + '<span class="donut-legend__dot" style="background:'+colors[i]+';"></span>'
+        + '<span class="donut-legend__label">'+d.label+'</span>'
+        + '<span class="donut-legend__value">'+d.value+'%</span>'
+        + '</div>';
+    }).join('');
+  }
 
-        window.addEventListener('DOMContentLoaded', function() {
-            console.log('digital-report.html initialized - 数字报表中心');
+  function renderBarChart() {
+    var data = [
+      {label:'2月', value:285}, {label:'3月', value:312}, {label:'4月', value:298},
+      {label:'5月', value:345}, {label:'6月', value:368}, {label:'7月', value:456}
+    ];
+    var container = document.getElementById('barChart');
+    FuloMaChart.barChart(container, data, { width: Math.min(container.offsetWidth||1100, 1100), height: 240 });
+  }
 
-            document.querySelectorAll('.bar').forEach(function(bar) {
-                bar.addEventListener('mouseenter', function() {
-                    this.style.opacity = '0.85';
-                });
-                bar.addEventListener('mouseleave', function() {
-                    this.style.opacity = '';
-                });
-            });
+  function renderRankTable() {
+    var list = FuloMaStore.list('reportRankings');
+    var total = list.reduce(function(s,r){return s+r.amount;},0);
+    var tbody = document.getElementById('rankTbody');
+    var empty = document.getElementById('emptyState');
+    var tbl = document.getElementById('rankTable');
+    if (list.length===0) { tbody.innerHTML=''; tbl.style.display='none'; empty.style.display='flex'; return; }
+    tbl.style.display=''; empty.style.display='none';
+    tbody.innerHTML = list.map(function(r, i){
+      var rank = i+1;
+      var rankClass = rank<=3 ? 'rank-'+rank : '';
+      var pct = total>0 ? (r.amount/total*100).toFixed(1) : 0;
+      var statusTag = r.status==='已结算' ? 'tag--success' : 'tag--warning';
+      var trendClass = r.trend>0 ? 'trend-up' : (r.trend<0 ? 'trend-down' : 'trend-flat');
+      var trendIcon = r.trend>0 ? '↑' : (r.trend<0 ? '↓' : '→');
+      return '<tr>'
+        + '<td><span class="rank-num '+rankClass+'">'+rank+'</span></td>'
+        + '<td>'+r.supplier+'</td>'
+        + '<td style="color:var(--color-error);font-weight:600;">'+fmtMoney(r.amount)+'</td>'
+        + '<td>'+fmtNum(r.orderCount)+' 笔</td>'
+        + '<td><span class="progress-bar"><span class="progress-bar__fill" style="width:'+pct+'%;"></span></span> <span style="font-size:12px;color:var(--text-secondary);margin-left:4px;">'+pct+'%</span></td>'
+        + '<td><span class="tag '+statusTag+'">'+r.status+'</span></td>'
+        + '<td><span class="'+trendClass+'" style="font-weight:600;">'+trendIcon+' '+Math.abs(r.trend)+'%</span></td>'
+        + '</tr>';
+    }).join('');
+  }
 
-            document.querySelectorAll('.heatmap-cell').forEach(function(cell) {
-                cell.addEventListener('click', function() {
-                    var title = this.getAttribute('title') || '该时段';
-                    showToast(title + ' 的详细数据：交易量 1,234 笔，结算额 ¥89,200', 'info');
-                });
-            });
+  document.getElementById('btnSearch').addEventListener('click', function(){
+    FuloMaToast.success('数据已按筛选条件刷新');
+    renderKpi(); renderTrendChart(); renderDonutChart(); renderBarChart(); renderRankTable();
+  });
 
-            // 初始化新Tab的图表
-            initNewSectionCharts();
-        });
+  document.getElementById('btnReset').addEventListener('click', function(){
+    document.getElementById('fStartDate').value = '2026-06-28';
+    document.getElementById('fEndDate').value = '2026-07-28';
+    document.getElementById('fDimension').value = '';
+    document.getElementById('fPeriod').value = '';
+    FuloMaToast.info('筛选已重置');
+    renderKpi(); renderTrendChart(); renderDonutChart(); renderBarChart(); renderRankTable();
+  });
 
-        function initNewSectionCharts() {
-            var chartColors = {
-                blue: '#2563eb',
-                green: '#10b981',
-                orange: '#f59e0b',
-                purple: '#8b5cf6',
-                cyan: '#06b6d4',
-                red: '#ef4444'
-            };
+  document.getElementById('btnRefresh').addEventListener('click', function(){
+    FuloMaToast.success('数据已刷新至最新');
+    renderKpi(); renderTrendChart(); renderDonutChart(); renderBarChart(); renderRankTable();
+  });
 
-            var commonOptions = {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 15 } } }
-            };
+  document.getElementById('btnExportPdf').addEventListener('click', function(){
+    FuloMaToast.success('PDF 报表导出任务已创建，完成后将自动下载');
+  });
 
-            // 商品分析 - 销售趋势图
-            var productTrendCtx = document.getElementById('productTrendChart');
-            var productTrendChart = productTrendCtx && new Chart(productTrendCtx, {
-                type: 'line',
-                data: {
-                    labels: Array.from({length:30}, function(_,i){var d=new Date();d.setDate(d.getDate()-29+i);return (d.getMonth()+1)+'/'+d.getDate();}),
-                    datasets: [{label:'销售额(¥,万)', data:[234,256,278,267,289,301,298,312,334,325,345,356,367,378,389,401,398,412,423,434,445,456,467,478,489,501,498,512,523,534], borderColor:chartColors.blue, backgroundColor:'rgba(37,99,235,0.1)', fill:true, tension:0.4},
-                              {label:'销量(件)', data:[1234,1345,1456,1367,1478,1589,1567,1678,1789,1765,1878,1989,2012,2123,2234,2345,2312,2423,2534,2645,2756,2867,2978,3089,3200,3312,3278,3389,3500,3600], borderColor:chartColors.green, borderDash:[5,5], tension:0.4}]
-                },
-                options: commonOptions
-            });
-            // 销售额为金额系列 → 纳入口径切换；销量(件) 为非金额指标，不动
-            reportRegisterChartMoney(productTrendChart, 0, '销售额', [0.1450, 0.0540]);
+  document.getElementById('btnExportExcel').addEventListener('click', function(){
+    FuloMaToast.success('Excel 数据导出任务已创建，完成后将自动下载');
+  });
 
-            // 商品分析 - 品类饼图
-            var categoryPieCtx = document.getElementById('categoryPieChart');
-            if (categoryPieCtx) new Chart(categoryPieCtx, {
-                type: 'doughnut',
-                data: {
-                    labels:['会员服务','SaaS工具','在线教育','云服务','办公软件','其他'],
-                    datasets:[{data:[35,22,18,12,8,5], backgroundColor:[chartColors.blue,chartColors.green,chartColors.orange,chartColors.purple,chartColors.cyan,chartColors.red]}]
-                },
-                options: commonOptions
-            });
-
-            // API商品分析 - 调用量趋势
-            var apiCallCtx = document.getElementById('apiCallChart');
-            if (apiCallCtx) new Chart(apiCallCtx, {
-                type: 'bar',
-                data: {
-                    labels:Array.from({length:30},function(_,i){var d=new Date();d.setDate(d.getDate()-29+i);return(d.getMonth()+1)+'/'+d.getDate();}),
-                    datasets:[{label:'调用量(万次)',data:[18,20,22,21,24,26,25,28,30,29,32,34,35,37,38,40,39,42,44,45,47,49,50,52,54,56,55,58,60,62], backgroundColor:chartColors.cyan}]
-                },
-                options: commonOptions
-            });
-
-            // API商品分析 - 类型分布
-            var apiTypeCtx = document.getElementById('apiTypeChart');
-            if (apiTypeCtx) new Chart(apiTypeCtx, {
-                type: 'pie',
-                data: {
-                    labels:['商品API','订单API','用户API','支付API','物流API','其他'],
-                    datasets:[{data:[28,23,18,14,10,7], backgroundColor:[chartColors.cyan,chartColors.blue,chartColors.green,chartColors.orange,chartColors.purple,chartColors.red]}]
-                },
-                options: commonOptions
-            });
-
-            // 用户分析 - 增长趋势
-            var userGrowthCtx = document.getElementById('userGrowthChart');
-            if (userGrowthCtx) new Chart(userGrowthCtx, {
-                type: 'line',
-                data: {
-                    labels:Array.from({length:30},function(_,i){var d=new Date();d.setDate(d.getDate()-29+i);return(d.getMonth()+1)+'/'+d.getDate();}),
-                    datasets:[{label:'新增用户', data:[234,256,278,267,289,301,298,312,334,325,345,356,367,378,389,401,398,412,423,434,445,456,467,478,489,501,498,512,523,534], borderColor:chartColors.green, tension:0.4},
-                              {label:'活跃用户', data:[1234,1345,1456,1367,1478,1589,1567,1678,1789,1765,1878,1989,2012,2123,2234,2345,2312,2423,2534,2645,2756,2867,2978,3089,3200,3312,3278,3389,3500,3600], borderColor:chartColors.blue, tension:0.4}]
-                },
-                options: commonOptions
-            });
-
-            // 用户分析 - 用户画像
-            var userProfileCtx = document.getElementById('userProfileChart');
-            if (userProfileCtx) new Chart(userProfileCtx, {
-                type: 'radar',
-                data: {
-                    labels:['18-24岁','25-34岁','35-44岁','45岁以上','一二线','三四线','学生','白领','企业主','自由职业'],
-                    datasets:[{label:'用户分布', data:[85,95,70,45,80,65,55,90,40,60], backgroundColor:'rgba(59,130,246,0.2)', borderColor:chartColors.blue, pointBackgroundColor:chartColors.blue}]
-                },
-                options: commonOptions
-            });
-
-            // 供应商分析 - 采购金额
-            var supplierPurchaseCtx = document.getElementById('supplierPurchaseChart');
-            var supplierPurchaseChart = supplierPurchaseCtx && new Chart(supplierPurchaseCtx, {
-                type: 'horizontalBar',
-                data: {
-                    labels:['华为','小米','京东物流','阿里巴巴','顺丰','腾讯云','字节跳动','美团','网易','百度'],
-                    datasets:[{label:'采购额(¥,万)', data:[8560,6230,4560,3280,2890,2340,2100,1890,1560,1340], backgroundColor:chartColors.blue}]
-                },
-                options: {...commonOptions, indexAxis:'y'}
-            });
-            reportRegisterChartMoney(supplierPurchaseChart, 0, '采购额', [0.1180, 0.0450]);
-
-            // 供应商分析 - 品类分布
-            var supplierCategoryCtx = document.getElementById('supplierCategoryChart');
-            if (supplierCategoryCtx) new Chart(supplierCategoryCtx, {
-                type: 'polarArea',
-                data: {
-                    labels:['数码电子','智能硬件','供应链服务','云计算','物流配送','软件服务'],
-                    datasets:[{data:[30,22,18,15,10,5], backgroundColor:['rgba(37,99,235,0.6)','rgba(16,185,129,0.6)','rgba(245,158,11,0.6)','rgba(139,92,246,0.6)','rgba(6,182,212,0.6)','rgba(239,68,68,0.6)']}]
-                },
-                options: commonOptions
-            });
-
-            // ========== 趋势对比模块的图表 ==========
-            var trendColors = {
-                blue: '#2563eb',
-                green: '#10b981',
-                orange: '#f59e0b',
-                red: '#ef4444',
-                purple: '#8b5cf6',
-                gray: '#94a3b8'
-            };
-
-            // 趋势对比 - 收入/支出/利润 趋势图（近6个月）
-            var trendFinanceCtx = document.getElementById('trendFinanceChart');
-            var trendFinanceChart = trendFinanceCtx && new Chart(trendFinanceCtx, {
-                type: 'bar',
-                data: {
-                    labels:['11月','12月','1月','2月','3月','4月'],
-                    datasets:[
-                        {label:'总收入(¥,万)', data:[985,1123,1056,1234,1115,1285], backgroundColor:trendColors.blue},
-                        {label:'总支出(¥,万)', data:[787,892,845,938,887,923], backgroundColor:trendColors.red},
-                        {label:'净利润(¥,万)', data:[198,231,211,296,228,362], backgroundColor:trendColors.green}
-                    ]
-                },
-                options: commonOptions
-            });
-            // 收入/支出/利润三系列同一币种结构缩放 → 净利润=总收入−总支出 在四档口径下恒成立
-            reportRegisterChartMoney(trendFinanceChart, 0, '总收入', [0.1433, 0.0533]);
-            reportRegisterChartMoney(trendFinanceChart, 1, '总支出', [0.1433, 0.0533]);
-            reportRegisterChartMoney(trendFinanceChart, 2, '净利润', [0.1433, 0.0533]);
-
-            // 趋势对比 - 订单/用户/转化率 多维趋势
-            var trendMultiCtx = document.getElementById('trendMultiChart');
-            if (trendMultiCtx) new Chart(trendMultiCtx, {
-                type: 'line',
-                data: {
-                    labels:Array.from({length:30},function(_,i){var d=new Date();d.setDate(d.getDate()-29+i);return(d.getMonth()+1)+'/'+d.getDate();}),
-                    datasets:[
-                        {label:'订单量(百)', data:[98,105,112,108,118,125,122,130,138,133,143,152,156,164,172,178,174,182,190,198,205,212,220,228,235,242,238,246,255,262], borderColor:trendColors.blue, yAxisID:'y', tension:0.4},
-                        {label:'活跃用户(千)', data:[12.8,13.5,14.2,13.9,15.1,16.0,15.6,16.5,17.4,17.0,18.2,19.2,19.6,20.5,21.5,22.5,22.1,23.0,24.0,25.0,26.0,27.0,28.0,29.0,30.0,31.0,30.5,31.5,32.5,33.5], borderColor:trendColors.green, yAxisID:'y', tension:0.4},
-                        {label:'转化率(%)', data:[8.2,8.4,8.6,8.3,8.8,9.0,8.7,9.1,9.3,9.0,9.5,9.8,10.0,10.3,10.5,10.8,10.5,11.0,11.2,11.5,11.8,12.0,12.3,12.5,12.8,13.0,12.7,13.0,13.3,13.5], borderColor:trendColors.orange, yAxisID:'y1', borderDash:[5,5], tension:0.4}
-                    ]
-                },
-                options: {
-                    ...commonOptions,
-                    scales: {
-                        y: {type:'linear', position:'left', title:{display:true,text:'数量'}},
-                        y1: {type:'linear', position:'right', title:{display:true,text:'%'}, grid:{drawOnChartArea:false}, min:7, max:15}
-                    }
-                }
-            });
-
-            // 趋势对比 - 各业务线收入占比
-            var trendBusinessLineCtx = document.getElementById('trendBusinessLineChart');
-            if (trendBusinessLineCtx) new Chart(trendBusinessLineCtx, {
-                type: 'doughnut',
-                data: {
-                    labels:['会员服务(30%)','SaaS工具(20%)','在线教育(15%)','云服务(12%)','实物商品(10%)','其他(13%)'],
-                    datasets:[{data:[30,20,15,12,10,13], backgroundColor:[trendColors.orange,trendColors.blue,trendColors.green,trendColors.purple,trendColors.red,'#6b7280']}]
-                },
-                options: {...commonOptions, plugins:{legend:{position:'right'}}}
-            });
-
-            // 趋势对比 - 渠道效果趋势
-            var trendChannelCtx = document.getElementById('trendChannelChart');
-            if (trendChannelCtx) new Chart(trendChannelCtx, {
-                type: 'line',
-                data: {
-                    labels:['W19','W20','W21','W22','W23','W24'],
-                    datasets:[
-                        {label:'自然搜索', data:[320,340,355,370,385,402], borderColor:'#2563eb', tension:0.4},
-                        {label:'社交媒体', data:[280,295,310,325,342,360], borderColor:'#10b981', tension:0.4},
-                        {label:'KOL推广', data:[180,195,210,225,242,256], borderColor:'#f59e0b', tension:0.4},
-                        {label:'老客推荐', data:[120,128,135,142,150,158], borderColor:'#8b5cf6', tension:0.4},
-                        {label:'SEM广告', data:[85,90,95,100,106,112], borderColor:'#ef4444', tension:0.4}
-                    ]
-                },
-                options: commonOptions
-            });
-        }
-    </script>
-    <script src="../annotation/annotation-engine.js"></script>
+  renderKpi(); renderTrendChart(); renderDonutChart(); renderBarChart(); renderRankTable();
+</script>
+<script>
+  FuloMaTabs.register('digital-report', '数字报表', '统计', 'digital-report.html');
+  FuloMaTabs.openTab('digital-report');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'digital-report');
+</script>
 </body>
 </html>
