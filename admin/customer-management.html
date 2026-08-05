@@ -36,11 +36,18 @@
     .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
     .form-grid .full { grid-column:1 / -1; }
     .detail-section { margin-bottom:20px; }
-    .detail-section__title { font-size:14px; font-weight:600; color:var(--text-primary); margin-bottom:12px; padding-left:8px; border-left:3px solid var(--primary-color); }
-    .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 24px; }
-    .detail-item { display:flex; font-size:13px; }
-    .detail-item__label { color:var(--text-tertiary); width:100px; flex-shrink:0; }
-    .detail-item__value { color:var(--text-primary); font-weight:500; }
+    .detail-section__title { font-size:14px; font-weight:600; color:var(--text-primary); margin:0 0 12px; }
+    /* 抽屉详情规范：单列 form-row（设计库 Drawer 组件范式） */
+    .drawer-form { display:flex; flex-direction:column; }
+    .form-row { display:flex; align-items:flex-start; gap:12px; padding:9px 0; border-bottom:1px dashed var(--border-color-split); }
+    .form-row:last-child { border-bottom:none; }
+    .form-label { width:84px; flex-shrink:0; text-align:left; color:var(--text-tertiary); font-size:13px; line-height:22px; }
+    .form-value { flex:1; min-width:0; color:var(--text-primary); font-size:13px; line-height:22px; word-break:break-all; }
+    .level-tag { display:inline-flex; align-items:center; padding:1px 8px; border-radius:4px; font-size:12px; }
+    .lv-diamond { background:#ede9fe; color:#7c3aed; }
+    .lv-gold { background:#fef3c7; color:#d97706; }
+    .lv-silver { background:#eff6ff; color:#2563eb; }
+    .lv-normal { background:var(--neutral-3); color:var(--text-secondary); }
   </style>
 </head>
 <body data-page="customer-management">
@@ -82,7 +89,7 @@
 
       <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
       <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
-      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="homepage-config" href="homepage-config.html">首页配置</a>
       <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
       <div class="menu-group-title">商户管理</div>
       <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
@@ -367,6 +374,11 @@
   ];
   FuloMaStore.init('customers', SEED_CUSTOMERS);
 
+  // ── 补充规范字段（PRD 7.3.3 详情区含 手机号 / 会员等级）──
+  var CUSTOMER_PHONE = { DU001:'13800138001', DU002:'13800138002', DU003:'13800138003', DU004:'13800138004', DU005:'13800138005', DU006:'13800138006', DU007:'13800138007', DU008:'13800138008', DU009:'13800138009', DU010:'13800138010' };
+  var CUSTOMER_LEVEL = { DU001:'normal', DU002:'silver', DU003:'gold', DU004:'normal', DU005:'diamond', DU006:'normal', DU007:'normal', DU008:'gold', DU009:'diamond', DU010:'silver' };
+  FuloMaStore.list('customers').forEach(function(c) { c.phone = CUSTOMER_PHONE[c.id] || '-'; c.memberLevel = CUSTOMER_LEVEL[c.id] || 'normal'; });
+
   var editingId = null;
 
   // ── KPI ──────────────────────────────
@@ -489,6 +501,7 @@
       FuloMaStore.add('customers', Object.assign({}, data, {
         id: 'DU' + String(FuloMaStore.list('customers').length + 1).padStart(3, '0'),
         registerTime: now, lastLogin: '-', loginIp: '-', orderCount: 0,
+        phone: '-', memberLevel: 'normal',
         records: [{ t: now, type: '注册', op: '张经理', note: '平台后台代为创建' }]
       }));
       FuloMaToast.success('客户「' + data.username + '」已创建');
@@ -551,7 +564,20 @@
     }
   });
 
-  // ── 详情弹窗 ──────────────────────────────
+  // ── 详情弹窗（规范：单列 form-row 详情范式，字段结构遵循 PRD 7.3.3） ──────────────────────────────
+  function memberLevelTag(lv) {
+    var map = {
+      diamond: { t: '钻石会员', c: 'lv-diamond' },
+      gold:    { t: '金卡会员', c: 'lv-gold' },
+      silver:  { t: '银卡会员', c: 'lv-silver' },
+      normal:  { t: '普通会员', c: 'lv-normal' }
+    };
+    var m = map[lv] || map.normal;
+    return '<span class="level-tag ' + m.c + '">' + m.t + '</span>';
+  }
+  function detailRow(label, value) {
+    return '<div class="form-row"><span class="form-label">' + label + '</span><span class="form-value">' + value + '</span></div>';
+  }
   function showDetail(c) {
     var s = STATUS_MAP[c.status];
     var sc = SOURCE_MAP[c.source];
@@ -562,20 +588,20 @@
       + '</tbody></table>'
       : '<div style="text-align:center;padding:24px;color:var(--text-tertiary);">暂无操作记录</div>';
     var bodyHtml =
-      '<div class="detail-section"><div class="detail-section__title">基本信息</div><div class="detail-grid">'
-      + '<div class="detail-item"><span class="detail-item__label">用户ID</span><span class="detail-item__value" style="font-family:monospace;">' + c.id + '</span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">用户名</span><span class="detail-item__value">' + c.username + '</span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">邮箱</span><span class="detail-item__value" style="font-family:monospace;">' + c.email + '</span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">所属企业用户</span><span class="detail-item__value"><a class="ent-link">' + c.enterprise + '</a></span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">用户来源</span><span class="detail-item__value"><span class="source-tag ' + sc.cls + '">' + sc.text + '</span></span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">注册时间</span><span class="detail-item__value">' + c.registerTime + '</span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">备注</span><span class="detail-item__value">' + (c.remark || '-') + '</span></div>'
+      '<div class="detail-section"><div class="detail-section__title">基本信息</div><div class="drawer-form">'
+      + detailRow('用户ID', '<span style="font-family:monospace;">' + c.id + '</span>')
+      + detailRow('用户名', c.username)
+      + detailRow('手机号', c.phone || '-')
+      + detailRow('所属企业用户', '<a class="ent-link">' + c.enterprise + '</a>')
+      + detailRow('会员等级', memberLevelTag(c.memberLevel))
+      + detailRow('用户来源', '<span class="source-tag ' + sc.cls + '">' + sc.text + '</span>')
+      + detailRow('注册时间', c.registerTime)
       + '</div></div>'
-      + '<div class="detail-section"><div class="detail-section__title">账户状态</div><div class="detail-grid">'
-      + '<div class="detail-item"><span class="detail-item__label">当前状态</span><span class="detail-item__value"><span class="status-tag ' + s.cls + '">' + s.text + '</span></span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">最后登录时间</span><span class="detail-item__value">' + c.lastLogin + '</span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">登录IP</span><span class="detail-item__value" style="font-family:monospace;">' + c.loginIp + '</span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">累计下单数</span><span class="detail-item__value">' + c.orderCount + '</span></div>'
+      + '<div class="detail-section"><div class="detail-section__title">账户状态</div><div class="drawer-form">'
+      + detailRow('当前状态', '<span class="status-tag ' + s.cls + '">' + s.text + '</span>')
+      + detailRow('最后登录时间', c.lastLogin)
+      + detailRow('登录IP', '<span style="font-family:monospace;">' + c.loginIp + '</span>')
+      + detailRow('累计下单数', c.orderCount)
       + '</div></div>'
       + '<div class="detail-section"><div class="detail-section__title">操作记录（最近5条）</div>' + recordsHtml + '</div>';
 

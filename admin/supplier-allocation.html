@@ -70,7 +70,7 @@
 
       <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html">争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html">用户管理</a>
       <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html">优惠券</a>
-      <a class="menu-item" data-nav-key="mall-decoration" href="mall-decoration.html">首页配置</a>
+      <a class="menu-item" data-nav-key="homepage-config" href="homepage-config.html">首页配置</a>
       <a class="menu-item" data-nav-key="website-overview" href="website-overview.html">网站概览</a>
       <div class="menu-group-title">商户管理</div>
       <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html">商户列表</a>
@@ -398,7 +398,7 @@
 <div class="modal-backdrop" id="allocationModal" style="display:none;">
   <div class="modal modal--lg">
     <div class="modal__header">
-      <span>分配供应商</span>
+      <span id="modalTitle">分配供应商</span>
       <span class="tab-close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;">×</span>
     </div>
     <div class="modal__body">
@@ -406,11 +406,11 @@
       <div class="order-info-box">
         <div class="order-info-box__title">订单信息</div>
         <div class="order-info-box__row">
-          <div><strong>订单号：</strong><span>ORD20260728001</span></div>
-          <div><strong>商品：</strong><span>中国移动话费充值 100元</span></div>
-          <div><strong>数量：</strong><span>1</span></div>
-          <div><strong>金额：</strong><span>¥98.50</span></div>
-          <div><strong>优先级：</strong><span style="color:var(--color-error);">高</span></div>
+          <div><strong>订单号：</strong><span id="modalOrderId">—</span></div>
+          <div><strong>商品：</strong><span id="modalProduct">—</span></div>
+          <div><strong>数量：</strong><span id="modalQty">—</span></div>
+          <div><strong>金额：</strong><span id="modalAmount">—</span></div>
+          <div><strong>优先级：</strong><span id="modalPriority">—</span></div>
         </div>
       </div>
 
@@ -421,12 +421,12 @@
           <span style="font-size:12px;color:var(--text-tertiary);font-weight:normal;margin-left:8px;">按供货映射优先级排序，自《供货映射》单表取数</span>
         </div>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
-          <input type="checkbox"> 显示不可分配的候选
+          <input type="checkbox" id="showDisabledCandidates"> 显示不可分配的候选
         </label>
       </div>
 
       <!-- 候选供应商列表 -->
-      <div class="candidate-card is-selected">
+      <div class="candidate-card is-selected" data-supplier-name="中国移动通信集团">
         <div class="candidate-card__header">
           <div class="candidate-card__name">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="var(--primary-color)" stroke-width="1.5"/><path d="M5 8l2 2 4-4" stroke="var(--primary-color)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -454,7 +454,7 @@
         </div>
       </div>
 
-      <div class="candidate-card">
+      <div class="candidate-card" data-supplier-name="G2A 全球数字商品平台">
         <div class="candidate-card__header">
           <div class="candidate-card__name">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="var(--border-color)" stroke-width="1.5"/></svg>
@@ -482,7 +482,7 @@
         </div>
       </div>
 
-      <div class="candidate-card is-disabled">
+      <div class="candidate-card is-disabled" data-supplier-name="CodesWholesale 数字分销">
         <div class="candidate-card__header">
           <div class="candidate-card__name">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="var(--text-quaternary)" stroke-width="1.5"/><path d="M5 8h6" stroke="var(--text-quaternary)" stroke-width="1.5"/></svg>
@@ -519,7 +519,7 @@
     </div>
     <div class="modal__footer">
       <button class="btn" data-modal-close>取消</button>
-      <button class="btn btn-primary">
+      <button class="btn btn-primary" id="confirmAllocateBtn">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         确认分配
       </button>
@@ -581,6 +581,105 @@
       fields.map(function(f) { return '<span style="color:var(--text-tertiary);">' + f[0] + '</span><span>' + f[1] + '</span>'; }).join('') + '</div>';
     FuloMaDrawer.open({ title: '订单详情', body: body });
   });
+
+  // ── Allocation modal: open + populate per order ──
+  var currentAllocId = null;
+
+  function getSelectedSupplierName() {
+    var sel = document.querySelector('#allocationModal .candidate-card.is-selected');
+    if (!sel || sel.classList.contains('is-disabled')) return null;
+    return sel.getAttribute('data-supplier-name');
+  }
+
+  function applyDisabledCandidateVisibility() {
+    var chk = document.getElementById('showDisabledCandidates');
+    var show = chk ? chk.checked : false;
+    document.querySelectorAll('#allocationModal .candidate-card.is-disabled').forEach(function(c) {
+      c.style.display = show ? '' : 'none';
+    });
+  }
+
+  document.addEventListener('click', function(e) {
+    var trigger = e.target.closest('[data-modal-open="allocationModal"]');
+    if (!trigger) return;
+    var tr = trigger.closest('tr');
+    if (!tr) return;
+    var id = tr.getAttribute('data-id');
+    var o = FuloMaStore.get('allocations', id);
+    if (!o) return;
+    currentAllocId = id;
+
+    // populate order info box
+    document.getElementById('modalOrderId').textContent = o.id;
+    document.getElementById('modalProduct').textContent = o.product;
+    document.getElementById('modalQty').textContent = String(o.qty);
+    document.getElementById('modalAmount').textContent = o.amount;
+    var prioEl = document.getElementById('modalPriority');
+    prioEl.textContent = o.priority;
+    prioEl.style.color = (o.priority === '高') ? 'var(--color-error)' : '';
+
+    // title reflects allocate vs re-allocate
+    document.getElementById('modalTitle').textContent =
+      (o.status === '待分配') ? '分配供应商' : '重新分配供应商';
+
+    // reset candidate selection to first available
+    document.querySelectorAll('#allocationModal .candidate-card').forEach(function(c) {
+      c.classList.remove('is-selected');
+    });
+    var firstAvail = document.querySelector('#allocationModal .candidate-card:not(.is-disabled)');
+    if (firstAvail) firstAvail.classList.add('is-selected');
+
+    // reset note
+    var note = document.querySelector('#allocationModal .fl-textarea');
+    if (note) note.value = '';
+
+    applyDisabledCandidateVisibility();
+  });
+
+  // ── Candidate selection ──
+  document.addEventListener('click', function(e) {
+    var card = e.target.closest('#allocationModal .candidate-card');
+    if (!card) return;
+    if (card.classList.contains('is-disabled')) {
+      FuloMaToast.warning('该供应商已熔断，不可分配');
+      return;
+    }
+    document.querySelectorAll('#allocationModal .candidate-card').forEach(function(c) {
+      c.classList.remove('is-selected');
+    });
+    card.classList.add('is-selected');
+  });
+
+  // ── Toggle disabled candidates ──
+  var showDisabled = document.getElementById('showDisabledCandidates');
+  if (showDisabled) {
+    showDisabled.addEventListener('change', applyDisabledCandidateVisibility);
+  }
+
+  // ── Confirm allocation (status flow) ──
+  var confirmBtn = document.getElementById('confirmAllocateBtn');
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function() {
+      if (!currentAllocId) return;
+      var o = FuloMaStore.get('allocations', currentAllocId);
+      if (!o) return;
+      var supplierName = getSelectedSupplierName();
+      if (!supplierName) {
+        FuloMaToast.error('请选择一个可分配的供应商');
+        return;
+      }
+      // status transition: 待分配 / 分配失败 / 已分配待发货 → 已分配待发货
+      FuloMaStore.update('allocations', currentAllocId, {
+        status: '已分配待发货',
+        statusTag: 'tag--processing',
+        supplier: supplierName
+      });
+      renderAllocationTable();
+      document.getElementById('allocationModal').style.display = 'none';
+      FuloMaToast.success('订单 ' + currentAllocId + ' 已分配至 ' + supplierName + '，待供应商发货');
+      currentAllocId = null;
+    });
+  }
 </script>
 </body>
 </html>

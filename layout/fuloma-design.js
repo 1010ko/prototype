@@ -4,9 +4,9 @@
    ═══════════════════════════════════════════════════════════════ */
 
 // ── Tab State Manager (localStorage persisted, per-portal isolated) ──
-// 自动识别端口：URL 路径中的目录名（admin/supplier/merchant/distributor/consumer）
+// 自动识别端口：URL 路径中的目录名（admin/supplier/merchant/enterprise/consumer）
   var _portal = (function() {
-    var m = (location.pathname || '').match(/\/(admin|supplier|merchant|distributor|consumer)(?:\/|$)/);
+    var m = (location.pathname || '').match(/\/(admin|supplier|merchant|enterprise|consumer)(?:\/|$)/);
     return m ? m[1] : 'default';
   })();
 
@@ -135,7 +135,7 @@ var FuloMaTabs = {
 // ── 退出登录：清除当前端口标签并跳转 ──────────────────────
 function FuloMaLogout(loginUrl) {
   try {
-    var m = (location.pathname || '').match(/\/(admin|supplier|merchant|distributor|consumer)(?:\/|$)/);
+    var m = (location.pathname || '').match(/\/(admin|supplier|merchant|enterprise|consumer)(?:\/|$)/);
     var portal = m ? m[1] : 'default';
     localStorage.removeItem('fuloma:open-tabs:' + portal);
   } catch(e) {}
@@ -219,12 +219,31 @@ document.addEventListener('click', function(e) {
   var activeMenuKey = document.body.getAttribute('data-parent-key')
     || FuloMaTabs.PAGE_PARENT[currentPage]
     || currentPage;
+
   // Activate current menu item
   document.querySelectorAll('.menu-item[data-nav-key]').forEach(function(item) {
     if (item.getAttribute('data-nav-key') === activeMenuKey) {
       item.classList.add('active');
     }
   });
+
+  // ── Group collapse/expand ──
+  document.querySelectorAll('.menu-group-title').forEach(function(title) {
+    title.addEventListener('click', function() {
+      this.classList.toggle('collapsed');
+      var collapsed = this.classList.contains('collapsed');
+      var sibling = this.nextElementSibling;
+      while (sibling && !sibling.classList.contains('menu-group-title')) {
+        if (collapsed) {
+          sibling.style.display = 'none';
+        } else {
+          sibling.style.display = '';
+        }
+        sibling = sibling.nextElementSibling;
+      }
+    });
+  });
+
   // Intercept menu clicks to register tab before navigating
   document.querySelectorAll('.menu-item[data-nav-key]').forEach(function(item) {
     item.addEventListener('click', function(e) {
@@ -233,8 +252,12 @@ document.addEventListener('click', function(e) {
       var title = this.textContent.trim();
       var module = '';
       var prev = this.previousElementSibling;
-      if (prev && prev.classList.contains('menu-group-title')) {
-        module = prev.textContent.trim();
+      while (prev) {
+        if (prev.classList && prev.classList.contains('menu-group-title')) {
+          module = prev.textContent.trim();
+          break;
+        }
+        prev = prev.previousElementSibling;
       }
       FuloMaTabs.register(key, title, module, href);
       FuloMaTabs.openTab(key);
@@ -905,4 +928,79 @@ FuloMaTableScroll = {
     if (dd) dd.classList.remove('dropdown--open');
     openPasswordModal();
   });
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// Header Language Toggle（中 / EN 切换开关）
+// 需求：除消费端外，各端顶部导航的「帮助(?)」按钮替换为「中 / EN」切换开关；
+//       若某端无帮助按钮，则新增中英文切换开关按钮。
+//       消费端使用独立的 .header 布局，且 _portal === 'consumer'，统一跳过。
+// ═══════════════════════════════════════════════════════════════
+(function () {
+  if (_portal === 'consumer') return; // 消费端除外
+
+  var LANG_KEY = 'fuloma:lang:' + _portal;
+
+  function getLang() {
+    try { return localStorage.getItem(LANG_KEY) || 'zh-CN'; } catch (e) { return 'zh-CN'; }
+  }
+
+  function setLang(lang) {
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    document.documentElement.setAttribute('lang', lang === 'en-US' ? 'en' : 'zh');
+    if (window.FuloMaI18n && typeof window.FuloMaI18n.switchLang === 'function') {
+      try { window.FuloMaI18n.switchLang(lang); } catch (e) {}
+    }
+    document.dispatchEvent(new CustomEvent('fuloma:langchange', { detail: { lang: lang } }));
+  }
+
+  function buildToggle() {
+    var lang = getLang();
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lang-toggle';
+    btn.setAttribute('data-lang-toggle', '');
+    btn.setAttribute('title', '切换语言 / Switch language');
+    btn.setAttribute('aria-label', '切换语言');
+    btn.setAttribute('data-lang', lang);
+    btn.innerHTML =
+      '<span class="lang-toggle__slider"></span>' +
+      '<span class="lang-toggle__option lang-toggle__option--zh">中</span>' +
+      '<span class="lang-toggle__option lang-toggle__option--en">EN</span>';
+    btn.addEventListener('click', function () {
+      var next = getLang() === 'zh-CN' ? 'en-US' : 'zh-CN';
+      setLang(next);
+      btn.setAttribute('data-lang', next);
+    });
+    return btn;
+  }
+
+  function initLangToggle() {
+    var rights = document.querySelectorAll('.admin-header__right');
+    for (var i = 0; i < rights.length; i++) {
+      var right = rights[i];
+      if (right.querySelector('[data-lang-toggle]')) continue; // 幂等，避免重复插入
+
+      var toggle = buildToggle();
+      var helpBtn = right.querySelector('[title="帮助"]');
+      if (helpBtn) {
+        // 用切换开关替换「帮助(?)」按钮
+        if (helpBtn.parentNode) helpBtn.parentNode.replaceChild(toggle, helpBtn);
+        else right.insertBefore(toggle, right.firstChild);
+      } else {
+        // 无帮助按钮则新增切换开关（置于账户下拉前）
+        var dropdown = right.querySelector('.dropdown');
+        if (dropdown) right.insertBefore(toggle, dropdown);
+        else right.appendChild(toggle);
+      }
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initLangToggle);
+  } else {
+    initLangToggle();
+  }
+  // SPA tab 切换复用同一 header 时再次执行
+  document.addEventListener('fuloma:tabs:rendered', initLangToggle);
 })();
