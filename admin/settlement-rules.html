@@ -64,6 +64,7 @@
     .field-hint--error { color: var(--color-error); }
     .method-tag-online { background: rgba(24,144,255,.1); color: var(--primary-color); padding: 2px 8px; border-radius: 10px; font-size: 12px; }
     .method-tag-offline { background: rgba(114,46,209,.1); color: #722ed1; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+    .method-tag-balance { background: rgba(82,196,26,.1); color: var(--color-success); padding: 2px 8px; border-radius: 10px; font-size: 12px; }
     .type-tag-period { background: rgba(24,144,255,.1); color: var(--primary-color); padding: 2px 8px; border-radius: 10px; font-size: 12px; }
     .type-tag-realtime { background: rgba(250,173,20,.1); color: var(--color-warning); padding: 2px 8px; border-radius: 10px; font-size: 12px; }
     .type-tag-manual { background: rgba(0,0,0,.06); color: var(--text-secondary); padding: 2px 8px; border-radius: 10px; font-size: 12px; }
@@ -224,7 +225,7 @@
           <div class="filter-bar">
             <input class="fl-input" id="fKeyword" style="width:200px;" type="text" placeholder="按规则名称搜索">
             <select class="fl-select" id="fType"><option value="">全部类型</option><option>账期结算</option><option>人工结算</option><option>实时结算</option></select>
-            <select class="fl-select" id="fMethod"><option value="">全部方式</option><option>线上支付</option><option>线下公对公打款</option></select>
+            <select class="fl-select" id="fMethod"><option value="">全部方式</option><option>线上支付到账</option><option>余额账号</option><option>线下公对公打款</option></select>
             <select class="fl-select" id="fScope"><option value="">全部范围</option><option>指定供应商</option><option>按分类</option><option>按等级</option><option>全部供应商</option></select>
             <select class="fl-select" id="fStatus"><option value="">全部状态</option><option>已启用</option><option>待生效</option><option>已停用</option></select>
             <button class="btn btn-primary" id="btnSearch">查询</button>
@@ -275,7 +276,7 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <div class="form-item">
             <label class="form-item__label form-item__label--required">结算方式</label>
-            <select class="fl-select" id="rMethod" data-rule="required" style="width:100%;"><option value="">请选择</option><option>线上支付</option><option>线下公对公打款</option></select>
+            <select class="fl-select" id="rMethod" data-rule="required" style="width:100%;"><option value="">请选择</option><option>线上支付到账</option><option>余额账号</option><option>线下公对公打款</option></select>
             <div class="form-item__error"></div>
           </div>
           <div class="form-item">
@@ -322,6 +323,11 @@
             <div class="field-hint">同范围同优先级时，生效日期较晚者胜出</div>
             <div class="form-item__error"></div>
           </div>
+        </div>
+        <!-- 余额账号配置 -->
+        <div id="balanceHint" style="display:none;background:rgba(82,196,26,.06);padding:12px;border-radius:var(--radius-md);margin-bottom:8px;border:1px solid rgba(82,196,26,.2);">
+          <div style="font-weight:600;font-size:13px;margin-bottom:6px;color:var(--color-success);">余额账号说明</div>
+          <div style="font-size:13px;color:var(--text-secondary);line-height:1.6;">结算完成后结算金额至余额账户，余额账户由供应商申请提现。</div>
         </div>
         <!-- 线下公对公配置 -->
         <div id="offlineConfig" style="display:none;background:var(--bg-secondary);padding:12px;border-radius:var(--radius-md);margin-bottom:8px;">
@@ -413,14 +419,16 @@
 
   // ===== 种子数据：结算周期规则 =====
   // scopeType 决定特异性；priority 为 1-999 数值，越小越优先
+  // 命中逻辑：特异性高者胜 → 同范围 priority 小者胜 → 同 priority 生效日晚者胜
   FuloMaStore.init('settlementRules', [
-    { id:'r1', name:'标准月结 T+30（平台兜底）', method:'线上支付', type:'账期结算', cycle:'每月1日结算上月', scopeType:'全部供应商', scopeValue:'', minAmount:1000, priority:500, effectiveFrom:'2026-01-01', status:'已启用', offline:null },
-    { id:'r2', name:'A级供应商周结 T+7', method:'线上支付', type:'账期结算', cycle:'每周一结算上周', scopeType:'按等级', scopeValue:'A级', minAmount:500, priority:200, effectiveFrom:'2026-03-01', status:'已启用', offline:null },
-    { id:'r3', name:'战略客户实时结算', method:'线上支付', type:'实时结算', cycle:'订单完成即结', scopeType:'指定供应商', scopeValue:'网易严选数字', minAmount:100, priority:100, effectiveFrom:'2026-05-01', status:'已启用', offline:null },
-    { id:'r4', name:'线下公对公月结', method:'线下公对公打款', type:'账期结算', cycle:'每月1日结算上月', scopeType:'全部供应商', scopeValue:'', minAmount:2000, priority:600, effectiveFrom:'2026-09-01', status:'待生效', offline:{ company:'网易(杭州)网络有限公司', bank:'中国工商银行深圳分行', account:'6222 **** **** 8821', arrivalDays:3 } },
-    { id:'r5', name:'话费品类月结', method:'线下公对公打款', type:'账期结算', cycle:'每月1日结算上月', scopeType:'按分类', scopeValue:'话费充值', minAmount:5000, priority:200, effectiveFrom:'2026-04-01', status:'已启用', offline:{ company:'MoMo JSC', bank:'Vietcombank', account:'0071 **** **** 99', arrivalDays:5 } },
-    { id:'r6', name:'小额人工结算', method:'线下公对公打款', type:'人工结算', cycle:'人工触发', scopeType:'指定供应商', scopeValue:'小型卡券供应商', minAmount:500, priority:300, effectiveFrom:'2026-02-01', status:'已停用', offline:{ company:'小型供应商有限公司', bank:'中国农业银行', account:'6228 **** **** 1122', arrivalDays:2 } },
-    { id:'r7', name:'大客户周结 T+5', method:'线上支付', type:'账期结算', cycle:'每周三结算上周', scopeType:'按等级', scopeValue:'A级', minAmount:800, priority:200, effectiveFrom:'2026-06-01', status:'已启用', offline:null }
+    { id:'r1', name:'平台兜底 T+30', method:'线上支付到账', type:'账期结算', cycle:'每月1日结算上月', scopeType:'全部供应商', scopeValue:'', minAmount:1000, priority:999, effectiveFrom:'2026-01-01', status:'已启用', offline:null },
+    { id:'r2', name:'游戏充值实时结算', method:'余额账号', type:'实时结算', cycle:'订单完成即结', scopeType:'按分类', scopeValue:'游戏充值', minAmount:0, priority:100, effectiveFrom:'2026-05-01', status:'已启用', offline:null },
+    { id:'r3', name:'A级供应商余额结算 T+7', method:'余额账号', type:'账期结算', cycle:'每周一结算上周', scopeType:'按等级', scopeValue:'A级', minAmount:500, priority:200, effectiveFrom:'2026-03-01', status:'已启用', offline:null },
+    { id:'r4', name:'视频会员线上月结', method:'线上支付到账', type:'账期结算', cycle:'每月1日结算上月', scopeType:'按分类', scopeValue:'视频会员', minAmount:500, priority:150, effectiveFrom:'2026-04-01', status:'已启用', offline:null },
+    { id:'r5', name:'话费充值公对公月结', method:'线下公对公打款', type:'账期结算', cycle:'每月1日结算上月', scopeType:'按分类', scopeValue:'话费充值', minAmount:2000, priority:250, effectiveFrom:'2026-02-01', status:'已启用', offline:{ company:'中国移动通信集团', bank:'中国工商银行北京分行', account:'0200 **** **** 5588', arrivalDays:3 } },
+    { id:'r6', name:'网易严选专属实时结算', method:'线上支付到账', type:'实时结算', cycle:'订单完成即结', scopeType:'指定供应商', scopeValue:'网易严选数字', minAmount:0, priority:50, effectiveFrom:'2026-06-01', status:'已启用', offline:null },
+    { id:'r7', name:'海外供应商公对公结算', method:'线下公对公打款', type:'人工结算', cycle:'人工触发结算', scopeType:'指定供应商', scopeValue:'MoMo JSC（越南）', minAmount:3000, priority:300, effectiveFrom:'2026-03-01', status:'已启用', offline:{ company:'MoMo JSC', bank:'Vietcombank', account:'0071 **** **** 99', arrivalDays:5 } },
+    { id:'r8', name:'C级供应商人工结算（已停用）', method:'线下公对公打款', type:'人工结算', cycle:'人工触发结算', scopeType:'按等级', scopeValue:'C级', minAmount:1000, priority:450, effectiveFrom:'2026-01-01', status:'已停用', offline:{ company:'小型供应商有限公司', bank:'中国农业银行', account:'6228 **** **** 1122', arrivalDays:2 } }
   ]);
 
   var editRuleId = null;
@@ -554,7 +562,7 @@
     if (list.length===0) { tbody.innerHTML=''; tbl.style.display='none'; empty.style.display='flex'; updateSelectedCount(); return; }
     tbl.style.display=''; empty.style.display='none';
     tbody.innerHTML = list.map(function(r){
-      var methodTag = r.method==='线上支付' ? 'method-tag-online' : 'method-tag-offline';
+      var methodTag = r.method==='线下公对公打款' ? 'method-tag-offline' : (r.method==='余额账号' ? 'method-tag-balance' : 'method-tag-online');
       var typeTag = 'type-tag-'+({ '账期结算':'period', '实时结算':'realtime', '人工结算':'manual' }[r.type]||'manual');
       var statusTag = statusClassMap[r.status]||'';
       var flag = '';
@@ -591,10 +599,12 @@
     return ids;
   }
 
-  // 结算方式联动：线下公对公展开银行信息
+  // 结算方式联动：线下公对公展开银行信息，余额账号展开说明
   document.getElementById('rMethod').addEventListener('change', function(){
     var show = this.value==='线下公对公打款';
+    var showBal = this.value==='余额账号';
     document.getElementById('offlineConfig').style.display = show ? '' : 'none';
+    document.getElementById('balanceHint').style.display = showBal ? '' : 'none';
     ['rCompany','rBank','rAccount','rArrivalDays'].forEach(function(id){
       var el = document.getElementById(id);
       if (show) el.setAttribute('data-rule', (id==='rArrivalDays'?'required|number':'required'));
@@ -712,6 +722,7 @@
       pendingStatus = '已启用';
     }
     document.getElementById('offlineConfig').style.display = document.getElementById('rMethod').value==='线下公对公打款' ? '' : 'none';
+    document.getElementById('balanceHint').style.display = document.getElementById('rMethod').value==='余额账号' ? '' : 'none';
     FuloMaForm.reset(document.getElementById('ruleForm'));
     checkPriorityConflict();
     document.getElementById('ruleModal').style.display = 'flex';

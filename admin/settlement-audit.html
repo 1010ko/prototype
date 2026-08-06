@@ -166,12 +166,10 @@
       </div>
 
       <div class="card" style="margin-bottom:0;">
-        <div class="card__header" style="border-bottom:none;margin-bottom:0;padding:8px 16px;">
-          <div class="tabs-line" id="statusTabs">
-            <div class="tab-item active" data-tab-target="pending">待审核 <span class="tag tag--warning" style="margin-left:4px;" id="cntPending">0</span></div>
-            <div class="tab-item" data-tab-target="audited">已审核 <span class="tag tag--default" style="margin-left:4px;" id="cntAudited">0</span></div>
-            <div class="tab-item" data-tab-target="all">全部 <span class="tag tag--default" style="margin-left:4px;" id="cntAll">0</span></div>
-          </div>
+        <div class="tabs-line tabs-line--card" id="statusTabs" style="padding:12px 16px;">
+          <div class="tab-item active" data-tab-target="pending">待审核 <span class="tag tag--warning" style="margin-left:4px;" id="cntPending">0</span></div>
+          <div class="tab-item" data-tab-target="audited">已审核 <span class="tag tag--default" style="margin-left:4px;" id="cntAudited">0</span></div>
+          <div class="tab-item" data-tab-target="all">全部 <span class="tag tag--default" style="margin-left:4px;" id="cntAll">0</span></div>
         </div>
         <div class="table-toolbar" style="padding:0 16px;">
           <span class="table-toolbar__info">共 <span id="totalRecords">0</span> 条 · 已选 <span id="selectedCount">0</span> 条</span>
@@ -183,6 +181,16 @@
             </thead>
             <tbody id="auditTbody"></tbody>
           </table>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--border-color-split);" id="paginationRow">
+          <div style="font-size:13px;color:var(--text-secondary);" id="pageInfo">共 0 条记录</div>
+          <div class="pagination" style="padding:0;">
+            <span class="page-size">每页 <select class="fl-select" id="pageSize" style="height:28px;width:80px;padding:0 24px 0 8px;font-size:12px;"><option>10</option><option>20</option><option>50</option></select> 条</span>
+            <div class="page-item disabled" id="pagePrev">‹</div>
+            <div class="page-item active" id="page1">1</div>
+            <div class="page-item" id="page2">2</div>
+            <div class="page-item" id="pageNext">›</div>
+          </div>
         </div>
         <div id="emptyState" class="empty-state" style="display:none;">
           <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="3" stroke="currentColor" stroke-width="2"/><line x1="10" y1="24" x2="54" y2="24" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="19" r="1.5" fill="currentColor"/><circle cx="21" cy="19" r="1.5" fill="currentColor"/><rect x="16" y="32" width="32" height="3" rx="1.5" fill="currentColor" opacity=".3"/><rect x="16" y="40" width="20" height="3" rx="1.5" fill="currentColor" opacity=".3"/></svg>
@@ -293,15 +301,23 @@
     });
   }
 
+  var pageSize = 10;
+  var pageCurrent = 1;
+
   function renderTable() {
     var list = getFiltered();
-    document.getElementById('totalRecords').textContent = list.length;
+    var total = list.length;
+    document.getElementById('totalRecords').textContent = total;
     var tbody = document.getElementById('auditTbody');
     var empty = document.getElementById('emptyState');
     var tbl = document.getElementById('auditTable');
-    if (list.length===0) { tbody.innerHTML=''; tbl.style.display='none'; empty.style.display='flex'; updateSelectedCount(); return; }
-    tbl.style.display=''; empty.style.display='none';
-    tbody.innerHTML = list.map(function(a){
+    var pagRow = document.getElementById('paginationRow');
+    if (total===0) { tbody.innerHTML=''; tbl.style.display='none'; empty.style.display='flex'; pagRow.style.display='none'; updateSelectedCount(); return; }
+    tbl.style.display=''; empty.style.display='none'; pagRow.style.display='flex';
+    // pagination slicing
+    var start = (pageCurrent - 1) * pageSize;
+    var page = list.slice(start, start + pageSize);
+    tbody.innerHTML = page.map(function(a){
       var ops = '<a class="action-link" data-action="detail" data-id="'+a.id+'">详情</a>';
       if (a.status==='待审核') ops += '<a class="action-link" data-action="audit" data-id="'+a.id+'">审核</a>';
       if (a.status==='已驳回') ops += '<a class="action-link" data-action="force-close" data-id="'+a.id+'">强制关闭</a>';
@@ -318,7 +334,41 @@
         + '</tr>';
     }).join('');
     updateSelectedCount();
+    renderPagination(total);
   }
+
+  function renderPagination(total) {
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
+    document.getElementById('pageInfo').textContent = '共 ' + total + ' 条记录 · 第 ' + pageCurrent + '/' + totalPages + ' 页';
+    var prev = document.getElementById('pagePrev');
+    var next = document.getElementById('pageNext');
+    prev.classList.toggle('disabled', pageCurrent <= 1);
+    next.classList.toggle('disabled', pageCurrent >= totalPages);
+    var pg1 = document.getElementById('page1');
+    var pg2 = document.getElementById('page2');
+    pg1.textContent = '1'; pg1.classList.toggle('active', pageCurrent === 1); pg1.style.display = totalPages >= 1 ? '' : 'none';
+    pg2.textContent = '2'; pg2.classList.toggle('active', pageCurrent === 2); pg2.style.display = totalPages >= 2 ? '' : 'none';
+  }
+
+  document.getElementById('pagePrev').addEventListener('click', function(){
+    if (pageCurrent > 1) { pageCurrent--; renderKpi(); renderTabs(); renderTable(); }
+  });
+  document.getElementById('pageNext').addEventListener('click', function(){
+    var totalPages = Math.ceil(getFiltered().length / pageSize);
+    if (pageCurrent < totalPages) { pageCurrent++; renderKpi(); renderTabs(); renderTable(); }
+  });
+  document.getElementById('page1').addEventListener('click', function(){
+    if (pageCurrent !== 1) { pageCurrent = 1; renderKpi(); renderTabs(); renderTable(); }
+  });
+  document.getElementById('page2').addEventListener('click', function(){
+    var totalPages = Math.ceil(getFiltered().length / pageSize);
+    if (totalPages >= 2 && pageCurrent !== 2) { pageCurrent = 2; renderKpi(); renderTabs(); renderTable(); }
+  });
+  document.getElementById('pageSize').addEventListener('change', function(){
+    pageSize = parseInt(this.value, 10) || 10;
+    pageCurrent = 1;
+    renderKpi(); renderTabs(); renderTable();
+  });
 
   function updateSelectedCount() {
     var checked = document.querySelectorAll('.row-checkbox:checked').length;
@@ -462,6 +512,7 @@
     document.querySelectorAll('#statusTabs .tab-item').forEach(function(t){ t.classList.remove('active'); });
     el.classList.add('active');
     currentTab = el.getAttribute('data-tab-target');
+    pageCurrent = 1;
     renderTable();
   });
 
@@ -473,6 +524,7 @@
       t.classList.toggle('active', t.getAttribute('data-tab-target')===tab);
     });
     currentTab = tab;
+    pageCurrent = 1;
     renderTable();
   });
 
