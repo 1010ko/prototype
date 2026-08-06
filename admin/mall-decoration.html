@@ -442,7 +442,7 @@
         <div class="deco-panel">
           <div class="preview-toolbar">
             <span style="font-weight:500;">实时预览</span>
-            <div class="preview-country-tag">国家/地区：<b id="previewCountryTag">中国大陆</b></div>
+            <div class="preview-country-tag">国家/地区：<b id="previewCountryTag">中国</b></div>
             <div style="flex:1;"></div>
             <div style="display:flex;border:1px solid var(--border-color);border-radius:var(--radius-sm);overflow:hidden;">
               <div class="dev-pc" data-device="pc" style="padding:4px 10px;color:var(--text-tertiary);cursor:pointer;font-size:12px;display:flex;align-items:center;gap:4px;">
@@ -515,7 +515,7 @@
     <div class="pp-head">
       <span style="font-weight:600;">页面预览（模拟发布效果）</span>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="preview-country-tag">国家/地区：<b id="ppCountryTag">中国大陆</b></span>
+        <span class="preview-country-tag">国家/地区：<b id="ppCountryTag">中国</b></span>
         <button class="btn" data-pp-close>关闭</button>
       </div>
     </div>
@@ -532,6 +532,12 @@
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'mall-decoration');
 
   function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  // 商品布局 = 行数（1行/2行/3行），商品横向铺开；列数 = ceil(展示数量 / 行数)。兼容历史值 one/two/three
+  function normLayout(v){
+    var map = { one:1, two:2, three:3 };
+    var n = map[v] || parseInt(v, 10);
+    return (n === 1 || n === 2 || n === 3) ? n : 2;
+  }
 
   // ── 商品池（含分类 / 标签，供推荐与关联使用）──
   var CAT_LABELS = { 'game':'游戏充值','mobile':'话费充值','video':'视频会员','music':'音乐会员','reading':'阅读会员','software':'软件订阅','giftcard':'礼品卡','utility':'生活缴费','voucher':'代金券' };
@@ -564,7 +570,7 @@
     { name:'暖橙',   c1:'#ff9f43', c2:'#ee6c2c' }
   ];
   var currentTheme = THEMES[0];
-  var COUNTRY_MAP = { CN:'中国大陆', US:'美国', JP:'日本', HK:'中国香港', TW:'中国台湾' };
+  var COUNTRY_MAP = { GLOBAL:'全局', CN:'中国', HK:'中国香港', TW:'中国台湾', US:'美国', JP:'日本', KR:'韩国', SEA:'东南亚' };
   var currentCountry = 'CN';
   function applyTheme(theme){
     currentTheme = theme;
@@ -697,7 +703,7 @@
     },
     recommend: {
       name: '商品板块',
-      defaults: function(){ return { title:'新品上市', source:'strategy', strategyType:'new', products:[], categories:[], tags:[], count:4, weight:90 }; },
+      defaults: function(){ return { title:'新品上市', source:'strategy', strategyType:'new', layout:'2', products:[], categories:[], tags:[], count:4, weight:90 }; },
       block: function(p){
         var items, stratLabel = '';
         if (p.source === 'strategy'){
@@ -709,12 +715,18 @@
         else if (p.source === 'category') items = PRODUCTS.filter(function(x){ return (p.categories||[]).indexOf(x.category) > -1; });
         else if (p.source === 'tag') items = PRODUCTS.filter(function(x){ return (x.tags||[]).some(function(t){ return (p.tags||[]).indexOf(t) > -1; }); });
         else items = PRODUCTS.slice(0, 3);
-        items = items.slice(0, Math.max(1, Math.min(8, p.count || 4)));
+        items = items.slice(0, Math.max(1, Math.min(4, p.count || 4)));
         var html = '<div class="preview-section"><div class="preview-section__title">' + esc(p.title) + ' <span class="preview-section__more">查看更多 ›</span></div>';
         if (p.source === 'strategy' && stratLabel) html += '<div style="font-size:11px;color:var(--text-tertiary);margin-bottom:8px;">对应消费端首页模块：' + esc(stratLabel) + '</div>';
         if (!items.length) html += '<div class="empty-preview">未匹配到商品，请调整来源</div>';
         else {
-          html += '<div class="h5-prod-grid">';
+          // 商品布局 = 行数：商品在页面中横向铺开，按行数反推每行列数
+          var rows = normLayout(p.layout);
+          var cols = Math.max(1, Math.ceil(items.length / rows));
+          var gridStyle = cols >= 3
+            ? 'grid-template-columns:repeat(' + cols + ',minmax(92px,1fr));overflow-x:auto;'
+            : 'grid-template-columns:repeat(' + cols + ',1fr);';
+          html += '<div class="h5-prod-grid" style="' + gridStyle + '">';
           items.forEach(function(r){
             var initial = (r.name || '?').charAt(0);
             html += '<div class="h5-prod-card"><div class="h5-prod-img">' + esc(initial) + '</div>'
@@ -760,7 +772,8 @@
           html += '<div class="scope-empty" style="padding:6px 0;">智能推荐将自动根据销量与转化挑选商品</div>';
         }
         html += '</div>';
-        html += field('展示数量', 'number', 'count', p.count || 4, false, '1-8 个');
+        html += selectField('商品布局', 'layout', String(normLayout(p.layout)), [['1','1行'],['2','2行'],['3','3行']]);
+        html += field('展示数量', 'number', 'count', p.count || 4, false, '1-4 个');
         html += field('排序权重', 'number', 'weight', p.weight || 90, false);
         return html;
       }
@@ -820,9 +833,9 @@
       name: '底部组件',
       defaults: function(){
         return { copyright:'© 2026 FuloMa. 保留所有权利。', columns:[
-          { title:'关于我们', titleLink:'', subtitle:'公司简介', subtitleLink:'', links:'公司简介|联系我们|招贤纳士' },
-          { title:'帮助中心', titleLink:'', subtitle:'帮助入口', subtitleLink:'', links:'新手指南|常见问题|退款政策' },
-          { title:'商务合作', titleLink:'', subtitle:'合作咨询', subtitleLink:'', links:'渠道代理|品牌合作|媒体联系' }
+          { title:'关于我们', titleLink:'', subtitles:[{text:'公司简介',link:''},{text:'联系我们',link:''},{text:'招贤纳士',link:''}] },
+          { title:'帮助中心', titleLink:'', subtitles:[{text:'新手指南',link:''},{text:'常见问题',link:''},{text:'退款政策',link:''}] },
+          { title:'商务合作', titleLink:'', subtitles:[{text:'渠道代理',link:''},{text:'品牌合作',link:''},{text:'媒体联系',link:''}] }
         ] };
       },
       block: function(p){
@@ -830,29 +843,37 @@
           var titleHtml = c.titleLink
             ? '<a class="ph-foot__col-title" href="'+esc(c.titleLink)+'" onclick="return false;">'+esc(c.title||'')+'</a>'
             : '<div class="ph-foot__col-title">'+esc(c.title||'')+'</div>';
-          var subHtml = c.subtitle
-            ? (c.subtitleLink
-                ? '<a class="ph-foot__col-sub" href="'+esc(c.subtitleLink)+'" onclick="return false;">'+esc(c.subtitle)+'</a>'
-                : '<div class="ph-foot__col-sub">'+esc(c.subtitle)+'</div>')
-            : '';
-          var links = (c.links||'').split('|').filter(Boolean).map(function(l){ return '<a class="ph-foot__link">'+esc(l.trim())+'</a>'; }).join('');
-          return '<div class="ph-foot__col">'+titleHtml+subHtml+'<div class="ph-foot__col-links">'+links+'</div></div>';
+          var subs = (c.subtitles||[]).map(function(st){
+            return st.text
+              ? (st.link
+                  ? '<a class="ph-foot__col-sub" href="'+esc(st.link)+'" onclick="return false;">'+esc(st.text)+'</a>'
+                  : '<div class="ph-foot__col-sub">'+esc(st.text)+'</div>')
+              : '';
+          }).join('');
+          return '<div class="ph-foot__col">'+titleHtml+'<div class="ph-foot__col-links">'+subs+'</div></div>';
         }).join('');
         return '<div class="ph-footer"><div class="ph-foot__cols">'+cols+'</div><div class="ph-foot__copy">'+esc(p.copyright||'')+'</div></div>';
       },
       props: function(p){
         var colsHtml = (p.columns||[]).map(function(c, i){
+          var subs = (c.subtitles||[]).map(function(st, j){
+            var nameIn = '<div class="field"><div class="field-label">子标题名称</div><input class="fl-input" type="text" data-prop="text" data-idx="'+j+'" data-arr="subtitles" data-col="'+i+'" value="'+esc(st.text)+'"></div>';
+            var linkIn = '<div class="field"><div class="field-label">子标题链接</div><input class="fl-input" type="text" data-prop="link" data-idx="'+j+'" data-arr="subtitles" data-col="'+i+'" value="'+esc(st.link||'')+'"></div>';
+            return '<div class="slide-card__sub" data-col="'+i+'" style="border-left:2px solid #2f6fed;padding:6px 0 6px 8px;margin:6px 0;">'
+              + nameIn + linkIn
+              + '<button class="slide-card__del" data-del-sub="'+j+'" data-col="'+i+'">删除子标题</button>'
+              + '</div>';
+          }).join('');
           return '<div class="slide-card" data-idx="'+i+'">'
             + '<div class="slide-card__head"><span class="slide-card__idx">栏目 '+(i+1)+'</span><button class="slide-card__del" data-del-col="'+i+'">删除</button></div>'
             + arrField('栏目标题', 'text', 'title', c.title, i, 'columns')
             + arrField('栏目标题链接', 'text', 'titleLink', c.titleLink||'', i, 'columns')
-            + arrField('栏目子标题', 'text', 'subtitle', c.subtitle||'', i, 'columns')
-            + arrField('栏目子标题链接', 'text', 'subtitleLink', c.subtitleLink||'', i, 'columns')
-            + arrField('详细链接（用 | 分隔）', 'text', 'links', c.links||'', i, 'columns')
+            + '<div class="sub-title">栏目子标题（'+(c.subtitles?c.subtitles.length:0)+' 项）<button class="btn" data-add-sub="'+i+'" style="float:right;height:24px;padding:0 10px;font-size:12px;">+ 添加子标题</button></div>'
+            + '<div class="slide-list" data-sub-list="'+i+'">'+subs+'</div>'
             + '</div>';
         }).join('');
         return field('版权信息', 'text', 'copyright', p.copyright || '', false)
-          + '<div class="sub-title">页尾栏目（三级：栏目 / 栏目标题 / 栏目子标题，标题均可挂链接）（'+(p.columns?p.columns.length:0)+' 项）<button class="btn" data-add-col style="float:right;height:24px;padding:0 10px;font-size:12px;">+ 添加</button></div>'
+          + '<div class="sub-title">页尾栏目（'+(p.columns?p.columns.length:0)+' 项）<button class="btn" data-add-col style="float:right;height:24px;padding:0 10px;font-size:12px;">+ 添加栏目</button></div>'
           + '<div class="slide-list">'+colsHtml+'</div>';
       }
     },
@@ -1061,7 +1082,13 @@
     if (el.hasAttribute('data-idx')){
       var idx = parseInt(el.getAttribute('data-idx'), 10);
       var arrName = el.getAttribute('data-arr');
-      var arr = arrName ? s.props[arrName] : s.props.slides;
+      var arr;
+      if (arrName === 'subtitles' && el.hasAttribute('data-col')){
+        var ci = parseInt(el.getAttribute('data-col'), 10);
+        arr = (s.props.columns && s.props.columns[ci]) ? s.props.columns[ci].subtitles : null;
+      } else {
+        arr = arrName ? s.props[arrName] : s.props.slides;
+      }
       var target = arr ? arr[idx] : null;
       if (!target) return;
       target[prop] = (el.type === 'number') ? (parseInt(el.value, 10) || 0) : el.value;
@@ -1192,7 +1219,7 @@
     if (addCol){
       var s = findSection(selectedUid);
       if (!s.props.columns) s.props.columns = [];
-      s.props.columns.push({ title:'新栏目', titleLink:'', subtitle:'', subtitleLink:'', links:'链接一|链接二' });
+      s.props.columns.push({ title:'新栏目', titleLink:'', subtitles:[{text:'子标题一',link:''}] });
       renderProps(); renderPreview();
       return;
     }
@@ -1201,8 +1228,32 @@
       var s = findSection(selectedUid);
       var ci = parseInt(delCol.getAttribute('data-del-col'), 10);
       s.props.columns.splice(ci, 1);
-      if (!s.props.columns.length) s.props.columns.push({ title:'关于我们', links:'公司简介|联系我们' });
+      if (!s.props.columns.length) s.props.columns.push({ title:'关于我们', titleLink:'', subtitles:[{text:'公司简介',link:''},{text:'联系我们',link:''}] });
       renderProps(); renderPreview();
+      return;
+    }
+    var addSub = e.target.closest('[data-add-sub]');
+    if (addSub){
+      var s = findSection(selectedUid);
+      var ci2 = parseInt(addSub.getAttribute('data-add-sub'), 10);
+      if (s && s.props.columns && s.props.columns[ci2]){
+        if (!s.props.columns[ci2].subtitles) s.props.columns[ci2].subtitles = [];
+        s.props.columns[ci2].subtitles.push({ text:'新子标题', link:'' });
+        renderProps(); renderPreview();
+      }
+      return;
+    }
+    var delSub = e.target.closest('[data-del-sub]');
+    if (delSub){
+      var s = findSection(selectedUid);
+      var cj = parseInt(delSub.getAttribute('data-col'), 10);
+      var sj = parseInt(delSub.getAttribute('data-del-sub'), 10);
+      if (s && s.props.columns && s.props.columns[cj] && s.props.columns[cj].subtitles){
+        var subArr = s.props.columns[cj].subtitles;
+        subArr.splice(sj, 1);
+        if (!subArr.length) subArr.push({ text:'子标题', link:'' });
+        renderProps(); renderPreview();
+      }
       return;
     }
     var unpick = e.target.closest('[data-unpick]');
