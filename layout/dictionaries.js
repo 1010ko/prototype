@@ -1387,4 +1387,151 @@
       return code;
     }
   };
+
+  /* ══════════════════════════════════════════════════════════════
+   * 商品模版（下单前信息填写）—— 履约组合 + 组合字段
+   * 口径来源：admin/product-form.html「商品模版 - 下单前信息填写」
+   *   的 8 张 combo-card（c1~c8）。本常量作为：
+   *   · 系统管理 · 商品模版页（games.html）的数据源
+   *   · 商品表单 combo-card 的字段来源
+   *   · 供货目录「新增供货项 - 商品模版」下拉、商品列表「商品模版」列的枚举
+   * 字段模型：{ id, key, nameCn, nameEn, control, required, dictKey, sort, status, builtin }
+   *   control: input=单行文本 / select=下拉选择 / textarea=多行文本
+   *   builtin: true 表示交付层系统内置字段（联系邮箱），不可删除
+   * ══════════════════════════════════════════════════════════════ */
+  global.FULOMA_PRODUCT_TEMPLATES = [
+    {
+      id: 'c1', code: 'C1', name: '#1 零字段', sort: 1, status: 'active',
+      desc: '卡密/key/PIN 类：买家不填履约信息，发码到邮箱',
+      ref: { products: 12, supplyItems: 18 },
+      fields: [
+        { id: 'c1-f1', key: 'email', nameCn: '联系邮箱', nameEn: 'Email', control: 'input', required: true, dictKey: '', sort: 1, status: 'active', builtin: true }
+      ]
+    },
+    {
+      id: 'c2', code: 'C2', name: '#2 邮箱', sort: 2, status: 'active',
+      desc: '充值到邮箱账号，如 Razer Gold',
+      ref: { products: 8, supplyItems: 11 },
+      fields: [
+        { id: 'c2-f1', key: 'account', nameCn: '充值邮箱', nameEn: 'Recharge Email', control: 'input', required: true, dictKey: '', sort: 1, status: 'active' },
+        { id: 'c2-f2', key: 'email', nameCn: '联系邮箱', nameEn: 'Email', control: 'input', required: true, dictKey: '', sort: 2, status: 'active', builtin: true }
+      ]
+    },
+    {
+      id: 'c3', code: 'C3', name: '#3 账号', sort: 3, status: 'active',
+      desc: '无服直充：视频会员 / 无服游戏',
+      ref: { products: 15, supplyItems: 22 },
+      fields: [
+        { id: 'c3-f1', key: 'account', nameCn: '充值账号', nameEn: 'Account', control: 'input', required: true, dictKey: '', sort: 1, status: 'active' },
+        { id: 'c3-f2', key: 'email', nameCn: '联系邮箱', nameEn: 'Email', control: 'input', required: true, dictKey: '', sort: 2, status: 'active', builtin: true }
+      ]
+    },
+    {
+      id: 'c4', code: 'C4', name: '#4 账号+区服', sort: 4, status: 'active',
+      desc: '有服游戏直充主力',
+      ref: { products: 26, supplyItems: 41 },
+      fields: [
+        { id: 'c4-f1', key: 'account', nameCn: '充值账号', nameEn: 'Account', control: 'input', required: true, dictKey: '', sort: 1, status: 'active' },
+        { id: 'c4-f2', key: 'server', nameCn: '游戏区服', nameEn: 'Server', control: 'select', required: true, dictKey: '游戏区服', sort: 2, status: 'active' },
+        { id: 'c4-f3', key: 'email', nameCn: '联系邮箱', nameEn: 'Email', control: 'input', required: true, dictKey: '', sort: 3, status: 'active', builtin: true }
+      ]
+    },
+    {
+      id: 'c5', code: 'C5', name: '#5 账号+角色', sort: 5, status: 'active',
+      desc: '无服但按角色充值',
+      ref: { products: 6, supplyItems: 9 },
+      fields: [
+        { id: 'c5-f1', key: 'account', nameCn: '充值账号', nameEn: 'Account', control: 'input', required: true, dictKey: '', sort: 1, status: 'active' },
+        { id: 'c5-f2', key: 'role', nameCn: '角色名称', nameEn: 'Role Name', control: 'input', required: true, dictKey: '', sort: 2, status: 'active' },
+        { id: 'c5-f3', key: 'email', nameCn: '联系邮箱', nameEn: 'Email', control: 'input', required: true, dictKey: '', sort: 3, status: 'active', builtin: true }
+      ]
+    },
+    {
+      id: 'c6', code: 'C6', name: '#6 账号+区服+角色', sort: 6, status: 'active',
+      desc: '区服+角色双选',
+      ref: { products: 9, supplyItems: 14 },
+      fields: [
+        { id: 'c6-f1', key: 'account', nameCn: '充值账号', nameEn: 'Account', control: 'input', required: true, dictKey: '', sort: 1, status: 'active' },
+        { id: 'c6-f2', key: 'server', nameCn: '游戏区服', nameEn: 'Server', control: 'select', required: true, dictKey: '游戏区服', sort: 2, status: 'active' },
+        { id: 'c6-f3', key: 'role', nameCn: '角色名称', nameEn: 'Role Name', control: 'input', required: true, dictKey: '', sort: 3, status: 'active' },
+        { id: 'c6-f4', key: 'email', nameCn: '联系邮箱', nameEn: 'Email', control: 'input', required: true, dictKey: '', sort: 4, status: 'active', builtin: true }
+      ]
+    },
+    {
+      id: 'c7', code: 'C7', name: '#7 手机号', sort: 7, status: 'active',
+      desc: '话费/电信直充',
+      ref: { products: 5, supplyItems: 8 },
+      fields: [
+        { id: 'c7-f1', key: 'phone', nameCn: '充值手机号', nameEn: 'Phone Number', control: 'input', required: true, dictKey: '', sort: 1, status: 'active' },
+        { id: 'c7-f2', key: 'email', nameCn: '联系邮箱', nameEn: 'Email', control: 'input', required: true, dictKey: '', sort: 2, status: 'active', builtin: true }
+      ]
+    },
+    {
+      id: 'c8', code: 'C8', name: '#8 收件人套装', sort: 8, status: 'active',
+      desc: 'eGift 代送：姓名/手机号/邮箱/留言',
+      ref: { products: 4, supplyItems: 6 },
+      fields: [
+        { id: 'c8-f1', key: 'recipient', nameCn: '收件人姓名', nameEn: 'Recipient Name', control: 'input', required: true, dictKey: '', sort: 1, status: 'active' },
+        { id: 'c8-f2', key: 'phone', nameCn: '手机号', nameEn: 'Phone Number', control: 'input', required: true, dictKey: '', sort: 2, status: 'active' },
+        { id: 'c8-f3', key: 'email', nameCn: '收件邮箱', nameEn: 'Recipient Email', control: 'input', required: true, dictKey: '', sort: 3, status: 'active' },
+        { id: 'c8-f4', key: 'message', nameCn: '留言', nameEn: 'Message', control: 'textarea', required: false, dictKey: '', sort: 4, status: 'active' }
+      ]
+    }
+  ];
+
+  global.FuloMaProductTemplate = {
+    all: function () { return global.FULOMA_PRODUCT_TEMPLATES; },
+    get: function (id) {
+      var list = global.FULOMA_PRODUCT_TEMPLATES;
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+      return null;
+    },
+    fields: function (id) {
+      var t = this.get(id);
+      return t ? t.fields : [];
+    },
+    label: function (id) {
+      var t = this.get(id);
+      return t ? t.name : (id || '—');
+    },
+    /* 渲染进 <select>：value=组合 id，text=组合名 + 说明 */
+    fill: function (selectEl, placeholder) {
+      if (!selectEl) return;
+      var html = '<option value="">' + (placeholder || '请选择商品模版') + '</option>';
+      global.FULOMA_PRODUCT_TEMPLATES.forEach(function (t) {
+        if (t.status === 'inactive') return;
+        html += '<option value="' + t.id + '">' + t.name + ' · ' + t.desc + '</option>';
+      });
+      selectEl.innerHTML = html;
+    }
+  };
+
+  /* ══════════════════════════════════════════════════════════════
+   * 供货分类 —— 系统管理 · 供货分类（supply-category.html）种子
+   * 同时作为供货目录「分类」下拉的数据源
+   * ══════════════════════════════════════════════════════════════ */
+  global.FULOMA_SUPPLY_CATEGORIES = [
+    { id: 'SCAT001', name: '直充', code: 'DIRECT_TOPUP', parent: '—', parentCode: '', sort: 1, status: 'active', desc: '账号直充类，按账号/区服/角色充值', supplyCount: 86 },
+    { id: 'SCAT002', name: '电子卡密', code: 'EPIN', parent: '—', parentCode: '', sort: 2, status: 'active', desc: '卡密/兑换码类，卡密池发货', supplyCount: 152 },
+    { id: 'SCAT003', name: '礼品卡', code: 'GIFTCARD', parent: '—', parentCode: '', sort: 3, status: 'active', desc: '礼品卡/预付卡类，多为单段卡密', supplyCount: 74 },
+    { id: 'SCAT004', name: '游戏货币', code: 'GAME_CURRENCY', parent: '—', parentCode: '', sort: 4, status: 'active', desc: '游戏内货币/点券类', supplyCount: 118 },
+    { id: 'SCAT005', name: '游戏点卡', code: 'GAME_CARD', parent: '电子卡密', parentCode: 'EPIN', sort: 5, status: 'active', desc: '游戏官方点卡，电子卡密子类', supplyCount: 43 },
+    { id: 'SCAT006', name: '会员订阅', code: 'SUBSCRIPTION', parent: '直充', parentCode: 'DIRECT_TOPUP', sort: 6, status: 'active', desc: '视频/音乐/工具会员订阅', supplyCount: 37 },
+    { id: 'SCAT007', name: '话费充值', code: 'TELECOM', parent: '直充', parentCode: 'DIRECT_TOPUP', sort: 7, status: 'inactive', desc: '话费/流量直充（暂未开放）', supplyCount: 0 }
+  ];
+
+  global.FuloMaSupplyCategory = {
+    all: function () { return global.FULOMA_SUPPLY_CATEGORIES; },
+    active: function () {
+      return global.FULOMA_SUPPLY_CATEGORIES.filter(function (c) { return c.status === 'active'; });
+    },
+    fill: function (selectEl, placeholder) {
+      if (!selectEl) return;
+      var html = '<option value="">' + (placeholder || '全部分类') + '</option>';
+      this.active().forEach(function (c) {
+        html += '<option value="' + c.name + '">' + c.name + '</option>';
+      });
+      selectEl.innerHTML = html;
+    }
+  };
 })(window);

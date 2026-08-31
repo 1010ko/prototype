@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>编辑商城商品 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="../layout/fuloma-design.css">
+  <style>
+    .section-title { font-size:16px; font-weight:600; color:var(--text-primary); margin:0 0 4px; display:flex; align-items:center; gap:8px; }
+    .section-title::before { content:''; display:inline-block; width:3px; height:16px; background:var(--primary-color); border-radius:2px; }
+    .section-desc { font-size:12px; color:var(--text-tertiary); margin:0 0 20px 11px; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:16px 24px; }
+    .form-grid .field--full { grid-column:1 / -1; }
+    /* 商品模版只读 combo-card（风格沿用 product-form.html 的 .combo-card，改为不可点） */
+    .combo-card { display:flex; align-items:center; gap:12px; padding:16px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--neutral-3); cursor:default; }
+    .combo-card__icon { width:36px; height:36px; border-radius:8px; background:var(--primary-color-light); color:var(--primary-color); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .combo-card__name { font-weight:500; color:var(--text-primary); }
+    .combo-card__desc { font-size:12px; color:var(--text-tertiary); margin-top:2px; }
+    .sku-row-label { display:inline-block; padding:2px 8px; background:var(--primary-color-light); color:var(--primary-color); border-radius:var(--radius-sm); font-size:11px; font-weight:500; }
+    .sku-price-input { width:140px; }
+    .sku-price-currency { font-size:12px; color:var(--text-tertiary); margin-left:8px; }
+    input.is-error { border-color:var(--color-error) !important; }
+    /* 底部 sticky 操作条（沿用 supplier-form.html 的 .form-footer 风格） */
+    .form-footer { position:sticky; bottom:0; background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:16px 24px; display:flex; justify-content:flex-end; gap:8px; align-items:center; }
+/* 图片上传（与 product-form.html 一致） */
+    .upload-box { display:flex; gap:12px; flex-wrap:wrap; }
+    .upload-item { width:100px; height:100px; border:1px dashed var(--border-color); border-radius:var(--radius-md); display:flex; align-items:center; justify-content:center; color:var(--text-tertiary); cursor:pointer; background:var(--neutral-3); }
+    .upload-item:hover { border-color:var(--primary-color); color:var(--primary-color); }
+    .upload-item--filled { background:linear-gradient(135deg,#e6f0ff,#f0f5ff); border-style:solid; color:var(--primary-color); }
+    /* 商品模版左右布局 + 买家预览（与 product-form.html 一致） */
+    .combo-layout { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; align-items:start; }
+    .combo-layout__right { position:sticky; top:8px; }
+    .buyer-preview { background:var(--neutral-3); border-radius:var(--radius-md); padding:14px; }
+    .buyer-preview__device { background:var(--bg-container); border-radius:var(--radius-md); box-shadow:var(--shadow-card); overflow:hidden; border:1px solid var(--border-color-secondary); }
+    .buyer-preview__header { padding:10px 14px; background:linear-gradient(135deg,var(--primary-color),#7c3aed); color:#fff; display:flex; align-items:center; justify-content:space-between; }
+    .buyer-preview__header-title { font-size:13px; font-weight:600; }
+    .buyer-preview__header-lang { font-size:11px; opacity:.85; background:rgba(255,255,255,.2); padding:2px 8px; border-radius:10px; }
+    .buyer-preview__body { padding:14px; }
+    .buyer-preview__product { display:flex; gap:10px; padding-bottom:10px; border-bottom:1px dashed var(--border-color); margin-bottom:12px; }
+    .buyer-preview__thumb { width:60px; height:60px; border-radius:8px; background:linear-gradient(135deg,#fde68a,#fca5a5); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:26px; }
+    .buyer-preview__pname { font-size:13px; font-weight:600; color:var(--text-primary); line-height:1.4; margin-bottom:4px; }
+    .buyer-preview__pdesc { font-size:11px; color:var(--text-tertiary); line-height:1.4; }
+    .buyer-preview__price-row { display:flex; align-items:baseline; gap:6px; margin-top:6px; }
+    .buyer-preview__price { color:var(--color-danger); font-weight:700; font-size:18px; }
+    .buyer-preview__price-orig { font-size:11px; color:var(--text-tertiary); text-decoration:line-through; }
+    .buyer-preview__layer { margin-bottom:12px; }
+    .buyer-preview__layer-title { font-size:11px; font-weight:600; padding:3px 8px; border-radius:4px; display:inline-block; margin-bottom:8px; }
+    .buyer-preview__layer--deliver .buyer-preview__layer-title { background:#E0F2FE; color:#0369A1; }
+    .buyer-preview__layer--fulfill .buyer-preview__layer-title { background:#f5f3ff; color:#6d28d9; }
+    .buyer-preview__field { margin-bottom:8px; }
+    .buyer-preview__label { font-size:12px; color:var(--text-secondary); margin-bottom:3px; display:flex; align-items:center; gap:4px; }
+    .buyer-preview__required { color:var(--color-danger); }
+    .buyer-preview__input { height:30px; border:1px solid var(--border-color); border-radius:6px; background:var(--bg-page); font-size:12px; color:var(--text-tertiary); padding:0 10px; display:flex; align-items:center; }
+    .buyer-preview__select { height:30px; border:1px solid var(--border-color); border-radius:6px; background:var(--bg-page); font-size:12px; color:var(--text-tertiary); padding:0 10px; display:flex; align-items:center; justify-content:space-between; }
+    .buyer-preview__hint { font-size:11px; color:var(--text-tertiary); margin-top:3px; }
+    .buyer-preview__submit { margin-top:14px; height:36px; border-radius:18px; background:var(--primary-color); color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; }
+    .buyer-preview__footnote { margin-top:10px; font-size:11px; color:var(--text-quaternary); line-height:1.5; }
+    @media (max-width:1100px) { .combo-layout { grid-template-columns:1fr; } .combo-layout__right { position:static; } }
+    /* 步骤条（与新增商品 product-form.html 一致） */
+    .form-steps { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:24px 32px; margin-bottom:16px; }
+    .form-steps .steps { justify-content:center; }
+    .step-panel { display:none; }
+    .step-panel.active { display:block; }
+  </style>
+</head>
+<body data-page="mall-product-edit" data-parent-key="mall-list">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">F</div>
+      <span class="sidebar-logo-text">FuloMa 管理平台</span>
+    </div>
+    <nav class="sidebar-menu">
+      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>
+        工作台
+      </a>
+      <div class="menu-group-title">供应商管理</div>
+      <a class="menu-item" data-nav-key="suppliers" href="suppliers.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/></svg>供应商管理</a>
+
+      <a class="menu-item" data-nav-key="supplier-allocation" href="supplier-allocation.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="12" r="3"/><path d="M18 9a2 2 0 0 0-2-2H8M18 15a2 2 0 0 1-2 2H8"/></svg>分配订单</a>
+      <a class="menu-item" data-nav-key="fulfillment-monitor" href="fulfillment-monitor.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>履约监控</a>
+      <a class="menu-item" data-nav-key="supplier-circuit-breaker" href="supplier-circuit-breaker.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>供应商熔断</a>
+      <a class="menu-item" data-nav-key="product-audit" href="product-audit.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>供货变更审核</a>
+      <a class="menu-item" data-nav-key="supply-catalog" href="supply-catalog.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>供货目录</a>
+      <a class="menu-item" data-nav-key="inventory-management" href="inventory-management.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>库存管理</a>
+      <div class="menu-group-title">商品管理</div>
+      <a class="menu-item" data-nav-key="product-list" href="product-list.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.41 8.41a2 2 0 0 0 2.83 0l7.17-7.17a2 2 0 0 0 0-2.83z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>商品列表</a>
+
+
+
+      <a class="menu-item" data-nav-key="product-category" href="product-category.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>分类管理</a>
+      <a class="menu-item" data-nav-key="product-sales" href="product-sales.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>商品销售</a>
+      <a class="menu-item" data-nav-key="supply-mapping" href="supply-mapping.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>供货映射</a>
+      <div class="menu-group-title">商城运营</div>
+      <a class="menu-item active" data-nav-key="mall-list" href="mall-list.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>商城商品</a>
+      <a class="menu-item" data-nav-key="mall-orders" href="mall-orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>商城订单</a>
+
+      <a class="menu-item" data-nav-key="mall-recharge-orders" href="mall-recharge-orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="10" x2="23" y2="14"/><path d="M11 9l-3 4h4l-3 4"/></svg>充值订单</a>
+
+      <a class="menu-item" data-nav-key="dispute-orders" href="dispute-orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>争议订单</a>      <a class="menu-item" data-nav-key="user-management" href="user-management.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>用户管理</a>
+      <a class="menu-item" data-nav-key="mall-promotion" href="mall-promotion.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><line x1="13" y1="5" x2="13" y2="19"/></svg>优惠券</a>
+      <a class="menu-item" data-nav-key="homepage-config" href="homepage-config.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>商城配置</a>
+      <a class="menu-item" data-nav-key="website-overview" href="website-overview.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>网站概览</a>
+      <div class="menu-group-title">商户管理</div>
+      <a class="menu-item" data-nav-key="merchant-management" href="merchant-management.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M5 9v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M4 9h16"/><path d="M9 21V11h6v10"/></svg>商户列表</a>
+      <a class="menu-item" data-nav-key="merchant-product-auth" href="merchant-product-auth.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>商品授权</a>
+      <a class="menu-item" data-nav-key="merchant-orders" href="merchant-orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>商户订单</a>
+
+      <a class="menu-item" data-nav-key="recharge-management" href="recharge-management.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>充值管理</a>
+      <div class="menu-group-title">企业用户管理</div>
+      <a class="menu-item" data-nav-key="enterprise-user-management" href="enterprise-user-management.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M15 11h2M15 15h2M7 15h2"/></svg>企业用户列表</a>
+      <a class="menu-item" data-nav-key="enterprise-user-detail" href="enterprise-user-detail.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>企业采购订单</a>
+
+      <a class="menu-item" data-nav-key="enterprise-user-recharge" href="enterprise-user-recharge.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>充值管理</a>
+
+      <a class="menu-item" data-nav-key="product-auth-overview" href="product-auth-overview.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>商品采购授权</a>
+      <a class="menu-item" data-nav-key="customer-management" href="customer-management.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>客户管理</a>
+      <div class="menu-group-title">支付管理</div>
+      <a class="menu-item" data-nav-key="payment-routing" href="payment-routing.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h6a3 3 0 0 0 3-3V8M15 5H9a3 3 0 0 0-3 3v8"/></svg>路由总台</a>
+      <a class="menu-item" data-nav-key="routing-monitor" href="routing-monitor.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>路由监控</a>
+      <a class="menu-item" data-nav-key="payment-methods" href="payment-methods.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>支付方式</a>
+      <a class="menu-item" data-nav-key="payment-channels" href="payment-channels.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>支付渠道</a>
+
+      <a class="menu-item" data-nav-key="payment-reconciliation" href="payment-reconciliation.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="5" y1="7" x2="19" y2="7"/><path d="M5 7l-3 6a3 3 0 0 0 6 0z"/><path d="M19 7l-3 6a3 3 0 0 0 6 0z"/></svg>渠道对账</a>
+      <a class="menu-item" data-nav-key="payment-promotions" href="payment-promotions.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>支付活动</a>
+      <a class="menu-item" data-nav-key="payment-risk" href="payment-risk.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>支付风控</a>
+      <div class="menu-group-title">订单风控</div>
+      <a class="menu-item" data-nav-key="order-management" href="order-management.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="15" y2="16"/></svg>订单管理</a>
+
+      <a class="menu-item" data-nav-key="allocation-log" href="allocation-log.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="12" y2="15"/></svg>分配日志</a>
+      <a class="menu-item" data-nav-key="allocation-rule-list" href="allocation-rule-list.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>分配规则</a>
+      <a class="menu-item" data-nav-key="refund-monitor" href="refund-monitor.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>退款监控</a>
+      <div class="menu-group-title">财务管理</div>
+      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="16" y1="10" x2="16" y2="14"/><line x1="8" y1="16" x2="8" y2="18"/><line x1="12" y1="16" x2="12" y2="18"/><line x1="16" y1="16" x2="16" y2="18"/></svg>结算对账</a>
+      <a class="menu-item" data-nav-key="settlements" href="settlements.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="18" x2="12" y2="6"/></svg>供应商结算</a>
+      <a class="menu-item" data-nav-key="settlement-audit" href="settlement-audit.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>供应商结算审核</a>
+      <a class="menu-item" data-nav-key="supplier-withdraw-review" href="supplier-withdraw-review.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 22 8 2 8 12 2"/></svg>供应商提现审核</a>
+      <a class="menu-item" data-nav-key="platform-account" href="platform-account.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>平台账户管理</a>
+      <div class="menu-group-title">统计</div>
+      <a class="menu-item" data-nav-key="digital-report" href="digital-report.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>数字报表</a>
+      <div class="menu-group-title">投放管理</div>
+      <a class="menu-item" data-nav-key="ads-overview" href="ads-overview.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>投放概览</a>
+      <a class="menu-item" data-nav-key="ads-tracking-links" href="ads-tracking-links.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>投放链接</a>
+      <a class="menu-item" data-nav-key="ads-channels" href="ads-channels.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/></svg>渠道管理</a>
+      <a class="menu-item" data-nav-key="ads-domains" href="ads-domains.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>域名配置</a>
+      <div class="menu-group-title">权限管理</div>
+      <a class="menu-item" data-nav-key="roles" href="roles.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v4a2 2 0 0 0 0 4v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2a2 2 0 0 0 0-4V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><circle cx="12" cy="11" r="2"/></svg>角色管理</a>
+      <a class="menu-item" data-nav-key="operators" href="operators.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-2 6-2 6 0"/><path d="M15 9h4M15 13h4"/></svg>操作员列表</a>
+      <div class="menu-group-title">系统管理</div>
+      <a class="menu-item" data-nav-key="notification" href="notification.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>通知管理</a>
+      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"/><path d="M8 3v4h8V3"/><path d="M8 11h8M8 15h5"/></svg>操作日志</a>
+
+      <a class="menu-item" data-nav-key="tag-library" href="tag-library.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>标签库</a>
+      <a class="menu-item" data-nav-key="globalization-config" href="globalization-config.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M9 3v2c0 4-3 6-7 6M5 9c0 2 1 3 3 3"/><path d="M12 20l4-9 4 9M14.5 16h5"/></svg>全球化配置</a>
+      <a class="menu-item" data-nav-key="upload-policy" href="upload-policy.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>上传策略</a>
+      <a class="menu-item" data-nav-key="storage-provider" href="storage-provider.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>存储供应商</a>
+      <a class="menu-item" data-nav-key="games" href="games.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>商品模版</a>
+      <a class="menu-item" data-nav-key="supply-category" href="supply-category.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>供货分类</a>
+      <a class="menu-item" data-nav-key="biz-dictionary" href="biz-dictionary.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>业务字段</a>
+      <a class="menu-item" data-nav-key="sys-dictionary" href="sys-dictionary.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>系统字典</a>
+    </nav>
+  </aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商城运营</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="mall-list.html">商城商品</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">编辑商品</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- 未找到商品 -->
+      <div id="emptyState" class="empty-state" style="display:none;background:var(--bg-container);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);padding:80px 24px;">
+        <svg class="empty-state__icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8.5 11h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <div class="empty-state__text">未找到该商品</div>
+        <a class="btn btn-primary" href="mall-list.html" style="margin-top:16px;">返回列表</a>
+      </div>
+
+      <!-- 编辑表单 -->
+      <div id="editPanel">
+
+        <!-- Steps Indicator -->
+        <div class="form-steps">
+          <div class="steps">
+            <div class="steps__item steps__item--active" data-step="1">
+              <div class="steps__dot">1</div>
+              <span>基本信息</span>
+            </div>
+            <div class="steps__line"></div>
+            <div class="steps__item" data-step="2">
+              <div class="steps__dot">2</div>
+              <span>SKU与价格</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 1: 基本信息（含多语言展示配置） -->
+        <div class="step-panel active" data-panel="1">
+        <div class="card">
+          <h3 class="section-title">基本信息</h3>
+          <p class="section-desc">商城商品的核心档案信息，标记 * 的字段为必填</p>
+          <div class="form-grid">
+            <div class="form-item">
+              <label class="form-item__label form-item__label--required" for="fName">商品名称</label>
+              <input class="fl-input" type="text" id="fName" placeholder="请输入商品名称">
+              <div class="form-item__error" id="fNameError"></div>
+            </div>
+            <div class="form-item">
+              <label class="form-item__label">商品编码</label>
+              <input class="fl-input" type="text" id="fCode" disabled>
+              <div class="form-item__help">由商品管理 · 商品列表同步生成，不可修改</div>
+            </div>
+            <div class="form-item">
+              <label class="form-item__label" for="fCategory">分类</label>
+              <select class="fl-select" id="fCategory">
+                <option value="直充">直充</option>
+                <option value="电子卡密">电子卡密</option>
+                <option value="礼品卡">礼品卡</option>
+                <option value="游戏货币">游戏货币</option>
+              </select>
+            </div>
+            <div class="form-item">
+              <label class="form-item__label" for="fRegion">地区 · 货币</label>
+              <select class="fl-select" id="fRegion">
+                <option value="my">马来西亚 MYR</option>
+                <option value="us">美国 USD</option>
+                <option value="sg">新加坡 SGD</option>
+                <option value="au">澳大利亚 AUD</option>
+              </select>
+            </div>
+            <div class="form-item">
+              <label class="form-item__label" for="fStatus">状态</label>
+              <select class="fl-select" id="fStatus">
+                <option value="已上架">已上架</option>
+                <option value="已下架">已下架</option>
+              </select>
+            </div>
+            <div class="form-item field--full">
+              <label class="form-item__label" for="fDesc">商品描述</label>
+              <textarea class="fl-textarea" id="fDesc" rows="3" placeholder="请输入商品描述"></textarea>
+            </div>
+          </div>
+        </div>
+        <!-- 多语言展示配置（归属 Step 1） -->
+        <div class="card card--i18n">
+          <div>
+            <h3 class="section-title" style="margin:0;">多语言展示配置</h3>
+            <p class="section-desc" style="margin:4px 0 16px 11px;">商城前台按买家语言展示对应文案；默认语言（简体中文）与基本信息联动，其他语言缺失时降级显示默认语言。</p>
+          </div>
+          <div class="lang-tabs" id="langTabs"></div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">商品名称</span>
+              <span class="field-help">面向消费者的展示名称，最多80字符</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <input class="fl-input" type="text" id="i18nName-zh-CN" maxlength="80" placeholder="请输入商品名称，最多80字符">
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <input class="fl-input" type="text" id="i18nName-en-US" maxlength="80" placeholder="Product name, max 80 chars">
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <input class="fl-input" type="text" id="i18nName-zh-TW" maxlength="80" placeholder="請輸入商品名稱，最多80字元">
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <input class="fl-input" type="text" id="i18nName-ja-JP" maxlength="80" placeholder="商品名を入力、最大80文字">
+              </div>
+            </div>
+          </div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">商品短描述</span>
+              <span class="field-help">列表页/卡片展示用，建议30字以内</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <input class="fl-input" type="text" id="i18nShortDesc-zh-CN" maxlength="30" placeholder="短描述，最多30字符">
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <input class="fl-input" type="text" id="i18nShortDesc-en-US" maxlength="30" placeholder="Short description, max 30 chars">
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <input class="fl-input" type="text" id="i18nShortDesc-zh-TW" maxlength="30" placeholder="短描述，最多30字元">
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <input class="fl-input" type="text" id="i18nShortDesc-ja-JP" maxlength="30" placeholder="短説明、最大30文字">
+              </div>
+            </div>
+          </div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">商品完整描述</span>
+              <span class="field-help">详情页展示，最多200字符</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <textarea class="fl-textarea" id="i18nDesc-zh-CN" rows="3" maxlength="200" placeholder="请输入商品详细描述，最多200字符"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <textarea class="fl-textarea" id="i18nDesc-en-US" rows="3" maxlength="200" placeholder="Full description, max 200 chars"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <textarea class="fl-textarea" id="i18nDesc-zh-TW" rows="3" maxlength="200" placeholder="請輸入詳細描述，最多200字元"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <textarea class="fl-textarea" id="i18nDesc-ja-JP" rows="3" maxlength="200" placeholder="詳細説明、最大200文字"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">购买须知</span>
+              <span class="field-help">如充值规则、有效期说明等，默认语言必填，其他语言缺失时降级显示默认语言</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <textarea class="fl-textarea" id="i18nNotice-zh-CN" style="min-height:120px;" placeholder="请输入购买须知，如充值规则、有效期说明等"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <textarea class="fl-textarea" id="i18nNotice-en-US" style="min-height:120px;" placeholder="Purchase notice, e.g. recharge rules, validity period"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <textarea class="fl-textarea" id="i18nNotice-zh-TW" style="min-height:120px;" placeholder="請輸入購買須知，如充值規則、有效期說明等"></textarea>
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <textarea class="fl-textarea" id="i18nNotice-ja-JP" style="min-height:120px;" placeholder="購入上の注意、チャージルールや有効期限など"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="i18n-field-group">
+            <div class="i18n-field-group__header">
+              <span class="i18n-field-group__title">商品图片</span>
+              <span class="field-help">主图必填，建议尺寸 800×800，支持 JPG/PNG/WebP，最多 5 张</span>
+            </div>
+            <div class="i18n-fields">
+              <div class="i18n-field active" data-lang="zh-CN">
+                <div class="form-item" style="margin-bottom:12px;">
+                  <label class="form-item__label form-item__label--required">商品主图（默认语言）</label>
+                  <div class="upload-box">
+                    <div class="upload-item upload-item--filled"><svg width="32" height="32" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+                    <div class="upload-item"><div style="text-align:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><div style="font-size:12px;margin-top:4px;">上传图片</div></div></div>
+                  </div>
+                </div>
+                <div class="form-item">
+                  <label class="form-item__label">商品详情图（可选）</label>
+                  <div class="upload-box">
+                    <div class="upload-item"><div style="text-align:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><div style="font-size:12px;margin-top:4px;">上传图片</div></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="i18n-field" data-lang="en-US">
+                <div class="form-item" style="margin-bottom:12px;">
+                  <label class="form-item__label form-item__label--required">Main Image (Default Language)</label>
+                  <div class="upload-box"><div class="upload-item"><div style="text-align:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><div style="font-size:12px;margin-top:4px;">Upload</div></div></div></div>
+                </div>
+                <div class="form-item">
+                  <label class="form-item__label">Detail Images (Optional)</label>
+                  <div class="upload-box"><div class="upload-item"><div style="text-align:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><div style="font-size:12px;margin-top:4px;">Upload</div></div></div></div>
+                </div>
+              </div>
+              <div class="i18n-field" data-lang="zh-TW">
+                <div class="form-item" style="margin-bottom:12px;">
+                  <label class="form-item__label form-item__label--required">商品主圖（預設語言）</label>
+                  <div class="upload-box"><div class="upload-item"><div style="text-align:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><div style="font-size:12px;margin-top:4px;">上傳圖片</div></div></div></div>
+                </div>
+                <div class="form-item">
+                  <label class="form-item__label">商品詳情圖（可選）</label>
+                  <div class="upload-box"><div class="upload-item"><div style="text-align:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><div style="font-size:12px;margin-top:4px;">上傳圖片</div></div></div></div>
+                </div>
+              </div>
+              <div class="i18n-field" data-lang="ja-JP">
+                <div class="form-item" style="margin-bottom:12px;">
+                  <label class="form-item__label form-item__label--required">商品メイン画像（デフォルト言語）</label>
+                  <div class="upload-box"><div class="upload-item"><div style="text-align:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><div style="font-size:12px;margin-top:4px;">アップロード</div></div></div></div>
+                </div>
+                <div class="form-item">
+                  <label class="form-item__label">商品詳細画像（任意）</label>
+                  <div class="upload-box"><div class="upload-item"><div style="text-align:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><div style="font-size:12px;margin-top:4px;">アップロード</div></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        </div>
+
+        <!-- Step 2: SKU与价格（含商品模版） -->
+        <div class="step-panel" data-panel="2">
+        <div class="card">
+          <h3 class="section-title">SKU 规格列表</h3>
+          <p class="section-desc">商城侧仅维护含税售价，其余规格信息由商品管理 · 商品列表同步，不可在此修改。</p>
+          <table class="fl-table">
+            <thead>
+              <tr>
+                <th>规格名称</th>
+                <th>SKU 编码</th>
+                <th style="width:220px;">商城售价（含税）</th>
+              </tr>
+            </thead>
+            <tbody id="skuTbody"></tbody>
+          </table>
+        </div>
+
+        <!-- 商品模版（只读，含买家表单实时预览） -->
+        <div class="card">
+          <h3 class="section-title">商品模版 - 下单前信息填写</h3>
+          <p class="section-desc">商品模版为只读，字段需在系统管理 · 商品模版中维护。左侧为当前商品的模版配置，右侧实时预览消费端真实下单表单排版。</p>
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--color-info-bg);border-radius:var(--radius-md);font-size:12px;color:var(--color-info);margin-bottom:12px;">字段来源：系统管理 · 商品模版（下单前信息填写）</div>
+          <div class="combo-layout">
+            <div class="combo-layout__left">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">当前商品绑定的模版组合（只读）</div>
+              <div class="combo-card selected">
+                <div class="combo-card__icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="14" x2="16" y2="14"/></svg>
+                </div>
+                <div>
+                  <div class="combo-card__name" id="tplName">—</div>
+                  <div class="combo-card__desc" id="tplDesc">—</div>
+                </div>
+                <span class="tag" style="margin-left:auto;">只读</span>
+              </div>
+              <div style="margin-top:12px;">
+                <table class="fl-table">
+                  <thead>
+                    <tr>
+                      <th>字段标识</th>
+                      <th>字段名称</th>
+                      <th>控件类型</th>
+                      <th>是否必填</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tplFieldsTbody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="combo-layout__right">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/></svg>
+                买家表单实时预览（消费端 guest 视角·真实商品信息排版）
+              </div>
+              <div style="font-size:11px;color:var(--text-tertiary);margin-bottom:8px;">字段组合来自商品模版，修改请至系统管理 · 商品模版</div>
+              <div class="buyer-preview">
+                <div class="buyer-preview__device">
+                  <div class="buyer-preview__header">
+                    <span class="buyer-preview__header-title">下单确认</span>
+                    <span class="buyer-preview__header-lang" id="tplPreviewLang">简体中文</span>
+                  </div>
+                  <div class="buyer-preview__body" id="tplPreview"><!-- JS render --></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        </div>
+
+        <!-- 底部 sticky 操作条 -->
+        <div class="form-footer">
+          <button class="btn" id="btnCancel">取消</button>
+          <div style="flex:1;"></div>
+          <button class="btn" id="prevStep" style="display:none;">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            上一步
+          </button>
+          <button class="btn btn-primary" id="nextStep">
+            下一步
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="btn btn-primary" id="btnSave" style="display:none;">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8l4 4 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            保存
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="../layout/fuloma-design.js"></script>
+<script src="../layout/dictionaries.js"></script>
+<script>
+  FuloMaTabs.register('mall-product-edit', '编辑商城商品', '商城运营', 'mall-product-edit.html');
+  FuloMaTabs.openTab('mall-product-edit');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'mall-product-edit');
+
+  // ── 种子数据（与 mall-list.html 完全同构，含 skus / template；作为直开本页时的回退） ──
+  var SEED_MALL_PRODUCTS = [
+    { id:'SPU001', name:'Mobile Legends Bang Bang 13+1 Diamonds', code:'SPU001 · 13/50/500 Diamonds', category:'游戏货币', region:'马来西亚', currency:'MYR RM', price:'RM1.18', stock:5200, stockColor:'var(--color-success)', stockPct:80, sales:12580, statusLabel:'已上架', statusColor:'var(--color-success)', template:'c4', skus:[
+      { sku:'RG-GM-MLBB-13', spec:'13+1 Diamonds', price:1.18, stock:3200, status:'on' },
+      { sku:'RG-GM-MLBB-50', spec:'50+5 Diamonds', price:1.28, stock:1500, status:'on' },
+      { sku:'RG-GM-MLBB-US-500', spec:'500+65 Diamonds (US)', price:1.35, stock:500, status:'on' }
+    ], i18n:{
+      'zh-CN': { name:'Mobile Legends: Bang Bang 13+1 钻石', desc:'为 Mobile Legends: Bang Bang 账号直充 13+1 钻石，即时到账。' },
+      'en-US': { name:'Mobile Legends: Bang Bang 13+1 Diamonds', desc:'Instant top-up of 13+1 Diamonds for Mobile Legends: Bang Bang.' },
+      'zh-TW': { name:'Mobile Legends: Bang Bang 13+1 鑽石', desc:'為 Mobile Legends: Bang Bang 帳號直充 13+1 鑽石，即時到帳。' },
+      'ja-JP': { name:'Mobile Legends: Bang Bang 13+1 ダイヤ', desc:'Mobile Legends: Bang Bang アカウントに 13+1 ダイヤを即時チャージ。' }
+    }},
+    { id:'SPU002', name:'Discord Nitro Monthly', code:'SPU002 · Monthly/Yearly', category:'电子卡密', region:'美国', currency:'USD $', price:'$9.99', stock:1850, stockColor:'var(--color-success)', stockPct:62, sales:8420, statusLabel:'已上架', statusColor:'var(--color-success)', template:'c1', skus:[
+      { sku:'RG-EP-NITRO-MON', spec:'Monthly (30 days)', price:9.99, stock:1200, status:'on' },
+      { sku:'RG-EP-NITRO-YR', spec:'Yearly (365 days)', price:11.20, stock:650, status:'on' }
+    ], i18n:{
+      'zh-CN': { name:'Discord Nitro 月度会员', desc:'解锁 Discord Nitro 全部会员权益，30 天有效。' },
+      'en-US': { name:'Discord Nitro Monthly', desc:'Unlock all Discord Nitro perks for 30 days.' },
+      'zh-TW': { name:'Discord Nitro 月度會員', desc:'解鎖 Discord Nitro 全部會員權益，30 天有效。' },
+      'ja-JP': { name:'Discord Nitro 月額プラン', desc:'Discord Nitro の全特典を 30 日間利用可能。' }
+    }},
+    { id:'SPU003', name:'Free Fire 100 + 10 Diamonds', code:'SPU003 · 100/530/2200 Diamonds', category:'游戏货币', region:'美国', currency:'USD $', price:'$1.05', stock:120, stockColor:'var(--color-warning)', stockPct:18, sales:5620, statusLabel:'已上架', statusColor:'var(--color-warning)', template:'c4', skus:[
+      { sku:'RG-GM-FF-100', spec:'100+10 Diamonds', price:1.05, stock:60, status:'on' },
+      { sku:'RG-GM-FF-530', spec:'530+53 Diamonds', price:1.12, stock:40, status:'on' },
+      { sku:'RG-GM-FF-2200', spec:'2200+220 Diamonds', price:1.35, stock:20, status:'off' }
+    ], i18n:{
+      'zh-CN': { name:'Free Fire 100+10 钻石', desc:'为 Free Fire 账号直充 100+10 钻石，加赠 10 钻。' },
+      'en-US': { name:'Free Fire 100+10 Diamonds', desc:'Top up 100+10 Diamonds for Free Fire with a 10 Diamond bonus.' },
+      'zh-TW': { name:'Free Fire 100+10 鑽石', desc:'為 Free Fire 帳號直充 100+10 鑽石，加贈 10 鑽。' },
+      'ja-JP': { name:'Free Fire 100+10 ダイヤ', desc:'Free Fire アカウントに 100+10 ダイヤをチャージ（10 ダイヤ特典付き）。' }
+    }},
+    { id:'SPU004', name:'Banishers 6 +1 Token', code:'SPU004 · 6/30 Token', category:'游戏货币', region:'马来西亚', currency:'MYR RM', price:'RM4.99', stock:8, stockColor:'var(--color-error)', stockPct:4, sales:22150, statusLabel:'已上架', statusColor:'var(--color-warning)', template:'c4', skus:[
+      { sku:'RG-GM-BAN-6', spec:'6+1 Token', price:4.99, stock:5, status:'on' },
+      { sku:'RG-GM-BAN-30', spec:'30+3 Token', price:5.40, stock:3, status:'on' }
+    ], i18n:{
+      'zh-CN': { name:'Banishers 6+1 代币', desc:'Banishers 游戏内代币 6+1 组合包。' },
+      'en-US': { name:'Banishers 6+1 Token', desc:'In-game token bundle for Banishers: 6+1 tokens.' },
+      'zh-TW': { name:'Banishers 6+1 代幣', desc:'Banishers 遊戲內代幣 6+1 組合包。' },
+      'ja-JP': { name:'Banishers 6+1 トークン', desc:'Banishers のゲーム内トークン 6+1 パック。' }
+    }},
+    { id:'SPU005', name:'Apple Card USD 50 (US)', code:'SPU005 · $10/$50', category:'礼品卡', region:'美国', currency:'USD $', price:'$50.00', stock:3400, stockColor:'var(--color-success)', stockPct:75, sales:4820, statusLabel:'已下架', statusColor:'var(--neutral-6)', template:'c1', skus:[
+      { sku:'RG-GFT-APPL-50-D', spec:'USD 50 Digital', price:50.00, stock:2000, status:'off' },
+      { sku:'RG-GFT-APPL-50-P', spec:'USD 50 Physical', price:50.80, stock:1400, status:'off' }
+    ], i18n:{
+      'zh-CN': { name:'Apple 礼品卡 50 美元（美区）', desc:'美区 Apple Gift Card，面值 50 美元，卡密发货。' },
+      'en-US': { name:'Apple Card USD 50 (US)', desc:'US-region Apple Gift Card with a $50 value, delivered as a code.' },
+      'zh-TW': { name:'Apple 禮品卡 50 美元（美區）', desc:'美區 Apple Gift Card，面額 50 美元，卡密發貨。' },
+      'ja-JP': { name:'Apple ギフトカード 50 ドル（米国）', desc:'米国向け Apple ギフトカード 50 ドル分、コード納品。' }
+    }},
+    { id:'SPU006', name:'Razer Gold Direct Top-Up PIN (MY) 50', code:'SPU006 · 5/10/50/100 MYR', category:'直充', region:'马来西亚', currency:'MYR RM', price:'RM50.00', stock:2100, stockColor:'var(--color-success)', stockPct:68, sales:9860, statusLabel:'已上架', statusColor:'var(--color-success)', template:'c4', skus:[
+      { sku:'RG-DTU-RZG-50', spec:'PIN 50 MYR', price:50.00, stock:1300, status:'on' },
+      { sku:'RG-DTU-RZG-50I', spec:'PIN 50 MYR (Instant)', price:49.50, stock:800, status:'on' }
+    ], i18n:{
+      'zh-CN': { name:'Razer Gold 直充 PIN 50 令吉（马来）', desc:'马来西亚区 Razer Gold 直充 PIN，面值 50 令吉。' },
+      'en-US': { name:'Razer Gold Direct Top-Up PIN (MY) 50', desc:'Malaysia-region Razer Gold top-up PIN worth RM50.' },
+      'zh-TW': { name:'Razer Gold 直充 PIN 50 令吉（馬來）', desc:'馬來西亞區 Razer Gold 直充 PIN，面額 50 令吉。' },
+      'ja-JP': { name:'Razer Gold チャージ PIN 50 リンギット（マレーシア）', desc:'マレーシア向け Razer Gold チャージ PIN 50 リンギット分。' }
+    }},
+    { id:'SPU007', name:'Google Play Gift Code 25 USD', code:'SPU007 · $10/$25', category:'礼品卡', region:'美国', currency:'USD $', price:'$25.00', stock:680, stockColor:'var(--color-success)', stockPct:45, sales:1250, statusLabel:'已下架', statusColor:'var(--neutral-6)', template:'c1', skus:[
+      { sku:'RG-GFT-GP-25', spec:'USD 25 Code', price:25.00, stock:380, status:'off' },
+      { sku:'RG-GFT-GP-25B', spec:'USD 25 Code (Bundle)', price:25.30, stock:300, status:'off' }
+    ], i18n:{
+      'zh-CN': { name:'Google Play 礼品码 25 美元', desc:'美区 Google Play 充值码，面值 25 美元。' },
+      'en-US': { name:'Google Play Gift Code 25 USD', desc:'US-region Google Play redemption code worth $25.' },
+      'zh-TW': { name:'Google Play 禮品碼 25 美元', desc:'美區 Google Play 儲值碼，面額 25 美元。' },
+      'ja-JP': { name:'Google Play ギフトコード 25 ドル', desc:'米国向け Google Play コード 25 ドル分。' }
+    }}
+  ];
+
+  // ── 工具函数 ──
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+  var CURRENCY_SYMBOLS = { MYR:'RM', USD:'$', SGD:'S$', AUD:'A$' };
+  function currencySymbolOf(currency) {
+    return CURRENCY_SYMBOLS[String(currency || '').split(' ')[0]] || '';
+  }
+  var REGION_OPTIONS = {
+    my: { region:'马来西亚', currency:'MYR RM' },
+    us: { region:'美国', currency:'USD $' },
+    sg: { region:'新加坡', currency:'SGD S$' },
+    au: { region:'澳大利亚', currency:'AUD A$' }
+  };
+  var REGION_CODE_BY_NAME = { '马来西亚':'my', '美国':'us', '新加坡':'sg', '澳大利亚':'au' };
+  var CONTROL_LABELS = { input:'单行文本', select:'下拉选择', textarea:'多行文本' };
+
+  // ── 取数：?id → Store →（回退）内联种子 ──
+  var productId = '';
+  try {
+    var qs = new URLSearchParams(window.location.search);
+    productId = qs.get('id') || '';
+  } catch (e) { productId = ''; }
+
+  FuloMaStore.init('mallProducts', SEED_MALL_PRODUCTS);
+  var product = productId ? FuloMaStore.get('mallProducts', productId) : null;
+  // 无 id 或 id 无效时，回退到第一个商品（演示兜底，避免直接打开显示空态）
+  if (!product) {
+    var allProducts = FuloMaStore.list('mallProducts') || [];
+    if (allProducts.length) product = allProducts[0];
+  }
+
+  function valOf(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+
+  // ── 买家表单实时预览（参照 product-form.html 的 updateComboPreview） ──
+  function previewFieldHtml(f) {
+    var requiredMark = f.required ? '<span class="buyer-preview__required">*</span>' : '';
+    var labelHtml = '<div class="buyer-preview__label">' + escapeHtml(f.nameCn) + ' ' + requiredMark + '</div>';
+    var controlHtml;
+    if (f.control === 'select') {
+      controlHtml = '<div class="buyer-preview__select"><span style="color:var(--text-tertiary);">请选择' + escapeHtml(f.nameCn) + '</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+    } else if (f.control === 'textarea') {
+      controlHtml = '<div class="buyer-preview__input" style="height:48px;align-items:flex-start;padding:8px 10px;">（可选）' + escapeHtml(f.nameCn) + '</div>';
+    } else {
+      controlHtml = '<div class="buyer-preview__input">请输入' + escapeHtml(f.nameCn) + '</div>';
+    }
+    var hint = f.builtin ? '<div class="buyer-preview__hint">未登录时出现，用于订单通知 / guest 查单</div>' : '';
+    return '<div class="buyer-preview__field">' + labelHtml + controlHtml + hint + '</div>';
+  }
+
+  function renderTplPreview(tpl, p) {
+    var preview = document.getElementById('tplPreview');
+    if (!tpl || !preview) return;
+
+    // 商品信息（取第一个 SKU 价格）
+    var firstSku = (p.skus && p.skus[0]) || { price: 0 };
+    var sym = currencySymbolOf(p.currency) || '';
+    var price = Number(firstSku.price).toFixed(2);
+
+    // 交付层（系统内置字段）+ 履约层（模版自定义字段）
+    var fields = tpl.fields || [];
+    var deliverFields = fields.filter(function(f) { return f.builtin; });
+    var fulfillFields = fields.filter(function(f) { return !f.builtin; });
+
+    var deliverHtml = deliverFields.length
+      ? '<div class="buyer-preview__layer buyer-preview__layer--deliver"><span class="buyer-preview__layer-title">交付层 · 自动加（guest 必填）</span>' + deliverFields.map(previewFieldHtml).join('') + '</div>'
+      : '';
+    var fulfillHtml = '<div class="buyer-preview__layer buyer-preview__layer--fulfill"><span class="buyer-preview__layer-title">履约层 · ' + escapeHtml(tpl.name) + '</span>'
+      + (fulfillFields.length ? fulfillFields.map(previewFieldHtml).join('') : '<div class="buyer-preview__hint">零字段——买家不填任何履约信息</div>')
+      + '</div>';
+
+    preview.innerHTML =
+        '<div class="buyer-preview__product">'
+        + '<div class="buyer-preview__thumb">🎮</div>'
+        + '<div style="flex:1;min-width:0;">'
+        +   '<div class="buyer-preview__pname">' + escapeHtml(p.name || '商品名称') + '</div>'
+        +   '<div class="buyer-preview__pdesc">' + escapeHtml(p.desc || '官方直充 · 即时到账') + '</div>'
+        +   '<div class="buyer-preview__price-row"><span class="buyer-preview__price">' + sym + price + '</span></div>'
+        + '</div>'
+        + '</div>'
+        + deliverHtml
+        + fulfillHtml
+        + '<div class="buyer-preview__submit">立即支付 ' + sym + price + '</div>'
+        + '<div class="buyer-preview__footnote">字段名由前端语言包按「语义+品类」渲染，后台不配置，此处为简体中文示意。</div>';
+  }
+
+  if (!product) {
+    document.getElementById('editPanel').style.display = 'none';
+    document.getElementById('emptyState').style.display = 'flex';
+  } else {
+    // ── 基本信息回填 ──
+    document.getElementById('fName').value = product.name || '';
+    document.getElementById('fCode').value = product.code || '';
+    document.getElementById('fCategory').value = product.category || '直充';
+    document.getElementById('fRegion').value = REGION_CODE_BY_NAME[product.region] || 'my';
+    document.getElementById('fStatus').value = product.statusLabel || '已上架';
+    document.getElementById('fDesc').value = product.desc || '';
+
+    // ── 多语言展示配置：语言 Tab 渲染与切换 ──
+    var LANGS = [
+      { code: 'zh-CN', flag: '🇨🇳', name: '简体中文' },
+      { code: 'en-US', flag: '🇺🇸', name: 'English' },
+      { code: 'zh-TW', flag: '🇹🇼', name: '繁體中文' },
+      { code: 'ja-JP', flag: '🇯🇵', name: '日本語' }
+    ];
+    var langTabsEl = document.getElementById('langTabs');
+    langTabsEl.innerHTML = LANGS.map(function(l) {
+      return '<button type="button" class="lang-tab' + (l.code === 'zh-CN' ? ' active' : '') + '" data-lang="' + l.code + '">'
+        + '<span class="lang-tab__flag">' + l.flag + '</span><span>' + l.name + '</span></button>';
+    }).join('');
+    langTabsEl.addEventListener('click', function(e) {
+      var tab = e.target.closest('.lang-tab');
+      if (!tab) return;
+      var lang = tab.getAttribute('data-lang');
+      langTabsEl.querySelectorAll('.lang-tab').forEach(function(t) {
+        t.classList.toggle('active', t === tab);
+      });
+      document.querySelectorAll('.i18n-fields .i18n-field').forEach(function(f) {
+        f.classList.toggle('active', f.getAttribute('data-lang') === lang);
+      });
+    });
+
+    // ── 多语言回填（无 i18n 数据时：zh-CN 回落基本信息，其余留空可填写） ──
+    var productI18n = product.i18n || {};
+    LANGS.forEach(function(l) {
+      var data = productI18n[l.code] || {};
+      var nameEl = document.getElementById('i18nName-' + l.code);
+      var shortEl = document.getElementById('i18nShortDesc-' + l.code);
+      var descEl = document.getElementById('i18nDesc-' + l.code);
+      var noticeEl = document.getElementById('i18nNotice-' + l.code);
+      if (nameEl) nameEl.value = data.name || (l.code === 'zh-CN' ? (product.name || '') : '');
+      if (shortEl) shortEl.value = data.shortDesc || '';
+      if (descEl) descEl.value = data.desc || (l.code === 'zh-CN' ? (product.desc || '') : '');
+      if (noticeEl) noticeEl.value = data.notice || '';
+    });
+
+    // ── 默认语言与基本信息双向联动 ──
+    var i18nNameZh = document.getElementById('i18nName-zh-CN');
+    var i18nDescZh = document.getElementById('i18nDesc-zh-CN');
+    var fNameEl = document.getElementById('fName');
+    var fDescEl = document.getElementById('fDesc');
+    i18nNameZh.addEventListener('input', function() { fNameEl.value = this.value; });
+    fNameEl.addEventListener('input', function() { i18nNameZh.value = this.value; });
+    i18nDescZh.addEventListener('input', function() { fDescEl.value = this.value; });
+    fDescEl.addEventListener('input', function() { i18nDescZh.value = this.value; });
+
+    // ── SKU 规格列表（仅商城售价可编辑） ──
+    var skuTbody = document.getElementById('skuTbody');
+    var skus = product.skus || [];
+    var sym = currencySymbolOf(product.currency);
+    skuTbody.innerHTML = skus.map(function(s, i) {
+      return '<tr>'
+        + '<td>' + escapeHtml(s.spec) + '</td>'
+        + '<td><span class="sku-row-label">' + escapeHtml(s.sku) + '</span></td>'
+        + '<td><input class="fl-input fl-input--sm sku-price-input" type="text" data-sku-index="' + i + '" value="' + Number(s.price).toFixed(2) + '"><span class="sku-price-currency">' + escapeHtml(sym) + '</span></td>'
+        + '</tr>';
+    }).join('');
+
+    // ── 商品模版（只读展示） ──
+    var tplId = product.template || 'c4';
+    var tpl = (typeof FuloMaProductTemplate !== 'undefined' && FuloMaProductTemplate.get)
+      ? (FuloMaProductTemplate.get(tplId) || FuloMaProductTemplate.get('c4'))
+      : null;
+    if (tpl) {
+      document.getElementById('tplName').textContent = tpl.name + '（' + tpl.code + '）';
+      document.getElementById('tplDesc').textContent = tpl.desc || '';
+      var controlOf = function(c) { return CONTROL_LABELS[c] || c || '—'; };
+      document.getElementById('tplFieldsTbody').innerHTML = (tpl.fields || []).map(function(f) {
+        return '<tr>'
+          + '<td>' + escapeHtml(f.key) + '</td>'
+          + '<td>' + escapeHtml(f.nameCn) + (f.builtin ? '<span style="font-size:11px;color:var(--text-quaternary);">（系统内置）</span>' : '') + '</td>'
+          + '<td>' + escapeHtml(controlOf(f.control)) + '</td>'
+          + '<td>' + (f.required ? '<span class="tag tag--primary">必填</span>' : '<span class="tag tag--default">选填</span>') + '</td>'
+          + '</tr>';
+      }).join('');
+      renderTplPreview(tpl, product);
+    } else {
+      document.getElementById('tplName').textContent = '未配置';
+      document.getElementById('tplDesc').textContent = '未找到商品模版数据，请检查 dictionaries.js 是否正常加载。';
+    }
+  }
+
+  // ── 保存 / 取消 ──
+  document.getElementById('btnCancel').addEventListener('click', function() {
+    window.location.href = 'mall-list.html';
+  });
+
+  document.getElementById('btnSave').addEventListener('click', function() {
+    if (!product) return;
+    var ok = true;
+
+    // 名称非空
+    var nameEl = document.getElementById('fName');
+    var nameErr = document.getElementById('fNameError');
+    var name = nameEl.value.trim();
+    if (!name) {
+      ok = false;
+      nameEl.classList.add('is-error');
+      nameErr.textContent = '商品名称不能为空';
+    } else {
+      nameEl.classList.remove('is-error');
+      nameErr.textContent = '';
+    }
+
+    // SKU 售价必须为数字
+    var skus = product.skus || [];
+    var newPrices = [];
+    skus.forEach(function(s, i) {
+      var input = skuTbodyEl().querySelector('input[data-sku-index="' + i + '"]');
+      var v = input ? input.value.trim() : '';
+      var num = Number(v);
+      if (v === '' || isNaN(num)) {
+        ok = false;
+        if (input) input.classList.add('is-error');
+        newPrices.push(null);
+      } else {
+        if (input) input.classList.remove('is-error');
+        newPrices.push(num);
+      }
+    });
+
+    if (!ok) {
+      FuloMaToast.error('请完善表单：商品名称必填，商城售价需为数字');
+      return;
+    }
+
+    var regionOpt = REGION_OPTIONS[valOf('fRegion')] || { region: product.region, currency: product.currency };
+    var newSkus = skus.map(function(s, i) {
+      return Object.assign({}, s, { price: newPrices[i] });
+    });
+
+    // 收集多语言展示配置（LANGS 在 product 存在时已定义）
+    var newI18n = {};
+    if (typeof LANGS !== 'undefined') {
+      LANGS.forEach(function(l) {
+        var nameEl = document.getElementById('i18nName-' + l.code);
+        var shortEl = document.getElementById('i18nShortDesc-' + l.code);
+        var descEl = document.getElementById('i18nDesc-' + l.code);
+        var noticeEl = document.getElementById('i18nNotice-' + l.code);
+        newI18n[l.code] = {
+          name: nameEl ? nameEl.value.trim() : '',
+          shortDesc: shortEl ? shortEl.value.trim() : '',
+          desc: descEl ? descEl.value.trim() : '',
+          notice: noticeEl ? noticeEl.value.trim() : ''
+        };
+      });
+    }
+
+    FuloMaStore.update('mallProducts', product.id, {
+      name: name,
+      category: valOf('fCategory'),
+      region: regionOpt.region,
+      currency: regionOpt.currency,
+      statusLabel: valOf('fStatus'),
+      statusColor: valOf('fStatus') === '已上架' ? 'var(--color-success)' : 'var(--neutral-6)',
+      desc: valOf('fDesc'),
+      skus: newSkus,
+      i18n: newI18n
+    });
+
+    FuloMaToast.success('已保存');
+    setTimeout(function() { window.location.href = 'mall-list.html'; }, 800);
+  });
+
+  function skuTbodyEl() { return document.getElementById('skuTbody'); }
+
+  // ── 步骤切换（与新增商品 product-form.html 一致） ──
+  (function () {
+    var current = 1, total = 2;
+    var prevBtn = document.getElementById('prevStep');
+    var nextBtn = document.getElementById('nextStep');
+    var submitBtn = document.getElementById('btnSave');
+    function render() {
+      document.querySelectorAll('.step-panel').forEach(function (p) { p.classList.remove('active'); });
+      var panel = document.querySelector('.step-panel[data-panel="' + current + '"]');
+      if (panel) panel.classList.add('active');
+      document.querySelectorAll('.steps__item').forEach(function (it) {
+        var s = parseInt(it.getAttribute('data-step'), 10);
+        it.classList.remove('steps__item--active', 'steps__item--done');
+        if (s < current) it.classList.add('steps__item--done');
+        else if (s === current) it.classList.add('steps__item--active');
+      });
+      document.querySelectorAll('.steps__line').forEach(function (line, idx) {
+        if (idx < current - 1) line.classList.add('steps__line--done');
+        else line.classList.remove('steps__line--done');
+      });
+      prevBtn.style.display = current > 1 ? 'inline-flex' : 'none';
+      nextBtn.style.display = current < total ? 'inline-flex' : 'none';
+      submitBtn.style.display = current === total ? 'inline-flex' : 'none';
+    }
+    nextBtn.addEventListener('click', function () { if (current < total) { current++; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    prevBtn.addEventListener('click', function () { if (current > 1) { current--; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    render();
+  })();
+</script>
+</body>
+</html>

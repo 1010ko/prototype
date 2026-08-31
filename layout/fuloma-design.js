@@ -20,6 +20,8 @@ var FuloMaTabs = {
   PAGE_PARENT: {
     'supplier-detail': 'suppliers',
     'supplier-form': 'suppliers',
+    'mall-product-edit': 'mall-list',
+    'supply-category': 'supply-category',
     'product-form': 'product-list',
     'api-product-detail': 'product-list',
     'api-product-edit': 'product-list',
