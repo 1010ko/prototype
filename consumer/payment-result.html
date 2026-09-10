@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FuloMax - 支付结果</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script src="common.js"></script>
+    <link rel="stylesheet" href="consumer.css">
+</head>
+<body data-page="payment-result">
+
+<main class="fx-main">
+  <div class="fx-result">
+    <!-- 成功绿✓ / 失败红✗ -->
+    <div class="fx-result__icon" id="fyResultIcon"></div>
+    <div class="fx-result__title" id="fyResultTitle"></div>
+    <div class="fx-result__amount" id="fyResultAmount"></div>
+    <div class="fx-result__order" id="fyResultOrder"></div>
+    <div style="margin-top:14px;font-size:12.5px;color:var(--text-4)" id="fyResultHint"></div>
+    <div class="fx-result__actions">
+      <button type="button" class="fx-btn fx-btn--tonal" id="fyViewOrderBtn"></button>
+      <a class="fx-btn fx-btn--primary" href="products.html" id="fyContinueBtn"></a>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ============================================================
+ * 支付结果页
+ * 数据流：读取 fulomax_payment_result（读取即清除，防刷新残留）
+ *         查看订单 → 写 fulomax_view_order → order-detail
+ * ============================================================ */
+(function () {
+  'use strict';
+
+  var L = {
+    zh: {
+      success: '支付成功', fail: '支付失败',
+      amount_label: '', order_no: '订单号 {no}',
+      hint_success: '电子卡密已生成，可在订单详情中查看', hint_fail: '订单未完成支付，如已扣款请联系客服',
+      view_order: '查看订单', continue_shop: '继续购物',
+      no_result: '没有可展示的支付结果', toast_copied: '已复制'
+    },
+    en: {
+      success: 'Payment Successful', fail: 'Payment Failed',
+      amount_label: '', order_no: 'Order No. {no}',
+      hint_success: 'Your e-PIN codes are ready in the order detail', hint_fail: 'Payment not completed. Contact support if charged',
+      view_order: 'View Order', continue_shop: 'Continue Shopping',
+      no_result: 'No payment result to show', toast_copied: 'Copied'
+    },
+    ja: {
+      success: 'お支払い完了', fail: 'お支払い失敗',
+      amount_label: '', order_no: '注文番号 {no}',
+      hint_success: 'E-PIN コードは注文詳細で確認できます', hint_fail: '決済が完了していません。引き落としがあればサポートへ',
+      view_order: '注文を見る', continue_shop: '買い物を続ける',
+      no_result: '表示できる決済結果がありません', toast_copied: 'コピーしました'
+    }
+  };
+  function t(key, vars) {
+    var dict = L[FY.i18n.getCurrent()] || L.zh;
+    var s = dict[key] != null ? dict[key] : L.zh[key];
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.replace('{' + k + '}', vars[k]); });
+    return s;
+  }
+
+  /* 读取即清除，防止刷新残留 */
+  var result = FY.store.get('fulomax_payment_result', null);
+  FY.store.remove('fulomax_payment_result');
+  FY.store.remove('fulomax_pending_order');
+
+  var order = result ? FY.orders.get(result.orderNo) : null;
+
+  function renderAll() {
+    var icon = document.getElementById('fyResultIcon');
+    var title = document.getElementById('fyResultTitle');
+    var amount = document.getElementById('fyResultAmount');
+    var orderLine = document.getElementById('fyResultOrder');
+    var hint = document.getElementById('fyResultHint');
+
+    if (!result) {
+      icon.className = 'fx-result__icon fx-result__icon--fail';
+      icon.innerHTML = '<i class="fa-solid fa-circle-question"></i>';
+      title.textContent = t('no_result');
+      amount.textContent = '';
+      orderLine.innerHTML = '';
+      hint.textContent = '';
+      document.getElementById('fyViewOrderBtn').style.display = 'none';
+      document.getElementById('fyContinueBtn').textContent = t('continue_shop');
+      return;
+    }
+
+    var ok = result.success === true;
+    icon.className = 'fx-result__icon ' + (ok ? 'fx-result__icon--success' : 'fx-result__icon--fail');
+    icon.innerHTML = ok ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-xmark"></i>';
+    title.textContent = ok ? t('success') : t('fail');
+    amount.textContent = order ? FY.utils.formatMoney(order.amount, '$') : '';
+    orderLine.innerHTML = t('order_no', { no: '<b>' + FY.utils.escapeHtml(result.orderNo || '-') + '</b>' });
+    hint.textContent = ok ? t('hint_success') : t('hint_fail');
+    document.getElementById('fyViewOrderBtn').textContent = t('view_order');
+    document.getElementById('fyContinueBtn').textContent = t('continue_shop');
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    renderAll();
+    document.getElementById('fyViewOrderBtn').addEventListener('click', function () {
+      if (!result || !result.orderNo) { window.location.href = 'orders.html'; return; }
+      FY.store.set('fulomax_view_order', result.orderNo);
+      window.location.href = 'order-detail.html?no=' + encodeURIComponent(result.orderNo);
+    });
+  });
+  document.addEventListener('fy:langchange', renderAll);
+})();
+</script>
+</body>
+</html>
