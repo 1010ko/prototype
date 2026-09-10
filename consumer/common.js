@@ -408,8 +408,7 @@ FY.wallet = {
             { txnNo: 'TX900001', time: FY.utils.formatDate(now - 1 * D, 'YYYY-MM-DD HH:mm'), type: 'consume', title: 'MLBB 500+65 Diamonds', amount: -9.99, status: 'success', orderNo: 'FM20260905002' },
             { txnNo: 'TX900002', time: FY.utils.formatDate(now - 3 * D, 'YYYY-MM-DD HH:mm'), type: 'recharge', title: 'Wallet Top-up', amount: 500.00, status: 'success', orderNo: '' },
             { txnNo: 'TX900003', time: FY.utils.formatDate(now - 6 * D, 'YYYY-MM-DD HH:mm'), type: 'consume', title: 'Steam Wallet 10', amount: -10.00, status: 'success', orderNo: 'FM20260901004' },
-            { txnNo: 'TX900004', time: FY.utils.formatDate(now - 9 * D, 'YYYY-MM-DD HH:mm'), type: 'refund', title: 'Hulu Gift Card 25', amount: 25.00, status: 'success', orderNo: 'FM20260828006' },
-            { txnNo: 'TX900005', time: FY.utils.formatDate(now - 12 * D, 'YYYY-MM-DD HH:mm'), type: 'withdraw', title: 'Withdraw to Bank', amount: -200.00, status: 'processing', orderNo: '' }
+            { txnNo: 'TX900004', time: FY.utils.formatDate(now - 9 * D, 'YYYY-MM-DD HH:mm'), type: 'refund', title: 'Hulu Gift Card 25', amount: 25.00, status: 'success', orderNo: 'FM20260828006' }
         ];
     }
 };
@@ -888,10 +887,10 @@ FY.shell = {
                 '<button type="button" class="fx-topbar__avatar" id="fxUserBtn" aria-label="user menu">' + FY.utils.escapeHtml((u.nickname || 'D').charAt(0).toUpperCase()) + '</button>' +
                 '<div class="fx-user-menu__panel" id="fxUserPanel">' +
                 '  <div class="fx-user-menu__head"><div class="fx-user-menu__name">' + FY.utils.escapeHtml(u.nickname || 'Demo User') + '</div><div class="fx-user-menu__email">' + FY.utils.escapeHtml(u.email || 'demo@fulomax.com') + '</div></div>' +
+                '  <a href="profile.html"><i class="fa-solid fa-user"></i>' + FY.t('menu_profile') + '</a>' +
                 '  <a href="orders.html"><i class="fa-solid fa-bag-shopping"></i>' + FY.t('menu_orders') + '</a>' +
                 '  <a href="balance.html"><i class="fa-solid fa-wallet"></i>' + FY.t('menu_wallet') + '</a>' +
                 '  <a href="coupons.html"><i class="fa-solid fa-ticket"></i>' + FY.t('menu_coupons') + '</a>' +
-                '  <a href="profile.html"><i class="fa-solid fa-user"></i>' + FY.t('menu_profile') + '</a>' +
                 '  <a href="customer-service.html"><i class="fa-solid fa-headset"></i>' + FY.t('menu_service') + '</a>' +
                 '  <div class="fx-user-menu__divider"></div>' +
                 '  <a href="javascript:void(0)" id="fxLogoutBtn" class="is-danger"><i class="fa-solid fa-right-from-bracket"></i>' + FY.t('logout') + '</a>' +
