@@ -8,8 +8,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="region-catalog.js?v=2"></script>
   <script src="product-business-loop.js?v=2"></script>
-  <script src="common.js?v=2"></script>
-  <link rel="stylesheet" href="consumer.css?v=2">
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
 
   <style>
     /* ===== page: products 页面级微调（筛选栏两行：搜索 / 分类chips+排序组） ===== */
@@ -19,6 +20,17 @@
     .fx-lobby-filter .fx-input-wrap .fx-input { height: 56px; font-size: 15px; }
     .fx-lobby-filter .fx-input-wrap > i { top: 28px; }
     .fx-empty--grid { grid-column: 1 / -1; }
+
+    /* 站点归属提示条（多租户：仅展示当前站点数据） */
+    .fx-site-note { margin: 14px 0 0; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); font-size: 12.5px; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+    .fx-site-note i { color: var(--primary); }
+    /* 商品卡收藏按钮（CRUD 模拟） */
+    .fx-card__media { position: relative; }
+    .fx-card__fav { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%;
+      border: 1px solid var(--line); background: rgba(10, 11, 14, 0.45); color: #fff; display: grid; place-items: center;
+      cursor: pointer; font-size: 12px; transition: all 0.16s; z-index: 2; }
+    .fx-card__fav:hover { transform: scale(1.08); }
+    .fx-card__fav.is-on { color: var(--danger); background: rgba(255, 255, 255, 0.92); }
   </style>
 </head>
 <body data-page="products">
@@ -60,21 +72,27 @@
       var PAGE_DICT = {
         zh: {
           cat_all: '全部分类', cat_game: '游戏充值', cat_giftcard: '礼品卡', cat_epin: '电子卡密', cat_topup: '直充',
+          cat_site: '本站点商品', off_shelf: '已下架',
           sort_default: '综合', sort_sales: '销量', sort_price_asc: '价格从低到高', sort_price_desc: '价格从高到低',
           result_count: '共 {n} 件商品',
-          empty_title: '没有找到相关商品', empty_desc: '换个关键词或清空筛选条件试试', empty_action: '清空筛选'
+          empty_title: '没有找到相关商品', empty_desc: '换个关键词或清空筛选条件试试', empty_action: '清空筛选',
+          lst_fav_add: '已收藏', lst_fav_del: '已取消收藏'
         },
         en: {
           cat_all: 'All Categories', cat_game: 'Game Top-up', cat_giftcard: 'Gift Card', cat_epin: 'E-PIN', cat_topup: 'Direct Top-up',
+          cat_site: 'Site Products', off_shelf: 'Off shelf',
           sort_default: 'Featured', sort_sales: 'Sales', sort_price_asc: 'Price: Low to High', sort_price_desc: 'Price: High to Low',
           result_count: '{n} products found',
-          empty_title: 'No products found', empty_desc: 'Try another keyword or clear the filters', empty_action: 'Clear Filters'
+          empty_title: 'No products found', empty_desc: 'Try another keyword or clear the filters', empty_action: 'Clear Filters',
+          lst_fav_add: 'Added to favorites', lst_fav_del: 'Removed from favorites'
         },
         ja: {
           cat_all: 'すべてのカテゴリー', cat_game: 'ゲーム課金', cat_giftcard: 'ギフトカード', cat_epin: 'E-PIN', cat_topup: 'ダイレクトチャージ',
+          cat_site: 'この店舗の商品', off_shelf: '販売終了',
           sort_default: '総合', sort_sales: '売上', sort_price_asc: '価格が安い順', sort_price_desc: '価格が高い順',
           result_count: '{n} 件の商品',
-          empty_title: '商品が見つかりません', empty_desc: 'キーワードを変えるか、条件をクリアしてください', empty_action: '条件をクリア'
+          empty_title: '商品が見つかりません', empty_desc: 'キーワードを変えるか、条件をクリアしてください', empty_action: '条件をクリア',
+          lst_fav_add: 'お気に入りに追加', lst_fav_del: 'お気に入りを解除'
         }
       };
       ['zh', 'en', 'ja'].forEach(function (l) { Object.assign(FY.i18n.dict[l], PAGE_DICT[l]); });
@@ -83,9 +101,36 @@
     /* ===== 数据：当前地区目录的四大真实分类（new/hot 为策展板块，不重复入大厅） ===== */
     var CAT_KEYS = ['game', 'giftcard', 'epin', 'topup'];
     var PAGE_SIZE = 12;
-    var state = { q: '', cat: '', sort: 'default', page: 1 };
+    var state = { q: '', cat: '', ids: [], sort: 'default', page: 1 };
+
+    /* ===== 站点级商品（多租户数据源，优先） =====
+     * FY.db.siteProducts() 返回本站点商品副本：{ id,name,image,sitePrice,status }
+     * status==='off' 或 platformOff 视为已下架（仅展示、不可购买）
+     */
+    function siteProductPool() {
+      var list = [];
+      try { if (FY.db && typeof FY.db.siteProducts === 'function') list = FY.db.siteProducts() || []; }
+      catch (e) { list = []; }
+      /* 品类映射：平台 SPU 品类 → 消费端分类（与侧边导航/首页一致） */
+      var CAT_OF = { 'Game Currency': 'game', 'Direct Top-Up': 'game', 'Gift Card': 'giftcard', 'E-PIN': 'epin' };
+      var prods = (window.TDB && window.TDB.products) || [];
+      return list.map(function (p) {
+        var base = null;
+        for (var i = 0; i < prods.length; i++) if (prods[i].id === p.productId) { base = prods[i]; break; }
+        var off = p.status === 'off' || p.platformOff === true;
+        return {
+          id: p.id, name: p.name, brand: p.brand || '', section: 'site',
+          cat: CAT_OF[base && base.category] || 'game',
+          image: p.image || '', price: parseFloat(p.sitePrice) || 0,
+          status: p.status, off: off, tag: off ? FY.t('off_shelf') : ''
+        };
+      });
+    }
 
     function loadItems() {
+      /* 优先站点级商品；否则回退当前地区目录 */
+      var sp = siteProductPool();
+      if (sp.length) return sp;
       var catalog = REGION_CATALOGS[getCurrentRegion()] || REGION_CATALOGS[DEFAULT_REGION];
       var out = [];
       CAT_KEYS.forEach(function (k) {
@@ -99,7 +144,9 @@
     function filtered() {
       var q = state.q.trim().toLowerCase();
       var list = loadItems().filter(function (it) {
-        if (state.cat && it.section !== state.cat) return false;
+        var sec = it.section === 'site' ? it.cat : it.section; /* 站点商品用映射分类，目录商品用板块 key */
+        if (state.cat && sec !== state.cat) return false;
+        if (state.ids.length && state.ids.indexOf(it.id) < 0) return false; /* 首页分类/板块 → 指定商品集合 */
         if (!q) return true;
         return (it.name + ' ' + it.brand + ' ' + (it.desc || '')).toLowerCase().indexOf(q) >= 0;
       });
@@ -109,7 +156,7 @@
       return list;
     }
 
-    /* 模拟销量：商品 id 稳定散列（与热销榜同款口径），支撑「销量」排序 */
+    /* 模拟销量：商品 id 稳定散列，支撑「销量」排序 */
     function hashStr(s) {
       var h = 0;
       for (var i = 0; i < String(s).length; i++) h = (h * 31 + String(s).charCodeAt(i)) >>> 0;
@@ -119,15 +166,20 @@
 
     /* ===== 渲染 ===== */
     function money(item) {
-      return FY.utils.formatMoney(parseFloat(item.price) || 0, '$');
+      return FY.utils.formatMoney(parseFloat(item.price) || 0);
     }
 
     function productCard(item) {
-      /* 商品图：按商品名称生成封面（同商品稳定同图） */
-      var media = '<img src="' + FY.img.cover(item.name, item.cat || 'other', { price: item.price }) + '" alt="" loading="lazy">';
+      /* 商品图统一走 FY.img.src：本地素材 / 外链 / 按名称生成封面，杜绝历史路径裂图 */
+      var src = FY.img.src(item.image, item.name, item.cat || 'other', item.price);
+      var media = '<img src="' + src + '" alt="" loading="lazy" data-img-name="' + FY.utils.escapeHtml(item.name) + '" data-img-cat="' + FY.utils.escapeHtml(item.cat || 'other') + '">';
       var tag = item.tag ? '<span class="fx-card__tag">' + FY.utils.escapeHtml(item.tag) + '</span>' : '';
+      /* 收藏按钮（CRUD 模拟：新增/删除收藏，点击即反馈） */
+      var favOn = FY.favorite.isFavorited(item.id);
+      var fav = '<button type="button" class="fx-card__fav' + (favOn ? ' is-on' : '') + '" data-fav="' + FY.utils.escapeHtml(item.id) + '" aria-label="favorite">' +
+        '<i class="fa-' + (favOn ? 'solid' : 'regular') + ' fa-heart"></i></button>';
       return '<div class="fx-card fx-card--product" data-product-id="' + FY.utils.escapeHtml(item.id) + '">' +
-        '<div class="fx-card__media">' + media + tag + '</div>' +
+        '<div class="fx-card__media">' + media + tag + fav + '</div>' +
         '<div class="fx-card__body">' +
         '  <div class="fx-card__name">' + FY.utils.escapeHtml(item.name) + '</div>' +
         '  <div class="fx-card__brand">' + FY.utils.escapeHtml(item.brand) + '</div>' +
@@ -136,7 +188,14 @@
     }
 
     function renderChips() {
-      var cats = [['', 'cat_all'], ['game', 'cat_game'], ['giftcard', 'cat_giftcard'], ['epin', 'cat_epin'], ['topup', 'cat_topup']];
+      /* 站点模式：仅展示有货的分类（商品经品类映射）；目录模式：固定四大分类 */
+      var cats;
+      if (siteProductPool().length) {
+        cats = [['', 'cat_all'], ['game', 'cat_game'], ['giftcard', 'cat_giftcard'], ['epin', 'cat_epin']]
+          .filter(function (c, i) { return i === 0 || siteProductPool().some(function (p) { return p.cat === c[0]; }); });
+      } else {
+        cats = [['', 'cat_all'], ['game', 'cat_game'], ['giftcard', 'cat_giftcard'], ['epin', 'cat_epin'], ['topup', 'cat_topup']];
+      }
       document.getElementById('catChips').innerHTML = cats.map(function (c) {
         return '<button type="button" class="fx-chip' + (state.cat === c[0] ? ' is-active' : '') + '" data-cat="' + c[0] + '">' + FY.t(c[1]) + '</button>';
       }).join('');
@@ -173,11 +232,11 @@
     function renderPagination(totalPages) {
       var el = document.getElementById('pagination');
       if (totalPages <= 1) { el.innerHTML = ''; return; }
-      var html = '<button type="button" class="fx-page-btn" data-page="prev"' + (state.page === 1 ? ' disabled' : '') + ' aria-label="prev"><i class="fa-solid fa-chevron-left"></i></button>';
+      var html = '<button type="button" class="fx-page-btn" data-pn="prev"' + (state.page === 1 ? ' disabled' : '') + ' aria-label="prev"><i class="fa-solid fa-chevron-left"></i></button>';
       for (var i = 1; i <= totalPages; i++) {
-        html += '<button type="button" class="fx-page-btn' + (i === state.page ? ' is-active' : '') + '" data-page="' + i + '">' + i + '</button>';
+        html += '<button type="button" class="fx-page-btn' + (i === state.page ? ' is-active' : '') + '" data-pn="' + i + '">' + i + '</button>';
       }
-      html += '<button type="button" class="fx-page-btn" data-page="next"' + (state.page === totalPages ? ' disabled' : '') + ' aria-label="next"><i class="fa-solid fa-chevron-right"></i></button>';
+      html += '<button type="button" class="fx-page-btn" data-pn="next"' + (state.page === totalPages ? ' disabled' : '') + ' aria-label="next"><i class="fa-solid fa-chevron-right"></i></button>';
       el.innerHTML = html;
     }
 
@@ -212,6 +271,17 @@
     });
 
     document.addEventListener('click', function (e) {
+      /* 收藏（CRUD 模拟：新增 / 删除，点击即反馈，阻止冒泡进详情） */
+      var favBtn = e.target.closest('[data-fav]');
+      if (favBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        var fid = favBtn.getAttribute('data-fav');
+        var added = FY.favorite.toggle(fid);
+        favBtn.classList.toggle('is-on', added);
+        favBtn.innerHTML = '<i class="fa-' + (added ? 'solid' : 'regular') + ' fa-heart"></i>';
+        return;
+      }
       /* 商品卡 → 详情 */
       var card = e.target.closest('[data-product-id]');
       if (card) {
@@ -246,15 +316,19 @@
       }
       /* 空态清空筛选 */
       if (e.target.closest('[data-action="clear"]')) {
-        state.q = ''; state.cat = ''; state.sort = 'default'; state.page = 1;
+        state.q = ''; state.cat = ''; state.ids = []; state.sort = 'default'; state.page = 1;
         renderAll();
       }
     });
 
     /* ===== 启动（支持 ?cat=&q=&focus=search） ===== */
     document.addEventListener('DOMContentLoaded', function () {
+      /* 页面守卫：登录 + 站点可用 + 未封禁 */
+      if (!FY.tenant.guardConsumer()) return;
       state.cat = FY.utils.qs('cat') || '';
       if (CAT_KEYS.indexOf(state.cat) < 0) state.cat = '';
+      var idsParam = FY.utils.qs('ids') || '';
+      state.ids = idsParam ? idsParam.split(',').filter(Boolean) : [];
       state.q = FY.utils.qs('q') || '';
       renderAll();
       if (FY.utils.qs('focus') === 'search') {
@@ -262,9 +336,14 @@
         if (input) input.focus();
       }
     });
-    /* 语言切换 → 重渲染；地区切换 → 重新取目录并渲染 */
+    /* 语言切换 → 重渲染 */
     document.addEventListener('fy:langchange', renderAll);
-    document.addEventListener('fy:regionchange', function () {
+    /* 站点切换 → 商品池按新站点范围重取并刷新（商品列表随站点联动） */
+    document.addEventListener('fuloma:site-change', function () {
+      state.page = 1;
+      renderAll();
+    });
+    document.addEventListener('fy:sitechange', function () {
       state.page = 1;
       renderAll();
     });

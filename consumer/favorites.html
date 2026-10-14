@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>FuloMax - 我的收藏</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="region-catalog.js?v=2"></script>
+  <script src="platform-products.js?v=2"></script>
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
+  <style>
+    /* ===== page: favorites ===== */
+    .fx-page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
+    .fx-card--product { position:relative; }
+    .fx-card__fav {
+      position:absolute; top:8px; right:8px; z-index:2;
+      width:30px; height:30px; border-radius:50%; border:none; cursor:pointer;
+      background:rgba(255,255,255,0.92); color:var(--danger);
+      display:flex; align-items:center; justify-content:center; font-size:14px;
+      box-shadow:0 2px 8px rgba(0,0,0,0.15); transition:transform .12s var(--ease);
+    }
+    .fx-card__fav:hover { transform:scale(1.08); }
+    .fx-card__region {
+      position:absolute; top:8px; left:8px; z-index:2;
+      font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px;
+      background:rgba(10,10,15,0.6); color:#fff; backdrop-filter:blur(4px);
+    }
+  </style>
+</head>
+<body data-page="favorites">
+
+<main class="fx-main">
+
+  <!-- ========== 未登录提示条 ========== -->
+  <div class="fx-section-card" id="loginNotice" style="display:none;border-color:rgba(246,181,53,0.35);background:rgba(246,181,53,0.06);">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <i class="fa-solid fa-circle-info" style="color:var(--warning);font-size:16px;"></i>
+      <span style="flex:1;" data-i18n-zh="登录后可跨设备同步收藏；当前为本地预览。" data-i18n-en="Log in to sync favorites across devices; this is a local preview." data-i18n-ja="ログインすると端末間で同期されます。現在はローカルプレビューです。"></span>
+    </div>
+  </div>
+
+  <!-- ========== 页头 ========== -->
+  <header class="fx-page-head">
+    <div>
+      <h1 class="fx-page-title" data-i18n-zh="我的收藏" data-i18n-en="My Favorites" data-i18n-ja="お気に入り"></h1>
+      <p class="fx-page-sub"><span id="favCount"></span></p>
+    </div>
+    <button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" id="clearBtn" data-i18n-zh="清空" data-i18n-en="Clear" data-i18n-ja="クリア"></button>
+  </header>
+
+  <!-- ========== 收藏网格 ========== -->
+  <div class="fx-grid" id="favGrid"></div>
+
+  <!-- ========== 空态 ========== -->
+  <div class="fx-empty" id="favEmpty" style="display:none;">
+    <div class="fx-empty__icon"><i class="fa-regular fa-heart"></i></div>
+    <div class="fx-empty__title" data-i18n-zh="还没有收藏" data-i18n-en="No favorites yet" data-i18n-ja="まだお気に入りはありません"></div>
+    <div class="fx-empty__desc" data-i18n-zh="浏览商品，点击爱心即可收藏" data-i18n-en="Browse products and tap the heart to save" data-i18n-ja="商品を探してハートをタップすると保存できます"></div>
+    <button type="button" class="fx-btn fx-btn--primary fx-btn--sm" id="browseBtn" data-i18n-zh="去逛逛" data-i18n-en="Browse" data-i18n-ja="見に行く"></button>
+  </div>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var PAGE = {
+    zh: {
+      cnt: '共 {n} 件收藏',
+      remove_tip: '取消收藏',
+      confirm_clear_title: '清空收藏',
+      confirm_clear_msg: '确定要清空全部收藏吗？此操作不可撤销。',
+      cleared: '已清空收藏'
+    },
+    en: {
+      cnt: '{n} items',
+      remove_tip: 'Remove from favorites',
+      confirm_clear_title: 'Clear favorites',
+      confirm_clear_msg: 'Clear all favorites? This cannot be undone.',
+      cleared: 'Favorites cleared'
+    },
+    ja: {
+      cnt: '{n} 件のお気に入り',
+      remove_tip: 'お気に入りから削除',
+      confirm_clear_title: 'お気に入りをクリア',
+      confirm_clear_msg: 'すべてのお気に入りを削除しますか？元に戻せません。',
+      cleared: 'お気に入りをクリアしました'
+    }
+  };
+  function L(k) { var l = FY.i18n.getCurrent(); return (PAGE[l] && PAGE[l][k]) || PAGE.zh[k]; }
+
+  function money(item) { return FY.utils.formatMoney(parseFloat(item.price) || 0, '$'); }
+
+  function productCard(item) {
+    var cover = FY.img.cover(item.name, item.cat || 'other', { price: item.price });
+    var tag = item.tag ? '<span class="fx-card__tag">' + FY.utils.escapeHtml(item.tag) + '</span>' : '';
+    var regionBadge = (item.regionCode && item.regionCode !== getCurrentRegion())
+      ? '<span class="fx-card__region">' + FY.utils.escapeHtml(item.regionCode) + '</span>' : '';
+    return '<div class="fx-card fx-card--product" data-product-id="' + FY.utils.escapeHtml(item.id) + '">' +
+      regionBadge +
+      '<button type="button" class="fx-card__fav" data-remove="' + FY.utils.escapeHtml(item.id) + '" title="' + L('remove_tip') + '"><i class="fa-solid fa-heart"></i></button>' +
+      '<div class="fx-card__media"><img src="' + cover + '" alt="" loading="lazy">' + tag + '</div>' +
+      '<div class="fx-card__body">' +
+        '<div class="fx-card__name">' + FY.utils.escapeHtml(item.name) + '</div>' +
+        '<div class="fx-card__brand">' + FY.utils.escapeHtml(item.brand) + '</div>' +
+        '<div class="fx-card__price">' + money(item) + '</div>' +
+      '</div></div>';
+  }
+
+  function render() {
+    var ids = FY.favorite.list();
+    var grid = document.getElementById('favGrid');
+    var empty = document.getElementById('favEmpty');
+    var head = document.getElementById('favCount');
+    if (head) head.textContent = L('cnt').replace('{n}', ids.length);
+    var clearBtn = document.getElementById('clearBtn');
+    if (clearBtn) clearBtn.style.display = ids.length ? '' : 'none';
+
+    if (!ids.length) {
+      grid.style.display = 'none';
+      grid.innerHTML = '';
+      empty.style.display = '';
+      return;
+    }
+    empty.style.display = 'none';
+    grid.style.display = '';
+    var html = ids.map(function (id) {
+      var p = FY.product.resolve(id);
+      if (!p) return ''; /* 已下架：跳过，避免裂图 */
+      return productCard(p);
+    }).join('');
+    grid.innerHTML = html;
+    if (!grid.children.length) {
+      grid.style.display = 'none';
+      empty.style.display = '';
+    }
+  }
+
+  function bind() {
+    document.getElementById('favGrid').addEventListener('click', function (e) {
+      var rm = e.target.closest('[data-remove]');
+      if (rm) {
+        FY.favorite.toggle(rm.getAttribute('data-remove')); /* 取消收藏，FY 已内置 toast */
+        render();
+        return;
+      }
+      var card = e.target.closest('[data-product-id]');
+      if (card) window.location.href = 'product-detail.html?id=' + encodeURIComponent(card.getAttribute('data-product-id'));
+    });
+    document.getElementById('clearBtn').addEventListener('click', function () {
+      FY.confirm.show(L('confirm_clear_title'), L('confirm_clear_msg'), function () {
+        FY.store.set(FY.favorite._key, []);
+        render();
+        FY.toast.show(L('cleared'), 'success');
+      });
+    });
+    document.getElementById('browseBtn').addEventListener('click', function () {
+      window.location.href = 'products.html';
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    document.getElementById('loginNotice').style.display = FY.auth.isLogin() ? 'none' : '';
+    bind();
+    render();
+  });
+  document.addEventListener('fy:langchange', render);
+})();
+</script>
+</body>
+</html>

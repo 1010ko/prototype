@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品采购授权 - FuloMa商户端</title>
+<link rel="stylesheet" href="fuloma-design.css?v=20261015">
+<style>
+  /* ── 主从布局：左企业列表 / 右授权商品 ── */
+  .epa-layout { display:grid; grid-template-columns:264px 1fr; gap:16px; align-items:start; }
+  .epa-ents { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow:hidden; }
+  .epa-ents__head { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 10px; }
+  .epa-ents__title { font-weight:600; font-size:14px; color:var(--text-primary); }
+  .epa-ents__count { font-size:12px; color:var(--text-tertiary); }
+  .epa-ents__search { padding:0 12px 10px; }
+  .epa-ents__search .fl-input { width:100%; }
+  .epa-ent { padding:10px 16px; cursor:pointer; border-left:3px solid transparent; transition:background .15s; }
+  .epa-ent:hover { background:var(--neutral-1,#f7f8fa); }
+  .epa-ent--active { background:var(--primary-color-light); border-left-color:var(--primary-color); }
+  .epa-ent__row1 { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .epa-ent__name { font-size:13px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .epa-ent__count { font-size:12px; color:var(--text-tertiary); white-space:nowrap; }
+  .epa-ent__row2 { display:flex; align-items:center; gap:6px; margin-top:3px; font-size:12px; color:var(--text-tertiary); white-space:nowrap; overflow:hidden; }
+  .epa-dot { width:6px; height:6px; border-radius:50%; flex:none; }
+  .epa-dot--on { background:var(--color-success); }
+  .epa-dot--off { background:var(--text-quaternary); }
+  .epa-ent__empty { padding:28px 16px; text-align:center; font-size:13px; color:var(--text-tertiary); }
+
+  .epa-panel { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow:hidden; min-height:480px; display:flex; flex-direction:column; }
+  .epa-panel__head { padding:16px 20px 12px; border-bottom:1px solid var(--border-color-split); }
+  .epa-panel__row1 { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .epa-panel__title { font-size:16px; font-weight:600; color:var(--text-primary); }
+  .epa-panel__sub { font-size:12px; color:var(--text-tertiary); margin-top:4px; }
+  .epa-panel__row2 { display:flex; align-items:center; gap:10px; margin-top:12px; }
+  .epa-panel__body { flex:1; overflow-x:auto; }
+  .epa-panel__foot { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; border-top:1px solid var(--border-color-split); font-size:13px; color:var(--text-tertiary); }
+
+  /* 表格 */
+  .epa-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .epa-table th { text-align:left; padding:10px 14px; background:var(--neutral-1,#f7f8fa); color:var(--text-secondary); font-weight:500; white-space:nowrap; }
+  .epa-table td { padding:12px 14px; border-top:1px solid var(--border-color-split); vertical-align:middle; }
+  .epa-table .action-link { margin-right:12px; cursor:pointer; }
+  .cell-strong { font-weight:600; color:var(--text-primary); }
+  .cell-sub { font-size:12px; color:var(--text-tertiary); margin-top:2px; }
+
+  /* 空态 / 骨架 / 错误 */
+  .epa-empty { text-align:center; padding:72px 20px; }
+  .epa-empty__icon { width:56px; height:44px; margin:0 auto 14px; border:2px solid var(--border-color); border-radius:8px; position:relative; opacity:.6; }
+  .epa-empty__icon::before { content:''; position:absolute; left:10px; right:10px; top:12px; height:2px; background:var(--border-color); }
+  .epa-empty__icon::after { content:''; position:absolute; left:10px; right:22px; top:20px; height:2px; background:var(--border-color); }
+  .epa-empty__text { font-size:13px; color:var(--text-tertiary); }
+  .sk { height:16px; border-radius:4px; background:var(--neutral-3,#f2f3f5); animation:skPulse 1.2s ease-in-out infinite; }
+  @keyframes skPulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+  .epa-error { text-align:center; padding:64px 20px; }
+  .epa-error__text { font-size:14px; color:var(--text-secondary); margin-bottom:12px; }
+
+  /* 批量条 */
+  .epa-batch { display:none; align-items:center; gap:10px; margin-top:12px; padding:8px 12px; background:var(--primary-color-light); border:1px solid var(--border-color-secondary); border-radius:var(--radius-md); font-size:13px; color:var(--text-secondary); }
+
+  /* 弹窗（添加授权） */
+  .epa-pick { border:1px solid var(--border-color-split); border-radius:var(--radius-md); max-height:220px; overflow:auto; }
+  .epa-pick__item { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--border-color-split); cursor:pointer; }
+  .epa-pick__item:last-child { border-bottom:none; }
+  .epa-pick__item:hover { background:var(--neutral-1,#f7f8fa); }
+  .epa-pick__meta { flex:1; min-width:0; }
+  .epa-pick__meta .cell-strong, .epa-pick__meta .cell-sub { display:block; }
+  .epa-pick__count { font-size:12px; color:var(--text-tertiary); padding:6px 12px 0; }
+  .price-row { display:grid; grid-template-columns:1fr auto 150px auto; gap:12px; align-items:center; padding:8px 0; border-bottom:1px dashed var(--border-color-split); }
+  .price-row__hint { font-size:12px; color:var(--text-tertiary); white-space:nowrap; }
+  .price-empty { padding:18px; text-align:center; font-size:13px; color:var(--text-tertiary); }
+
+  @media (max-width:1100px){ .epa-layout { grid-template-columns:1fr; } }
+</style>
+</head>
+<body data-page="enterprise-product-auth">
+
+<div class="layout">
+  <aside class="sidebar" data-active="enterprise-product-auth"></aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">企业管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商品采购授权</a></span>
+        <span class="breadcrumb__item" id="epaSiteTag" style="margin-left:8px;"></span>
+      </div>
+      <div class="admin-header__right">
+        <div class="admin-header__icon-btn" id="epaHelpBtn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:20px 24px;flex:1;">
+
+      <div class="epa-layout">
+        <!-- 左：选择企业 -->
+        <div class="epa-ents">
+          <div class="epa-ents__head">
+            <span class="epa-ents__title">选择企业</span>
+            <span class="epa-ents__count" id="epaEntCount">0 家</span>
+          </div>
+          <div class="epa-ents__search">
+            <input class="fl-input" id="epaEntSearch" type="text" placeholder="搜索企业名称">
+          </div>
+          <div id="epaEntList"><!-- JS --></div>
+        </div>
+
+        <!-- 右：该企业的授权商品 -->
+        <div class="epa-panel">
+          <div class="epa-panel__head">
+            <div class="epa-panel__row1">
+              <div>
+                <div class="epa-panel__title" id="epaPanelTitle">请选择左侧企业</div>
+                <div class="epa-panel__sub" id="epaPanelSub">查看并管理该企业的已授权商品（SPU 整品授权）</div>
+              </div>
+              <div style="display:flex;gap:10px;">
+                <button class="btn btn-primary" id="epaAddBtn">添加授权</button>
+                <button class="btn" id="epaExportBtn">导出</button>
+              </div>
+            </div>
+            <div class="epa-panel__row2">
+              <select class="fl-select" id="epaStatusFilter" style="width:150px;">
+                <option value="">全部授权状态</option>
+                <option value="authorized">已授权</option>
+                <option value="cancelled">已取消</option>
+              </select>
+              <input class="fl-input" id="epaKw" type="text" placeholder="搜索商品名称 / 编号" style="width:220px;">
+              <div style="flex:1;"></div>
+              <button class="btn" id="epaReloadBtn" title="重新加载授权数据">刷新</button>
+            </div>
+            <div class="epa-batch" id="epaBatch">
+              <span id="epaBatchText">已选 0 条</span>
+              <button class="btn btn-sm" id="epaBatchCancel">批量取消授权</button>
+              <button class="btn btn-sm" id="epaBatchRestore">批量重新授权</button>
+              <a class="action-link" id="epaBatchClear" style="margin-left:auto;cursor:pointer;">清空勾选</a>
+            </div>
+          </div>
+
+          <div class="epa-panel__body">
+            <table class="epa-table">
+              <thead>
+                <tr>
+                  <th style="width:36px;"><input type="checkbox" id="epaCheckAll"></th>
+                  <th>商品名称</th>
+                  <th>供货价</th>
+                  <th>建议零售价</th>
+                  <th>授权状态</th>
+                  <th>授权时间</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="epaTbody"><!-- JS --></tbody>
+            </table>
+          </div>
+
+          <div class="epa-panel__foot">
+            <span id="epaPagerInfo">—</span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm" id="epaPrev">上一页</button>
+              <span id="epaPageNum" style="line-height:32px;">1 / 1</span>
+              <button class="btn btn-sm" id="epaNext">下一页</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- 添加/编辑授权弹窗 -->
+<div class="modal-backdrop" id="epaModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span id="epaModalTitle">添加商品采购授权</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <div class="form-item">
+        <label class="form-item__label"><i style="color:var(--color-error);">*</i> 采购企业</label>
+        <select class="fl-select" id="epaEnterprise" style="width:100%;"><option value="">请选择企业</option></select>
+        <div class="form-item__help">数据源：TDB.enterprises（按当前商户过滤）</div>
+      </div>
+      <div class="form-item" id="epaPickField">
+        <label class="form-item__label"><i style="color:var(--color-error);">*</i> 选择商品（可多选）</label>
+        <input class="fl-input" id="epaPickSearch" type="text" placeholder="搜索商品名称 / 编号 / 类目" style="margin-bottom:8px;">
+        <div class="epa-pick" id="epaPickList"><!-- JS --></div>
+        <div class="form-item__help"><span id="epaPickCount">已选 0 个商品</span> · 仅可勾选当前商户已获授权的 SPU（数据源：TDB.productAuths → TDB.products）</div>
+      </div>
+      <div class="form-item">
+        <label class="form-item__label">采购价（逐商品设定）</label>
+        <div id="epaPriceRows"><!-- JS --></div>
+        <div class="form-item__help">业务口径：企业采购价 = 授权记录中的「采购价」；留空回退所在商城的「站点售价」（BR-67）。系统强制校验<b>采购价 ≥ 供货价</b>，供货价取自当前商户的商品授权记录（TDB.productAuths.supplyPrice）。</div>
+      </div>
+      <div class="form-item">
+        <label class="form-item__label">备注</label>
+        <textarea class="fl-input" id="epaRemark" rows="2" maxlength="100" placeholder="选填，最多 100 字"></textarea>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="epaSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+(function () {
+  FuloMaTabs.register('enterprise-product-auth', '商品采购授权', '企业管理', 'enterprise-product-auth.html');
+  FuloMaTabs.openTab('enterprise-product-auth');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'enterprise-product-auth');
+
+  /* ── 多租户上下文（统一口径，禁止自造 localStorage key） ── */
+  FuloMaTenant.sync();
+  var MERCHANT_ID = FuloMaTenant.merchantId();
+  var SITE_ID = FuloMaTenant.siteId();
+  var SITE_NAME = FuloMaTenant.siteName();
+  var CUR = FuloMaTenant.currency();
+  FuloMaTenant.mountSiteTag('epaSiteTag');
+
+  /* 商品采购授权属于「企业客户」模块，仅商城模式商户可用 */
+  if (FuloMaTenant.guardMall('商品采购授权')) { var T = window.TDB || {}, STORE_KEY = 'epa_auths';
+
+  /* 数据源：企业 TDB.enterprises（按商户过滤）/ 商品 TDB.productAuths→products / 授权记录 TDB.enterprisePriceRules（BR-67） */
+  /* 页内补充企业种子：TDB 暂缺更多企业实体，目标态接 TDB（enterprises 落库后删除） */
+  var SEED_ENTS = [
+    { id: 'e101', name: '广州视界传媒', type: '传媒', merchantId: MERCHANT_ID, contactName: '陈婷', contactEmail: 'chenting@example.com', status: 'inactive', seed: true },
+    { id: 'e102', name: '成都聚合支付', type: '金融', merchantId: MERCHANT_ID, contactName: '赵敏', contactEmail: 'zhaomin@example.com', status: 'active', seed: true },
+    { id: 'e103', name: '杭州畅购电商', type: '电商', merchantId: MERCHANT_ID, contactName: '孙超', contactEmail: 'sunchao@example.com', status: 'active', seed: true },
+    { id: 'e104', name: '上海游猴科技', type: '科技', merchantId: MERCHANT_ID, contactName: '王经纬', contactEmail: 'wangjw@example.com', status: 'active', seed: true }
+  ];
+  /* 已取消授权：TDB.enterprisePriceRules 仅存有效规则，取消态无落库位置 → 页内种子；目标态接 TDB */
+  var SEED_CANCELLED = [
+    { id: 'epa_h1', enterpriseId: 'e002', productId: 'p007', siteId: 's002', purchasePrice: 13.20, status: 'cancelled', authTime: '2026-07-05T09:30:00Z', operator: '张经理', remark: '企业 Q3 预算调整，暂停该商品采购' },
+    { id: 'epa_h2', enterpriseId: 'e001', productId: 'p006', siteId: 's001', purchasePrice: 15.50, status: 'cancelled', authTime: '2026-06-18T14:20:00Z', operator: '李运营', remark: '供应商平台下架，站点商品已锁定' }
+  ];
+  var AUTH_STATUS = { authorized: { text: '已授权', cls: 'tag--success' }, cancelled: { text: '已取消', cls: 'tag--default' } };
+  var ENT_STATUS = { active: { text: '已启用', dot: 'epa-dot--on' }, inactive: { text: '已停用', dot: 'epa-dot--off' } };
+
+  var state = { page: 1, pageSize: 10, loading: true, failed: false, selected: [], entId: '', entKw: '' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function money(n) { if (n === null || n === undefined || n === '') return '—';
+    var v = Number(n);
+    if (isNaN(v)) return '—';
+    /* TDBH 由 ../data/tdb-helpers.js 提供；缺失时本地兜底，避免整页渲染中断 */
+    return (window.TDBH && TDBH.money) ? TDBH.money(v, CUR) : (CUR === 'USD' ? '$' : CUR + ' ') + v.toFixed(2);
+  }
+  function fmtDT(iso) { if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function nowDT() { return fmtDT(new Date().toISOString()); }
+  function tag(cls, text) { return '<span class="tag ' + cls + '">' + esc(text) + '</span>'; }
+  function pick(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  /* 企业清单：TDB 实体 + 页内种子（目标态全量接 TDB） */
+  function enterprisesOf() {
+    var base = (T.enterprises || []).filter(function (e) { return e.merchantId === MERCHANT_ID; });
+    return base.concat(SEED_ENTS);
+  }
+  function enterpriseById(eid) { return pick(enterprisesOf(), eid); }
+
+  /* 当前商户已获授权的 SPU，附供货价与站点售价 */
+  function authProducts() { var out = [];
+    (T.productAuths || []).forEach(function (pa) { if (pa.merchantId !== MERCHANT_ID) return;
+      var p = null;
+      (T.products || []).forEach(function (x) { if (x.id === pa.productId) p = x; });
+      if (!p) return;
+      /* 站点副本优先取当前商城；该 SPU 不在当前商城上架时回退到其实际所属站点，避免挂错站点 */
+      var sp = null, spAny = null;
+      (T.siteProducts || []).forEach(function (x) { if (x.productId !== pa.productId) return;
+        if (!spAny) spAny = x;
+        if (!sp && (!SITE_ID || x.siteId === SITE_ID)) sp = x;
+      });
+      var use = sp || spAny;
+      out.push({ productId: p.id, name: p.name, category: p.category, supplierName: p.supplierName,
+        supplyPrice: (pa.supplyPrice != null ? pa.supplyPrice : p.supplyPrice),
+        sitePrice: use ? use.sitePrice : (pa.retailPrice != null ? pa.retailPrice : p.retailPrice),
+        siteId: use ? use.siteId : (SITE_ID || '')
+      });
+    });
+    return out;
+  }
+  function productById(pid) { var list = authProducts();
+    for (var i = 0; i < list.length; i++) if (list[i].productId === pid) return list[i];
+    return null;
+  }
+
+  function buildSeed() { var prods = authProducts(), pmap = {}, out = [];
+    prods.forEach(function (p) { pmap[p.productId] = p; });
+    (T.enterprisePriceRules || []).forEach(function (r) { var p = pmap[r.productId];
+      if (!p || r.merchantId !== MERCHANT_ID) return;
+      out.push({ id: 'EPA-' + r.id, enterpriseId: r.enterpriseId, productId: r.productId,
+        siteId: r.siteId || p.siteId, supplyPrice: p.supplyPrice,
+        purchasePrice: (r.price != null ? r.price : p.sitePrice), priceFromRule: (r.price != null),
+        status: 'authorized', authTime: r.createdAt, operator: '系统迁移',
+        remark: (r.price != null ? '按企业采购价规则授权' : '未单独定价，回退站点售价')
+      });
+    });
+    SEED_CANCELLED.forEach(function (x) { var p = pmap[x.productId];
+      out.push({ id: x.id, enterpriseId: x.enterpriseId, productId: x.productId, siteId: x.siteId,
+        supplyPrice: p ? p.supplyPrice : null, purchasePrice: x.purchasePrice, priceFromRule: true,
+        status: x.status, authTime: x.authTime, operator: x.operator, remark: x.remark
+      });
+    });
+    return out;
+  }
+  FuloMaStore.init(STORE_KEY, buildSeed());
+
+  /* ── 左侧企业列表 ── */
+  function authCountOf(eid) {
+    return FuloMaStore.list(STORE_KEY).filter(function (r) { return r.enterpriseId === eid && r.status === 'authorized'; }).length;
+  }
+  function entList() {
+    var kw = (document.getElementById('epaEntSearch').value || '').trim().toLowerCase();
+    return enterprisesOf().filter(function (e) {
+      if (kw && e.name.toLowerCase().indexOf(kw) === -1) return false;
+      return true;
+    });
+  }
+  function renderEnts() {
+    var box = document.getElementById('epaEntList');
+    var list = entList();
+    document.getElementById('epaEntCount').textContent = list.length + ' 家';
+    if (!list.length) {
+      box.innerHTML = '<div class="epa-ent__empty">未找到匹配的企业</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (e) {
+      var meta = ENT_STATUS[e.status] || ENT_STATUS.active;
+      return '<div class="epa-ent' + (e.id === state.entId ? ' epa-ent--active' : '') + '" data-eid="' + esc(e.id) + '">'
+        + '<div class="epa-ent__row1"><span class="epa-ent__name">' + esc(e.name) + '</span><span class="epa-ent__count">' + authCountOf(e.id) + '个</span></div>'
+        + '<div class="epa-ent__row2"><span class="epa-dot ' + meta.dot + '"></span><span>' + meta.text + '</span><span>·</span><span>' + esc(e.contactName || '—') + '</span><span>·</span><span>' + esc(e.type || '—') + '</span></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  /* ── 右侧授权商品 ── */
+  function rowsOf() {
+    var kw = (document.getElementById('epaKw').value || '').trim().toLowerCase();
+    var fs = document.getElementById('epaStatusFilter').value;
+    return FuloMaStore.list(STORE_KEY).filter(function (r) {
+      if (state.entId && r.enterpriseId !== state.entId) return false;
+      if (fs && r.status !== fs) return false;
+      if (kw) { var p = productById(r.productId);
+        if ([r.id, p ? p.name : '', r.productId].join(' ').toLowerCase().indexOf(kw) === -1) return false;
+      }
+      return true;
+    }).sort(function (a, b) { return String(b.authTime || '').localeCompare(String(a.authTime || '')); });
+  }
+
+  function loadList(withLoading) {
+    if (withLoading) { state.loading = true; state.failed = false; }
+    renderBody();
+    if (!withLoading) return;
+    setTimeout(function () {
+      state.loading = false;
+      state.failed = !window.TDB; /* TDB 未加载视为数据源异常 */
+      renderBody();
+      if (state.failed) FuloMaToast.error('授权数据加载失败：tenant-db 未就绪');
+    }, 350);
+  }
+
+  function renderBody() {
+    var tbody = document.getElementById('epaTbody');
+    var ent = enterpriseById(state.entId);
+    document.getElementById('epaPanelTitle').textContent = ent ? ent.name : '请选择左侧企业';
+    document.getElementById('epaPanelSub').textContent = ent
+      ? ('查看并管理「' + ent.name + '」的已授权商品（SPU 整品授权）')
+      : '查看并管理该企业的已授权商品（SPU 整品授权）';
+
+    /* 加载骨架 */
+    if (state.loading) {
+      tbody.innerHTML = Array.apply(null, Array(5)).map(function () {
+        return '<tr><td colspan="7"><div class="sk" style="margin:10px 0;"></div></td></tr>';
+      }).join('');
+      document.getElementById('epaPagerInfo').textContent = '加载中…';
+      return;
+    }
+    /* 错误降级 */
+    if (state.failed) {
+      tbody.innerHTML = '<tr><td colspan="7"><div class="epa-error"><div class="epa-error__text">授权数据加载失败，请稍后重试</div><button class="btn btn-primary" onclick="location.reload()">重新加载</button></div></td></tr>';
+      document.getElementById('epaPagerInfo').textContent = '—';
+      return;
+    }
+    /* 未选择企业 */
+    if (!ent) {
+      document.getElementById('epaPagerInfo').textContent = '—';
+      document.getElementById('epaPageNum').textContent = '1 / 1';
+      syncBatch();
+      return;
+    }
+
+    var list = rowsOf();
+    /* 空态：与设计稿一致 */
+    if (!list.length) {
+      document.getElementById('epaPagerInfo').textContent = '共 0 条';
+      document.getElementById('epaPageNum').textContent = '1 / 1';
+      syncBatch();
+      return;
+    }
+
+    var maxPage = Math.max(1, Math.ceil(list.length / state.pageSize));
+    if (state.page > maxPage) state.page = maxPage;
+    var rows = list.slice((state.page - 1) * state.pageSize, state.page * state.pageSize);
+
+    tbody.innerHTML = rows.map(function (r) {
+      var p = productById(r.productId), meta = AUTH_STATUS[r.status] || AUTH_STATUS.authorized;
+      var priceSub = r.status === 'authorized'
+        ? '采购价 ' + money(r.purchasePrice) + (r.priceFromRule ? '（单独定价）' : '（回退站点售价）')
+        : ('取消原因：' + esc(r.remark || '—'));
+      return '<tr data-id="' + esc(r.id) + '">'
+        + '<td><input type="checkbox" class="epa-row-check" data-id="' + esc(r.id) + '"' + (state.selected.indexOf(r.id) >= 0 ? ' checked' : '') + '></td>'
+        + '<td><div class="cell-strong">' + esc(p ? p.name : r.productId) + '</div>'
+        + '<div class="cell-sub">' + esc(r.productId) + ' · ' + esc(p ? p.category : '—') + ' · ' + esc(p ? (p.supplierName || '平台优选卖家') : '—') + '</div>'
+        + '<div class="cell-sub">' + priceSub + '</div></td>'
+        + '<td>' + money(r.supplyPrice) + '</td>'
+        + '<td>' + money(p ? p.sitePrice : null) + '</td>'
+        + '<td>' + tag(meta.cls, meta.text) + '</td>'
+        + '<td>' + esc(fmtDT(r.authTime)) + '</td>'
+        + '<td style="text-align:right;white-space:nowrap;">'
+        + '<a class="action-link" data-act="price" data-id="' + esc(r.id) + '">调价</a>'
+        + (r.status === 'authorized'
+            ? '<a class="action-link" data-act="cancel" data-id="' + esc(r.id) + '" style="color:var(--color-error);">取消授权</a>'
+            : '<a class="action-link" data-act="restore" data-id="' + esc(r.id) + '">重新授权</a>')
+        + '</td></tr>';
+    }).join('');
+
+    document.getElementById('epaPagerInfo').textContent = '共 ' + list.length + ' 条 / 每页 ' + state.pageSize + ' 条';
+    document.getElementById('epaPageNum').textContent = state.page + ' / ' + maxPage;
+    document.getElementById('epaPrev').disabled = state.page <= 1;
+    document.getElementById('epaNext').disabled = state.page >= maxPage;
+    syncBatch();
+  }
+
+  /* ── 批量勾选 ── */
+  function syncBatch() {
+    var bar = document.getElementById('epaBatch');
+    var ids = state.selected.filter(function (id) { return FuloMaStore.get(STORE_KEY, id); });
+    state.selected = ids;
+    bar.style.display = ids.length ? 'flex' : 'none';
+    document.getElementById('epaBatchText').textContent = '已选 ' + ids.length + ' 条';
+    var all = rowsOf(), pageIds = all.slice((state.page - 1) * state.pageSize, state.page * state.pageSize).map(function (r) { return r.id; });
+    var checkedInPage = pageIds.filter(function (id) { return ids.indexOf(id) >= 0; }).length;
+    document.getElementById('epaCheckAll').checked = pageIds.length > 0 && checkedInPage === pageIds.length;
+  }
+
+  /* ── 弹窗：添加 / 调价 ── */
+  var epaModal = document.getElementById('epaModal');
+  var epaEditingId = null;
+  var draft = { enterpriseId: '', productIds: [], prices: {} };
+
+  /* 该企业是否已授权该商品（用于弹窗内标记，避免重复勾选） */
+  function authorizedOf(eid, pid) {
+    var list = FuloMaStore.list(STORE_KEY);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].enterpriseId === eid && list[i].productId === pid && list[i].status === 'authorized') return true;
+    }
+    return false;
+  }
+  function renderPickList() {
+    var kw = (document.getElementById('epaPickSearch').value || '').trim().toLowerCase();
+    var box = document.getElementById('epaPickList');
+    var countEl = document.getElementById('epaPickCount');
+    var all = authProducts();
+    var prods = all.filter(function (p) { return !kw || (p.name + ' ' + p.productId + ' ' + p.category).toLowerCase().indexOf(kw) > -1; });
+    countEl.textContent = '共 ' + prods.length + ' 个可授权商品';
+    box.innerHTML = prods.map(function (p) { var on = draft.productIds.indexOf(p.productId) >= 0;
+      var dup = draft.enterpriseId ? authorizedOf(draft.enterpriseId, p.productId) : false;
+      return '<label class="epa-pick__item"><input type="checkbox" data-pick="' + esc(p.productId) + '"' + (on ? ' checked' : '') + '>'
+        + '<span class="epa-pick__meta"><span class="cell-strong" style="font-size:13px;">' + esc(p.name) + (dup ? ' <span class="tag tag--default">已授权</span>' : '') + '</span>'
+        + '<span class="cell-sub">' + esc(p.productId) + ' · ' + esc(p.category || '—') + ' · 供货价 ' + esc(money(p.supplyPrice)) + ' · 站点售价 ' + esc(money(p.sitePrice)) + '</span></span></label>';
+    }).join('');
+  }
+  function renderPriceRows() {
+    var box = document.getElementById('epaPriceRows');
+    box.innerHTML = draft.productIds.map(function (pid) {
+      var p = productById(pid), val = draft.prices[pid] != null ? draft.prices[pid] : '';
+      return '<div class="price-row" data-pid="' + esc(pid) + '">'
+        + '<div><div class="cell-strong" style="font-size:13px;">' + esc(p ? p.name : pid) + '</div><div class="cell-sub">' + esc(pid) + '</div></div>'
+        + '<div class="price-row__hint">供货价 ' + esc(money(p ? p.supplyPrice : null)) + ' / 站点售价 ' + esc(money(p ? p.sitePrice : null)) + '</div>'
+        + '<input class="fl-input" type="number" step="0.01" min="0" data-price="' + esc(pid) + '" value="' + esc(val) + '" placeholder="留空回退站点售价">'
+        + '<button class="btn btn-sm" data-act="unpick" data-pid="' + esc(pid) + '">移除</button></div>';
+    }).join('');
+  }
+  function resetModal() {
+    document.getElementById('epaPickSearch').value = '';
+    document.getElementById('epaRemark').value = '';
+    renderPickList();
+    renderPriceRows();
+  }
+  function openCreateModal() {
+    epaEditingId = null;
+    draft = { enterpriseId: state.entId || '', productIds: [], prices: {} };
+    /* 调价弹窗会隐藏商品选择区，新增时必须恢复 */
+    document.getElementById('epaPickField').style.display = '';
+    var sel = document.getElementById('epaEnterprise');
+    sel.innerHTML = '<option value="">请选择企业</option>';
+    enterprisesOf().forEach(function (e) { var o = document.createElement('option'); o.value = e.id; o.textContent = e.name; sel.appendChild(o); });
+    sel.value = draft.enterpriseId;
+    sel.disabled = !!state.entId;
+    resetModal();
+    epaModal.style.display = 'flex';
+  }
+  function openEditModal(id) {
+    var r = FuloMaStore.get(STORE_KEY, id);
+    if (!r) { FuloMaToast.error('授权记录不存在'); return; }
+    epaEditingId = id;
+    draft = { enterpriseId: r.enterpriseId, productIds: [r.productId], prices: {} };
+    draft.prices[r.productId] = (r.purchasePrice != null ? r.purchasePrice : '');
+    document.getElementById('epaModalTitle').textContent = '调整采购价';
+    var sel = document.getElementById('epaEnterprise');
+    sel.innerHTML = '<option value="">请选择企业</option>';
+    enterprisesOf().forEach(function (e) { var o = document.createElement('option'); o.value = e.id; o.textContent = e.name; sel.appendChild(o); });
+    sel.value = r.enterpriseId;
+    sel.disabled = true;
+    document.getElementById('epaPickField').style.display = 'none';
+    resetModal();
+    epaModal.style.display = 'flex';
+  }
+  /* 校验：采购价 ≥ 供货价（BR-67） */
+  function collectDraftErrors() {
+    var errs = [];
+    document.querySelectorAll('#epaPriceRows [data-price]').forEach(function (el) {
+      draft.prices[el.getAttribute('data-price')] = el.value.trim();
+    });
+    if (!draft.enterpriseId) errs.push('请选择采购企业');
+    if (!draft.productIds.length) errs.push('请至少勾选一个授权商品');
+    draft.productIds.forEach(function (pid) {
+      var p = productById(pid), raw = draft.prices[pid];
+      if (raw === '') return; /* 留空 → 回退站点售价 */
+      var v = parseFloat(raw);
+      if (isNaN(v) || v <= 0) { errs.push('「' + (p ? p.name : pid) + '」采购价需为大于 0 的数字'); return; }
+      if (p && p.supplyPrice != null && v < p.supplyPrice - 0.000001) {
+        errs.push('「' + p.name + '」采购价 ' + v.toFixed(2) + ' 低于供货价 ' + Number(p.supplyPrice).toFixed(2) + '，采购价不得低于供货价');
+      }
+    });
+    return errs;
+  }
+  function saveModal() {
+    var errs = collectDraftErrors(), existing = FuloMaStore.list(STORE_KEY);
+    draft.productIds.forEach(function (pid) {
+      var p = productById(pid);
+      for (var i = 0; i < existing.length; i++) {
+        var e = existing[i];
+        if (e.enterpriseId === draft.enterpriseId && e.productId === pid && e.status === 'authorized' && e.id !== epaEditingId) {
+          errs.push('企业已授权商品「' + (p ? p.name : pid) + '」，请勿重复授权');
+          break;
+        }
+      }
+    });
+    if (errs.length) { FuloMaToast.error(errs[0]); return; }
+    var remark = document.getElementById('epaRemark').value.trim();
+    if (epaEditingId) {
+      var pid = draft.productIds[0], p = productById(pid), raw = draft.prices[pid];
+      FuloMaStore.update(STORE_KEY, epaEditingId, {
+        purchasePrice: (raw === '') ? (p ? p.sitePrice : null) : parseFloat(raw),
+        priceFromRule: (raw !== ''), remark: remark, updatedAt: nowDT()
+      });
+      FuloMaToast.success('采购价已更新');
+    } else {
+      var created = 0;
+      draft.productIds.forEach(function (pid2) {
+        var p2 = productById(pid2), raw2 = draft.prices[pid2];
+        FuloMaStore.add(STORE_KEY, {
+          id: 'EPA-' + Date.now() + '-' + created, enterpriseId: draft.enterpriseId, productId: pid2,
+          siteId: (p2 && p2.siteId) ? p2.siteId : SITE_ID, supplyPrice: p2 ? p2.supplyPrice : null,
+          purchasePrice: (raw2 === '') ? (p2 ? p2.sitePrice : null) : parseFloat(raw2), priceFromRule: (raw2 !== ''),
+          status: 'authorized', authTime: new Date().toISOString(), operator: '张经理', remark: remark
+        });
+        created++;
+      });
+      FuloMaToast.success('已新增 ' + created + ' 条商品采购授权');
+    }
+    epaModal.style.display = 'none';
+    epaEditingId = null;
+    renderEnts();
+    renderBody();
+  }
+
+  /* ── 行操作：取消授权 / 重新授权 / 批量 ── */
+  function labelOf(r) {
+    var ent = enterpriseById(r.enterpriseId), p = productById(r.productId);
+    return (ent ? ent.name : r.enterpriseId) + ' · ' + (p ? p.name : r.productId);
+  }
+  function setStatus(id, next) {
+    var r = FuloMaStore.get(STORE_KEY, id);
+    if (!r) { FuloMaToast.error('授权记录不存在'); return; }
+    var act = next === 'authorized' ? '授权' : '取消授权';
+    FuloMaConfirm.show({
+      title: '确认' + act,
+      content: '确定对「' + esc(labelOf(r)) + '」执行「' + act + '」吗？',
+      okText: '确认' + act, danger: next === 'cancelled',
+      onOk: function () {
+        FuloMaStore.update(STORE_KEY, id, {
+          status: next,
+          authTime: next === 'authorized' ? new Date().toISOString() : r.authTime,
+          operator: '张经理'
+        });
+        state.selected = state.selected.filter(function (x) { return x !== id; });
+        renderEnts();
+        renderBody();
+        FuloMaToast.success('「' + labelOf(r) + '」已' + act);
+      }
+    });
+  }
+  function batchSetStatus(next) {
+    var ids = state.selected.slice();
+    if (!ids.length) { FuloMaToast.warning('请先勾选需要操作的授权记录'); return; }
+    var targets = ids.filter(function (id) {
+      var r = FuloMaStore.get(STORE_KEY, id);
+      return r && r.status !== next;
+    });
+    if (!targets.length) { FuloMaToast.info('所选记录的授权状态无需变更'); return; }
+    var act = next === 'authorized' ? '授权' : '取消授权';
+    FuloMaConfirm.show({
+      title: '批量' + act,
+      content: '已勾选 ' + ids.length + ' 条，其中 ' + targets.length + ' 条将被执行「' + act + '」，确定继续吗？',
+      okText: '确认' + act, danger: next === 'cancelled',
+      onOk: function () {
+        targets.forEach(function (id) {
+          var r = FuloMaStore.get(STORE_KEY, id);
+          FuloMaStore.update(STORE_KEY, id, {
+            status: next,
+            authTime: next === 'authorized' ? new Date().toISOString() : r.authTime,
+            operator: '张经理'
+          });
+        });
+        state.selected = [];
+        renderEnts();
+        renderBody();
+        FuloMaToast.success('批量' + act + '完成（' + targets.length + ' 条）');
+      }
+    });
+  }
+
+  /* ── 事件绑定 ── */
+  document.getElementById('epaEntSearch').addEventListener('input', renderEnts);
+  document.getElementById('epaEntList').addEventListener('click', function (e) {
+    var item = e.target.closest('.epa-ent[data-eid]');
+    if (!item) return;
+    state.entId = item.getAttribute('data-eid');
+    state.page = 1;
+    renderEnts();
+    renderBody();
+  });
+
+  document.getElementById('epaStatusFilter').addEventListener('change', function () { state.page = 1; renderBody(); });
+  document.getElementById('epaKw').addEventListener('input', function () { state.page = 1; renderBody(); });
+  document.getElementById('epaReloadBtn').addEventListener('click', function () {
+    loadList(true); FuloMaToast.info('正在重新加载授权数据…');
+  });
+  document.getElementById('epaAddBtn').addEventListener('click', function () {
+    if (!state.entId) { FuloMaToast.warning('请先在左侧选择企业'); return; }
+    openCreateModal();
+  });
+  document.getElementById('epaExportBtn').addEventListener('click', function () {
+    var ent = enterpriseById(state.entId);
+    if (!ent) { FuloMaToast.warning('请先在左侧选择企业再导出'); return; }
+    FuloMaToast.success('「' + ent.name + '」授权商品清单已导出（CSV）');
+  });
+
+  document.getElementById('epaCheckAll').addEventListener('change', function () {
+    var on = this.checked;
+    rowsOf().slice((state.page - 1) * state.pageSize, state.page * state.pageSize).forEach(function (r) {
+      if (on) { if (state.selected.indexOf(r.id) === -1) state.selected.push(r.id); }
+      else state.selected = state.selected.filter(function (x) { return x !== r.id; });
+    });
+    renderBody();
+  });
+  document.getElementById('epaTbody').addEventListener('change', function (e) {
+    var cb = e.target.closest('.epa-row-check');
+    if (!cb) return;
+    var id = cb.getAttribute('data-id');
+    if (cb.checked) { if (state.selected.indexOf(id) === -1) state.selected.push(id); }
+    else state.selected = state.selected.filter(function (x) { return x !== id; });
+    syncBatch();
+  });
+  document.getElementById('epaTbody').addEventListener('click', function (e) {
+    var link = e.target.closest('[data-act]');
+    if (!link) return;
+    var act = link.getAttribute('data-act');
+    var id = link.getAttribute('data-id');
+    if (act === 'price') openEditModal(id);
+    else if (act === 'cancel') setStatus(id, 'cancelled');
+    else if (act === 'restore') setStatus(id, 'authorized');
+  });
+  document.getElementById('epaBatchCancel').addEventListener('click', function () { batchSetStatus('cancelled'); });
+  document.getElementById('epaBatchRestore').addEventListener('click', function () { batchSetStatus('authorized'); });
+  document.getElementById('epaBatchClear').addEventListener('click', function () {
+    state.selected = []; renderBody(); FuloMaToast.info('已清空勾选');
+  });
+
+  document.getElementById('epaPrev').addEventListener('click', function () { if (state.page > 1) { state.page--; renderBody(); } });
+  document.getElementById('epaNext').addEventListener('click', function () {
+    var maxPage = Math.max(1, Math.ceil(rowsOf().length / state.pageSize));
+    if (state.page < maxPage) { state.page++; renderBody(); }
+  });
+
+  /* 弹窗事件 */
+  document.getElementById('epaEnterprise').addEventListener('change', function () {
+    draft.enterpriseId = this.value;
+    draft.productIds = draft.productIds.filter(function (pid) { return !authorizedOf(draft.enterpriseId, pid); });
+    renderPickList();
+    renderPriceRows();
+  });
+  document.getElementById('epaPickSearch').addEventListener('input', renderPickList);
+  document.getElementById('epaPickList').addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-pick]');
+    if (!cb) return;
+    var pid = cb.getAttribute('data-pick');
+    if (cb.checked) { if (draft.productIds.indexOf(pid) === -1) draft.productIds.push(pid); }
+    else draft.productIds = draft.productIds.filter(function (x) { return x !== pid; });
+    /* 不整表重绘，避免勾选框被替换导致焦点丢失；仅刷新计数与采购价行 */
+    var countEl2 = document.getElementById('epaPickCount');
+    renderPriceRows();
+  });
+  document.getElementById('epaPriceRows').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act="unpick"]');
+    if (!btn) return;
+    var pid = btn.getAttribute('data-pid');
+    draft.productIds = draft.productIds.filter(function (x) { return x !== pid; });
+    delete draft.prices[pid];
+    renderPickList();
+    renderPriceRows();
+  });
+  document.getElementById('epaSaveBtn').addEventListener('click', saveModal);
+  epaModal.querySelectorAll('[data-modal-close]').forEach(function (el) {
+    el.addEventListener('click', function () { epaModal.style.display = 'none'; epaEditingId = null; });
+  });
+  epaModal.addEventListener('click', function (e) { if (e.target === epaModal) { epaModal.style.display = 'none'; epaEditingId = null; } });
+
+  document.getElementById('epaHelpBtn').addEventListener('click', function () {
+    window.location.href = 'help-center.html';
+  });
+
+  /* ── 首屏：初始化左侧列表；默认选中首个有授权商品的企业，无则选中列表首家企业 ── */
+  (function initDefaultEnt() {
+    var list = entList(), hit = null, first = list[0] || null;
+    for (var i = 0; i < list.length; i++) { if (authCountOf(list[i].id) > 0) { hit = list[i]; break; } }
+    var pickEnt = hit || first;
+    if (pickEnt) { state.entId = pickEnt.id; state.page = 1; }
+  })();
+  renderEnts();
+  loadList(true);
+
+  } /* ── end: FuloMaTenant.guardMall('商品采购授权') ── */
+})();
+</script>
+</body>
+</html>

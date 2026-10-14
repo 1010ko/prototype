@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>商城订单 - FuloMa商户端</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261015">
+  <style>
+    .kpi-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:16px; }
+    .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden; }
+    .kpi-card__label { font-size:13px; color:var(--text-secondary); }
+    .kpi-card__value { font-size:28px; font-weight:var(--font-weight-semibold); color:var(--text-primary); line-height:1.2; }
+    .kpi-card__sub { font-size:12px; color:var(--text-tertiary); }
+    .kpi-card__icon { position:absolute; right:16px; top:16px; width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; }
+    .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width:200px; }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+    .table-actions { display:flex; gap:4px; flex-wrap:wrap; }
+    .table-actions .action-link { margin-right:12px; }
+    .order-no { color:var(--primary-color); font-weight:500; font-family:monospace; font-size:13px; }
+    .product-cell { display:flex; align-items:center; gap:8px; }
+    .product-cell__thumb { width:32px; height:32px; border-radius:6px; background:var(--fill-color-secondary); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:11px; color:var(--text-tertiary); }
+    .product-cell__name { font-size:13px; color:var(--text-primary); line-height:1.4; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px; }
+    .num-center { text-align:center; }
+    .num-right { text-align:right; }
+    .dash { color:var(--text-quaternary); }
+    .site-filter-note { font-size:12px; color:var(--text-tertiary); background:linear-gradient(135deg,var(--primary-color-light),#f0f5ff); padding:4px 10px; border-radius:12px; }
+    /* 履约责任说明条：明确「平台分配 + 供应商履约」 */
+    .fulfill-note { display:flex; align-items:flex-start; gap:8px; font-size:12px; line-height:1.7; color:var(--text-secondary); background:var(--primary-color-light); border:1px solid var(--border-color-split); border-radius:var(--radius-base, 6px); padding:10px 14px; margin-bottom:16px; }
+    .fulfill-note svg { flex-shrink:0; margin-top:2px; color:var(--primary-color); }
+    .fulfill-note b { color:var(--text-primary); font-weight:var(--font-weight-medium); }
+    .action-link--disabled { color:var(--text-quaternary); cursor:not-allowed; }
+    .action-link--disabled:hover { color:var(--text-quaternary); }
+    .batch-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .batch-bar > * { flex-shrink:0; }
+    .auto-fulfill { display:inline-flex; align-items:center; gap:8px; height:32px; box-sizing:border-box; padding:0 12px; border:1px solid var(--border-color-split); border-radius:var(--radius-md); background:var(--fill-color-secondary, #f7f8fa); }
+    .auto-fulfill__label { font-size:13px; color:var(--text-secondary); white-space:nowrap; }
+    .auto-fulfill__state { font-size:12px; color:var(--text-tertiary); white-space:nowrap; padding-left:8px; border-left:1px solid var(--border-color-split); }
+    .auto-fulfill--on { border-color:var(--primary-color); background:var(--primary-color-light); }
+    .auto-fulfill--on .auto-fulfill__label, .auto-fulfill--on .auto-fulfill__state { color:var(--primary-color); }
+    .dim-cell { font-size:12px; color:var(--text-tertiary); }
+    /* 加载骨架 / 错误降级 */
+    .sk { height:16px; border-radius:4px; background:var(--neutral-3,#f2f3f5); animation:skPulse 1.2s ease-in-out infinite; }
+    @keyframes skPulse { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+    .state-error { text-align:center; padding:56px 20px; }
+  </style>
+</head>
+<body data-page="mall-orders">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar" id="sidebar" data-active="mall-orders"></aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb"><span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span><span class="breadcrumb__separator">/</span><span class="breadcrumb__item"><a class="breadcrumb__link" href="mall-orders.html">订单中心</a></span><span class="breadcrumb__separator">/</span><span class="breadcrumb__item"><span class="breadcrumb__link">商城订单(履约)</span></span></div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">5 笔待支付订单即将超时，请及时处理</div><div class="notify-item__time">10 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-06 结算账单待出账</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">账户余额已低于预警阈值 HK$5,000</div><div class="notify-item__time">3 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <div class="dropdown__item" style="justify-content:center;color:var(--primary-color);" data-notify-more>查看全部通知</div>
+          </div>
+        </div>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- KPI Cards（3个核心指标） -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-card__icon" style="background:var(--primary-color-light);color:var(--primary-color);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 8h6M7 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+          <div class="kpi-card__label">总订单数</div>
+          <div class="kpi-card__value" id="kpiTotal">0</div>
+          <div class="kpi-card__sub">当前商城 mall 订单总数</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__icon" style="background:var(--color-success-bg);color:var(--color-success);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 10l4 4 10-10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 16h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+          <div class="kpi-card__label">已完成</div>
+          <div class="kpi-card__value" id="kpiCompleted">0</div>
+          <div class="kpi-card__sub">已完成订单数</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__icon" style="background:var(--color-warning-bg);color:var(--color-warning);">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="kpi-card__label">待跟进</div>
+          <div class="kpi-card__value" id="kpiPending">0</div>
+          <div class="kpi-card__sub">待支付 + 待履约 + 履约中</div>
+        </div>
+      </div>
+
+      <!-- Filter Bar（订单号 + 订单状态 + 履约状态 + 日期范围） -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="fOrderNo" type="text" placeholder="搜索订单号 / 商品名">
+          <select class="fl-select" id="fSite" style="width:220px;">
+            <option value="">所属商城：当前商城</option>
+          </select>
+          <select class="fl-select" id="fOrderStatus">
+            <option value="">订单状态（全部 8 态）</option>
+            <option value="pending">待支付</option>
+            <option value="paid">待履约</option>
+            <option value="fulfilling">履约中</option>
+            <option value="fulfilled">已发货</option>
+            <option value="completed">已完成</option>
+            <option value="refunding">退款中</option>
+            <option value="refunded">已退款</option>
+            <option value="closed">已关闭</option>
+          </select>
+          <input class="fl-input" id="fDateStart" type="date" style="width:150px;">
+          <span style="color:var(--text-tertiary);">至</span>
+          <input class="fl-input" id="fDateEnd" type="date" style="width:150px;">
+          <button class="btn btn-primary" id="btnSearch">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.5"/><path d="M11 11l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            查询
+          </button>
+          <button class="btn" id="btnReset">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            重置
+          </button>
+          <span id="siteFilterNote" class="site-filter-note" style="margin-left:auto;"></span>
+        </div>
+      </div>
+
+      <!-- 履约责任说明（平台分配 + 供应商履约） -->
+      <div class="fulfill-note">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.6" r="0.9" fill="currentColor"/></svg>
+        <div>
+          本页为商户<b>订单视角</b>：<b>履约由平台完成</b>——订单进入履约后，由平台按供应商库存与配额<b>统一分配订单</b>，并由<b>供应商执行发货/发码</b>；商户侧不参与发货与核销环节。
+          商户可在此<b>发起履约</b>（单条或批量提交至平台履约队列），并可通过「自动履约」开关让新支付订单自动提交，无需人工点击。
+        </div>
+      </div>
+
+      <!-- Toolbar + Table -->
+      <div class="table-wrap">
+        <div class="batch-bar" style="padding:16px 20px;border-bottom:1px solid var(--border-color-split);">
+          <button class="btn btn-primary" id="btnBatchFulfill" disabled>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8.5l3.5 3.5L14 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 13h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            开始履约
+          </button>
+          <button class="btn" id="btnExportAll">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 3h10v10H3z" stroke="currentColor" stroke-width="1.5"/><path d="M3 6h10M6 3v10" stroke="currentColor" stroke-width="1.5"/></svg>
+            导出表格
+          </button>
+          <button class="btn" id="btnExportSelected">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 3h10v10H3z" stroke="currentColor" stroke-width="1.5"/><path d="M3 6h10M6 3v10" stroke="currentColor" stroke-width="1.5"/></svg>
+            导出选中
+          </button>
+          <div class="auto-fulfill" id="autoFulfillWrap">
+            <span class="switch" id="autoFulfillSwitch" role="switch" aria-checked="false" tabindex="0"><span class="switch__thumb"></span></span>
+            <span class="auto-fulfill__label">自动履约</span>
+            <span class="auto-fulfill__state" id="autoFulfillState">已关闭 · 需手动发起</span>
+          </div>
+          <div style="flex:1;"></div>
+          <span style="font-size:13px;color:var(--text-secondary);">共 <span id="totalRecords">0</span> 条 · 已选 <span id="selectedCount">0</span> 项</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="fl-table" id="orderTable">
+            <thead>
+              <tr>
+                <th style="width:36px;"><input type="checkbox" class="select-all" id="selectAll"></th>
+                <th style="width:145px;">订单号</th>
+                <th style="width:190px;">所属商城</th>
+                <th style="width:210px;">商品</th>
+                <th style="width:130px;">买家</th>
+                <th style="width:70px;text-align:center;">数量</th>
+                <th style="width:110px;text-align:right;">金额</th>
+                <th style="width:150px;">下单时间</th>
+                <th style="width:150px;">完成时间</th>
+                <th style="width:100px;">订单状态</th>
+                <th style="width:130px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="orderTbody"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="3" stroke="currentColor" stroke-width="2"/><line x1="10" y1="24" x2="54" y2="24" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="19" r="1.5" fill="currentColor"/><circle cx="21" cy="19" r="1.5" fill="currentColor"/><rect x="16" y="32" width="32" height="3" rx="1.5" fill="currentColor" opacity=".3"/><rect x="16" y="40" width="20" height="3" rx="1.5" fill="currentColor" opacity=".3"/></svg>
+          <div class="empty-state__text">暂无订单数据</div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-top:1px solid var(--border-color-split);">
+          <div style="font-size:13px;color:var(--text-secondary);">共 <span id="totalRecordsBottom">0</span> 条记录</div>
+          <div class="pagination" id="pagination" style="padding:0;"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  /* -- Multi-tenant context (W2 unified standard, no custom localStorage keys) -- */
+  FuloMaTenant.sync();
+  var MODE        = FuloMaTenant.mode();
+  var MERCHANT_ID = FuloMaTenant.merchantId();
+  var SITE_ID     = FuloMaTenant.siteId();
+  var SITE_NAME   = FuloMaTenant.siteName();
+  var SITE_CUR    = FuloMaTenant.currency();
+
+  // -- Render sidebar --
+  try { fulomaRenderSidebar(); } catch(e) {}
+
+  FuloMaTabs.register('mall-orders', '商城订单', '订单中心', 'mall-orders.html');
+  FuloMaTabs.openTab('mall-orders');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'mall-orders');
+
+
+  /* -- Mall-only page guard: API prepaid accounts lack this module (Q3/Q4: no mode switcher) -- */
+  if (FuloMaTenant.guardMall('Mall Orders')) {
+
+  // -- Site filter hint --
+  var siteFilterNoteEl = document.getElementById('siteFilterNote');
+
+  // ── mall 订单 8 态（BR-25 / 《页面实现PRD》§2.8）──
+  // paid 在商户侧口径为「待履约」：支付完成后等待商户/平台发起履约
+  var ORDER_STATUS_MAP = {
+    pending:    { label:'待支付', tag:'tag--warning' },
+    paid:       { label:'待履约', tag:'tag--info' },
+    fulfilling: { label:'履约中', tag:'tag--info' },
+    fulfilled:  { label:'已发货', tag:'tag--success' },
+    completed:  { label:'已完成', tag:'tag--success' },
+    refunding:  { label:'退款中', tag:'tag--warning' },
+    refunded:   { label:'已退款', tag:'tag--default' },
+    closed:     { label:'已关闭', tag:'tag--default' }
+  };
+
+  // ── 兜底种子数据（仅当 TDB 无当前商城订单时使用）──
+  var SEED_MALL_ORDERS = [
+    { id:'MALL20260728001', userId:'U10086', product:'Steam Gift Card $50', qty:1, unitPrice:'$358.00', country:'Hong Kong', currency:'USD', amount:'$358.00', payMethod:'PayPal',         orderStatus:'completed',        fulfillStatus:'fulfilled',          createTime:'2026-07-28 14:23:05', completeTime:'2026-07-28 14:25:12' },
+    { id:'MALL20260728002', userId:'U10092', product:'Apple Card USD 10',  qty:1, unitPrice:'$10.00',  country:'United States', currency:'USD', amount:'$10.00',  payMethod:'Stripe',       orderStatus:'paid',              fulfillStatus:'pending_complete',  createTime:'2026-07-28 11:08:42', completeTime:'' },
+    { id:'MALL20260728003', userId:'U10103', product:'NordVPN 1-Year',     qty:2, unitPrice:'$18.00',  country:'Hong Kong', currency:'USD', amount:'$36.00',  payMethod:'Visa',       orderStatus:'paid',              fulfillStatus:'assigned',           createTime:'2026-07-28 09:42:18', completeTime:'' },
+    { id:'MALL20260728004', userId:'U10110', product:'Razer Gold Direct Top-Up PIN (USD) 10',   qty:3, unitPrice:'$1.00',   country:'Hong Kong', currency:'USD', amount:'$3.00',   payMethod:'Stripe',       orderStatus:'paid',              fulfillStatus:'pending_confirmation', createTime:'2026-07-28 08:15:33', completeTime:'' },
+    { id:'MALL20260727001', userId:'U10121', product:'Razer Gold $50',     qty:1, unitPrice:'$50.00',  country:'Hong Kong', currency:'USD', amount:'$50.00',  payMethod:'PayPal',         orderStatus:'completed_abnormal', fulfillStatus:'fulfilled',          createTime:'2026-07-27 22:15:33', completeTime:'2026-07-27 22:20:01' },
+    { id:'MALL20260727002', userId:'U10135', product:'iTunes Gift Card $100', qty:1, unitPrice:'$100.00', country:'United States', currency:'USD', amount:'$100.00', payMethod:'Stripe',         orderStatus:'refunding',         fulfillStatus:'fulfill_failed',     createTime:'2026-07-27 15:33:21', completeTime:'' },
+    { id:'MALL20260727003', userId:'U10142', product:'Banishers 6+1 Token',qty:1, unitPrice:'$198.00', country:'Hong Kong', currency:'USD', amount:'$198.00', payMethod:'PayPal',         orderStatus:'wait_pay',          fulfillStatus:'',                  createTime:'2026-07-27 10:21:08', completeTime:'' },
+    { id:'MALL20260727004', userId:'U10156', product:'Google Play $100',  qty:1, unitPrice:'$88.00',   country:'Hong Kong', currency:'USD', amount:'$88.00',  payMethod:'Stripe',       orderStatus:'completed',        fulfillStatus:'fulfilled',          createTime:'2026-07-27 09:30:12', completeTime:'2026-07-27 09:35:44' },
+    { id:'MALL20260726001', userId:'U10168', product:'PSN Point Card HK$1000',     qty:1, unitPrice:'HK$999.00', country:'Japan', currency:'JPY', amount:'HK$999.00', payMethod:'Visa',       orderStatus:'cancelled',        fulfillStatus:'',                  createTime:'2026-07-26 19:42:55', completeTime:'' },
+    { id:'MALL20260726002', userId:'U10175', product:'MARVEL Duel 60 Stardust', qty:1, unitPrice:'$25.00', country:'Hong Kong', currency:'USD', amount:'$25.00', payMethod:'PayPal',   orderStatus:'refunded',         fulfillStatus:'fulfilled',          createTime:'2026-07-26 16:12:30', completeTime:'2026-07-26 18:00:00' },
+    { id:'MALL20260726003', userId:'U10188', product:'Steam Top-Up Card $300', qty:1, unitPrice:'$299.00', country:'Hong Kong', currency:'USD', amount:'$299.00', payMethod:'Stripe',      orderStatus:'paid',              fulfillStatus:'reallocate_pending',  createTime:'2026-07-26 14:05:18', completeTime:'' },
+    { id:'MALL20260726004', userId:'U10199', product:'Xbox Gift Card $25', qty:1, unitPrice:'$25.00',  country:'United States', currency:'USD', amount:'$25.00',  payMethod:'Stripe',         orderStatus:'paid',              fulfillStatus:'shipped',            createTime:'2026-07-26 11:30:22', completeTime:'' },
+    { id:'MALL20260726005', userId:'U10205', product:'Apple Card USD 50 (US)',      qty:2, unitPrice:'$499.00', country:'Hong Kong', currency:'USD', amount:'$998.00', payMethod:'PayPal',        orderStatus:'paid',              fulfillStatus:'unassigned',         createTime:'2026-07-26 10:15:08', completeTime:'' },
+    { id:'MALL20260726006', userId:'U10212', product:'Spotify Premium 3-Month',qty:1,unitPrice:'HK$45.00',  country:'United States', currency:'USD', amount:'HK$45.00', payMethod:'PayPal',        orderStatus:'completed',        fulfillStatus:'fulfilled',          createTime:'2026-07-26 08:22:40', completeTime:'2026-07-26 08:30:15' },
+    { id:'MALL20260725001', userId:'U10223', product:'Razer Gold $100',   qty:1, unitPrice:'$100.00', country:'Hong Kong', currency:'USD', amount:'$100.00', payMethod:'Stripe',      orderStatus:'refunding',        fulfillStatus:'fulfilled',          createTime:'2026-07-25 17:18:25', completeTime:'' },
+    { id:'MALL20260725002', userId:'U10234', product:'Steam Top-Up Card $100', qty:1, unitPrice:'$99.00',  country:'Hong Kong', currency:'USD', amount:'$99.00',  payMethod:'PayPal',         orderStatus:'completed',        fulfillStatus:'fulfilled',          createTime:'2026-07-25 14:50:33', completeTime:'2026-07-25 14:55:20' },
+    { id:'MALL20260725003', userId:'U10245', product:'Apple Card USD 50', qty:1, unitPrice:'$50.00',  country:'United States', currency:'USD', amount:'$50.00',  payMethod:'Stripe',         orderStatus:'paid',              fulfillStatus:'shipped',            createTime:'2026-07-25 11:12:18', completeTime:'' },
+    { id:'MALL20260725004', userId:'U10256', product:'Discord Nitro Monthly', qty:1, unitPrice:'$15.00',  country:'Hong Kong', currency:'USD', amount:'$15.00',  payMethod:'Stripe',      orderStatus:'wait_pay',         fulfillStatus:'',                  createTime:'2026-07-25 09:22:45', completeTime:'' }
+  ];
+
+  // ── 旧种子状态 → 8 态映射 ──
+  var LEGACY_STATUS_MAP = {
+    wait_pay:'pending', paid:'paid', completed:'completed',
+    completed_abnormal:'completed', refunding:'refunding',
+    refunded:'refunded', cancelled:'closed'
+  };
+
+  // ── 商品名（TDB.products[] 按 productId 关联）──
+  function productNameOf(pid) {
+    var list = (window.TDB && window.TDB.products) || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].id === pid) return list[i].name; }
+    return pid || '—';
+  }
+  // ── 买家（TDB.users[] 按 userId 关联）──
+  function buyerOf(uid) {
+    var list = (window.TDB && window.TDB.users) || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].id === uid) return list[i]; }
+    return null;
+  }
+
+  // ── 单价（productAuths[].retailPrice 优先，回退 products[].retailPrice）──
+  function unitPriceOf(pid, merchantId) {
+    var auths = (window.TDB && window.TDB.productAuths) || [];
+    for (var i = 0; i < auths.length; i++) {
+      if (auths[i].productId === pid && (!merchantId || auths[i].merchantId === merchantId)) return auths[i].retailPrice;
+    }
+    var list = (window.TDB && window.TDB.products) || [];
+    for (var j = 0; j < list.length; j++) { if (list[j].id === pid) return list[j].retailPrice; }
+    return 0;
+  }
+
+  // ── 数量：无 qty 字段时按「金额 ÷ 单价」推导（数据底座 orders[] 无 qty 列）──
+  function deriveQty(o, unitPrice) {
+    if (typeof o.qty === 'number' && o.qty > 0) return o.qty;
+    if (typeof o.quantity === 'number' && o.quantity > 0) return o.quantity;
+    if (unitPrice > 0 && typeof o.amount === 'number' && o.amount > 0) {
+      var q = Math.round((o.amount / unitPrice) * 100) / 100;
+      if (q >= 1) return Math.round(q);
+    }
+    return 1;
+  }
+
+  // ── 完成时间：仅终态有值；中间态/终前态留空显示「—」──
+  // closed（取消/关闭）没有「完成」节点，完成时间留空
+  var COMPLETED_LIKE = { fulfilled:1, completed:1, refunded:1 };
+  function deriveCompleteTime(o, createTime) {
+    if (o.completeTime) return o.completeTime;
+    if (!COMPLETED_LIKE[o.status]) return '';
+    if (!o.createdAt) return '';
+    var seedNum = String(o.id).split('').reduce(function(a, c) { return a + c.charCodeAt(0); }, 0);
+    try {
+      var d = new Date(o.createdAt);
+      d.setHours(d.getHours() + (seedNum % 6) + 1, d.getMinutes() + (seedNum % 40) + 5);
+      return (window.TDBH && TDBH.fx.datetime(d.toISOString())) || '';
+    } catch (e) { return createTime || ''; }
+  }
+
+  // ── 当前商户的全部商城站点（同一商户可跨站点查看订单）──
+  var MY_SITES = FuloMaTenant.sites();
+  var SITE_IDS = {};
+  MY_SITES.forEach(function(s) { SITE_IDS[s.id] = true; });
+  function siteOf(sid) {
+    for (var i = 0; i < MY_SITES.length; i++) { if (MY_SITES[i].id === sid) return MY_SITES[i]; }
+    var all = (window.TDB && window.TDB.sites) || [];
+    for (var j = 0; j < all.length; j++) { if (all[j].id === sid) return all[j]; }
+    return null;
+  }
+  function siteNameOf(sid) {
+    var s = siteOf(sid);
+    return s ? s.name : '—';
+  }
+  function siteTipOf(sid) {
+    var s = siteOf(sid);
+    return s ? (s.name + '（' + s.id + '）') : '';
+  }
+  function siteDomainOf(sid) { var s = siteOf(sid); return s ? (s.domain || '') : ''; }
+
+  // ── 所属商城下拉（当前商城 / 全部商城 / 指定商城）──
+  function renderSiteFilter() {
+    var sel = document.getElementById('fSite');
+    if (!sel) return;
+    var html = '<option value="">所属商城：当前商城（' + esc(SITE_NAME) + '）</option>';
+    html += '<option value="ALL">全部商城（' + MY_SITES.length + ' 个）</option>';
+    MY_SITES.forEach(function(s) {
+      html += '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>';
+    });
+    sel.innerHTML = html;
+    sel.value = '';
+  }
+
+  // ── 主数据源：TDB.orders[]（type='mall' + 当前商户；站点范围由筛选器决定）──
+  function buildRowsFromTDB() {
+    var all = (window.TDB && window.TDB.orders) || [];
+    var rows = [];
+    for (var i = 0; i < all.length; i++) {
+      var o = all[i];
+      if (o.type !== 'mall') continue;
+      if (MERCHANT_ID && o.merchantId !== MERCHANT_ID) continue;
+      if (o.siteId && !SITE_IDS[o.siteId]) continue;
+      var u = buyerOf(o.userId);
+      var up = unitPriceOf(o.productId, o.merchantId);
+      var createTime = (window.TDBH && TDBH.fx.datetime(o.createdAt)) || String(o.createdAt || '');
+      rows.push({
+        id: o.id,
+        productId: o.productId || '',
+        product: productNameOf(o.productId),
+        userId: o.userId || '',
+        buyer: u ? u.name : (o.userId || '—'),
+        qty: deriveQty(o, up),
+        amount: o.amount,
+        currency: o.currency || SITE_CUR,
+        status: o.status,
+        createTime: createTime,
+        completeTime: deriveCompleteTime(o, createTime),
+        siteId: o.siteId || SITE_ID,
+        siteName: siteNameOf(o.siteId || SITE_ID),
+        siteDomain: siteDomainOf(o.siteId || SITE_ID),
+        merchantId: o.merchantId
+      });
+    }
+    return rows;
+  }
+
+  // ── 兜底：本地种子按站点收敛（FuloMaTenant.scopeSeed）──
+  function buildRowsFromSeed() {
+    return FuloMaTenant.scopeSeed(SEED_MALL_ORDERS).map(function(o) {
+      var st = LEGACY_STATUS_MAP[o.orderStatus] || o.orderStatus;
+      var sid = o.siteId || SITE_ID;
+      return {
+        id: o.id, productId: '', product: o.product, userId: o.userId, buyer: o.userId,
+        qty: o.qty || 1,
+        amountText: o.amount, currency: o.currency || SITE_CUR,
+        status: st,
+        createTime: o.createTime,
+        completeTime: COMPLETED_LIKE[st] ? (o.completeTime || o.createTime) : '',
+        siteId: sid,
+        siteName: siteNameOf(sid),
+        siteDomain: siteDomainOf(sid)
+      };
+    });
+  }
+
+  var ROWS = buildRowsFromTDB();
+  if (!ROWS.length) { ROWS = buildRowsFromSeed(); }
+  FuloMaStore.init('mallOrders', ROWS);
+
+  var currentPage = 1, pageSize = 10;
+
+  // ── 批量选中集合（跨分页保留）──
+  var selectedMap = {};
+  function selectedIds() { return Object.keys(selectedMap); }
+  function refreshBatchBar() {
+    var ids = selectedIds();
+    var btn = document.getElementById('btnBatchFulfill');
+    if (btn) btn.disabled = (ids.length === 0);
+    var sel = document.getElementById('selectAll');
+    if (sel) {
+      var boxes = document.querySelectorAll('.row-checkbox');
+      var checkedInPage = 0;
+      for (var i = 0; i < boxes.length; i++) { if (boxes[i].checked) checkedInPage++; }
+      sel.checked = boxes.length > 0 && checkedInPage === boxes.length;
+      sel.indeterminate = checkedInPage > 0 && checkedInPage < boxes.length;
+    }
+  }
+
+  // ── 提交履约：商户发起 → 平台订单分配 → 供应商履约 ──
+  function submitFulfill(ids) {
+    var list = FuloMaStore.list('mallOrders');
+    var done = [], skip = [];
+    for (var i = 0; i < ids.length; i++) {
+      var hit = false;
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].id === ids[i]) {
+          hit = true;
+          if (list[j].status === 'paid') { list[j].status = 'fulfilling'; done.push(ids[i]); }
+          else { skip.push(ids[i] + '（' + (ORDER_STATUS_MAP[list[j].status] ? ORDER_STATUS_MAP[list[j].status].label : list[j].status) + '）'); }
+          break;
+        }
+      }
+      if (!hit) skip.push(ids[i] + '（不存在）');
+    }
+    FuloMaStore.init('mallOrders', list);
+    selectedMap = {};
+    renderTable();
+    if (done.length) {
+      FuloMaToast.success(done.length + ' 笔订单已提交平台履约队列 · 等待分配供应商');
+    }
+    if (skip.length) {
+      FuloMaToast.warning(skip.length + ' 笔跳过（仅「待履约」可发起）：' + skip.slice(0, 3).join('、') + (skip.length > 3 ? ' 等' : ''));
+    }
+    if (!done.length && !skip.length) FuloMaToast.warning('未选中任何订单');
+  }
+
+  // ── 自动履约开关（站点级）
+  // 2026-10-13：与「系统管理 - 系统配置」的 order.auto.fulfill 共用同一份存档；
+  // 系统配置保存后由 localStorage 权威值决定开关状态，本页切换也会回写同一份存档。
+  var POLICY_KEY = 'mallFulfillPolicy';
+  var SYS_CFG_KEY = 'fuloma:sys-config:' + FuloMaTenant.merchantId() + ':' + SITE_ID;
+  function readSysCfg(k) {
+    try {
+      var o = JSON.parse(localStorage.getItem(SYS_CFG_KEY) || 'null');
+      return (o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k)) ? o[k] : null;
+    } catch (e) { return null; }
+  }
+  function writeSysCfg(k, v) {
+    try {
+      var o = JSON.parse(localStorage.getItem(SYS_CFG_KEY) || '{}');
+      if (!o || typeof o !== 'object') o = {};
+      o[k] = v;
+      localStorage.setItem(SYS_CFG_KEY, JSON.stringify(o));
+    } catch (e) {}
+  }
+  FuloMaStore.init(POLICY_KEY, FuloMaStore.list(POLICY_KEY).length ? FuloMaStore.list(POLICY_KEY) : [{ id: 'auto-fulfill-' + SITE_ID, siteId: SITE_ID, enabled: false }]);
+  function isAutoFulfill() {
+    var sys = readSysCfg('order.auto.fulfill');
+    if (sys !== null && sys !== undefined) return !!sys;
+    var p = FuloMaStore.list(POLICY_KEY);
+    for (var i = 0; i < p.length; i++) { if (p[i].id === 'auto-fulfill-' + SITE_ID) return !!p[i].enabled; }
+    return false;
+  }
+  function setAutoFulfill(on) {
+    var p = FuloMaStore.list(POLICY_KEY);
+    for (var i = 0; i < p.length; i++) { if (p[i].id === 'auto-fulfill-' + SITE_ID) { p[i].enabled = on; } }
+    FuloMaStore.init(POLICY_KEY, p);
+    writeSysCfg('order.auto.fulfill', !!on);
+    renderAutoFulfill();
+  }
+  function renderAutoFulfill() {
+    var on = isAutoFulfill();
+    var sw = document.getElementById('autoFulfillSwitch');
+    var wrap = document.getElementById('autoFulfillWrap');
+    var state = document.getElementById('autoFulfillState');
+    if (sw) { sw.classList.toggle('switch--checked', on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    if (wrap) wrap.classList.toggle('auto-fulfill--on', on);
+    if (state) state.textContent = on ? '已开启 · 新支付订单自动提交平台履约' : '已关闭 · 需手动发起履约';
+  }
+
+  // ── 金额渲染（BR-63：1 商城 = 1 币种；BR-65：售价含税，无运费/税费行）──
+  function moneyOf(o) {
+    if (typeof o.amount === 'number' && window.TDBH) { return TDBH.money(o.amount, o.currency || SITE_CUR); }
+    return o.amountText || (o.currency || SITE_CUR) + ' ' + (o.amount || 0);
+  }
+
+  // ── 筛选（站点维度已在数据源收敛，此处仅做二次校验）──
+  function getFiltered() {
+    var kw = (document.getElementById('fOrderNo').value || '').trim().toUpperCase();
+    var os = document.getElementById('fOrderStatus').value;
+    var ds = document.getElementById('fDateStart').value;
+    var de = document.getElementById('fDateEnd').value;
+    var fs = document.getElementById('fSite').value;   // ''=当前商城 | 'ALL'=全部商城 | siteId
+    return FuloMaStore.list('mallOrders', function(o) {
+      if (fs === 'ALL') { /* 跨站点查看 */ }
+      else if (fs) { if (o.siteId !== fs) return false; }
+      else if (o.siteId && o.siteId !== SITE_ID) return false;
+      if (kw && (String(o.id).toUpperCase().indexOf(kw) < 0) && (String(o.product || '').toUpperCase().indexOf(kw) < 0)) return false;
+      if (os && o.status !== os) return false;
+      if (ds && String(o.createTime).substring(0,10) < ds) return false;
+      if (de && String(o.createTime).substring(0,10) > de) return false;
+      return true;
+    });
+  }
+
+  // ── HTML 转义（防 XSS：订单号/商品名/买家等外部数据一律转义后再拼接）──
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // ── 构建操作按钮：仅「详情 / 取消订单」（履约由平台接管，商户不再发货/完结）──
+  var CANCELABLE = { pending:1, paid:1 };
+  function buildOps(o) {
+    var oid = esc(o.id);
+    var ops = '<a class="action-link" data-act="detail" data-id="'+oid+'">详情</a>';
+    if (CANCELABLE[o.status]) {
+      ops += '<a class="action-link action-link-danger" data-act="cancel" data-id="'+oid+'">取消订单</a>';
+    } else {
+      ops += '<a class="action-link action-link--disabled" title="订单已进入履约流程，由平台分配供应商执行；如需终止请联系平台处理" data-act="cancelBlocked" data-id="'+oid+'">取消订单</a>';
+    }
+    return ops;
+  }
+
+  // ── KPI 按当前商城站点收敛 ──
+  function renderKpi(list) {
+    var total = list.length, completed = 0, pending = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].status === 'completed') completed++;
+      if (list[i].status === 'pending' || list[i].status === 'paid' || list[i].status === 'fulfilling') pending++;
+    }
+    document.getElementById('kpiTotal').textContent = total;
+    document.getElementById('kpiCompleted').textContent = completed;
+    document.getElementById('kpiPending').textContent = pending;
+  }
+
+  // ── 表格渲染（含加载骨架 + 错误降级）──
+  function renderTable() {
+    try { renderTableInner(); }
+    catch (err) {
+      var tbody = document.getElementById('orderTbody');
+      document.getElementById('emptyState').style.display = 'none';
+      document.getElementById('orderTable').style.display = '';
+      document.getElementById('pagination').innerHTML = '';
+      tbody.innerHTML = '<tr><td colspan="11"><div class="state-error">'
+        + '<div style="font-size:14px;font-weight:600;margin-bottom:6px;">订单列表加载失败</div>'
+        + '<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:16px;">' + esc((err && err.message) || '未知错误') + '</div>'
+        + '<button class="btn btn-primary" id="btnReloadOrders">重新加载</button></div></td></tr>';
+      var rb = document.getElementById('btnReloadOrders');
+      if (rb) rb.addEventListener('click', function() { window.location.reload(); });
+    }
+  }
+
+  // ── 加载骨架（10 列）──
+  function renderLoading() {
+    var rows = '';
+    for (var i = 0; i < 5; i++) {
+      var cells = '';
+      for (var c = 0; c < 11; c++) { cells += '<td><div class="sk"></div></td>'; }
+      rows += '<tr>' + cells + '</tr>';
+    }
+    document.getElementById('orderTbody').innerHTML = rows;
+    document.getElementById('orderTable').style.display = '';
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('pagination').innerHTML = '';
+  }
+
+  function renderTableInner() {
+    var list = getFiltered();
+    renderKpi(list);
+    document.getElementById('totalRecords').textContent = list.length;
+    document.getElementById('totalRecordsBottom').textContent = list.length;
+    var tbody = document.getElementById('orderTbody');
+    var empty = document.getElementById('emptyState');
+    var tbl = document.getElementById('orderTable');
+    if (list.length === 0) {
+      tbody.innerHTML = '';
+      tbl.style.display = 'none';
+      empty.style.display = 'flex';
+      document.getElementById('pagination').innerHTML = '';
+      updateSelectedCount();
+      return;
+    }
+    tbl.style.display = '';
+    empty.style.display = 'none';
+    var start = (currentPage-1)*pageSize;
+    var pageData = list.slice(start, start+pageSize);
+    tbody.innerHTML = pageData.map(function(o) {
+      var osInfo = ORDER_STATUS_MAP[o.status] || { label:o.status || 'Unknown', tag:'tag--default' };
+      var oid    = esc(o.id);
+      var prod   = esc(o.product);
+      var thumb  = prod.charAt(0) || '—';
+      return '<tr data-id="'+oid+'">'
+        + '<td><input type="checkbox" class="row-checkbox" data-id="'+oid+'"'+(selectedMap[o.id] ? ' checked' : '')+'></td>'
+        + '<td><span class="order-no">'+oid+'</span></td>' + '<td><div style="font-size:13px;color:var(--text-primary);" title="'+esc(siteTipOf(o.siteId))+'">'+esc(o.siteName || '—')+'</div>' + (o.siteDomain ? '<div class="dim-cell" title="'+esc(o.siteDomain)+'">'+esc(o.siteDomain)+'</div>' : '') + '</td>'
+        + '<td><div class="product-cell"><div class="product-cell__thumb">'+thumb+'</div><div class="product-cell__name" title="'+prod+'">'+prod+'</div></div></td>'
+        + '<td style="font-size:13px;color:var(--text-secondary);">'+esc(o.buyer)+'<div style="font-size:12px;color:var(--text-tertiary);">'+esc(o.userId)+'</div></td>'
+        + '<td class="num-center" style="font-variant-numeric:tabular-nums;">'+esc(String(o.qty == null ? 1 : o.qty))+'</td>'
+        + '<td class="num-right" style="font-weight:600;">'+esc(moneyOf(o))+'</td>'
+        + '<td class="dim-cell">'+esc(o.createTime)+'</td>'
+        + '<td class="dim-cell">'+(o.completeTime ? esc(o.completeTime) : '<span class="dash">—</span>')+'</td>'
+        + '<td><span class="tag '+esc(osInfo.tag)+'">'+esc(osInfo.label)+'</span></td>'
+        + '<td class="table-actions">'+buildOps(o)+'</td>'
+        + '</tr>';
+    }).join('');
+    renderPagination(list.length);
+    updateSelectedCount();
+  }
+
+  function renderPagination(total) {
+    var pages = Math.ceil(total/pageSize);
+    if (pages <= 1) { document.getElementById('pagination').innerHTML = '<span class="page-size">共 '+total+' 条 · 每页 '+pageSize+' 条</span>'; return; }
+    var html = '<span class="page-size">每页 '+pageSize+' 条</span>';
+    html += '<span class="page-item '+(currentPage===1?'disabled':'')+'" data-page="prev">‹</span>';
+    for (var i=1;i<=pages;i++) {
+      if (i===1 || i===pages || (i>=currentPage-1 && i<=currentPage+1)) {
+        html += '<span class="page-item '+(i===currentPage?'active':'')+'" data-page="'+i+'">'+i+'</span>';
+      } else if (i===currentPage-2 || i===currentPage+2) {
+        html += '<span class="page-item disabled">…</span>';
+      }
+    }
+    html += '<span class="page-item '+(currentPage===pages?'disabled':'')+'" data-page="next">›</span>';
+    document.getElementById('pagination').innerHTML = html;
+  }
+
+  function updateSelectedCount() {
+    document.getElementById('selectedCount').textContent = selectedIds().length;
+    refreshBatchBar();
+  }
+
+  // ── 取消订单弹窗（7.5.1） ──
+  function openCancelModal(orderId) {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.display = 'flex';
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML =
+      '<div class="modal__header"><span>取消订单 · '+esc(orderId)+'</span><span class="drawer__close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;color:var(--text-tertiary);">×</span></div>'+
+      '<div class="modal__body">'+
+        '<div class="form-item" style="margin-bottom:16px;">'+
+          '<label class="form-item__label form-item__label--required">取消原因</label>'+
+          '<select class="fl-select" id="cancelReason" style="width:100%;">'+
+            '<option value="">请选择取消原因</option>'+
+            '<option value="user_cancel">用户主动取消</option>'+
+            '<option value="cannot_fulfill">商品无法履约</option>'+
+            '<option value="pay_timeout">支付超时</option>'+
+            '<option value="duplicate">重复订单</option>'+
+            '<option value="risk_block">风控拦截</option>'+
+          '</select>'+
+          '<div class="form-item__error" id="cancelReasonErr"></div>'+
+        '</div>'+
+        '<div class="form-item" style="margin-bottom:0;">'+
+          '<label class="form-item__label">备注</label>'+
+          '<textarea class="fl-textarea" id="cancelRemark" placeholder="内部备注信息（选填）" style="width:100%;min-height:80px;resize:vertical;"></textarea>'+
+        '</div>'+
+      '</div>'+
+      '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-danger" data-modal-save>确认取消</button></div>';
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    function close() { backdrop.remove(); }
+    modal.querySelector('[data-modal-close]').addEventListener('click', close);
+    backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
+    modal.querySelector('[data-modal-save]').addEventListener('click', function() {
+      var reason = document.getElementById('cancelReason').value;
+      var errEl = document.getElementById('cancelReasonErr');
+      if (!reason) {
+        errEl.textContent = '请选择取消原因';
+        return;
+      }
+      errEl.textContent = '';
+      // 更新订单状态
+      var list = FuloMaStore.list('mallOrders');
+      var idx = -1;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === orderId) { list[i].status = 'closed'; idx = i; break; }
+      }
+      FuloMaStore.init('mallOrders', list);
+      close();
+      renderTable();
+      FuloMaToast.warning('订单 ' + orderId + ' 已取消');
+    });
+  }
+
+  // ── 行内操作事件委托 ──
+  document.addEventListener('click', function(e) {
+    var link = e.target.closest('[data-act]');
+    if (!link) return;
+    var act = link.getAttribute('data-act');
+    var orderId = link.getAttribute('data-id');
+    if (act === 'detail') {
+      window.location.href = 'mall-order-detail.html?orderNo=' + encodeURIComponent(orderId) + '&id=' + encodeURIComponent(orderId) + '&siteId=' + encodeURIComponent(SITE_ID);
+    } else if (act === 'cancel') {
+      openCancelModal(orderId);
+    } else if (act === 'cancelBlocked') {
+      FuloMaToast.warning('订单 ' + orderId + ' 已由平台接管履约，商户侧不可取消；请走平台售后/工单处理');
+    }
+  });
+
+  // ── 全选 / 批量选中 ──
+  document.addEventListener('change', function(e) {
+    if (e.target.classList.contains('select-all')) {
+      var on = e.target.checked;
+      document.querySelectorAll('.row-checkbox').forEach(function(cb) {
+        cb.checked = on;
+        var cid = cb.getAttribute('data-id');
+        if (on) { selectedMap[cid] = true; } else { delete selectedMap[cid]; }
+      });
+      updateSelectedCount();
+    } else if (e.target.classList.contains('row-checkbox')) {
+      var rid = e.target.getAttribute('data-id');
+      if (e.target.checked) { selectedMap[rid] = true; } else { delete selectedMap[rid]; }
+      updateSelectedCount();
+    }
+  });
+
+  // ── 批量：开始履约（提交平台履约队列）──
+  document.getElementById('btnBatchFulfill').addEventListener('click', function() {
+    var ids = selectedIds();
+    if (!ids.length) { FuloMaToast.warning('请先勾选要履约的订单'); return; }
+    FuloMaConfirm.show({
+      title: '开始履约',
+      content: '将选中的 ' + ids.length + ' 笔订单提交至平台履约队列，由平台分配供应商完成发货/发码。确认继续？',
+      okText: '提交履约',
+      onOk: function() { submitFulfill(selectedIds()); }
+    });
+  });
+
+  // ── 自动履约开关 ──
+  function toggleAutoFulfill() {
+    var next = !isAutoFulfill();
+    if (!next) {
+      setAutoFulfill(false);
+      FuloMaToast.warning('已关闭自动履约，新支付订单需手动发起');
+      return;
+    }
+    FuloMaConfirm.show({
+      title: '开启自动履约',
+      content: '开启后，「待履约」订单将在支付完成后自动提交平台分配供应商（跳过人工点击）。是否开启？',
+      okText: '开启',
+      onOk: function() {
+        setAutoFulfill(true);
+        var list = FuloMaStore.list('mallOrders');
+        var ids = [];
+        for (var i = 0; i < list.length; i++) { if (list[i].status === 'paid') ids.push(list[i].id); }
+        if (ids.length) { submitFulfill(ids); }
+        FuloMaToast.success('自动履约已开启' + (ids.length ? '，已补提 ' + ids.length + ' 笔待履约订单' : '，暂无待履约订单'));
+      }
+    });
+  }
+  document.getElementById('autoFulfillSwitch').addEventListener('click', toggleAutoFulfill);
+  document.getElementById('autoFulfillSwitch').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleAutoFulfill(); }
+  });
+
+  // ── 筛选事件 ──
+  document.getElementById('btnSearch').addEventListener('click', function() { currentPage = 1; renderTable(); });
+  document.getElementById('btnReset').addEventListener('click', function() {
+    document.getElementById('fOrderNo').value = '';
+    document.getElementById('fOrderStatus').value = '';
+    document.getElementById('fDateStart').value = '';
+    document.getElementById('fDateEnd').value = '';
+    document.getElementById('fSite').value = '';
+    currentPage = 1;
+    renderTable();
+  });
+  document.getElementById('fSite').addEventListener('change', function() { currentPage = 1; renderTable(); });
+  document.getElementById('fOrderNo').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { currentPage = 1; renderTable(); }
+  });
+  document.getElementById('fDateEnd').addEventListener('change', function() { currentPage = 1; renderTable(); });
+
+  // ── 分页点击 ──
+  document.getElementById('pagination').addEventListener('click', function(e) {
+    var item = e.target.closest('.page-item');
+    if (!item || item.classList.contains('disabled')) return;
+    var page = item.getAttribute('data-page');
+    if (page === 'prev') currentPage--;
+    else if (page === 'next') currentPage++;
+    else currentPage = parseInt(page);
+    renderTable();
+  });
+
+  // ── 导出 ──
+  document.getElementById('btnExportAll').addEventListener('click', function() { FuloMaToast.success('导出任务已创建，完成后将提供下载'); });
+  document.getElementById('btnExportSelected').addEventListener('click', function() {
+    var c = selectedIds().length;
+    if (c === 0) { FuloMaToast.warning('请先勾选要导出的订单'); return; }
+    FuloMaToast.success('已导出 ' + c + ' 条选中订单');
+  });
+
+  // ── 初始渲染（骨架 → 数据）──
+  renderSiteFilter();
+  renderLoading();
+  renderAutoFulfill();
+  setTimeout(function() { renderTable(); }, 260);
+
+  } /* ── end: FuloMaTenant.guardMall('Mall Orders') ── */
+</script>
+</body>
+</html>

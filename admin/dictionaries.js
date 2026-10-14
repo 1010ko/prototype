@@ -54,11 +54,9 @@
       ]
     },
     {
-      key: 'settle-method', name: '结算方式', desc: '供应商结算收款方式',
+      key: 'settle-method', name: '结算方式', desc: '结算出款方式（2026-10-13 起统一为财务线下打款，线上仅审核与标记）',
       options: [
-        { code: '线上支付到账', name: '线上支付到账', status: 'active', sort: 1 },
-        { code: '余额账号', name: '余额账号', status: 'active', sort: 2 },
-        { code: '线下公对公打款', name: '线下公对公打款', status: 'active', sort: 3 }
+        { code: '线下公对公打款', name: '线下公对公打款', status: 'active', sort: 1 }
       ]
     },
     {
@@ -95,7 +93,7 @@
       key: 'allocation-method', name: '分配方式', desc: '订单分配策略',
       options: [
         { code: '区域就近', name: '区域就近', status: 'active', sort: 1 },
-        { code: '库存优先', name: '库存优先', status: 'active', sort: 2 },
+        { code: '份额优先', name: '份额优先', status: 'active', sort: 2 },
         { code: '成本最优', name: '成本最优', status: 'active', sort: 3 },
         { code: '优先级', name: '优先级', status: 'active', sort: 4 },
         { code: '轮询', name: '轮询', status: 'active', sort: 5 },
@@ -187,7 +185,7 @@
       options: [
         { code: 'pending_pay', name: '待支付', status: 'active', sort: 1 },
         { code: 'paid', name: '已支付', status: 'active', sort: 2 },
-        { code: 'stocking', name: '卡密入库中', status: 'active', sort: 3 },
+        { code: 'processing', name: '履约中', status: 'active', sort: 3 },
         { code: 'completed', name: '已完成', status: 'active', sort: 4 },
         { code: 'failed', name: '履约失败', status: 'active', sort: 5 },
         { code: 'cancelled', name: '已取消', status: 'active', sort: 6 }
@@ -250,7 +248,7 @@
       key: 'fulfill-exception-type', name: '履约异常类型', desc: '履约失败原因分类',
       options: [
         { code: 'cancel', name: '供应商取消履约', status: 'active', sort: 1 },
-        { code: 'stock', name: '商品库存不足', status: 'active', sort: 2 },
+        { code: 'unavailable', name: '供应商暂不可售', status: 'active', sort: 2 },
         { code: 'system', name: '系统对接失败', status: 'active', sort: 3 },
         { code: 'noresponse', name: '供应商未响应', status: 'active', sort: 4 },
         { code: 'other', name: '其他异常', status: 'active', sort: 5 }
@@ -341,23 +339,6 @@
         { code: '手机号', name: '手机号', status: 'active', sort: 5 },
         { code: '收件人姓名', name: '收件人姓名', status: 'active', sort: 6 },
         { code: '留言', name: '留言', status: 'active', sort: 7 }
-      ]
-    },
-    {
-      key: 'inventory-type', name: '库存类型', desc: '库存来源类型',
-      options: [
-        { code: 'card', name: '卡密库', status: 'active', sort: 1 },
-        { code: 'interface', name: '接口同步', status: 'active', sort: 2 },
-        { code: 'unlimited', name: '不限量', status: 'active', sort: 3 }
-      ]
-    },
-    {
-      key: 'inventory-level', name: '库存水位', desc: '库存预警水位',
-      options: [
-        { code: 'normal', name: '充足', status: 'active', sort: 1 },
-        { code: 'low', name: '偏低', status: 'active', sort: 2 },
-        { code: 'warning', name: '预警', status: 'active', sort: 3 },
-        { code: 'out', name: '缺货', status: 'active', sort: 4 }
       ]
     },
     {
@@ -584,8 +565,8 @@
       key: 'recharge-method', name: '充值方式', desc: '账户充值方式',
       options: [
         { code: 'bank', name: '银行转账', status: 'active', sort: 1 },
-        { code: 'alipay', name: '支付宝', status: 'active', sort: 2 },
-        { code: 'wechat', name: '微信支付', status: 'active', sort: 3 },
+        { code: 'paypal', name: 'PayPal', status: 'active', sort: 2 },
+        { code: 'stripe', name: 'Stripe', status: 'active', sort: 3 },
         { code: 'manual', name: '手动录入', status: 'active', sort: 4 }
       ]
     },
@@ -608,12 +589,12 @@
       key: 'platform-account-type', name: '平台收款账户类型', desc: '平台收款账户类型',
       options: [
         { code: 'corporate', name: '对公账户', status: 'active', sort: 1 },
-        { code: 'alipay', name: '支付宝', status: 'active', sort: 2 },
-        { code: 'wechat', name: '微信支付', status: 'active', sort: 3 },
-        { code: 'unionpay', name: '银联快捷', status: 'active', sort: 4 },
-        { code: 'thirdparty', name: '第三方支付', status: 'active', sort: 5 },
-        { code: 'paypal', name: 'PayPal', status: 'active', sort: 6 },
-        { code: 'visa', name: 'Visa', status: 'active', sort: 7 }
+        { code: 'stripe', name: 'Stripe', status: 'active', sort: 2 },
+        { code: 'paypal', name: 'PayPal', status: 'active', sort: 3 },
+        { code: 'visa', name: 'Visa', status: 'active', sort: 4 },
+        { code: 'mastercard', name: 'Mastercard', status: 'active', sort: 5 },
+        { code: 'applepay', name: 'Apple Pay', status: 'active', sort: 6 },
+        { code: 'thirdparty', name: '第三方支付', status: 'active', sort: 7 }
       ]
     },
     {
@@ -645,13 +626,13 @@
     {
       key: 'pay-method-code', name: '支付方式编码', desc: '支付通道编码',
       options: [
-        { code: 'WECHAT_PAY', name: '微信支付', status: 'active', sort: 1 },
-        { code: 'ALIPAY', name: '支付宝', status: 'active', sort: 2 },
-        { code: 'UNIONPAY', name: '银联', status: 'active', sort: 3 },
-        { code: 'VISA', name: 'Visa', status: 'active', sort: 4 },
-        { code: 'MASTERCARD', name: 'Mastercard', status: 'active', sort: 5 },
-        { code: 'PAYPAL', name: 'PayPal', status: 'active', sort: 6 },
-        { code: 'APPLE_PAY', name: 'Apple Pay', status: 'active', sort: 7 }
+        { code: 'STRIPE', name: 'Stripe', status: 'active', sort: 1 },
+        { code: 'PAYPAL', name: 'PayPal', status: 'active', sort: 2 },
+        { code: 'VISA', name: 'Visa', status: 'active', sort: 3 },
+        { code: 'MASTERCARD', name: 'Mastercard', status: 'active', sort: 4 },
+        { code: 'APPLE_PAY', name: 'Apple Pay', status: 'active', sort: 5 },
+        { code: 'GOOGLE_PAY', name: 'Google Pay', status: 'active', sort: 6 },
+        { code: 'BANK_TRANSFER', name: '银行转账', status: 'active', sort: 7 }
       ]
     },
     {
@@ -715,7 +696,7 @@
         { code: 'manual', name: '手动领取', status: 'active', sort: 1 },
         { code: 'auto', name: '自动发放', status: 'active', sort: 2 },
         { code: 'new_user', name: '新人注册', status: 'active', sort: 3 },
-        { code: 'signin', name: '签到奖励', status: 'active', sort: 4 }
+        { code: 'signin', name: '签到奖励', status: 'inactive', sort: 4 }
       ]
     },
     {
@@ -802,15 +783,14 @@
       ]
     },
     {
-      key: 'settlement-ticket-status', name: '结算单状态', desc: '结算单/结算审核流转状态（区别于 audit-status 通用审核）',
+      key: 'settlement-ticket-status', name: '结算单状态', desc: '供应商结算 / 商户结算共用六值状态机（线下打款 + 线上审核标记；区别于 audit-status 通用审核）',
       options: [
         { code: '待审核', name: '待审核', status: 'active', sort: 1 },
         { code: '审核中', name: '审核中', status: 'active', sort: 2 },
-        { code: '已通过', name: '已通过', status: 'active', sort: 3 },
-        { code: '待付款', name: '待付款', status: 'active', sort: 4 },
-        { code: '已付款', name: '已付款', status: 'active', sort: 5 },
-        { code: '已驳回', name: '已驳回', status: 'active', sort: 6 },
-        { code: '已关闭', name: '已关闭', status: 'active', sort: 7 }
+        { code: '待打款', name: '待打款', status: 'active', sort: 3 },
+        { code: '已打款', name: '已打款', status: 'active', sort: 4 },
+        { code: '已驳回', name: '已驳回', status: 'active', sort: 5 },
+        { code: '已关闭', name: '已关闭', status: 'active', sort: 6 }
       ]
     },
     {
@@ -831,6 +811,51 @@
         { code: '游戏点卡', name: '游戏点卡', status: 'active', sort: 4 },
         { code: '电商卡券', name: '电商卡券', status: 'active', sort: 5 },
         { code: '流量包', name: '流量包', status: 'active', sort: 6 }
+      ]
+    },
+    /* ── 投放管理字典（2026-09-21 D2-a/G2-a/D7/D8/D5 扩展） ── */
+    {
+      key: 'ads-channel', name: '投放渠道', desc: '海外投放渠道名单（D2，纯海外 6 渠道，code 为跨页联动主键，type: builtin=平台自有 / thirdparty=三方联盟）',
+      options: [
+        { code: 'FACEBOOK', name: 'Facebook', type: 'builtin', status: 'active', sort: 1 },
+        { code: 'GOOGLE_ADS', name: 'Google Ads', type: 'builtin', status: 'active', sort: 2 },
+        { code: 'APPLE_SEARCH_ADS', name: 'Apple Search Ads', type: 'builtin', status: 'active', sort: 3 },
+        { code: 'TIKTOK', name: 'TikTok', type: 'builtin', status: 'active', sort: 4 },
+        { code: 'UNITY_ADS', name: 'Unity Ads', type: 'thirdparty', status: 'active', sort: 5 },
+        { code: 'APPLOVIN', name: 'AppLovin', type: 'thirdparty', status: 'active', sort: 6 }
+      ]
+    },
+    {
+      key: 'ads-billing-type', name: '计费方式', desc: '投放链接计费模式（G2-a，与 utm_medium 分离）',
+      options: [
+        { code: 'cpc', name: '按点击付费', status: 'active', sort: 1 },
+        { code: 'cpa', name: '按行动付费', status: 'active', sort: 2 },
+        { code: 'cpm', name: '按千次展示付费', status: 'active', sort: 3 },
+        { code: 'cpv', name: '按观看付费', status: 'active', sort: 4 }
+      ]
+    },
+    {
+      key: 'ads-conv-value', name: '转化价值基准', desc: 'ROI 计算用客单价基准（D7，USD，默认 $12，可配置）',
+      options: [
+        { code: '12', name: '$12', status: 'active', sort: 1 }
+      ]
+    },
+    {
+      key: 'ads-link-status', name: '投放链接状态', desc: '链接三态生命周期（D8，对齐 PRD 02 §8.1 状态机）',
+      options: [
+        { code: 'active', name: '投放中', status: 'active', sort: 1 },
+        { code: 'paused', name: '已暂停', status: 'active', sort: 2 },
+        { code: 'ended', name: '已结束', status: 'active', sort: 3 }
+      ]
+    },
+    {
+      key: 'ads-domain-ssl', name: 'SSL 证书状态', desc: '域名 SSL 五档（对齐 PRD 2026-07-16 分档裁决）',
+      options: [
+        { code: 'valid', name: '正常', status: 'active', sort: 1 },
+        { code: 'expiring', name: '即将过期', status: 'active', sort: 2 },
+        { code: 'urgent', name: '紧急过期', status: 'active', sort: 3 },
+        { code: 'expired', name: '已过期', status: 'active', sort: 4 },
+        { code: 'unconfigured', name: '未配置', status: 'active', sort: 5 }
       ]
     }
   ];
@@ -879,13 +904,12 @@
     {
       key: 'currency', name: '货币', desc: '结算货币（2026-08-07 扩展 5 种）',
       options: [
-        { code: 'CNY', name: '人民币 CNY', status: 'active', sort: 1 },
-        { code: 'USD', name: '美元 USD', status: 'active', sort: 2 },
-        { code: 'EUR', name: '欧元 EUR', status: 'active', sort: 3 },
-        { code: 'HKD', name: '港币 HKD', status: 'active', sort: 4 },
-        { code: 'JPY', name: '日元 JPY', status: 'active', sort: 5 },
-        { code: 'VND', name: '越南盾 VND', status: 'active', sort: 6 },
-        { code: 'PHP', name: '菲律宾比索 PHP', status: 'active', sort: 7 }
+        { code: 'USD', name: '美元 USD', status: 'active', sort: 1 },
+        { code: 'EUR', name: '欧元 EUR', status: 'active', sort: 2 },
+        { code: 'HKD', name: '港币 HKD', status: 'active', sort: 3 },
+        { code: 'JPY', name: '日元 JPY', status: 'active', sort: 4 },
+        { code: 'VND', name: '越南盾 VND', status: 'active', sort: 5 },
+        { code: 'PHP', name: '菲律宾比索 PHP', status: 'active', sort: 6 }
       ]
     },
     {
@@ -1005,7 +1029,7 @@
         { code: '商城运营', name: '商城运营', status: 'active', sort: 4 },
         { code: '支付管理', name: '支付管理', status: 'active', sort: 5 },
         { code: '订单风控', name: '订单风控', status: 'active', sort: 6 },
-        { code: '财务管理', name: '财务管理', status: 'active', sort: 7 },
+        { code: '财务结算', name: '财务结算', status: 'active', sort: 7 },
         { code: '系统管理', name: '系统管理', status: 'active', sort: 8 }
       ]
     },
@@ -1320,13 +1344,14 @@
       ]
     },
     {
-      key: 'ad-channel', name: '投放渠道', desc: '广告投放具体渠道',
+      key: 'ad-channel', name: '投放渠道', desc: '海外广告投放具体渠道（与 BIZ_DICT.ads-channel 同源，冗余副本，D2 纯海外 6 渠道）',
       options: [
-        { code: '百度', name: '百度', status: 'active', sort: 1 },
-        { code: '头条', name: '头条', status: 'active', sort: 2 },
-        { code: '抖音', name: '抖音', status: 'active', sort: 3 },
-        { code: '微信广告', name: '微信广告', status: 'active', sort: 4 },
-        { code: '快手', name: '快手', status: 'active', sort: 5 }
+        { code: 'FACEBOOK', name: 'Facebook', status: 'active', sort: 1 },
+        { code: 'GOOGLE_ADS', name: 'Google Ads', status: 'active', sort: 2 },
+        { code: 'APPLE_SEARCH_ADS', name: 'Apple Search Ads', status: 'active', sort: 3 },
+        { code: 'TIKTOK', name: 'TikTok', status: 'active', sort: 4 },
+        { code: 'UNITY_ADS', name: 'Unity Ads', status: 'active', sort: 5 },
+        { code: 'APPLOVIN', name: 'AppLovin', status: 'active', sort: 6 }
       ]
     },
     {
@@ -1352,6 +1377,24 @@
         { code: '商品详情页', name: '商品详情页', status: 'active', sort: 2 },
         { code: '活动专题页', name: '活动专题页', status: 'active', sort: 3 },
         { code: '注册页', name: '注册页', status: 'active', sort: 4 }
+      ]
+    },
+    /* ── 国家/地区字典（2026-09-21 D4/B11，自 gconfig:regions 提升） ── */
+    {
+      key: 'region', name: '国家/地区', desc: '全站国家清单（D4，东南亚+北美为主，不含 CN，供投放地区 + globalization-config + 商城多语言共用，权威单源）',
+      options: [
+        { code: 'US', name: '美国', status: 'active', sort: 1 },
+        { code: 'CA', name: '加拿大', status: 'active', sort: 2 },
+        { code: 'SG', name: '新加坡', status: 'active', sort: 3 },
+        { code: 'TH', name: '泰国', status: 'active', sort: 4 },
+        { code: 'MY', name: '马来西亚', status: 'active', sort: 5 },
+        { code: 'ID', name: '印度尼西亚', status: 'active', sort: 6 },
+        { code: 'PH', name: '菲律宾', status: 'active', sort: 7 },
+        { code: 'VN', name: '越南', status: 'active', sort: 8 },
+        { code: 'GB', name: '英国', status: 'active', sort: 9 },
+        { code: 'AU', name: '澳大利亚', status: 'active', sort: 10 },
+        { code: 'JP', name: '日本', status: 'active', sort: 11 },
+        { code: 'KR', name: '韩国', status: 'active', sort: 12 }
       ]
     }
   ];

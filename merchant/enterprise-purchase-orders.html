@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>企业采购订单 - FuloMa商户端</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261015">
+  <style>
+    .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width:180px; }
+    .filter-date { display:flex; align-items:center; gap:8px; }
+    .filter-date .fl-input { width:150px; }
+    .filter-date__sep { color:var(--text-tertiary); font-size:13px; }
+    .toolbar-row { display:flex; align-items:center; gap:8px; padding:16px 20px; border-bottom:1px solid var(--border-color-split); flex-wrap:wrap; }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+    .table-actions { white-space:nowrap; }
+    .eu-cell { display:flex; flex-direction:column; gap:2px; }
+    .eu-cell__name { font-weight:500; }
+    .eu-cell__id { font-size:12px; color:var(--text-tertiary); }
+    .product-cell { display:flex; align-items:center; gap:10px; }
+    .product-cell__thumb { width:36px; height:36px; border-radius:6px; background:var(--primary-color-light); color:var(--primary-color); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:11px; font-weight:600; }
+    .product-cell__info { display:flex; flex-direction:column; gap:2px; }
+    .product-cell__name { font-weight:500; font-size:13px; }
+    .product-cell__sku { font-size:12px; color:var(--text-tertiary); }
+    .status-tag { display:inline-flex; align-items:center; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:500; border:1px solid transparent; white-space:nowrap; }
+    .st-pending { background:#FEF3C7; color:#92400E; border-color:#FCD34D; }
+    .st-fulfilling { background:#EDE9FE; color:#5B21B6; border-color:#C4B5FD; }
+    .st-completed { background:#DCFCE7; color:#166534; border-color:#86EFAC; }
+    .st-failed { background:#FEE2E2; color:#991B1B; border-color:#FCA5A5; }
+    .st-cancelled { background:#F3F4F6; color:#6B7280; border-color:#D1D5DB; }
+    .pay-tag { display:inline-flex; padding:2px 8px; border-radius:4px; font-size:12px; white-space:nowrap; }
+    .pt-unpaid { background:#FEF2F2; color:#DC2626; }
+    .pt-paid { background:#D1FAE5; color:#059669; }
+    .card-type-tag { display:inline-flex; padding:1px 6px; border-radius:4px; font-size:11px; margin-left:4px; }
+    .ct-card-key { background:#ECFDF5; color:#059669; }
+    .ct-activation { background:#DBEAFE; color:#2563EB; }
+    .ct-recharge { background:#FEF3C7; color:#D97706; }
+    .site-tag { display:inline-flex; padding:2px 8px; border-radius:4px; font-size:12px; background:#F3F4F6; color:#6B7280; white-space:nowrap; }
+    .progress-wrap { margin-top:4px; width:120px; }
+    .progress-bar { height:4px; background:var(--border-color-split); border-radius:2px; overflow:hidden; }
+    .progress-fill { height:100%; background:var(--primary-color); border-radius:2px; transition:width .3s; }
+    .progress-text { font-size:11px; color:var(--text-tertiary); margin-top:2px; }
+    .error-state { display:none; flex-direction:column; align-items:center; justify-content:center; padding:48px 24px; color:var(--text-tertiary); }
+    .error-state__icon { width:56px; height:56px; color:var(--color-warning); margin-bottom:16px; }
+    .error-state__text { font-size:14px; margin-bottom:16px; }
+    .detail-section { margin-bottom:20px; }
+    .detail-section__title { font-size:14px; font-weight:600; color:var(--text-primary); margin-bottom:12px; padding-left:8px; border-left:3px solid var(--primary-color); }
+    .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 24px; }
+    .detail-item { display:flex; font-size:13px; }
+    .detail-item__label { color:var(--text-tertiary); width:90px; flex-shrink:0; }
+    .detail-item__value { color:var(--text-primary); font-weight:500; word-break:break-all; }
+    .timeline { padding-left:20px; border-left:2px solid var(--border-color-split); }
+    .timeline-item { position:relative; padding-bottom:16px; }
+    .timeline-item:last-child { padding-bottom:0; }
+    .timeline-item__dot { position:absolute; left:-26px; top:4px; width:10px; height:10px; border-radius:50%; background:var(--primary-color); }
+    .timeline-item__dot--error { background:var(--color-error); }
+    .timeline-item__dot--current { background:var(--color-warning); box-shadow:0 0 0 4px rgba(245,158,11,.2); }
+    .timeline-item__time { font-size:12px; color:var(--text-tertiary); }
+    .timeline-item__text { font-size:13px; color:var(--text-primary); margin-top:2px; }
+    .num-col { text-align:right; }
+    .epo-summary { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 18px; background:var(--bg-layout, #f7f8fa); border-radius:var(--radius-md, 8px); margin-bottom:20px; }
+    .epo-summary__no { display:flex; align-items:center; }
+    .epo-summary__tags { display:flex; align-items:center; gap:8px; }
+  </style>
+</head>
+<body data-page="enterprise-purchase-orders">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR（由 fuloma-design.js 渲染）════════════ -->
+  <aside class="sidebar" data-active="enterprise-purchase-orders"></aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">企业客户</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">企业采购订单</a></span>
+      </div>
+      <div class="admin-header__right">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">腾讯互娱 提交了一笔企业采购订单</div><div class="notify-item__time">12 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-06 结算账单待出账</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <a class="dropdown__item" style="justify-content:center;color:var(--primary-color);" href="notification.html" data-notify-more>查看全部通知</a>
+          </div>
+        </div>
+        <div class="admin-header__icon-btn" id="helpBtn" title="帮助中心">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">环</div>
+            <span style="font-size:14px;color:var(--text-secondary);">环球游戏城</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="account-overview.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1.5" y="2.5" width="11" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 6h11" stroke="currentColor" stroke-width="1.3"/></svg>账户总览</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- 筛选区 -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="fKeyword" type="text" placeholder="搜索订单号 / 企业名称 / 商品信息">
+          <select class="fl-select" id="fPayStatus">
+            <option value="">全部支付状态</option>
+            <option value="unpaid">未支付</option>
+            <option value="paid">已支付</option>
+          </select>
+          <select class="fl-select" id="fFulfillStatus">
+            <option value="">全部履约状态</option>
+            <option value="pending">待履约</option>
+            <option value="fulfilling">履约中</option>
+            <option value="completed">已完成</option>
+            <option value="failed">履约失败</option>
+            <option value="cancelled">已取消</option>
+          </select>
+          <div class="filter-date">
+            <input class="fl-input" id="fDateStart" type="date">
+            <span class="filter-date__sep">至</span>
+            <input class="fl-input" id="fDateEnd" type="date">
+          </div>
+          <button class="btn btn-primary" id="btnSearch">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <!-- 数据列表 -->
+      <div class="table-wrap">
+        <div class="toolbar-row">
+          <button class="btn" id="btnExportAll">导出全部</button>
+          <div style="flex:1;"></div>
+        </div>
+
+        <table class="fl-table fl-table--sticky-actions" id="orderTable">
+          <thead>
+            <tr>
+              <th style="width:56px;">序号</th>
+              <th>订单号</th>
+              <th>企业名称</th>
+              <th>商品信息</th>
+              <th>数量</th>
+              <th class="num-col">单价</th>
+              <th class="num-col">总金额</th>
+              <th>支付状态</th>
+              <th>提交时间</th>
+              <th>完成时间</th>
+              <th>履约状态</th>
+              <th class="table-actions">操作</th>
+            </tr>
+          </thead>
+          <tbody id="orderTbody"></tbody>
+        </table>
+
+        <div id="emptyState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="4" stroke="currentColor" stroke-width="2"/><path d="M10 24h44M22 36h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">暂无符合条件的采购订单</div>
+        </div>
+
+        <div id="errorState" class="error-state">
+          <svg class="error-state__icon" viewBox="0 0 64 64" fill="none"><path d="M32 10 58 54H6L32 10Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M32 26v12M32 44v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <div class="error-state__text">数据加载失败，已进入降级展示，请稍后重试</div>
+          <button class="btn btn-primary" id="btnRetry">重新加载</button>
+        </div>
+
+        <div id="tableFooter" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-top:1px solid var(--border-color-split);flex-wrap:wrap;gap:12px;">
+          <div style="font-size:13px;color:var(--text-secondary);" id="pageInfo">共 0 条记录</div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="pagination" id="pagination" style="padding:0;"></div>
+            <select class="fl-select" id="pageSizeSel" style="height:32px;">
+              <option value="10" selected>10 条/页</option>
+              <option value="20">20 条/页</option>
+              <option value="50">50 条/页</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 采购详情弹窗 ════════════ -->
+<div class="modal-backdrop" id="detailModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span id="detailTitle">采购详情</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body" id="detailBody"></div>
+    <div class="modal__footer" id="detailFooter"></div>
+  </div>
+</div>
+
+
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  // ── 确保使用商城商户(m002 = Global Arcade) ──
+  try { sessionStorage.setItem('mockMerchantId', 'm002'); } catch(e) {}
+
+  // -- Tab Registration --
+  FuloMaTabs.register('enterprise-purchase-orders', '企业采购订单', '企业管理', 'enterprise-purchase-orders.html');
+  FuloMaTabs.openTab('enterprise-purchase-orders');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'enterprise-purchase-orders');
+
+  var STORE_KEY = 'enterprise-purchase-orders';
+
+  // -- Status Mapping --
+  var FULFILL_MAP = {
+    pending:    { text: '待履约',   cls: 'st-pending' },
+    fulfilling: { text: '履约中',   cls: 'st-fulfilling' },
+    completed:  { text: '已完成',   cls: 'st-completed' },
+    failed:     { text: '履约失败', cls: 'st-failed' },
+    cancelled:  { text: '已取消',   cls: 'st-cancelled' }
+  };
+  var PAY_MAP = {
+    unpaid: { text: '未支付', cls: 'pt-unpaid' },
+    paid:   { text: '已支付', cls: 'pt-paid' }
+  };
+  var CARD_TYPE_MAP = {
+    'card-key':   { text: '卡密',     cls: 'ct-card-key' },
+    activation:   { text: '激活码',   cls: 'ct-activation' },
+    recharge:     { text: '充值额度', cls: 'ct-recharge' }
+  };
+
+  // ── 站点/币种助手（TDB） ──────────────────────────────
+  function getSites() {
+    var mid = TDBH.merchantId();
+    return ((window.TDB && window.TDB.sites) || []).filter(function(s) { return s.merchantId === mid; });
+  }
+  function siteById(id) {
+    return ((window.TDB && window.TDB.sites) || []).filter(function(s) { return s.id === id; })[0];
+  }
+  function siteName(id) { var s = siteById(id); return s ? s.name : (id || '—'); }
+  function siteCur(id) { var s = siteById(id); return (s && s.currency) || 'USD'; }
+  function money(n, siteId) { return TDBH.money(Number(n) || 0, siteCur(siteId)); }
+
+  // ── 种子数据（16 条，覆盖支付/履约状态组合，属本商户 m002）──────────────────────────────
+  var SEED_ORDERS = [
+    { id: 'PO20261006001', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 200, unitPrice: 94, totalAmount: 18800, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 09:15:33', payTime: '2026-10-06 09:20:11', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006002', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 500, unitPrice: 24, totalAmount: 12000, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 500, supplier: 'Supplier B - Membership Service', submitTime: '2026-10-05 16:42:10', payTime: '2026-10-05 16:45:00', fulfillTime: '2026-10-05 17:00:00', completeTime: '2026-10-05 17:30:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006003', merchantId: 'm002', siteId: 's002', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '游戏点卡1000点', sku: '1000点·通用', cardType: 'recharge', qty: 1000, unitPrice: 9.8, totalAmount: 9800, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 1000, supplier: 'Supplier C - Game Top-up', submitTime: '2026-10-05 11:28:45', payTime: '2026-10-05 11:30:00', fulfillTime: '2026-10-05 12:00:00', completeTime: '2026-10-05 13:15:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006004', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '办公软件激活码', sku: '专业版·1年授权', cardType: 'activation', qty: 50, unitPrice: 280, totalAmount: 14000, payStatus: 'unpaid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 10:05:18', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006005', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 100, unitPrice: 96, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 40, supplier: 'Supplier A - Digital Content', submitTime: '2026-10-06 08:30:00', payTime: '2026-10-06 08:35:00', fulfillTime: '2026-10-06 09:00:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006006', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '话费充值$50', sku: '手机话费·$50面额', cardType: 'recharge', qty: 300, unitPrice: 48.5, totalAmount: 14550, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 120, supplier: 'Supplier D - Airtime Top-up', submitTime: '2026-10-04 14:20:33', payTime: '2026-10-04 14:25:00', fulfillTime: '2026-10-04 14:50:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006007', merchantId: 'm002', siteId: 's002', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '云存储空间1TB', sku: '1TB·年度订阅', cardType: 'activation', qty: 60, unitPrice: 180, totalAmount: 10800, payStatus: 'paid', fulfillStatus: 'failed', shareQty: 35, supplier: 'Supplier E - Cloud Service', submitTime: '2026-10-01 17:10:55', payTime: '2026-10-01 17:15:00', fulfillTime: '2026-10-01 17:40:00', completeTime: '', cancelReason: '', failReason: '供应商接口异常，部分卡密未返回' },
+    { id: 'PO20261006008', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '视频VIP月卡', sku: 'VIP月度·1个月', cardType: 'activation', qty: 80, unitPrice: 12, totalAmount: 960, payStatus: 'unpaid', fulfillStatus: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-10-02 09:00:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '30分钟未支付，系统自动取消', failReason: '' },
+    { id: 'PO20261006009', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '音乐会员年卡', sku: '年度会员·12个月', cardType: 'card-key', qty: 150, unitPrice: 88, totalAmount: 13200, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 150, supplier: 'Supplier B - Membership Service', submitTime: '2026-09-30 10:12:00', payTime: '2026-09-30 10:15:00', fulfillTime: '2026-09-30 10:40:00', completeTime: '2026-09-30 11:20:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006010', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '电商购物卡$500', sku: '购物卡·$500面额', cardType: 'recharge', qty: 40, unitPrice: 480, totalAmount: 19200, payStatus: 'unpaid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 11:40:22', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006011', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '视频VIP季卡', sku: 'VIP季度·3个月', cardType: 'activation', qty: 120, unitPrice: 26, totalAmount: 3120, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 90, supplier: 'Supplier A - Digital Content', submitTime: '2026-10-03 15:05:10', payTime: '2026-10-03 15:08:00', fulfillTime: '2026-10-03 15:30:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006012', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '游戏点卡500点', sku: '500点·通用', cardType: 'recharge', qty: 800, unitPrice: 4.9, totalAmount: 3920, payStatus: 'paid', fulfillStatus: 'failed', shareQty: 500, supplier: 'Supplier C - Game Top-up', submitTime: '2026-09-29 13:22:41', payTime: '2026-09-29 13:25:00', fulfillTime: '2026-09-29 13:50:00', completeTime: '', cancelReason: '', failReason: '上游供货商份额不足，履约中断' },
+    { id: 'PO20261006013', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 300, unitPrice: 24, totalAmount: 7200, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 300, supplier: 'Supplier B - Membership Service', submitTime: '2026-09-28 09:48:00', payTime: '2026-09-28 09:52:00', fulfillTime: '2026-09-28 10:10:00', completeTime: '2026-09-28 10:55:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006014', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 60, unitPrice: 92, totalAmount: 5520, payStatus: 'unpaid', fulfillStatus: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-09-27 16:30:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '企业主动取消，暂不采购', failReason: '' },
+    { id: 'PO20261006015', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '云存储空间2TB', sku: '2TB·年度订阅', cardType: 'activation', qty: 30, unitPrice: 320, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 07:55:00', payTime: '2026-10-06 07:58:00', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006016', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '电商购物卡$200', sku: '购物卡·$200面额', cardType: 'recharge', qty: 100, unitPrice: 190, totalAmount: 19000, payStatus: 'paid', fulfillStatus: 'cancelled', shareQty: 0, supplier: 'Supplier F - E-commerce Voucher', submitTime: '2026-09-26 11:15:00', payTime: '2026-09-26 11:18:00', fulfillTime: '', completeTime: '', cancelReason: '运营取消：采购单信息有误，已退回余额', failReason: '' }
+  ];
+  FuloMaStore.init(STORE_KEY, SEED_ORDERS);
+
+  // ── 仅取本商户记录 ──────────────────────────────
+  function myOrders() {
+    var mid = TDBH.merchantId();
+    return FuloMaStore.list(STORE_KEY).filter(function(o) { return o.merchantId === mid; });
+  }
+
+  var query = new URLSearchParams(window.location.search);
+  var FORCE_ERROR = query.get('error') === '1';
+
+  var state = { page: 1, pageSize: 10 };
+
+  // ── 分页 / 骨架 / 错误态 ──────────────────────────────
+  function showSkeleton() {
+    var rows = '';
+    var bar = function (w, h) { return '<span class="skeleton" style="display:inline-block;width:' + w + 'px;height:' + (h || 14) + 'px;border-radius:4px;"></span>'; };
+    for (var i = 0; i < 6; i++) {
+      rows += '<tr>'
+        + '<td>' + bar(24) + '</td>'
+        + '<td>' + bar(110) + '</td>'
+        + '<td><div class="eu-cell">' + bar(130) + bar(60, 12) + '</div></td>'
+        + '<td><div class="product-cell"><span class="skeleton" style="width:36px;height:36px;border-radius:6px;"></span><div class="product-cell__info">' + bar(120) + bar(80, 12) + '</div></div></td>'
+        + '<td>' + bar(40) + '</td>'
+        + '<td class="num-col">' + bar(60) + '</td>'
+        + '<td class="num-col">' + bar(80) + '</td>'
+        + '<td>' + bar(56) + '</td>'
+        + '<td>' + bar(120) + '</td>'
+        + '<td>' + bar(120) + '</td>'
+        + '<td>' + bar(72) + '</td>'
+        + '<td>' + bar(50) + '</td>'
+        + '</tr>';
+    }
+    document.getElementById('orderTbody').innerHTML = rows;
+    document.getElementById('orderTable').style.display = '';
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorState').style.display = 'none';
+    document.getElementById('tableFooter').style.display = 'flex';
+  }
+
+  function showError() {
+    document.getElementById('orderTbody').innerHTML = '';
+    document.getElementById('orderTable').style.display = 'none';
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorState').style.display = 'flex';
+    document.getElementById('tableFooter').style.display = 'none';
+  }
+
+  function load(withSkeleton) {
+    if (withSkeleton) showSkeleton();
+    setTimeout(function () {
+      if (FORCE_ERROR) { showError(); return; }
+      renderList();
+    }, withSkeleton ? 520 : 120);
+  }
+
+  // ── 筛选 ──────────────────────────────
+  function getFiltered() {
+    var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
+    var ps = document.getElementById('fPayStatus').value;
+    var fs = document.getElementById('fFulfillStatus').value;
+    var ds = document.getElementById('fDateStart').value;
+    var de = document.getElementById('fDateEnd').value;
+    return myOrders().filter(function (o) {
+      if (kw && !(o.id.toLowerCase().indexOf(kw) > -1 || o.enterprise.toLowerCase().indexOf(kw) > -1 || o.productName.toLowerCase().indexOf(kw) > -1)) return false;
+      if (ps && o.payStatus !== ps) return false;
+      if (fs && o.fulfillStatus !== fs) return false;
+      if (ds && o.submitTime.substring(0, 10) < ds) return false;
+      if (de && o.submitTime.substring(0, 10) > de) return false;
+      return true;
+    });
+  }
+
+  // ── 行操作按钮 ──────────────────────────────
+  function getActionButtons(o) {
+    return '<a class="action-link" data-act="view" data-id="' + o.id + '">详情</a>';
+  }
+
+  // ── 列表渲染 ──────────────────────────────
+  function renderList() {
+    var list = getFiltered();
+    var total = list.length;
+    var totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    var start = (state.page - 1) * state.pageSize;
+    var pageList = list.slice(start, start + state.pageSize);
+    var tbody = document.getElementById('orderTbody');
+    var empty = document.getElementById('emptyState');
+
+    document.getElementById('orderTable').style.display = '';
+    document.getElementById('errorState').style.display = 'none';
+    document.getElementById('tableFooter').style.display = 'flex';
+
+    if (pageList.length === 0) {
+      tbody.innerHTML = '';
+      empty.style.display = 'flex';
+    } else {
+      empty.style.display = 'none';
+      tbody.innerHTML = pageList.map(function (o, i) {
+        var s = FULFILL_MAP[o.fulfillStatus];
+        var ps = PAY_MAP[o.payStatus];
+        var ct = CARD_TYPE_MAP[o.cardType];
+        var thumb = o.productName.slice(0, 2);
+        return '<tr data-id="' + o.id + '">'
+          + '<td>' + (start + i + 1) + '</td>'
+          + '<td><strong style="font-family:monospace;font-size:12px;">' + o.id + '</strong></td>'
+          + '<td><div class="eu-cell"><span class="eu-cell__name">' + o.enterprise + '</span><span class="eu-cell__id">' + o.enterpriseId + '</span></div></td>'
+          + '<td><div class="product-cell"><div class="product-cell__thumb">' + thumb + '</div><div class="product-cell__info"><span class="product-cell__name">' + o.productName + '<span class="card-type-tag ' + ct.cls + '">' + ct.text + '</span></span><span class="product-cell__sku">' + o.sku + '</span></div></div></td>'
+          + '<td>' + o.qty + '</td>'
+          + '<td class="num-col">' + money(o.unitPrice, o.siteId) + '</td>'
+          + '<td class="num-col"><strong>' + money(o.totalAmount, o.siteId) + '</strong></td>'
+          + '<td><span class="pay-tag ' + ps.cls + '">' + ps.text + '</span></td>'
+          + '<td style="font-size:12px;">' + o.submitTime + '</td>'
+          + '<td style="font-size:12px;">' + (o.completeTime || '—') + '</td>'
+          + '<td><span class="status-tag ' + s.cls + '">' + s.text + '</span></td>'
+          + '<td class="table-actions">' + getActionButtons(o) + '</td>'
+          + '</tr>';
+      }).join('');
+    }
+
+    document.getElementById('pageInfo').textContent = '共 ' + total + ' 条记录';
+    renderPagination(totalPages);
+  }
+
+  function renderPagination(totalPages) {
+    var el = document.getElementById('pagination');
+    var html = '';
+    html += '<div class="page-item' + (state.page <= 1 ? ' disabled' : '') + '" data-nav="prev">‹</div>';
+    for (var p = 1; p <= totalPages; p++) {
+      html += '<div class="page-item' + (p === state.page ? ' active' : '') + '" data-page="' + p + '">' + p + '</div>';
+    }
+    html += '<div class="page-item' + (state.page >= totalPages ? ' disabled' : '') + '" data-nav="next">›</div>';
+    el.innerHTML = html;
+  }
+
+  // ── 详情弹窗 ──────────────────────────────
+  function buildTimeline(o) {
+    var steps = [];
+    if (o.fulfillStatus === 'cancelled') {
+      steps.push({ t: o.submitTime, text: '采购单已创建', cls: 'done' });
+      steps.push({ t: o.payTime || o.submitTime, text: '订单已取消 — ' + (o.cancelReason || '原因未记录'), cls: 'error' });
+      return steps;
+    }
+    steps.push({ t: o.submitTime, text: '采购单已创建', cls: 'done' });
+    if (o.payStatus === 'unpaid') { steps.push({ t: '', text: '待支付', cls: 'current' }); return steps; }
+    steps.push({ t: o.payTime, text: '余额支付成功', cls: 'done' });
+    if (o.fulfillStatus === 'pending') { steps.push({ t: '', text: '待触发履约', cls: 'current' }); return steps; }
+    steps.push({ t: o.fulfillTime, text: '已分配供应商：' + (o.supplier || '-'), cls: 'done' });
+    if (o.fulfillStatus === 'fulfilling') { steps.push({ t: '', text: '份额发放中（' + o.shareQty + '/' + o.qty + '）', cls: 'current' }); return steps; }
+    if (o.fulfillStatus === 'completed') { steps.push({ t: o.completeTime, text: '履约完成，采购份额已全部到账', cls: 'done' }); return steps; }
+    if (o.fulfillStatus === 'failed') { steps.push({ t: o.fulfillTime, text: '履约失败 — ' + (o.failReason || '供应商履约异常'), cls: 'error' }); return steps; }
+    return steps;
+  }
+
+  function openDetail(id) {
+    var o = FuloMaStore.get(STORE_KEY, id);
+    if (!o) return;
+    var s = FULFILL_MAP[o.fulfillStatus];
+    var ps = PAY_MAP[o.payStatus];
+    var ct = CARD_TYPE_MAP[o.cardType];
+    document.getElementById('detailTitle').textContent = '采购详情';
+
+    var steps = buildTimeline(o);
+    var timelineHtml = steps.map(function (st) {
+      var dotCls = st.cls === 'error' ? ' timeline-item__dot--error' : (st.cls === 'current' ? ' timeline-item__dot--current' : '');
+      return '<div class="timeline-item"><div class="timeline-item__dot' + dotCls + '"></div><div class="timeline-item__time">' + (st.t || '进行中') + '</div><div class="timeline-item__text">' + st.text + '</div></div>';
+    }).join('');
+
+    var progressHtml = '';
+    if (o.fulfillStatus === 'fulfilling') {
+      var pct = Math.round(o.shareQty / o.qty * 100);
+      progressHtml = '<div class="progress-wrap" style="width:100%;"><div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%;"></div></div><div class="progress-text">已到份额 ' + o.shareQty + ' / ' + o.qty + ' · ' + pct + '%</div></div>';
+    }
+
+    var reasonHtml = '';
+    if (o.cancelReason) reasonHtml += '<div class="detail-item" style="grid-column:1 / -1;"><span class="detail-item__label">取消原因</span><span class="detail-item__value" style="color:var(--color-error);">' + o.cancelReason + '</span></div>';
+    if (o.failReason) reasonHtml += '<div class="detail-item" style="grid-column:1 / -1;"><span class="detail-item__label">失败原因</span><span class="detail-item__value" style="color:var(--color-error);">' + o.failReason + '</span></div>';
+
+    document.getElementById('detailBody').innerHTML =
+      // 顶部概要条
+      '<div class="epo-summary">'
+      + '<div class="epo-summary__no"><span class="detail-item__label" style="width:auto;margin-right:8px;">采购单号</span><strong style="font-family:monospace;font-size:15px;">' + o.id + '</strong></div>'
+      + '<div class="epo-summary__tags"><span class="pay-tag ' + ps.cls + '">' + ps.text + '</span><span class="status-tag ' + s.cls + '">' + s.text + '</span></div>'
+      + '</div>'
+      // 商品信息
+      + '<div class="detail-section"><div class="detail-section__title">商品信息</div><div class="detail-grid">'
+      + '<div class="detail-item"><span class="detail-item__label">商品名称</span><span class="detail-item__value">' + o.productName + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">SKU 规格</span><span class="detail-item__value">' + o.sku + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">卡密类型</span><span class="detail-item__value"><span class="card-type-tag ' + ct.cls + '">' + ct.text + '</span></span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">采购数量</span><span class="detail-item__value">' + o.qty + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">采购单价</span><span class="detail-item__value">' + money(o.unitPrice, o.siteId) + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">订单总额</span><span class="detail-item__value" style="color:var(--color-success);font-size:15px;">' + money(o.totalAmount, o.siteId) + '</span></div>'
+      + '</div></div>'
+      // 企业客户
+      + '<div class="detail-section"><div class="detail-section__title">企业客户</div><div class="detail-grid">'
+      + '<div class="detail-item"><span class="detail-item__label">企业名称</span><span class="detail-item__value">' + o.enterprise + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">企业编号</span><span class="detail-item__value">' + o.enterpriseId + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">所属站点</span><span class="detail-item__value">' + siteName(o.siteId) + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">下单来源</span><span class="detail-item__value">企业后台批量下单（web）</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">提交时间</span><span class="detail-item__value">' + o.submitTime + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">完成时间</span><span class="detail-item__value">' + (o.completeTime || '—') + '</span></div>'
+      + '</div>' + reasonHtml + '</div>'
+      // 履约与份额
+      + '<div class="detail-section"><div class="detail-section__title">履约与份额</div><div class="detail-grid">'
+      + '<div class="detail-item"><span class="detail-item__label">供应商</span><span class="detail-item__value">' + (o.supplier || '—') + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">已采购份额</span><span class="detail-item__value">' + o.shareQty + ' / ' + o.qty + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">分配时间</span><span class="detail-item__value">' + (o.fulfillTime || '—') + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">支付时间</span><span class="detail-item__value">' + (o.payTime || '—') + '</span></div>'
+      + '</div>' + (progressHtml ? '<div style="margin-top:4px;">' + progressHtml + '</div>' : '') + '</div>'
+      // 处理进度时间线
+      + '<div class="detail-section" style="margin-bottom:0;"><div class="detail-section__title">处理进度时间线</div><div class="timeline">' + timelineHtml + '</div></div>';
+
+    var footer = document.getElementById('detailFooter');
+    footer.innerHTML = '<div style="flex:1;"></div><button class="btn" data-modal-close>关闭</button>';
+    document.getElementById('detailModal').style.display = 'flex';
+
+    // 关闭按钮
+    footer.querySelector('[data-modal-close]').addEventListener('click', function () {
+      document.getElementById('detailModal').style.display = 'none';
+    });
+  }
+
+  // ── 行操作统一入口 ──────────────────────────────
+  function runRowAction(id, act) {
+    if (act === 'view') {
+      openDetail(id);
+    }
+  }
+
+  // ── 表格事件 ──────────────────────────────
+  document.getElementById('orderTbody').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    runRowAction(btn.getAttribute('data-id'), btn.getAttribute('data-act'));
+  });
+
+  // ── 导出 ──────────────────────────────
+  function exportData() {
+    var list = getFiltered();
+    if (!list.length) { FuloMaToast.warning('没有可导出的数据'); return; }
+    var rows = [['序号', '采购单号', '企业名称', '企业编号', '商品名称', 'SKU', '卡密类型', '数量', '单价', '总金额', '支付状态', '履约状态', '已采购份额', '采购总数', '提交时间', '完成时间']];
+    list.forEach(function (o, i) {
+      rows.push([i + 1, o.id, o.enterprise, o.enterpriseId, o.productName, o.sku, CARD_TYPE_MAP[o.cardType].text, o.qty, o.unitPrice, o.totalAmount, PAY_MAP[o.payStatus].text, FULFILL_MAP[o.fulfillStatus].text, o.shareQty, o.qty, o.submitTime, o.completeTime || '']);
+    });
+    var csv = '\ufeff' + rows.map(function (row) { return row.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = '企业采购订单_2026-10-06.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    FuloMaToast.success('已导出 ' + list.length + ' 条记录');
+  }
+  document.getElementById('btnExportAll').addEventListener('click', function () { exportData(); });
+
+  // ── 筛选交互 ──────────────────────────────
+  document.getElementById('btnSearch').addEventListener('click', function () {
+    state.page = 1;
+    load(true);
+    FuloMaToast.info('已按当前条件刷新列表');
+  });
+  document.getElementById('btnReset').addEventListener('click', function () {
+    ['fKeyword', 'fPayStatus', 'fFulfillStatus', 'fDateStart', 'fDateEnd'].forEach(function (fid) { document.getElementById(fid).value = ''; });
+    state.page = 1;
+    load(true);
+    FuloMaToast.info('筛选条件已重置');
+  });
+
+  // ── 分页 / 每页条数 ──────────────────────────────
+  document.getElementById('pagination').addEventListener('click', function (e) {
+    var item = e.target.closest('.page-item');
+    if (!item || item.classList.contains('disabled')) return;
+    var nav = item.getAttribute('data-nav');
+    if (nav === 'prev') { if (state.page > 1) state.page--; }
+    else if (nav === 'next') { state.page++; }
+    else if (item.getAttribute('data-page')) { state.page = Number(item.getAttribute('data-page')); }
+    else return;
+    load(true);
+  });
+  document.getElementById('pageSizeSel').addEventListener('change', function () {
+    state.pageSize = Number(this.value);
+    state.page = 1;
+    load(true);
+  });
+
+  // ── 错误态重试 ──────────────────────────────
+  document.getElementById('btnRetry').addEventListener('click', function () {
+    if (FORCE_ERROR) { FuloMaToast.error('仍未连接到数据服务，请稍后重试'); showError(); return; }
+    load(true);
+  });
+
+  document.getElementById('helpBtn').addEventListener('click', function () {
+    window.location.href = 'help-center.html';
+  });
+
+  // ── 初始化 ──────────────────────────────
+  load(true);
+</script>
+</body>
+</html>

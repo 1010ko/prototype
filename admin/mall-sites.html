@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>商城站点 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261014">
+  <style>
+    .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
+    .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden; }
+    .kpi-card__label { font-size:13px; color:var(--text-secondary); }
+    .kpi-card__value { font-size:28px; font-weight:var(--font-weight-semibold); color:var(--text-primary); line-height:1.2; font-variant-numeric:tabular-nums; }
+    .kpi-card__sub { font-size:12px; color:var(--text-tertiary); }
+    .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width:190px; }
+    .filter-bar .ms-date-input { width:150px; }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+    .table-actions { display:flex; gap:4px; flex-wrap:wrap; }
+    .table-actions .action-link { margin-right:12px; }
+    .detail-section { margin-bottom:24px; }
+    .detail-section:last-child { margin-bottom:0; }
+    .detail-section__title { font-size:14px; font-weight:var(--font-weight-semibold); color:var(--text-primary); margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border-color-split); }
+    .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; }
+    .detail-item { display:flex; font-size:13px; align-items:flex-start; }
+    .detail-item__label { color:var(--text-tertiary); width:84px; flex-shrink:0; }
+    .detail-item__value { color:var(--text-primary); flex:1; word-break:break-all; }
+    .pager-bar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-top:1px solid var(--border-color-split); flex-wrap:wrap; gap:12px; }
+    .pager-bar__right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    @media (max-width:1280px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } }
+
+    /* ── 页内补充类（ms- 前缀） ── */
+    .ms-cell-strong { color:var(--text-primary); font-weight:var(--font-weight-medium); }
+    .ms-cell-sub { font-size:12px; color:var(--text-tertiary); margin-top:2px; }
+    .ms-mono { font-family:var(--font-family-mono, monospace); font-size:12px; }
+    .ms-merchant-tag { margin-left:6px; }
+    .ms-num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .ms-page-ellipsis { border:none !important; cursor:default; }
+    .ms-page-ellipsis:hover { color:inherit; border-color:transparent !important; }
+
+    /* 顶部数据加载失败条 */
+    .ms-error-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; padding:12px 20px; background:var(--color-error-bg); border:1px solid var(--color-error-border); border-radius:var(--radius-md); color:var(--color-error); font-size:13px; flex-wrap:wrap; }
+
+    /* 强制停用二确弹窗：遮罩与对话框为兄弟节点，复用 confirm-backdrop/confirm-dialog 视觉 */
+    .ms-modal { position:fixed; inset:0; z-index:2000; display:flex; align-items:center; justify-content:center; }
+    .ms-modal__overlay { position:absolute; inset:0; background:rgba(0,0,0,0.45); }
+    .ms-modal__dialog { position:relative; z-index:1; width:460px; max-width:calc(100vw - 32px); }
+    .ms-modal__close { cursor:pointer; color:var(--text-quaternary); font-size:20px; line-height:1; margin-left:auto; }
+    .ms-modal__close:hover { color:var(--text-secondary); }
+    .ms-impact { background:var(--color-error-bg); border:1px solid var(--color-error-border); border-radius:var(--radius-md); padding:10px 12px; color:var(--color-error); font-size:13px; line-height:1.6; margin-bottom:16px; }
+    .ms-reason-label { display:block; font-size:13px; color:var(--text-primary); margin-bottom:6px; }
+    .ms-reason-label .ms-required { color:var(--color-error); }
+    .ms-reason-meta { display:flex; justify-content:space-between; gap:12px; margin-top:6px; font-size:12px; color:var(--text-tertiary); }
+    .ms-reason-count--invalid { color:var(--color-error); }
+    .ms-reason-error { color:var(--color-error); }
+    .ms-action-box { background:var(--fill-color-secondary); border-radius:var(--radius-md); padding:10px 12px; margin-top:4px; }
+    .ms-action-box .detail-item { margin-bottom:6px; }
+    .ms-action-box .detail-item:last-child { margin-bottom:0; }
+    .ms-filter-empty-btn { margin-top:12px; }
+  </style>
+</head>
+<body data-page="mall-sites">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar" data-active="mall-sites"></aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商户管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商城站点</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、站点、商户…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2.5 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- 数据加载失败条 -->
+      <div class="ms-error-bar" id="errorBar" style="display:none;">
+        <span>数据加载失败，请检查数据底座（TDB.sites / TDB.merchants）后重试</span>
+        <button class="btn" id="btnRetry">重试</button>
+      </div>
+
+      <!-- KPI -->
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <!-- Filter Bar -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <select class="fl-select" id="fMerchant">
+            <option value="">全部商户</option>
+          </select>
+          <select class="fl-select" id="fSite">
+            <option value="">全部站点</option>
+          </select>
+          <select class="fl-select" id="fStatus">
+            <option value="">全部状态</option>
+            <option value="active">运营中</option>
+            <option value="suspended">平台停用</option>
+            <option value="closed">已关闭</option>
+          </select>
+          <input class="fl-input" id="fKeyword" type="text" maxlength="40" placeholder="站点名称 / 域名 / 站点ID">
+          <input class="fl-input ms-date-input" id="fStart" type="date" title="按上线时间筛选">
+          <span style="color:var(--text-tertiary);">至</span>
+          <input class="fl-input ms-date-input" id="fEnd" type="date" title="按上线时间筛选">
+          <button class="btn btn-primary" id="btnSearch">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-wrap">
+        <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
+          <button class="btn" id="btnExport">导出</button>
+          <div style="flex:1;"></div>
+          <span style="font-size:13px;color:var(--text-secondary);" id="selectedInfo">共 0 条</span>
+        </div>
+        <table class="fl-table fl-table--sticky-actions">
+          <thead>
+            <tr>
+              <th style="min-width:190px;">站点</th>
+              <th style="min-width:170px;">所属商户</th>
+              <th style="min-width:120px;">地区</th>
+              <th style="min-width:100px;">默认语言</th>
+              <th style="min-width:80px;">币种</th>
+              <th style="min-width:210px;">访问域名</th>
+              <th style="min-width:120px;">上线时间</th>
+              <th style="min-width:100px;">状态</th>
+              <th style="width:150px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="siteTbody"></tbody>
+        </table>
+        <div id="emptyGlobal" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="24" cy="24" r="16" stroke="currentColor" stroke-width="2"/><path d="M36 36l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17 24h14M24 17v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">暂无站点数据</div>
+        </div>
+        <div id="emptyFilter" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="4" stroke="currentColor" stroke-width="2"/><path d="M10 24h44M22 36h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">未找到匹配站点，请调整筛选条件</div>
+          <button class="btn ms-filter-empty-btn" id="btnClearFilter">清空筛选</button>
+        </div>
+        <div class="pager-bar">
+          <div style="font-size:13px;color:var(--text-secondary);" id="pageInfo">共 0 条记录</div>
+          <div class="pager-bar__right">
+            <div class="pagination" id="pagerList" style="padding:0;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 强制停用站点（页内自绘二确，复用 confirm-backdrop/confirm-dialog 样式） ════════════ -->
+<div class="ms-modal" id="suspendModal" style="display:none;">
+  <div class="ms-modal__overlay" data-suspend-cancel></div>
+  <div class="confirm-dialog ms-modal__dialog">
+    <div class="confirm-dialog__header">
+      <svg class="confirm-dialog__icon confirm-dialog__icon--danger" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M12 7v6M12 16v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>强制停用站点</span>
+      <span class="ms-modal__close" data-suspend-cancel>×</span>
+    </div>
+    <div class="confirm-dialog__body">
+      <div id="suspendTarget" style="font-size:13px;color:var(--text-primary);margin-bottom:10px;"></div>
+      <div class="ms-impact">停用后，该站点消费者将无法访问商城；不影响该商户其他站点与资金结算。本版停用为终态，恢复需走线下客服流程。</div>
+      <label class="ms-reason-label" for="suspendReason">处置原因<span class="ms-required">*</span></label>
+      <textarea class="fl-textarea" id="suspendReason" maxlength="100" rows="3" placeholder="请输入处置原因（5–100 字，将记入操作日志）"></textarea>
+      <div class="ms-reason-meta">
+        <span class="ms-reason-error" id="suspendReasonError"></span>
+        <span><span id="suspendReasonCount">0</span>/100</span>
+      </div>
+    </div>
+    <div class="confirm-dialog__footer">
+      <button class="btn" data-suspend-cancel>取消</button>
+      <button class="btn btn-danger" id="suspendOk" disabled>确认停用</button>
+    </div>
+  </div>
+</div>
+
+<script src="fuloma-design.js?v=20261014"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script>
+  FuloMaTabs.register('mall-sites', '商城站点', '商户管理', 'mall-sites.html');
+  FuloMaTabs.openTab('mall-sites');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'mall-sites');
+
+  // ── 常量与状态 ──────────────────────────────
+  var LS_SITE_ACTIONS = 'fuloma:admin-site-actions';
+  var PAGE_SIZE = 10;
+  var LANG_MAP = { 'zh-CN': '简体中文', 'zh-TW': '繁體中文', 'en-US': 'English', 'ja-JP': '日本語', 'ko-KR': '한국어' };
+  var STATUS_VIEW = {
+    active:    { text: '运营中',   tagCls: 'tag--success' },
+    suspended: { text: '平台停用', tagCls: 'tag--error' },
+    closed:    { text: '已关闭',   tagCls: 'tag--default' }
+  };
+
+  var STATE = { sites: [], merchants: [], merchantMap: {}, overlay: {}, page: 1 };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function langLabel(code) { return LANG_MAP[code] || (code ? code : '—'); }
+  // 日期短串（YYYY-MM-DD）原样展示，避免 new Date 时区回退；完整 ISO 走 TDBH 纯函数
+  function dayOf(iso) { if (!iso) return ''; var s = String(iso); return s.length === 10 ? s : TDBH.fx.date(s); }
+  function dtOf(iso) { if (!iso) return ''; var s = String(iso); return s.length === 10 ? s : TDBH.fx.datetime(s); }
+  function dash(v) { return (v === null || v === undefined || v === '') ? '—' : v; }
+
+  // ── 平台处置覆盖层（localStorage，try/catch 容错） ──────────────────────────────
+  function loadOverlay() {
+    var o = {};
+    try {
+      var raw = localStorage.getItem(LS_SITE_ACTIONS);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) o = parsed;
+      }
+    } catch (e) { o = {}; }
+    STATE.overlay = o;
+  }
+  function writeOverlay(o) {
+    try {
+      localStorage.setItem(LS_SITE_ACTIONS, JSON.stringify(o));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ── 取数与派生 ──────────────────────────────
+  function loadData() {
+    if (!window.TDB || !Array.isArray(window.TDB.sites) || !Array.isArray(window.TDB.merchants)) return false;
+    STATE.sites = window.TDB.sites.slice();
+    STATE.merchants = window.TDB.merchants.slice();
+    STATE.merchantMap = {};
+    STATE.merchants.forEach(function (m) { STATE.merchantMap[m.id] = m; });
+    loadOverlay();
+    return true;
+  }
+  function merchantOf(id) { return STATE.merchantMap[id] || null; }
+  function stateOf(site) {
+    if (STATE.overlay[site.id]) return 'suspended';
+    if (site.status === 'active' || site.status === 'closed') return site.status;
+    return site.status || 'active';
+  }
+  function statusView(st) { return STATUS_VIEW[st] || { text: st || '未知', tagCls: 'tag--default' }; }
+  function canSuspend(site, st) {
+    if (st !== 'active') return false;
+    var m = merchantOf(site.merchantId);
+    return !m || m.status !== 'disabled';
+  }
+  // 绑定商城：OQ-2 字段 mallId 由数据层追加；无商城集合/空值一律容错
+  function mallText(site) {
+    if (!site.mallId) return '—';
+    var malls = (window.TDB && Array.isArray(window.TDB.malls)) ? window.TDB.malls : [];
+    for (var i = 0; i < malls.length; i++) {
+      if (malls[i].id === site.mallId) return malls[i].name ? malls[i].name + '（' + site.mallId + '）' : site.mallId;
+    }
+    return site.mallId;
+  }
+
+  // ── KPI（全量口径，与列表一致） ──────────────────────────────
+  function kpiCard(label, value, sub, color, icon) {
+    var bg = { primary: 'var(--primary-color-light);color:var(--primary-color)', success: 'var(--color-success-bg);color:var(--color-success)', warning: 'var(--color-warning-bg);color:var(--color-warning)', info: 'var(--color-info-bg);color:var(--color-info)' }[color];
+    return '<div class="kpi-card"><div class="kpi-card__icon" style="background:' + bg + ';"><svg width="20" height="20" viewBox="0 0 24 24" fill="none">' + icon + '</svg></div><div class="kpi-card__label">' + label + '</div><div class="kpi-card__value">' + value + '</div><div class="kpi-card__sub">' + sub + '</div></div>';
+  }
+  function renderKPI() {
+    var total = STATE.sites.length;
+    var activeN = 0, suspendedN = 0, closedN = 0;
+    var mids = {};
+    STATE.sites.forEach(function (s) {
+      var st = stateOf(s);
+      if (st === 'active') activeN++;
+      else if (st === 'suspended') suspendedN++;
+      else if (st === 'closed') closedN++;
+      if (s.merchantId) mids[s.merchantId] = true;
+    });
+    var stoppedN = total - activeN; // 已停用 = 平台停用 + 已关闭（含任何非运营态）
+    $('kpiGrid').innerHTML =
+      kpiCard('站点总数', total, '全量站点，与列表口径一致', 'primary', '<rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 9h18M9 21V9" stroke="currentColor" stroke-width="1.5"/>')
+      + kpiCard('运营中', activeN, '消费者可正常访问', 'success', '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="m8 12 3 3 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>')
+      + kpiCard('已停用', stoppedN, '平台停用 ' + suspendedN + ' · 已关闭 ' + closedN, 'warning', '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><line x1="5" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
+      + kpiCard('覆盖商户数', Object.keys(mids).length, '按所属商户去重', 'info', '<path d="M3 21h18M5 21V7l7-4 7 4v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 9h.01M9 13h.01M9 17h.01M15 9h.01M15 13h.01M15 17h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>');
+  }
+
+  // ── 筛选下拉 ──────────────────────────────
+  function populateMerchants() {
+    var sel = $('fMerchant');
+    sel.innerHTML = '<option value="">全部商户</option>' + STATE.merchants.map(function (m) {
+      return '<option value="' + esc(m.id) + '">' + esc(m.name || m.id) + (m.status === 'disabled' ? '（已禁用）' : '') + '</option>';
+    }).join('');
+  }
+  function populateSites(merchantId, keepValue) {
+    var sel = $('fSite');
+    var list = STATE.sites.filter(function (s) { return !merchantId || s.merchantId === merchantId; });
+    sel.innerHTML = '<option value="">全部站点</option>' + list.map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name || s.id) + '（' + esc(s.id) + '）</option>';
+    }).join('');
+    if (!keepValue) sel.value = '';
+  }
+
+  function getFilters() {
+    return {
+      merchant: $('fMerchant').value,
+      site: $('fSite').value,
+      status: $('fStatus').value,
+      kw: $('fKeyword').value.trim(),
+      start: $('fStart').value,
+      end: $('fEnd').value
+    };
+  }
+  function dateRangeValid(f) { return !(f.start && f.end && f.end < f.start); }
+
+  function getFiltered() {
+    var f = getFilters();
+    var kw = f.kw.toLowerCase();
+    return STATE.sites.filter(function (s) {
+      if (f.merchant && s.merchantId !== f.merchant) return false;
+      if (f.site && s.id !== f.site) return false;
+      if (f.status && stateOf(s) !== f.status) return false;
+      if (kw) {
+        var hay = [s.name, s.domain, s.cnameDomain, s.id].join(' ').toLowerCase();
+        if (hay.indexOf(kw) === -1) return false;
+      }
+      if (f.start || f.end) {
+        var d = s.launchedAt ? String(s.launchedAt).slice(0, 10) : '';
+        if (!d) return false; // 上线时间缺失的站点不进入有日期区间的结果
+        if (f.start && d < f.start) return false;
+        if (f.end && d > f.end) return false;
+      }
+      return true;
+    });
+  }
+
+  // ── 表格 ──────────────────────────────
+  function merchantCell(s) {
+    var m = merchantOf(s.merchantId);
+    if (!m) return '<span>' + esc(dash(s.merchantId)) + '</span>';
+    return esc(m.name || m.id) + (m.status === 'disabled' ? '<span class="tag tag--default ms-merchant-tag">已禁用</span>' : '');
+  }
+  function statusTag(st) {
+    var v = statusView(st);
+    return '<span class="tag ' + v.tagCls + '">' + esc(v.text) + '</span>';
+  }
+  function renderTable() {
+    var list = getFiltered();
+    var total = list.length;
+    var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (STATE.page > pages) STATE.page = pages;
+    if (STATE.page < 1) STATE.page = 1;
+    var startIdx = (STATE.page - 1) * PAGE_SIZE;
+    var pageList = list.slice(startIdx, startIdx + PAGE_SIZE);
+
+    var tbody = $('siteTbody');
+    var emptyGlobal = $('emptyGlobal');
+    var emptyFilter = $('emptyFilter');
+    emptyGlobal.style.display = 'none';
+    emptyFilter.style.display = 'none';
+
+    if (STATE.sites.length === 0) {
+      tbody.innerHTML = '';
+      emptyGlobal.style.display = 'flex';
+    } else if (total === 0) {
+      tbody.innerHTML = '';
+      emptyFilter.style.display = 'flex';
+    } else {
+      tbody.innerHTML = pageList.map(function (s) {
+        var st = stateOf(s);
+        var actions = '<a class="action-link" data-act="view" data-id="' + esc(s.id) + '">详情</a>'
+          + (canSuspend(s, st) ? '<a class="action-link action-link-danger" data-act="suspend" data-id="' + esc(s.id) + '">强制停用</a>' : '');
+        return '<tr style="cursor:pointer;" data-id="' + esc(s.id) + '">'
+          + '<td><div class="ms-cell-strong">' + esc(dash(s.name)) + '</div><div class="ms-cell-sub ms-mono">' + esc(dash(s.id)) + '</div></td>'
+          + '<td>' + merchantCell(s) + '</td>'
+          + '<td>' + esc(dash(s.region)) + '</td>'
+          + '<td>' + esc(langLabel(s.language)) + '</td>'
+          + '<td>' + esc(dash(s.currency)) + '</td>'
+          + '<td><div class="ms-mono">' + esc(dash(s.domain)) + '</div>'
+          + (s.cnameDomain ? '<div class="ms-cell-sub ms-mono">CNAME：' + esc(s.cnameDomain) + '</div>' : '') + '</td>'
+          + '<td class="ms-num">' + esc(dayOf(s.launchedAt) || '—') + '</td>'
+          + '<td>' + statusTag(st) + '</td>'
+          + '<td class="table-actions">' + actions + '</td>'
+          + '</tr>';
+      }).join('');
+    }
+    renderPager(total, pages, startIdx);
+    $('selectedInfo').textContent = '共 ' + total + ' 条';
+  }
+
+  // ── 图标式分页（‹ ›＋页码省略号） ──────────────────────────────
+  function pageSequence(cur, pages) {
+    var seq = [];
+    function push(n) { if (seq.indexOf(n) === -1) seq.push(n); }
+    push(1);
+    for (var n = cur - 1; n <= cur + 1; n++) { if (n >= 1 && n <= pages) push(n); }
+    push(pages);
+    seq.sort(function (a, b) { return a - b; });
+    var out = [];
+    for (var i = 0; i < seq.length; i++) {
+      if (i > 0 && seq[i] - seq[i - 1] > 1) out.push('…');
+      out.push(seq[i]);
+    }
+    return out;
+  }
+  function renderPager(total, pages, startIdx) {
+    var cur = STATE.page;
+    var html = '<div class="page-item' + (cur === 1 ? ' disabled' : '') + '" data-page="' + (cur - 1) + '">‹</div>';
+    pageSequence(cur, pages).forEach(function (p) {
+      if (p === '…') html += '<div class="page-item ms-page-ellipsis">…</div>';
+      else html += '<div class="page-item' + (p === cur ? ' active' : '') + '" data-page="' + p + '">' + p + '</div>';
+    });
+    html += '<div class="page-item' + (cur === pages ? ' disabled' : '') + '" data-page="' + (cur + 1) + '">›</div>';
+    $('pagerList').innerHTML = html;
+
+    if (total === 0) {
+      $('pageInfo').textContent = '共 0 条记录';
+    } else {
+      var from = startIdx + 1;
+      var to = Math.min(cur * PAGE_SIZE, total);
+      $('pageInfo').textContent = '共 ' + total + ' 条记录，当前显示第 ' + from + '–' + to + ' 条';
+    }
+  }
+
+  // ── 骨架屏 / 错误降级 ──────────────────────────────
+  function renderSkeleton() {
+    var html = '';
+    for (var i = 0; i < 5; i++) {
+      html += '<tr>';
+      for (var c = 0; c < 9; c++) {
+        html += '<td><div class="skeleton" style="height:14px;width:' + (55 + ((i * 7 + c * 9) % 40)) + '%;"></div></td>';
+      }
+      html += '</tr>';
+    }
+    $('siteTbody').innerHTML = html;
+    $('emptyGlobal').style.display = 'none';
+    $('emptyFilter').style.display = 'none';
+  }
+  function renderAll() { renderKPI(); renderTable(); }
+
+  function showErrorBar() { $('errorBar').style.display = 'flex'; }
+  function hideErrorBar() { $('errorBar').style.display = 'none'; }
+
+  function loadList() {
+    renderSkeleton();
+    setTimeout(function () {
+      try {
+        if (!loadData()) { showErrorBar(); $('siteTbody').innerHTML = ''; return; }
+        hideErrorBar();
+        populateMerchants();
+        populateSites('', true);
+        renderAll();
+      } catch (e) {
+        showErrorBar();
+        $('siteTbody').innerHTML = '';
+      }
+    }, 200);
+  }
+
+  // ── 详情抽屉（FuloMaDrawer，只读，footer 仅关闭） ──────────────────────────────
+  function detailItem(label, valueHtml) {
+    return '<div class="detail-item"><div class="detail-item__label">' + label + '</div><div class="detail-item__value">' + valueHtml + '</div></div>';
+  }
+  function openDetail(id) {
+    var s = null;
+    for (var i = 0; i < STATE.sites.length; i++) { if (STATE.sites[i].id === id) { s = STATE.sites[i]; break; } }
+    if (!s) { FuloMaToast.warning('站点信息不存在或已变更'); return; }
+    var st = stateOf(s);
+    var m = merchantOf(s.merchantId);
+    var merchantHtml = m
+      ? esc(m.name || m.id) + (m.status === 'disabled' ? '<span class="tag tag--default ms-merchant-tag">已禁用</span>' : '')
+      : esc(dash(s.merchantId));
+    var action = STATE.overlay[s.id];
+
+    var body = '<div class="detail-section"><div class="detail-section__title">站点概览</div><div class="detail-grid">'
+      + detailItem('站点名称', esc(dash(s.name)))
+      + detailItem('站点ID', '<span class="ms-mono">' + esc(dash(s.id)) + '</span>')
+      + detailItem('所属商户', merchantHtml)
+      + detailItem('状态', statusTag(st))
+      + detailItem('地区', esc(dash(s.region)))
+      + detailItem('默认语言', esc(langLabel(s.language)))
+      + detailItem('币种', esc(dash(s.currency)))
+      + detailItem('模板', '<span class="ms-mono">' + esc(dash(s.templateId)) + '</span>')
+      + '</div></div>'
+      + '<div class="detail-section"><div class="detail-section__title">访问与上线</div><div class="detail-grid">'
+      + detailItem('访问域名', '<span class="ms-mono">' + esc(dash(s.domain)) + '</span>')
+      + detailItem('CNAME 域名', '<span class="ms-mono">' + esc(dash(s.cnameDomain)) + '</span>')
+      + detailItem('绑定商城', esc(mallText(s)))
+      + detailItem('上线时间', esc(dtOf(s.launchedAt) || '—'))
+      + '</div></div>';
+
+    if (action) {
+      body += '<div class="detail-section"><div class="detail-section__title">平台处置信息</div>'
+        + '<div class="ms-action-box">'
+        + detailItem('处置状态', '<span class="tag tag--error">平台停用</span>')
+        + detailItem('处置原因', esc(dash(action.reason)))
+        + detailItem('停用时间', esc(dtOf(action.at) || '—'))
+        + detailItem('操作方', esc(dash(action.by)))
+        + '</div></div>';
+    }
+
+    var handle = FuloMaDrawer.open({
+      title: '站点详情 · ' + esc(s.name || s.id),
+      body: body,
+      footer: '<button class="btn ms-drawer-close">关闭</button>'
+    });
+    var closeBtn = handle.drawer.querySelector('.ms-drawer-close');
+    if (closeBtn) closeBtn.addEventListener('click', handle.close);
+  }
+
+  // ── 强制停用弹窗 ──────────────────────────────
+  var pendingSuspendId = null;
+  function showSuspendModal() { $('suspendModal').style.display = 'flex'; }
+  function hideSuspendModal() { $('suspendModal').style.display = 'none'; pendingSuspendId = null; }
+
+  function syncReasonState() {
+    var len = $('suspendReason').value.trim().length;
+    var ok = len >= 5 && len <= 100;
+    $('suspendReasonCount').textContent = String(len);
+    $('suspendReasonCount').className = ok ? '' : 'ms-reason-count--invalid';
+    $('suspendReasonError').textContent = (len > 0 && len < 5) ? '处置原因不少于 5 个字' : '';
+    $('suspendOk').disabled = !ok;
+  }
+  function openSuspend(id) {
+    loadOverlay(); // 打开前重读覆盖层，防陈旧
+    var s = null;
+    for (var i = 0; i < STATE.sites.length; i++) { if (STATE.sites[i].id === id) { s = STATE.sites[i]; break; } }
+    if (!s || !canSuspend(s, stateOf(s))) {
+      FuloMaToast.warning('状态已变更，请刷新');
+      renderAll();
+      return;
+    }
+    pendingSuspendId = id;
+    $('suspendTarget').textContent = '目标站点：' + (s.name || s.id) + '（' + s.id + '）';
+    $('suspendReason').value = '';
+    syncReasonState();
+    showSuspendModal();
+    setTimeout(function () { $('suspendReason').focus(); }, 0);
+  }
+
+  $('suspendReason').addEventListener('input', syncReasonState);
+  $('suspendOk').addEventListener('click', function () {
+    if (this.disabled) return;
+    var reason = $('suspendReason').value.trim();
+    if (reason.length < 5 || reason.length > 100) return;
+    var s = null;
+    for (var i = 0; i < STATE.sites.length; i++) { if (STATE.sites[i].id === pendingSuspendId) { s = STATE.sites[i]; break; } }
+    loadOverlay(); // 写入前二次读取当前态
+    if (!s || !canSuspend(s, stateOf(s))) {
+      hideSuspendModal();
+      FuloMaToast.warning('状态已变更，请刷新');
+      renderAll();
+      return;
+    }
+    var entry = { siteId: pendingSuspendId, reason: reason, at: new Date().toISOString(), by: '平台运营（演示）' };
+    var o = STATE.overlay;
+    o[pendingSuspendId] = entry;
+    if (!writeOverlay(o)) {
+      delete o[pendingSuspendId];
+      FuloMaToast.error('浏览器存储不可用，处置未生效');
+      return;
+    }
+    STATE.overlay = o;
+    hideSuspendModal();
+    FuloMaToast.success('已停用（操作已记入操作日志，静态模拟）');
+    renderAll();
+  });
+  document.querySelectorAll('[data-suspend-cancel]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      if ($('suspendModal').style.display === 'none') return;
+      hideSuspendModal();
+      FuloMaToast.info('已取消');
+    });
+  });
+
+  // ── 表格点击：行/详情/强制停用 ──────────────────────────────
+  $('siteTbody').addEventListener('click', function (e) {
+    var link = e.target.closest('.action-link');
+    if (link) {
+      var act = link.getAttribute('data-act');
+      var lid = link.getAttribute('data-id');
+      if (act === 'view') openDetail(lid);
+      else if (act === 'suspend') openSuspend(lid);
+      return;
+    }
+    var tr = e.target.closest('tr[data-id]');
+    if (tr) openDetail(tr.getAttribute('data-id'));
+  });
+
+  // ── 筛选/查询/重置 ──────────────────────────────
+  function applyFilter() {
+    var f = getFilters();
+    if (!dateRangeValid(f)) {
+      FuloMaToast.warning('结束日期不能早于开始日期');
+      return;
+    }
+    STATE.page = 1;
+    renderTable();
+  }
+  $('btnSearch').addEventListener('click', applyFilter);
+  $('fKeyword').addEventListener('input', applyFilter);
+  $('fStatus').addEventListener('change', applyFilter);
+  $('fSite').addEventListener('change', applyFilter);
+  $('fStart').addEventListener('change', applyFilter);
+  $('fEnd').addEventListener('change', applyFilter);
+  $('fMerchant').addEventListener('change', function () {
+    populateSites(this.value, false); // 切商户联动并重置站点
+    applyFilter();
+  });
+  function resetFilters(withToast) {
+    $('fKeyword').value = '';
+    $('fStart').value = '';
+    $('fEnd').value = '';
+    $('fStatus').value = '';
+    $('fMerchant').value = '';
+    populateSites('', false);
+    STATE.page = 1;
+    renderTable();
+    if (withToast) FuloMaToast.info('筛选条件已重置');
+  }
+  $('btnReset').addEventListener('click', function () { resetFilters(true); });
+  $('btnClearFilter').addEventListener('click', function () { resetFilters(true); });
+
+  // ── 分页交互 ──────────────────────────────
+  $('pagerList').addEventListener('click', function (e) {
+    var item = e.target.closest('.page-item');
+    if (!item || item.classList.contains('disabled') || item.classList.contains('ms-page-ellipsis')) return;
+    var p = parseInt(item.getAttribute('data-page'), 10);
+    if (!p || p === STATE.page) return;
+    STATE.page = p;
+    renderTable();
+  });
+
+  // ── 导出（空结果 warning 拦截；非空二确，toast 文件名，不产文件） ──────────────────────────────
+  $('btnExport').addEventListener('click', function () {
+    var f = getFilters();
+    if (!dateRangeValid(f)) { FuloMaToast.warning('结束日期不能早于开始日期'); return; }
+    var list = getFiltered();
+    if (list.length === 0) {
+      FuloMaToast.warning('当前筛选结果为空，无可导出的站点数据');
+      return;
+    }
+    FuloMaConfirm.show({
+      title: '导出站点清单',
+      content: '将导出当前筛选条件下的 ' + list.length + ' 条站点数据，确认导出？',
+      okText: '确认导出',
+      onOk: function () {
+        var d = new Date();
+        var stamp = '' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+        FuloMaToast.success('已导出 商城站点清单_' + stamp + '.csv（静态模拟）');
+      }
+    });
+  });
+
+  $('btnRetry').addEventListener('click', loadList);
+
+  loadList();
+</script>
+</body>
+</html>

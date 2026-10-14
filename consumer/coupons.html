@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FuloMax - 优惠券</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="common.js?v=2"></script>
-  <link rel="stylesheet" href="consumer.css?v=2">
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
+  <style>
+    /* 站点归属提示条（多租户） */
+    .fx-site-note { margin: 0 0 16px; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); font-size: 12.5px; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+    .fx-site-note i { color: var(--primary); }
+    .fx-coupon--terminated { opacity: .72; filter: grayscale(.55); }
+  </style>
 </head>
 <body data-page="coupons">
 
@@ -16,30 +23,14 @@
   <header style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
     <div>
       <h1 class="fx-page-title" data-i18n="nav_coupons">优惠券</h1>
-      <p class="fx-page-sub" data-i18n-zh="下单时自动匹配可用优惠券，虚拟商品即时交付" data-i18n-en="Apply coupons at checkout for instant-delivery digital goods" data-i18n-ja="注文時にクーポンを自動適用、デジタル商品は即時配信"></p>
+      <p class="fx-page-sub" data-i18n-zh="管理你持有的优惠券，下单时自动匹配最优优惠" data-i18n-en="Manage your coupons — best match applied automatically at checkout" data-i18n-ja="所持クーポンを管理、注文時に最適なクーポンを自動適用"></p>
     </div>
   </header>
 
-  <!-- ========== 可领取活动卡 ========== -->
-  <section class="fx-section-card" id="campaignCard" style="border-color:rgba(255, 215, 0,0.3);background:linear-gradient(115deg,rgba(255, 215, 0,0.07),var(--surface-1) 60%);">
-    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-      <div style="width:64px;height:64px;border-radius:var(--r-lg);background:rgba(255, 215, 0,0.12);display:grid;place-items:center;color:var(--primary);font-size:24px;flex-shrink:0;">
-        <i class="fa-solid fa-gift"></i>
-      </div>
-      <div style="flex:1;min-width:200px;">
-        <div style="font-size:15px;font-weight:700;" data-i18n-zh="限时福利券 · $30 满减" data-i18n-en="Flash Coupon · $30 Off" data-i18n-ja="期間限定クーポン $30 割引"></div>
-        <div style="font-size:12.5px;color:var(--text-3);margin-top:4px;" data-i18n-zh="全品类通用 · 满 $300 可用 · 限量发放，领取后 30 天内有效" data-i18n-en="All categories · min. spend $300 · limited stock, valid 30 days after claim" data-i18n-ja="全カテゴリ対象 $300以上利用可 · 数量限定・受取後30日間有効"></div>
-      </div>
-      <button type="button" class="fx-btn fx-btn--primary fx-btn--sm" id="claimBtn">
-        <i class="fa-solid fa-hand-pointer"></i><span data-i18n-zh="立即领取" data-i18n-en="Claim" data-i18n-ja="受け取る"></span>
-      </button>
-    </div>
-  </section>
-
-  <!-- ========== Tab 切换 ========== -->
+  <!-- ========== Tab 切换（可使用 / 已使用 / 已过期） ========== -->
   <div class="fx-tabs" id="couponTabs" style="margin-bottom:18px;">
-    <button type="button" class="fx-tab is-active" data-tab="available">
-      <span data-i18n-zh="可使用" data-i18n-en="Available" data-i18n-ja="利用可能"></span><span class="fx-tab__count fx-num" id="cntAvailable">0</span>
+    <button type="button" class="fx-tab is-active" data-tab="unused">
+      <span data-i18n-zh="可使用" data-i18n-en="Available" data-i18n-ja="利用可能"></span><span class="fx-tab__count fx-num" id="cntUnused">0</span>
     </button>
     <button type="button" class="fx-tab" data-tab="used">
       <span data-i18n-zh="已使用" data-i18n-en="Used" data-i18n-ja="使用済み"></span><span class="fx-tab__count fx-num" id="cntUsed">0</span>
@@ -69,36 +60,30 @@
   /* ---------- 页面词典 ---------- */
   var PAGE = {
     zh: {
-      use: '立即使用', stamp_used: '已使用', stamp_expired: '已过期',
+      use: '立即使用', stamp_used: '已使用', stamp_expired: '已过期', stamp_terminated: '活动已终止',
       cond_min: '满{0}可用', cond_free: '无门槛',
-      valid_to: '有效期至', used_on: '使用时间', expired_on: '已过期',
-      scope_all: '全品类可用', scope_game: '游戏充值可用', scope_video: '视频会员可用', scope_life: '生活服务可用',
-      empty_available: '暂无可用优惠券', empty_available_desc: '领取上方活动券或下单后可能获得新券',
+      valid_to: '有效期至', used_on: '使用时间', expired_on: '已过期', terminated_hint: '该券所属活动已终止，不可使用',
+      empty_unused: '暂无可用优惠券', empty_unused_desc: '可在首页领取福利券，下单后也可能获得新券',
       empty_used: '暂无已使用优惠券', empty_used_desc: '已核销的券会归档在这里',
       empty_expired: '暂无过期优惠券', empty_expired_desc: '超过有效期的券会移到这里',
-      claim_ok: '领取成功，已放入「可使用」列表', claim_dup: '该券已领取过了', claimed: '已领取',
-      order_prefix: '使用于订单'
     },
     en: {
-      use: 'Use now', stamp_used: 'USED', stamp_expired: 'EXPIRED',
+      use: 'Use now', stamp_used: 'USED', stamp_expired: 'EXPIRED', stamp_terminated: 'TERMINATED',
       cond_min: 'Min. spend {0}', cond_free: 'No minimum',
-      valid_to: 'Valid until', used_on: 'Used on', expired_on: 'Expired',
-      scope_all: 'All categories', scope_game: 'Game top-ups', scope_video: 'Video memberships', scope_life: 'Lifestyle services',
-      empty_available: 'No available coupons', empty_available_desc: 'Claim the campaign coupon above or earn one after orders',
+      valid_to: 'Valid until', used_on: 'Used on', expired_on: 'Expired', terminated_hint: 'The campaign for this coupon was terminated — unusable',
+      empty_unused: 'No available coupons', empty_unused_desc: 'Claim coupons on the home page, or earn them after ordering',
       empty_used: 'No used coupons', empty_used_desc: 'Redeemed coupons are archived here',
       empty_expired: 'No expired coupons', empty_expired_desc: 'Coupons past their validity appear here',
-      claim_ok: 'Claimed! Added to Available', claim_dup: 'You already claimed this coupon', claimed: 'Claimed'
+      site_note: 'Current store: {name} ({cur}) · this site only'
     },
     ja: {
-      use: '使う', stamp_used: '使用済み', stamp_expired: '期限切れ',
+      use: '使う', stamp_used: '使用済み', stamp_expired: '期限切れ', stamp_terminated: '終了',
       cond_min: '{0}以上で利用可', cond_free: '条件なし',
-      valid_to: '有効期限', used_on: '使用日', expired_on: '期限切れ',
-      scope_all: '全カテゴリ対象', scope_game: 'ゲーム課金対象', scope_video: '動画会員対象', scope_life: '生活サービス対象',
-      empty_available: '利用可能なクーポンはありません', empty_available_desc: '上のキャンペーンクーポンを受け取りましょう',
+      valid_to: '有効期限', used_on: '使用日', expired_on: '期限切れ', terminated_hint: 'このクーポンのキャンペーンは終了したため利用できません',
+      empty_unused: '利用可能なクーポンはありません', empty_unused_desc: 'ホームで受け取るか、注文後に獲得できます',
       empty_used: '使用済みクーポンはありません', empty_used_desc: '使用したクーポンはここに保管されます',
       empty_expired: '期限切れクーポンはありません', empty_expired_desc: '期限を過ぎたクーポンはここに表示されます',
-      claim_ok: '受け取りました。「利用可能」に追加しました', claim_dup: 'このクーポンは既に受け取り済みです', claimed: '受け取り済み',
-      order_prefix: '注文'
+      site_note: '現在のストア：{name}（{cur}） · 本站点のみ'
     }
   };
   function L(key) {
@@ -106,109 +91,109 @@
     return (PAGE[lang] && PAGE[lang][key]) || PAGE.zh[key];
   }
 
-  /* ---------- 券种子数据（status: available / used / expired） ---------- */
-  var SEED = [
-    { id: 'C001', value: 20, min: 200, name: { zh: '新人专享优惠券', en: 'New-user Coupon', ja: '新規クーポン' }, desc: { zh: '全场商品通用，不可与其他优惠叠加', en: 'Valid on all items, not stackable', ja: '全商品対象・併用不可' }, scope: 'all', expiry: '2026-10-30', status: 'available' },
-    { id: 'C002', value: 50, min: 500, name: { zh: '大促满减券', en: 'Mega Sale Voucher', ja: 'セールクーポン' }, desc: { zh: '限视频会员 / 音乐会员类商品使用', en: 'Video & music memberships only', ja: '動画・音楽会員商品限定' }, scope: 'video', expiry: '2026-11-15', status: 'available' },
-    { id: 'C003', value: 10, min: 0, name: { zh: '无门槛优惠券', en: 'No-minimum Coupon', ja: '条件なしクーポン' }, desc: { zh: '全场商品通用，无最低消费限制', en: 'No minimum spend required', ja: '最低金額なし' }, scope: 'all', expiry: '2026-12-01', status: 'available' },
-    { id: 'C004', value: 15, min: 150, name: { zh: '游戏娱乐品类券', en: 'Game & Entertainment Voucher', ja: 'ゲームカテゴリ券' }, desc: { zh: '仅限游戏点卡、游戏充值类商品使用', en: 'Game cards & top-ups only', ja: 'ゲームカード・課金商品限定' }, scope: 'game', expiry: '2026-10-31', status: 'available' },
-    { id: 'C005', value: 8, min: 88, name: { zh: '生活服务品类券', en: 'Lifestyle Category Coupon', ja: '生活サービス券' }, desc: { zh: '加油充值、外卖会员等生活服务类商品', en: 'Fuel, food-delivery memberships etc.', ja: '燃料・配達会員など' }, scope: 'life', expiry: '2026-11-20', status: 'available' },
-    { id: 'C006', value: 25, min: 250, name: { zh: '周年庆通用券', en: 'Anniversary Voucher', ja: 'アニバーサリー券' }, desc: { zh: '使用于订单 FM20260418002，抵扣 $25', en: 'Applied to order FM20260418002, saved $25', ja: '注文 FM20260418002 に適用、$25 割引' }, scope: 'all', usedOn: '2026-04-18', status: 'used' },
-    { id: 'C007', value: 50, min: 500, name: { zh: '春节大促券', en: 'Spring Festival Voucher', ja: '春節セール券' }, desc: { zh: '使用于订单 FM20260208005，抵扣 $50', en: 'Applied to order FM20260208005, saved $50', ja: '注文 FM20260208005 に適用、$50 割引' }, scope: 'game', usedOn: '2026-02-08', status: 'used' },
-    { id: 'C008', value: 10, min: 100, name: { zh: '元旦特惠券', en: 'New Year Coupon', ja: '元旦クーポン' }, desc: { zh: '全场通用，不可与其他优惠叠加', en: 'All items, not stackable', ja: '全商品対象・併用不可' }, scope: 'all', expiredOn: '2026-01-15', status: 'expired' }
-  ];
-  /* 可领取活动券（领取后插入 available） */
-  var CAMPAIGN = { id: 'C009', value: 30, min: 300, name: { zh: '限时福利券', en: 'Flash Coupon', ja: '期間限定クーポン' }, desc: { zh: '全品类通用 · 限量发放', en: 'All categories · limited stock', ja: '全カテゴリ・数量限定' }, scope: 'all', expiry: '2026-10-09', status: 'available' };
+  var curTab = 'unused';
 
-  var coupons = SEED.slice();
-  var claimed = false;
-  var curTab = 'available';
+  /* 我的券（FY.db.userCoupons） JOIN 站点券（FY.db.coupons），status: unused / used / expired */
+  function myCoupons() {
+    var site = FY.db.coupons();
+    var byId = {};
+    site.forEach(function (c) { byId[c.id] = c; });
+    return FY.db.userCoupons().map(function (uc) {
+      return { uc: uc, coupon: byId[uc.couponId] || null };
+    }).filter(function (x) { return x.coupon; });
+  }
 
-  /* ---------- 渲染 ---------- */
-  function couponHtml(c) {
-    var lang = FY.i18n.getCurrent();
-    var name = c.name[lang] || c.name.zh;
-    var desc = c.desc[lang] || c.desc.zh;
-    var cond = c.min > 0 ? L('cond_min').replace('{0}', FY.utils.formatMoney(c.min, '$')) : L('cond_free');
-    var scopeTxt = L('scope_' + c.scope);
+  /* ---------- 站点归属提示条 ---------- */
+  function renderSiteNote() {
+    var el = document.getElementById('siteNote');
+    if (!el) return;
+    var s = FY.tenant.currentSite();
+    if (!s) { el.innerHTML = '<i class="fa-solid fa-store"></i><span>当前商户尚未创建商城站点 · 数据展示为空</span>'; return; }
+    el.innerHTML = '<i class="fa-solid fa-store"></i><span>' +
+      L('site_note').replace('{name}', FY.utils.escapeHtml(s.name)).replace('{cur}', FY.utils.escapeHtml(FY.tenant.currency())) + '</span>';
+  }
+
+  /* ---------- 渲染单券 ---------- */
+  function couponHtml(item) {
+    var uc = item.uc, c = item.coupon;
+    var amount = Number(c.amount) || 0;
+    var cond = Number(c.threshold) > 0
+      ? L('cond_min').replace('{0}', FY.tenant.money(c.threshold))
+      : L('cond_free');
+    /* 终止活动的券：即便未使用也判定为不可用（BR-54） */
+    var terminated = c.status === 'terminated';
+    var status = uc.status;
+    var unusable = status === 'unused' && terminated;
+
     var body =
       '<div class="fx-coupon__value">' +
-      '  <div class="fx-coupon__amount fx-num"><small>$</small>' + c.value + '</div>' +
+      '  <div class="fx-coupon__amount fx-num"><small>' + FY.utils.escapeHtml(FY.tenant.symbol()) + '</small>' + amount + '</div>' +
       '  <div class="fx-coupon__cond">' + cond + '</div>' +
       '</div>' +
       '<div class="fx-coupon__info">' +
-      '  <div class="fx-coupon__name">' + FY.utils.escapeHtml(name) + '</div>' +
-      '  <div class="fx-coupon__scope">' + FY.utils.escapeHtml(scopeTxt) + ' · ' + FY.utils.escapeHtml(desc) + '</div>' +
-      '  <div class="fx-coupon__expiry">' + timeLine(c) + '</div>' +
+      '  <div class="fx-coupon__name">' + FY.utils.escapeHtml(c.name) + '</div>' +
+      '  <div class="fx-coupon__expiry">' + timeLine(uc, c) + '</div>' +
       '</div>';
-    if (c.status === 'available') {
+
+    if (status === 'unused' && !unusable) {
       return '<div class="fx-coupon">' + body +
         '<div class="fx-coupon__action"><a class="fx-btn fx-btn--primary fx-btn--sm" href="products.html">' + L('use') + '</a></div></div>';
     }
-    var stamp = c.status === 'used' ? L('stamp_used') : L('stamp_expired');
-    return '<div class="fx-coupon fx-coupon--' + c.status + '">' + body +
+    if (unusable) {
+      return '<div class="fx-coupon fx-coupon--terminated" title="' + L('terminated_hint') + '">' + body +
+        '<div class="fx-coupon__stamp">' + L('stamp_terminated') + '</div></div>';
+    }
+    var stamp = status === 'used' ? L('stamp_used') : L('stamp_expired');
+    return '<div class="fx-coupon fx-coupon--' + status + '">' + body +
       '<div class="fx-coupon__stamp">' + stamp + '</div></div>';
   }
 
-  function timeLine(c) {
-    if (c.status === 'available') return L('valid_to') + ' ' + c.expiry;
-    if (c.status === 'used') return L('used_on') + ' ' + c.usedOn;
-    return L('expired_on') + ' ' + c.expiredOn;
+  function timeLine(uc, c) {
+    if (uc.status === 'unused') return L('valid_to') + ' ' + c.expireAt;
+    if (uc.status === 'used') return L('used_on') + ' ' + String(uc.usedAt || '').slice(0, 10);
+    return L('expired_on') + ' ' + c.expireAt;
   }
 
   function render() {
-    var groups = { available: [], used: [], expired: [] };
-    coupons.forEach(function (c) { groups[c.status].push(c); });
-    document.getElementById('cntAvailable').textContent = groups.available.length;
+    var list = myCoupons();
+    var groups = { unused: [], used: [], expired: [] };
+    list.forEach(function (x) { if (groups[x.uc.status]) groups[x.uc.status].push(x); });
+    document.getElementById('cntUnused').textContent = groups.unused.length;
     document.getElementById('cntUsed').textContent = groups.used.length;
     document.getElementById('cntExpired').textContent = groups.expired.length;
 
-    var list = groups[curTab];
+    var cur = groups[curTab] || [];
     var grid = document.getElementById('couponGrid');
     var empty = document.getElementById('couponEmpty');
-    grid.innerHTML = list.map(couponHtml).join('');
-    grid.style.display = list.length ? '' : 'none';
-    empty.style.display = list.length ? 'none' : '';
-    if (!list.length) {
+    grid.innerHTML = cur.map(couponHtml).join('');
+    grid.style.display = cur.length ? '' : 'none';
+    empty.style.display = cur.length ? 'none' : '';
+    if (!cur.length) {
       document.getElementById('emptyTitle').textContent = L('empty_' + curTab);
       document.getElementById('emptyDesc').textContent = L('empty_' + curTab + '_desc');
     }
   }
 
-  /* ---------- 领取活动券 ---------- */
-  function claim() {
-    if (claimed) { FY.toast.show(L('claim_dup'), 'warning'); return; }
-    claimed = true;
-    coupons.unshift(Object.assign({}, CAMPAIGN));
-    var btn = document.getElementById('claimBtn');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-check"></i><span>' + L('claimed') + '</span>';
-    btn.style.opacity = '0.5';
-    /* 切到可使用 Tab 展示新券 */
-    curTab = 'available';
-    document.querySelectorAll('#couponTabs .fx-tab').forEach(function (t) {
-      t.classList.toggle('is-active', t.getAttribute('data-tab') === 'available');
-    });
-    render();
-    FY.toast.show(L('claim_ok'), 'success');
-  }
-
   /* ---------- 启动 ---------- */
   document.addEventListener('DOMContentLoaded', function () {
-    document.getElementById('couponTabs').addEventListener('click', function (e) {
+    renderSiteNote();
+    /* URL 定位：#used / #expired 或 ?tab=used 直达对应标签页（默认"可使用"） */
+    var t = (window.location.hash || '').replace('#', '') || FY.utils.qs('tab');
+    if (['unused', 'used', 'expired'].indexOf(t) >= 0) curTab = t;
+    var tabs = document.getElementById('couponTabs');
+    tabs.querySelectorAll('.fx-tab').forEach(function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-tab') === curTab);
+    });
+    tabs.addEventListener('click', function (e) {
       var tab = e.target.closest('.fx-tab');
       if (!tab) return;
-      this.querySelectorAll('.fx-tab').forEach(function (t) { t.classList.remove('is-active'); });
+      this.querySelectorAll('.fx-tab').forEach(function (t2) { t2.classList.remove('is-active'); });
       tab.classList.add('is-active');
       curTab = tab.getAttribute('data-tab');
       render();
     });
-    document.getElementById('claimBtn').addEventListener('click', claim);
-    document.addEventListener('fy:langchange', function () {
-      /* 已领取按钮文案跟随语言 */
-      if (claimed) document.getElementById('claimBtn').querySelector('span').textContent = L('claimed');
-      render();
-    });
+    document.addEventListener('fy:langchange', function () { renderSiteNote(); render(); });
+    document.addEventListener('fy:sitechange', function () { renderSiteNote(); render(); });
     render();
   });
 })();

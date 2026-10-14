@@ -7,12 +7,20 @@
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <script src="common.js?v=2"></script>
-    <link rel="stylesheet" href="consumer.css?v=2">
+    <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+
+    <script src="common.js?v=9"></script>
+    <link rel="stylesheet" href="consumer.css?v=4">
+    <style>
+      /* 站点归属提示条（多租户：仅展示本站点数据） */
+      .fx-site-note { margin: 0 0 16px; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); font-size: 12.5px; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+      .fx-site-note i { color: var(--primary); }
+    </style>
 </head>
 <body data-page="payment-processing">
 
 <main class="fx-main">
+
   <div class="fx-pay-wrap">
 
     <!-- ===== 步骤条：确认订单(1✓) → 安全支付(2) → 完成(3) ===== -->
@@ -22,7 +30,7 @@
     <div class="fx-pay-card">
         <div class="fx-pay-amount">
             <div class="fx-pay-amount__label" data-i18n="pp_amount_label">应付金额</div>
-            <div class="fx-pay-amount__value fx-num" id="fyAmount">$0.00</div>
+            <div class="fx-pay-amount__value fx-num" id="fyAmount">—</div>
         </div>
         <div class="fx-pay-order-no" id="fyOrderNoLine"></div>
 
@@ -67,10 +75,12 @@
 
 <script>
 /* ============================================================
- * 支付处理页
- * 数据流：fulomax_pending_order / fulomax_pay_order → FY.orders.get
- *         确认 → FY.orders.pay() → fulomax_payment_result → payment-result
- *         超时 / 取消 → FY.orders.cancel() → orders.html
+ * 支付处理页（多租户）
+ * 数据流：URL ?id= / fulomax_pay_order（TDB 订单 id，形如 o001）
+ *         订单取 FY.db.order(id) → 校验 status === 'pending'
+ *         确认 → 置 paid 并写 fulomax_payment_result → payment-result
+ *         超时 / 取消 → 置 closed，写结果 → orders
+ * 金额一律 FY.tenant.money()（站点币种，禁止写死货币符号）
  * ============================================================ */
 (function () {
   'use strict';
@@ -80,44 +90,49 @@
     zh: {
       pp_step1: '确认订单', pp_step2: '安全支付', pp_step3: '完成',
       pp_amount_label: '应付金额', pp_order_no: '订单号',
-      pp_countdown: '请在 {time} 内完成支付，超时订单将自动取消',
+      pp_countdown: '请在 {time} 内完成支付，超时订单将自动关闭',
       pp_pwd_label: '支付密码', pp_confirm: '确认支付', pp_cancel: '取消支付',
       pp_secure: '本页面为原型模拟，输入任意 6 位数字即可通过密码校验',
       pp_pay_balance: '余额支付', pp_pay_balance_desc: '可用余额 {money}',
       pp_pay_online: '在线支付', pp_pay_online_desc: '银行卡 / 电子钱包',
       pp_err_pwd: '请输入完整的 6 位支付密码',
       pp_err_no_order: '未找到待支付订单', pp_err_state: '订单状态已变更，无法支付',
+      pp_err_closed_site: '当前商城站点已闭店，暂不可支付',
       pp_err_balance: '余额不足，请充值后重试或返回更换支付方式',
-      pp_toast_paid: '支付成功', pp_toast_cancelled: '订单已取消', pp_toast_timeout: '支付超时，订单已自动取消',
-      pp_confirm_cancel_title: '取消支付', pp_confirm_cancel_body: '确定取消本次支付吗？取消后订单将被关闭。'
+      pp_toast_paid: '支付成功', pp_toast_cancelled: '订单已关闭', pp_toast_timeout: '支付超时，订单已自动关闭',
+      pp_confirm_cancel_title: '取消支付', pp_confirm_cancel_body: '确定取消本次支付吗？取消后订单将被关闭。',
     },
     en: {
       pp_step1: 'Review Order', pp_step2: 'Secure Payment', pp_step3: 'Done',
       pp_amount_label: 'Amount due', pp_order_no: 'Order No.',
-      pp_countdown: 'Complete payment within {time}, or the order auto-cancels',
+      pp_countdown: 'Complete payment within {time}, or the order auto-closes',
       pp_pwd_label: 'Payment Password', pp_confirm: 'Pay Now', pp_cancel: 'Cancel Payment',
       pp_secure: 'Prototype simulation — any 6 digits pass the password check',
       pp_pay_balance: 'Balance', pp_pay_balance_desc: 'Available {money}',
       pp_pay_online: 'Online Payment', pp_pay_online_desc: 'Card / e-Wallet',
       pp_err_pwd: 'Please enter the full 6-digit password',
       pp_err_no_order: 'No pending order found', pp_err_state: 'Order status changed, payment unavailable',
+      pp_err_closed_site: 'This site is closed. Payment is unavailable.',
       pp_err_balance: 'Insufficient balance. Top up or go back to change payment method',
-      pp_toast_paid: 'Payment successful', pp_toast_cancelled: 'Order cancelled', pp_toast_timeout: 'Payment timed out, order auto-cancelled',
-      pp_confirm_cancel_title: 'Cancel Payment', pp_confirm_cancel_body: 'Cancel this payment? The order will be closed.'
+      pp_toast_paid: 'Payment successful', pp_toast_cancelled: 'Order closed', pp_toast_timeout: 'Payment timed out, order auto-closed',
+      pp_confirm_cancel_title: 'Cancel Payment', pp_confirm_cancel_body: 'Cancel this payment? The order will be closed.',
+      pp_site_note: 'Current store: {name} ({cur}) · this site only'
     },
     ja: {
       pp_step1: '注文確認', pp_step2: '安全決済', pp_step3: '完了',
       pp_amount_label: '支払金額', pp_order_no: '注文番号',
-      pp_countdown: '{time} 以内にお支払いください。経過すると自動キャンセルされます',
+      pp_countdown: '{time} 以内にお支払いください。経過すると自動的にクローズされます',
       pp_pwd_label: '決済パスワード', pp_confirm: '支払いを確定', pp_cancel: 'キャンセル',
       pp_secure: 'プロトタイプ模擬：6 桁なら任意の数字で通過します',
       pp_pay_balance: '残高払い', pp_pay_balance_desc: '利用可能 {money}',
       pp_pay_online: 'オンライン決済', pp_pay_online_desc: 'カード / 電子ウォレット',
       pp_err_pwd: '6 桁のパスワードを入力してください',
       pp_err_no_order: '未払いの注文が見つかりません', pp_err_state: '注文状態が変更済みのため決済できません',
+      pp_err_closed_site: 'このサイトは閉店中のため決済できません',
       pp_err_balance: '残高不足です。チャージするか決済方法を変更してください',
-      pp_toast_paid: 'お支払い完了', pp_toast_cancelled: '注文をキャンセルしました', pp_toast_timeout: '決済タイムアウト、注文は自動キャンセル',
-      pp_confirm_cancel_title: '決済のキャンセル', pp_confirm_cancel_body: 'この決済をキャンセルしますか？注文はクローズされます。'
+      pp_toast_paid: 'お支払い完了', pp_toast_cancelled: '注文をクローズしました', pp_toast_timeout: '決済タイムアウト、注文は自動クローズ',
+      pp_confirm_cancel_title: '決済のキャンセル', pp_confirm_cancel_body: 'この決済をキャンセルしますか？注文はクローズされます。',
+      pp_site_note: '現在のストア：{name}（{cur}） · 本站点のみ'
     }
   };
   ['zh', 'en', 'ja'].forEach(function (l) { Object.assign(FY.i18n.dict[l], PAGE_DICT[l]); });
@@ -132,17 +147,33 @@
   var remaining = COUNTDOWN_SECONDS;
   var paying = false;
   var order = null;
-  var orderNo = '';
+  var orderId = '';
+  var payMethod = 'balance';
 
-  function money(v) { return FY.utils.formatMoney(v, '$'); }
+  function money(v) { return FY.tenant.money(v); }
 
-  /* ---------- 解析订单号：pending → pay_order（读取后清除） ---------- */
-  function resolveOrderNo() {
-    var pending = FY.store.get('fulomax_pending_order', null);
-    if (pending && pending.orderNo) return pending.orderNo;
+  /* ---------- 解析订单 id：URL ?id= → pay_order → pending ----------
+   * 口径统一为数据底座 TDB orders.id（形如 o001），与 order-confirm / orders / order-detail 一致。
+   * 优先级：显式 URL 参数 > 去支付写入的 store > 兼容旧 fulomax_pending_order。
+   */
+  function resolveOrderId() {
+    var qid = FY.utils.qs('id');
+    if (qid) return String(qid).replace(/^"|"$/g, '');
     var pay = FY.store.raw('fulomax_pay_order');
-    if (pay) { FY.store.remove('fulomax_pay_order'); return pay.replace(/^"|"$/g, ''); }
+    if (pay) { FY.store.remove('fulomax_pay_order'); return String(pay).replace(/^"|"$/g, ''); }
+    var pending = FY.store.get('fulomax_pending_order', null);
+    if (pending && (pending.id || pending.orderNo)) return String(pending.id || pending.orderNo);
     return '';
+  }
+
+  /* ---------- 站点归属提示条 ---------- */
+  function renderSiteNote() {
+    var el = document.getElementById('siteNote');
+    if (!el) return;
+    var s = FY.tenant.currentSite();
+    if (!s) { el.innerHTML = '<i class="fa-solid fa-store"></i><span>当前商户尚未创建商城站点 · 数据展示为空</span>'; return; }
+    el.innerHTML = '<i class="fa-solid fa-store"></i><span>' +
+      t('pp_site_note', { name: FY.utils.escapeHtml(s.name), cur: FY.utils.escapeHtml(FY.tenant.currency()) }) + '</span>';
   }
 
   /* ---------- 渲染：步骤条 ---------- */
@@ -159,14 +190,12 @@
   function renderOrder() {
     document.getElementById('fyAmount').textContent = money(order.amount);
     document.getElementById('fyOrderNoLine').innerHTML =
-      t('pp_order_no') + '：<b class="fx-num">' + FY.utils.escapeHtml(order.orderNo) + '</b>';
-    var isBalance = order.payMethod === 'balance';
+      t('pp_order_no') + '：<b class="fx-num">' + FY.utils.escapeHtml(order.id) + '</b>';
+    var isBalance = payMethod === 'balance';
     document.getElementById('fyPayIcon').className = 'fa-solid ' + (isBalance ? 'fa-wallet' : 'fa-globe');
-    document.getElementById('fyPayMethodName').textContent = isBalance
-      ? t('pp_pay_balance')
-      : (order.payChannelName ? t('pp_pay_online') + ' · ' + order.payChannelName : t('pp_pay_online'));
+    document.getElementById('fyPayMethodName').textContent = isBalance ? t('pp_pay_balance') : t('pp_pay_online');
     document.getElementById('fyPayMethodDesc').textContent = isBalance
-      ? t('pp_pay_balance_desc', { money: money(FY.wallet.balance()) })
+      ? t('pp_pay_balance_desc', { money: money(FY.tenant.balance()) })
       : t('pp_pay_online_desc');
   }
 
@@ -179,6 +208,12 @@
     el.innerHTML = '<i class="fa-regular fa-clock"></i><span>' +
       t('pp_countdown', { time: '<b class="fx-num">' + fmtTime(remaining) + '</b>' }) + '</span>';
   }
+  function closeOrder(state, toastKey, toastTone) {
+    if (order) order.status = state;                       /* 内存态对齐 8 态 */
+    FY.store.set('fulomax_payment_result', { orderId: orderId, status: state });
+    FY.store.remove('fulomax_pending_order');
+    if (toastKey) FY.toast.show(t(toastKey), toastTone || 'info');
+  }
   function startCountdown() {
     renderCountdown();
     countdownTimer = setInterval(function () {
@@ -187,10 +222,8 @@
         stopCountdown();
         document.getElementById('fyCountdown').classList.add('is-expired');
         renderCountdown();
-        FY.orders.cancel(orderNo);
-        FY.store.remove('fulomax_pending_order');
-        FY.toast.show(t('pp_toast_timeout'), 'warning');
-        setTimeout(function () { window.location.href = 'orders.html?tab=pending_payment'; }, 900);
+        closeOrder('closed', 'pp_toast_timeout', 'warning');
+        setTimeout(function () { window.location.href = 'orders.html?tab=closed'; }, 900);
         return;
       }
       renderCountdown();
@@ -236,8 +269,9 @@
   /* ---------- 确认支付 ---------- */
   function doPay() {
     if (paying) return;
+    if (FY.tenant.isClosed()) { FY.toast.show(t('pp_err_closed_site'), 'error'); return; }
     if (otpValue().length !== 6) { otpError(t('pp_err_pwd')); return; }
-    if (order.payMethod === 'balance' && FY.wallet.balance() < order.amount) {
+    if (payMethod === 'balance' && FY.tenant.balance() < order.amount) {
       FY.toast.show(t('pp_err_balance'), 'error');
       return;
     }
@@ -247,8 +281,7 @@
     btn.disabled = true;
     btn.innerHTML = '<span class="fx-spinner"></span>';
     setTimeout(function () {
-      var updated = FY.orders.pay(orderNo, order.payMethod);
-      if (!updated) {
+      if (!order || order.status !== 'pending') {
         paying = false;
         btn.disabled = false;
         btn.textContent = t('pp_confirm');
@@ -256,7 +289,8 @@
         setTimeout(function () { window.location.href = 'orders.html'; }, 800);
         return;
       }
-      FY.store.set('fulomax_payment_result', { orderNo: orderNo, success: true });
+      order.status = 'paid';                               /* 内存态：pending → paid（8 态） */
+      FY.store.set('fulomax_payment_result', { orderId: orderId, status: 'paid' });
       FY.store.remove('fulomax_pending_order');
       FY.toast.show(t('pp_toast_paid'), 'success');
       window.location.href = 'payment-result.html';
@@ -267,29 +301,45 @@
   function doCancel() {
     FY.confirm.show(t('pp_confirm_cancel_title'), t('pp_confirm_cancel_body'), function () {
       stopCountdown();
-      FY.orders.cancel(orderNo);
-      FY.store.remove('fulomax_pending_order');
-      FY.toast.show(t('pp_toast_cancelled'), 'info');
-      setTimeout(function () { window.location.href = 'orders.html'; }, 600);
+      closeOrder('closed', 'pp_toast_cancelled', 'info');
+      setTimeout(function () { window.location.href = 'orders.html?tab=closed'; }, 600);
     });
   }
 
   /* ---------- 全页渲染 ---------- */
   function renderAll() {
+    renderSiteNote();
     renderSteps();
     if (order) renderOrder();
     renderCountdown();
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    orderNo = resolveOrderNo();
-    order = orderNo ? FY.orders.get(orderNo) : null;
-    if (!order || order.status !== 'pending_payment') {
+    renderSiteNote();
+    orderId = resolveOrderId();
+    order = orderId ? FY.db.order(orderId) : null;
+    if (!order) {
       renderSteps();
-      FY.toast.show(order ? t('pp_err_state') : t('pp_err_no_order'), 'error');
+      FY.toast.show(t('pp_err_no_order'), 'error');
       setTimeout(function () { window.location.href = 'orders.html'; }, 900);
       return;
     }
+    if (order.status !== 'pending') {
+      renderSteps();
+      FY.toast.show(t('pp_err_state'), 'error');
+      setTimeout(function () { window.location.href = 'orders.html'; }, 900);
+      return;
+    }
+    /* 站点闭店：不可支付（BR-07） */
+    if (FY.tenant.isClosed()) {
+      renderAll();
+      document.getElementById('fyPayBtn').disabled = true;
+      document.getElementById('fyCancelBtn').disabled = true;
+      document.getElementById('fyOtpErr').textContent = t('pp_err_closed_site');
+      return;
+    }
+    /* 支付方式：余额足够则默认余额支付，否则在线支付 */
+    payMethod = FY.tenant.balance() >= order.amount ? 'balance' : 'online';
     renderAll();
     bindOtp();
     startCountdown();
@@ -297,6 +347,8 @@
     document.getElementById('fyCancelBtn').addEventListener('click', doCancel);
   });
   document.addEventListener('fy:langchange', renderAll);
+  document.addEventListener('fuloma:site-change', function () { if (typeof renderAll === 'function') renderAll(); });
+  document.addEventListener('fy:sitechange', renderAll);
   window.addEventListener('pagehide', stopCountdown);
 })();
 </script>

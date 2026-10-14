@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>授权商品 - FuloMa商户端</title>
+<link rel="stylesheet" href="fuloma-design.css?v=20261015">
+<style>
+  /* ── 概览卡 ── */
+  .kpi-grid { margin-bottom: 16px; }
+  .kpi-card { cursor: pointer; transition: box-shadow .2s, border-color .2s; border: 1px solid transparent; }
+  .kpi-card:hover { box-shadow: var(--shadow-dropdown); }
+  .kpi-card:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .kpi-card--active { border-color: var(--primary-color); }
+
+  /* ── 控制条（仅原型可见，用于覆盖权限/异常路径） ── */
+  .demo-bar { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 12px 20px; margin-bottom: 16px; }
+  .demo-bar__title { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .demo-bar__item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+  .demo-bar__hint { font-size: 12px; color: var(--text-tertiary); }
+  .demo-bar__reset { margin-left: auto; }
+
+  /* ── 筛选区 ── */
+  .filter-card { padding: 16px 20px; margin-bottom: 12px; }
+  .filter-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .filter-row .form-item { width: 200px; max-width: 100%; margin: 0; }
+  .filter-actions { display: flex; gap: 8px; }
+
+  /* ── 操作条 ── */
+  .op-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .op-bar__left { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+  .op-bar__right { display: flex; gap: 8px; }
+
+  /* ── 表格 ── */
+  .table-wrap { position: relative; }
+  .fl-table--sticky-actions { min-width: 1120px; }
+  #authTbody > tr:not(.expand-row) > td { padding-top: 13px; padding-bottom: 13px; white-space: nowrap; }
+  #authTbody > tr > td:nth-child(3) { white-space: normal; }
+  .product-cell { display: flex; align-items: center; gap: 10px; }
+  .product-thumb { width: 40px; height: 40px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; color: #fff; flex-shrink: 0; }
+  .product-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .product-name { font-size: 13px; color: var(--text-primary); font-weight: 500; }
+  .product-meta { font-size: 12px; color: var(--text-tertiary); }
+  .id-copy { font-family: monospace; cursor: pointer; }
+  .id-copy:hover { color: var(--primary-color); }
+
+  /* ── 状态：圆点 + 文字 ── */
+  .status-cell { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-primary); white-space: nowrap; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .status-dot--authorized { background: var(--color-info); }
+  .status-dot--on-sale { background: var(--color-success); }
+  .status-dot--off-shelf { background: var(--neutral-6); }
+  .status-extra { margin-top: 4px; display: flex; gap: 4px; }
+  .action-link--disabled { color: var(--text-quaternary); cursor: not-allowed; }
+  .action-link--disabled:hover { color: var(--text-quaternary); }
+
+  /* ── 排序表头 ── */
+  .th-sort { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+  .th-sort:hover { color: var(--primary-color); }
+  .sort-arrow { font-style: normal; font-size: 10px; color: var(--text-quaternary); line-height: 1; }
+  .th-sort--active .sort-arrow { color: var(--primary-color); }
+
+  /* ── 十字展开 ── */
+  .expand-toggle { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-secondary); font-size: 14px; line-height: 1; cursor: pointer; user-select: none; transition: all .2s; }
+  .expand-toggle:hover { border-color: var(--primary-color); color: var(--primary-color); }
+  .expand-toggle--open { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+  .expand-row > td { background: var(--neutral-3); padding: 0 !important; }
+  .expand-panel { padding: 14px 20px; }
+  .expand-panel__title { font-size: 12px; color: var(--text-tertiary); margin-bottom: 8px; }
+  .sku-mini { width: 100%; border-collapse: collapse; }
+  .sku-mini th, .sku-mini td { text-align: left; font-size: 12px; padding: 6px 10px; border-bottom: 1px dashed var(--border-color-secondary); white-space: nowrap; }
+  .sku-mini th { color: var(--text-tertiary); font-weight: 500; }
+  .sku-mini tr:last-child td { border-bottom: none; }
+  .sku-scroll { overflow-x: auto; }
+  .fl-table--sticky-actions tbody > tr.expand-row > td { position: static; background: var(--neutral-3); box-shadow: none; }
+
+  /* ── 空态 / 错误态 / 无权限态 / 骨架屏 ── */
+  .state-box { text-align: center; padding: 56px 20px; color: var(--text-tertiary); }
+  .state-box__icon { width: 64px; height: 64px; margin: 0 auto 16px; opacity: .4; }
+  .state-box__title { font-size: 14px; color: var(--text-secondary); margin-bottom: 4px; }
+  .state-box__desc { font-size: 12px; margin-bottom: 16px; }
+  .skeleton-row > td { padding: 14px 16px !important; }
+  .skeleton { height: 14px; }
+
+  /* ── 移动端卡片列表 ── */
+  .card-list { display: none; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mc-card { background: var(--bg-container); border: 1px solid var(--border-color-secondary); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 16px; min-width: 0; }
+  .mc-card__head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .mc-card__check { margin-top: 2px; }
+  .mc-card__title { font-size: 13px; font-weight: 500; color: var(--text-primary); line-height: 1.4; }
+  .mc-card__meta { font-size: 12px; color: var(--text-tertiary); word-break: break-all; }
+  .mc-card__status { flex-shrink: 0; text-align: right; }
+  .mc-card__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 12px; font-size: 12px; margin-bottom: 10px; }
+  .mc-card__grid dt { color: var(--text-tertiary); }
+  .mc-card__grid dd { margin: 0; color: var(--text-primary); }
+  .mc-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--border-color-secondary); padding-top: 10px; }
+  .mc-card__actions { display: flex; gap: 12px; }
+
+  /* ── 抽屉 ── */
+  .drawer-note { display: flex; gap: 8px; align-items: flex-start; background: var(--color-warning-bg); border: 1px solid var(--color-warning-border); color: #ad6800; border-radius: var(--radius-md); padding: 8px 12px; font-size: 12px; line-height: 1.6; margin-bottom: 16px; }
+  .drawer-section { margin-bottom: 20px; }
+  .drawer-section__title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; padding-left: 8px; border-left: 3px solid var(--primary-color); line-height: 1.2; }
+  .drawer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; font-size: 13px; }
+  .drawer-grid__label { font-size: 12px; color: var(--text-tertiary); margin-bottom: 2px; }
+  .drawer-grid__value { color: var(--text-primary); word-break: break-all; }
+  .drawer__footer .drawer__note { margin: 0 auto 0 0; align-items: center; font-size: 12px; color: var(--text-tertiary); background: transparent; border: none; padding: 0; }
+
+  /* ── 弹窗（设计系统 .modal-backdrop 默认 flex，需页面级隐藏） ── */
+  .modal-backdrop { display: none; z-index: 1400; }
+  .modal__close { font-size: 20px; color: var(--text-tertiary); cursor: pointer; line-height: 1; }
+  .modal__close:hover { color: var(--text-secondary); }
+
+  /* ── 分页 ── */
+  .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 16px; flex-wrap: wrap; }
+  .pagination .page-item { min-width: 32px; height: 32px; border: 1px solid var(--border-color); background: var(--bg-container); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; padding: 0 8px; color: var(--text-primary); }
+  .pagination .page-item.active { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+  .pagination .page-item:hover:not(.active):not(:disabled) { border-color: var(--primary-color); color: var(--primary-color); }
+  .pagination .page-item:disabled { color: var(--text-quaternary); cursor: not-allowed; }
+  .pagination .page-total { font-size: 13px; color: var(--text-secondary); margin-right: 12px; }
+  .pagination .page-ellipsis { color: var(--text-tertiary); padding: 0 4px; }
+  .pagination #pageSize { width: auto; margin-left: 12px; }
+
+  @media (max-width: 1200px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-card { min-width: 0; }
+    .table-wrap { overflow-x: auto; }
+  }
+  /* ── API 模式：隐藏采购选品池不需要的元素 ── */
+  .mode-api .api-hide { display: none !important; }
+  .mode-api .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 768px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .kpi-card { min-width: 0; }
+    .filter-row .form-item { width: 100%; }
+    .filter-actions { width: 100%; }
+    .filter-actions .btn { flex: 1; }
+    .op-bar__right { width: 100%; }
+    .op-bar__right .btn { flex: 1; }
+    .table-wrap { display: none; }
+    .card-list { display: grid; }
+    .demo-bar__reset { margin-left: 0; }
+    .drawer-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body data-page="auth-products" data-nav-key="auth-products">
+
+<div class="layout">
+  <aside class="sidebar" data-active="auth-products"></aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商品管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">授权商品</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" id="headerSearch" type="text" placeholder="搜索商品、SPU、SKU…">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">平台已下发 3 个新的授权商品，待上架</div><div class="notify-item__time">10 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">授权商品「Google Play Gift Code 25 USD」授权已失效</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2 个已上架商品授权失效，建议及时下架</div><div class="notify-item__time">3 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <div class="dropdown__item" style="justify-content:center;color:var(--primary-color);" data-notify-more>查看全部通知</div>
+          </div>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">盛</div>
+            <span style="font-size:14px;color:var(--text-secondary);">盛通数码</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html">账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');">退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+    </div>
+
+    <div class="admin-content">
+      <!-- 概览卡 -->
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi-card" data-stat="all" role="button" tabindex="0">
+          <div class="kpi-card__icon" style="background:var(--primary-color-light);color:var(--primary-color);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
+          <div class="kpi-card__label">授权商品总数</div>
+          <div class="kpi-card__value" id="kpiAll">0</div>
+          <div class="kpi-card__sub">点击查看全部授权商品</div>
+        </div>
+        <div class="kpi-card" data-stat="authorized" role="button" tabindex="0">
+          <div class="kpi-card__icon" style="background:var(--color-info-bg);color:var(--color-info);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+          <div class="kpi-card__label">已授权</div>
+          <div class="kpi-card__value" id="kpiAuthorized">0</div>
+          <div class="kpi-card__sub">待商家上架</div>
+        </div>
+        <div class="kpi-card api-hide" data-stat="on-sale" role="button" tabindex="0">
+          <div class="kpi-card__icon" style="background:var(--color-success-bg);color:var(--color-success);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="kpi-card__label">已上架</div>
+          <div class="kpi-card__value" id="kpiOnSale">0</div>
+          <div class="kpi-card__sub">商城前端可见可购买</div>
+        </div>
+        <div class="kpi-card api-hide" data-stat="off-shelf" role="button" tabindex="0">
+          <div class="kpi-card__icon" style="background:var(--neutral-3);color:var(--text-secondary);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+          <div class="kpi-card__label">已下架</div>
+          <div class="kpi-card__value" id="kpiOffShelf">0</div>
+          <div class="kpi-card__sub">商城前端不可见</div>
+        </div>
+      </div>
+
+      <!-- 控制条 -->
+      <div class="card demo-bar">
+        <span class="demo-bar__title">状态控制</span>
+        <span class="demo-bar__item">实名认证<div class="switch switch--checked" id="swRealName" title="切换实名认证状态"><span class="switch__thumb"></span></div></span>
+        <span class="demo-bar__item">商品上架权限<div class="switch switch--checked" id="swPackage" title="切换商品上架权限"><span class="switch__thumb"></span></div></span>
+        <span class="demo-bar__item">查看权限<div class="switch switch--checked" id="swView" title="切换查看权限"><span class="switch__thumb"></span></div></span>
+        <span class="demo-bar__item">下架权限<div class="switch switch--checked" id="swDown" title="切换下架权限"><span class="switch__thumb"></span></div></span>
+        <span class="demo-bar__hint">用于复现上架前置校验与越权提示等异常路径</span>
+        <button class="btn btn-sm demo-bar__reset" id="btnResetDemo" type="button">复位数据</button>
+      </div>
+
+      <!-- 筛选区 -->
+      <div class="card filter-card">
+        <div class="filter-row">
+          <div class="form-item">
+            <input class="fl-input" id="fName" type="text" placeholder="搜索商品名称 / SPU / SKU" maxlength="50">
+          </div>
+          <div class="form-item">
+            <select class="fl-select" id="fCategory" data-placeholder="全部分类"></select>
+          </div>
+          <div class="form-item">
+            <select class="fl-select" id="fRegion" data-placeholder="全部国家/地区"></select>
+          </div>
+          <div class="form-item">
+            <select class="fl-select" id="fStatus">
+              <option value="">全部状态</option>
+              <option value="authorized">已授权</option>
+            <option class="api-hide" value="on-sale">已上架</option>
+            <option class="api-hide" value="off-shelf">已下架</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button class="btn" id="btnReset" type="button">重置</button>
+            <button class="btn btn-primary" id="btnQuery" type="button">查询</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 操作条 -->
+      <div class="op-bar">
+        <div class="op-bar__left">
+          <span>共 <strong id="totalRecords">0</strong> 条记录</span>
+          <span id="selectedHint"></span>
+          <button class="btn-link" id="btnClearSel" type="button" style="display:none;">清空选择</button>
+        </div>
+        <div class="op-bar__right">
+          <button class="btn api-hide" id="btnBatchOn" type="button">批量上架</button>
+          <button class="btn api-hide" id="btnBatchOff" type="button">批量下架</button>
+          <button class="btn" id="btnRefresh" type="button">刷新</button>
+        </div>
+      </div>
+
+      <!-- 数据表格 -->
+      <div class="table-wrap">
+        <table class="fl-table fl-table--sticky-actions" id="authTable">
+          <thead>
+            <tr>
+              <th><input type="checkbox" class="select-all" id="selectAll" title="全选本页"></th>
+              <th style="width:36px;"></th>
+              <th><span class="th-sort" data-sort="name">商品<span class="sort-arrow">⇅</span></span></th>
+              <th style="width:96px;">国家/地区</th>
+              <th style="width:88px;"><span class="th-sort" data-sort="category">分类<span class="sort-arrow">⇅</span></span></th>
+              <th style="width:64px;">货币</th>
+              <th style="width:96px;">供货价</th>
+              <th class="api-hide" style="width:106px;">建议零售价</th>
+              <th class="api-hide" style="width:64px;"><span class="th-sort" data-sort="sales">销量<span class="sort-arrow">⇅</span></span></th>
+              <th style="width:118px;">状态</th>
+              <th style="width:158px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="authTbody"></tbody>
+        </table>
+        <div class="state-box" id="emptyState" style="display:none;">
+          <svg class="state-box__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="40" rx="4" stroke="currentColor" stroke-width="2"/><path d="M10 26h44M22 14V8M42 14V8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="state-box__title" id="emptyTitle">暂无授权商品</div>
+          <div class="state-box__desc" id="emptyDesc">请等待平台授权下发</div>
+          <button class="btn" id="btnEmptyReset" type="button">重置筛选</button>
+        </div>
+        <div class="state-box" id="errorState" style="display:none;">
+          <svg class="state-box__icon" viewBox="0 0 64 64" fill="none" style="color:var(--color-error);opacity:.55;"><circle cx="32" cy="32" r="24" stroke="currentColor" stroke-width="2"/><path d="M32 20v16M32 44v.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          <div class="state-box__title">授权商品列表加载失败</div>
+          <div class="state-box__desc">接口返回异常，请稍后重试</div>
+          <button class="btn btn-primary" id="btnRetry" type="button">重试</button>
+        </div>
+        <div class="state-box" id="deniedState" style="display:none;">
+          <svg class="state-box__icon" viewBox="0 0 64 64" fill="none"><rect x="12" y="28" width="40" height="26" rx="4" stroke="currentColor" stroke-width="2"/><path d="M22 28V20a10 10 0 0 1 20 0v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="state-box__title">无查看权限</div>
+          <div class="state-box__desc">当前角色未被授予「查看」权限点，请联系管理员开通</div>
+        </div>
+      </div>
+
+      <!-- 移动端卡片列表 -->
+      <div class="card-list" id="cardList"></div>
+
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 实名/上架权限引导弹窗 -->
+<div class="modal-backdrop" id="certModal">
+  <div class="modal" style="width:440px;">
+    <div class="modal__header">
+      <span class="modal__title">无法执行该操作</span>
+      <span class="modal__close" id="certClose">×</span>
+    </div>
+    <div class="modal__body">
+      <div style="font-size:14px;color:var(--text-primary);margin-bottom:12px;">需完成实名认证并获得商品上架权限</div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--neutral-3);border-radius:6px;">
+          <span style="color:var(--text-secondary);">实名认证状态</span>
+          <span id="certRealName">—</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--neutral-3);border-radius:6px;">
+          <span style="color:var(--text-secondary);">商品上架权限</span>
+          <span id="certPackage">—</span>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--text-tertiary);margin-top:12px;">完成认证后将自动继续执行本次操作。</div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" id="certCancel" type="button">关闭</button>
+      <button class="btn btn-primary" id="certGo" type="button">去认证</button>
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="dictionaries.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  FuloMaTabs.register('auth-products', '授权商品', '商品管理', 'auth-products.html');
+  FuloMaTabs.openTab('auth-products');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'auth-products');
+
+  /* ── 模式检测：API / 商城 ── */
+  try { FuloMaTenant.sync(); } catch(e) {}
+  var dMode = (window.FuloMaTenant && typeof FuloMaTenant.mode === 'function') ? FuloMaTenant.mode() : 'mall';
+  var isApiMode = dMode === 'api';
+  if (isApiMode) document.body.classList.add('mode-api');
+
+  /* ══════════════ 1. 模拟数据（平台下发，商户只读） ══════════════ */
+  var SEED_PRODUCTS = [
+    { id:'AP20001', sku:'RG-GM-MLBB-13', name:'Mobile Legends Bang Bang 13+1 Diamonds', category:'游戏货币', type:'直充', region:'MY', currency:'MYR', supplyPrice:1.18, retailPrice:1.35, sales:1280, status:'on-sale', authValid:true, authTime:'2026-09-12 10:24', authExpire:'长期有效',
+      specs:[['RG-GM-MLBB-13','13+1 Diamonds',1.35,3200,820],['RG-GM-MLBB-50','50+5 Diamonds',5.30,1500,340],['RG-GM-MLBB-500','500+65 Diamonds',52.80,1100,120]] },
+    { id:'AP20002', sku:'RG-GM-MLBB-50', name:'Mobile Legends Bang Bang 50+5 Diamonds', category:'游戏货币', type:'直充', region:'MY', currency:'MYR', supplyPrice:4.63, retailPrice:5.30, sales:860, status:'authorized', authValid:true, authTime:'2026-09-12 10:24', authExpire:'长期有效',
+      specs:[['RG-GM-MLBB-50','50+5 Diamonds',5.30,200,610],['RG-GM-MLBB-100','100+10 Diamonds',10.20,120,250]] },
+    { id:'AP20003', sku:'RG-GM-MARVEL-4', name:'MARVEL Duel 4 Stardust Card', category:'游戏货币', type:'直充', region:'SG', currency:'SGD', supplyPrice:2.83, retailPrice:3.20, sales:542, status:'authorized', authValid:true, authTime:'2026-09-15 09:10', authExpire:'长期有效',
+      specs:[['RG-GM-MARVEL-4','4 Stardust',3.20,8000,410],['RG-GM-MARVEL-12','12 Stardust',9.10,4000,132]] },
+    { id:'AP20004', sku:'RG-GM-FF-100', name:'Free Fire 100 + 10 Diamonds', category:'游戏货币', type:'直充', region:'US', currency:'USD', supplyPrice:0.96, retailPrice:1.05, sales:5620, status:'off-shelf', authValid:true, authTime:'2026-08-28 16:02', authExpire:'长期有效',
+      specs:[['RG-GM-FF-100','100+10 Diamonds',1.05,60,4020],['RG-GM-FF-530','530+53 Diamonds',1.12,40,1100],['RG-GM-FF-2200','2200+220 Diamonds',1.35,20,500]] },
+    { id:'AP20005', sku:'RG-EP-NITRO-MON', name:'Discord Nitro Monthly', category:'电子卡密', type:'卡密', region:'US', currency:'USD', supplyPrice:8.90, retailPrice:9.99, sales:8420, status:'on-sale', authValid:true, authTime:'2026-08-20 11:35', authExpire:'长期有效',
+      specs:[['RG-EP-NITRO-MON','Monthly (30 days)',9.99,1200,6420],['RG-EP-NITRO-YEAR','Yearly (365 days)',11.20,650,2000]] },
+    { id:'AP20006', sku:'RG-EP-SPOT-3M', name:'Spotify Premium 3 Months', category:'电子卡密', type:'卡密', region:'SG', currency:'SGD', supplyPrice:21.00, retailPrice:23.90, sales:3120, status:'authorized', authValid:true, authTime:'2026-09-18 14:20', authExpire:'长期有效',
+      specs:[['RG-EP-SPOT-3M','3 Months',23.90,400,2120],['RG-EP-SPOT-12M','12 Months',89.90,240,1000]] },
+    { id:'AP20007', sku:'RG-EP-TINDER-1M', name:'Tinder Gold 1 Month', category:'电子卡密', type:'卡密', region:'AU', currency:'AUD', supplyPrice:37.00, retailPrice:42.00, sales:67, status:'authorized', authValid:true, authTime:'2026-09-20 08:45', authExpire:'长期有效',
+      specs:[['RG-EP-TINDER-1M','1 Month',42.00,0,67]] },
+    { id:'AP20008', sku:'RG-GFT-APPL-50', name:'Apple Gift Card USD 50 (US)', category:'礼品卡', type:'礼品卡', region:'US', currency:'USD', supplyPrice:48.20, retailPrice:50.00, sales:4820, status:'off-shelf', authValid:true, authTime:'2026-08-05 10:00', authExpire:'长期有效',
+      specs:[['RG-GFT-APPL-50','USD 50 Digital',50.00,2000,3120],['RG-GFT-APPL-50P','USD 50 Physical',50.80,1400,1700]] },
+    { id:'AP20009', sku:'RG-GFT-GP-25', name:'Google Play Gift Code 25 USD', category:'礼品卡', type:'礼品卡', region:'US', currency:'USD', supplyPrice:24.10, retailPrice:25.00, sales:1250, status:'authorized', authValid:false, authTime:'2026-05-11 09:30', authExpire:'2026-10-20 23:59',
+      specs:[['RG-GFT-GP-25','USD 25 Code',25.00,380,880],['RG-GFT-GP-25B','USD 25 Bundle',25.30,300,370]] },
+    { id:'AP20010', sku:'RG-GFT-STEAM-20', name:'Steam Wallet Code 20 SGD', category:'礼品卡', type:'礼品卡', region:'SG', currency:'SGD', supplyPrice:19.40, retailPrice:20.00, sales:2860, status:'on-sale', authValid:true, authTime:'2026-08-11 15:12', authExpire:'长期有效',
+      specs:[['RG-GFT-STEAM-20','SGD 20 Code',20.00,1300,1860],['RG-GFT-STEAM-50','SGD 50 Code',50.00,800,1000]] },
+    { id:'AP20011', sku:'RG-DTU-RZG-50', name:'Razer Gold Direct Top-Up PIN (MY) 50', category:'直充', type:'直充', region:'MY', currency:'MYR', supplyPrice:48.00, retailPrice:50.00, sales:9860, status:'on-sale', authValid:true, authTime:'2026-07-30 13:05', authExpire:'长期有效',
+      specs:[['RG-DTU-RZG-50','PIN 50 MYR',50.00,1300,5860],['RG-DTU-RZG-50I','PIN 50 MYR Instant',49.50,800,4000]] },
+    { id:'AP20012', sku:'RG-DTU-UC-660', name:'PUBG Mobile UC 660 (Global)', category:'直充', type:'直充', region:'HK', currency:'HKD', supplyPrice:60.00, retailPrice:66.00, sales:7240, status:'authorized', authValid:true, authTime:'2026-09-22 10:40', authExpire:'长期有效',
+      specs:[['RG-DTU-UC-660','660 UC',66.00,2600,3240],['RG-DTU-UC-1800','1800 UC',168.00,1700,4000]] },
+    { id:'AP20013', sku:'RG-GM-GENS-980', name:'Genshin Impact 980 Genesis Crystals', category:'游戏货币', type:'直充', region:'HK', currency:'HKD', supplyPrice:96.00, retailPrice:108.00, sales:3410, status:'on-sale', authValid:true, authTime:'2026-08-02 17:20', authExpire:'长期有效',
+      specs:[['RG-GM-GENS-980','980 Crystals',108.00,0,2410],['RG-GM-GENS-3280','3280 Crystals',328.00,0,1000]] },
+    { id:'AP20014', sku:'RG-EP-NETFLIX-1M', name:'Netflix Gift Card 1 Month (US)', category:'电子卡密', type:'卡密', region:'US', currency:'USD', supplyPrice:13.60, retailPrice:15.49, sales:1980, status:'on-sale', authValid:true, authTime:'2026-08-25 09:15', authExpire:'长期有效',
+      specs:[['RG-EP-NETFLIX-1M','1 Month',15.49,60,1280],['RG-EP-NETFLIX-3M','3 Months',42.90,30,700]] },
+    { id:'AP20015', sku:'RG-GFT-VALVE-20', name:'Valve Steam Wallet Card 20 AUD', category:'礼品卡', type:'礼品卡', region:'AU', currency:'AUD', supplyPrice:19.10, retailPrice:20.00, sales:940, status:'off-shelf', authValid:true, authTime:'2026-08-09 12:00', authExpire:'长期有效',
+      specs:[['RG-GFT-VALVE-20','AUD 20 Card',20.00,900,620],['RG-GFT-VALVE-50','AUD 50 Card',50.00,620,320]] },
+    { id:'AP20016', sku:'RG-DTU-GARENA-10', name:'Garena Shell 10 SGD', category:'直充', type:'直充', region:'SG', currency:'SGD', supplyPrice:9.60, retailPrice:10.00, sales:4180, status:'authorized', authValid:true, authTime:'2026-09-25 11:00', authExpire:'长期有效',
+      specs:[['RG-DTU-GARENA-10','Shell 10',10.00,3200,2180],['RG-DTU-GARENA-50','Shell 50',50.00,2400,2000]] },
+    { id:'AP20017', sku:'RG-EP-WETH-5M', name:'Bigo Live Diamonds 5,000', category:'电子卡密', type:'卡密', region:'MY', currency:'MYR', supplyPrice:55.00, retailPrice:59.90, sales:1120, status:'off-shelf', authValid:true, authTime:'2026-08-16 10:30', authExpire:'长期有效',
+      specs:[['RG-EP-WETH-5M','5,000 Diamonds',59.90,280,720],['RG-EP-WETH-12M','12,000 Diamonds',138.00,150,400]] },
+    { id:'AP20018', sku:'RG-GM-HOK-200', name:'Honor of Kings 200 Tokens (MY)', category:'游戏货币', type:'直充', region:'MY', currency:'MYR', supplyPrice:11.80, retailPrice:12.90, sales:2360, status:'off-shelf', authValid:true, authTime:'2026-08-19 19:40', authExpire:'长期有效',
+      specs:[['RG-GM-HOK-200','200 Tokens',12.90,150,1360],['RG-GM-HOK-600','600 Tokens',36.90,125,1000]] },
+    { id:'AP20019', sku:'RG-SUB-XGPU-1M', name:'Xbox Game Pass Ultimate 1 Month', category:'会员订阅', type:'直充', region:'US', currency:'USD', supplyPrice:14.20, retailPrice:16.49, sales:1560, status:'authorized', authValid:true, authTime:'2026-09-26 08:20', authExpire:'长期有效',
+      specs:[['RG-SUB-XGPU-1M','Ultimate 1 Month',16.49,620,1180],['RG-SUB-XGPU-3M','Ultimate 3 Months',48.90,200,380]] },
+    { id:'AP20020', sku:'RG-SUB-CRUN-1M', name:'Crunchyroll Premium Fan Pack', category:'会员订阅', type:'直充', region:'JP', currency:'JPY', supplyPrice:900, retailPrice:1080, sales:640, status:'authorized', authValid:true, authTime:'2026-09-27 15:35', authExpire:'长期有效',
+      specs:[['RG-SUB-CRUN-1M','Fan Pack 1 Month',1080,180,420],['RG-SUB-CRUN-12M','Fan Pack 12 Months',11800,100,220]] },
+    { id:'AP20021', sku:'RG-GFT-AMZN-25', name:'Amazon Gift Card 25 USD', category:'礼品卡', type:'礼品卡', region:'US', currency:'USD', supplyPrice:24.30, retailPrice:25.00, sales:6310, status:'on-sale', authValid:true, authTime:'2026-07-28 09:00', authExpire:'长期有效',
+      specs:[['RG-GFT-AMZN-25','USD 25 E-Gift',25.00,3200,4310],['RG-GFT-AMZN-100','USD 100 E-Gift',100.00,2000,2000]] },
+    { id:'AP20022', sku:'RG-GM-HSR-300', name:'Honkai: Star Rail 300 Oneiric Shards', category:'游戏货币', type:'直充', region:'SG', currency:'SGD', supplyPrice:6.40, retailPrice:7.20, sales:2140, status:'authorized', authValid:true, authTime:'2026-09-28 10:10', authExpire:'长期有效',
+      specs:[['RG-GM-HSR-300','300 Shards',7.20,1100,1240],['RG-GM-HSR-980','980 Shards',22.90,700,900]] },
+    { id:'AP20023', sku:'RG-DTU-HL-10', name:'Hotlink Prepaid RM10 Reload', category:'直充', type:'直充', region:'MY', currency:'MYR', supplyPrice:9.60, retailPrice:10.00, sales:4180, status:'off-shelf', authValid:true, authTime:'2026-08-01 08:00', authExpire:'长期有效',
+      specs:[['RG-DTU-HL-10','RM10 Reload',10.00,2200,2980],['RG-DTU-HL-30','RM30 Reload',29.60,1000,1200]] },
+    { id:'AP20024', sku:'RG-EP-SPOT-12M', name:'Spotify Premium 12 Months', category:'电子卡密', type:'卡密', region:'SG', currency:'SGD', supplyPrice:79.00, retailPrice:89.90, sales:780, status:'authorized', authValid:true, authTime:'2026-09-29 09:05', authExpire:'长期有效',
+      specs:[['RG-EP-SPOT-12M','12 Months',89.90,210,780]] },
+    { id:'AP20025', sku:'RG-GFT-ITUNES-15', name:'iTunes Gift Card 15 AUD', category:'礼品卡', type:'礼品卡', region:'AU', currency:'AUD', supplyPrice:14.20, retailPrice:15.00, sales:520, status:'off-shelf', authValid:true, authTime:'2026-08-14 14:50', authExpire:'长期有效',
+      specs:[['RG-GFT-ITUNES-15','AUD 15 Code',15.00,980,520]] },
+    { id:'AP20026', sku:'RG-GM-CODM-800', name:'Call of Duty Mobile 800 CP (Global)', category:'游戏货币', type:'直充', region:'TH', currency:'THB', supplyPrice:250.00, retailPrice:279.00, sales:3260, status:'on-sale', authValid:true, authTime:'2026-08-22 20:30', authExpire:'长期有效',
+      specs:[['RG-GM-CODM-800','800 CP',279.00,950,2260],['RG-GM-CODM-2000','2000 CP',660.00,500,1000]] },
+    { id:'AP20027', sku:'RG-EP-CANVA-12', name:'Canva Pro 12 Months Team Code', category:'电子卡密', type:'卡密', region:'PH', currency:'PHP', supplyPrice:890.00, retailPrice:999.00, sales:340, status:'authorized', authValid:true, authTime:'2026-09-29 16:20', authExpire:'长期有效',
+      specs:[['RG-EP-CANVA-12','Pro 12 Months',999.00,210,340]] },
+    { id:'AP20028', sku:'RG-GFT-SEPHORA-50', name:'Sephora Gift Card 50 USD', category:'礼品卡', type:'礼品卡', region:'US', currency:'USD', supplyPrice:47.60, retailPrice:50.00, sales:210, status:'authorized', authValid:true, authTime:'2026-09-30 09:40', authExpire:'长期有效',
+      specs:[['RG-GFT-SEPHORA-50','USD 50 E-Gift',50.00,0,210]] },
+    { id:'AP20029', sku:'RG-GFT-SBUX-20', name:'Starbucks eGift 20 USD', category:'礼品卡', type:'礼品卡', region:'US', currency:'USD', supplyPrice:19.20, retailPrice:20.00, sales:2740, status:'authorized', authValid:true, authTime:'2026-09-30 11:15', authExpire:'长期有效',
+      specs:[['RG-GFT-SBUX-20','USD 20 eGift',20.00,1200,1740],['RG-GFT-SBUX-50','USD 50 eGift',50.00,660,1000]] },
+    { id:'AP20030', sku:'RG-GM-NIKKE-160', name:'Goddess of Victory: NIKKE 160 Gems', category:'游戏货币', type:'直充', region:'KR', currency:'KRW', supplyPrice:1200, retailPrice:1390, sales:890, status:'off-shelf', authValid:true, authTime:'2026-08-30 13:25', authExpire:'长期有效',
+      specs:[['RG-GM-NIKKE-160','160 Gems',1390,500,590],['RG-GM-NIKKE-480','480 Gems',3990,260,300]] }
+  ];
+
+  function seedClone() { return JSON.parse(JSON.stringify(SEED_PRODUCTS)); }
+  FuloMaStore.init('authProducts', seedClone());
+
+  /* ══════════════ 2. 工具函数 ══════════════ */
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+  var MONEY_SYMBOL = { MYR:'RM', USD:'$', SGD:'S$', AUD:'A$', HKD:'HK$', JPY:'¥', PHP:'₱', THB:'฿', KRW:'₩' };
+  function formatMoney(v, cur) {
+    var sym = MONEY_SYMBOL[cur] || '';
+    var n = Number(v);
+    if (isNaN(n)) n = 0;
+    return sym + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function formatInt(v) {
+    return String(Number(v) || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  var THUMB_COLOR = { '直充':'#0068e0', '电子卡密':'#7c3aed', '礼品卡':'#d97706', '游戏货币':'#0f9d58', '会员订阅':'#13c2c2' };
+  function thumbHtml(p) {
+    var c = THUMB_COLOR[p.category] || 'var(--primary-color)';
+    return '<div class="product-thumb" style="background:' + c + ';">' + escapeHtml(p.category.charAt(0)) + '</div>';
+  }
+  function typeTag(type) {
+    var cls = type === '直充' ? 'tag--primary' : (type === '卡密' ? 'tag--info' : 'tag--warning');
+    return '<span class="tag ' + cls + '">' + escapeHtml(type) + '</span>';
+  }
+
+  var REGION_FALLBACK = { MY:'马来西亚', US:'美国', SG:'新加坡', AU:'澳大利亚', HK:'中国香港', JP:'日本', PH:'菲律宾', TH:'泰国', KR:'韩国' };
+  function regionName(code) {
+    if (window.FuloMaDict) {
+      var n = FuloMaDict.label('country-region', code, 'sys');
+      if (n && n !== code) return n;
+    }
+    return REGION_FALLBACK[code] || code;
+  }
+  var STATUS_META = {
+    'authorized': { text:'已授权', cls:'status-dot--authorized' },
+    'on-sale':    { text:'已上架', cls:'status-dot--on-sale' },
+    'off-shelf':  { text:'已下架', cls:'status-dot--off-shelf' }
+  };
+  function statusHtml(p) {
+    var m = STATUS_META[p.status] || STATUS_META['authorized'];
+    var html = '<div><span class="status-cell"><span class="status-dot ' + m.cls + '"></span>' + m.text + '</span>';
+    var extra = '';
+    if (!p.authValid) extra += '<span class="tag tag--error">授权失效</span>';
+    if (extra) html += '<div class="status-extra">' + extra + '</div>';
+    return html + '</div>';
+  }
+
+  /* ══════════════ 3. 状态 ══════════════ */
+  var state = { page:1, pageSize:20, kw:'', category:'', region:'', status:'', sortKey:'', sortDir:'' };
+  var expanded = {};
+  var selected = {};
+  var loading = false;
+  var errored = false;
+
+  // 权限 / 资质
+  var perms = { view:true, down:true, up:true };
+  var merchant = { realName:true, packageOnShelf:true };
+  var apiError = false;
+
+  function getProduct(id) { return FuloMaStore.get('authProducts', id); }
+
+  function hasCert() { return merchant.realName && merchant.packageOnShelf; }
+  function checkView() {
+    if (!perms.view) { FuloMaToast.error('无查看权限'); return false; }
+    return true;
+  }
+
+  /* ══════════════ 4. 筛选 / 排序 / 分页 ══════════════ */
+  function getFiltered() {
+    var list = FuloMaStore.list('authProducts').filter(function(p) {
+      if (state.kw) {
+        var k = state.kw.toLowerCase();
+        var hit = (p.name || '').toLowerCase().indexOf(k) > -1 ||
+                  (p.id || '').toLowerCase().indexOf(k) > -1;
+        if (!hit) {
+          hit = (p.specs || []).some(function(s) {
+            return (s[0] || '').toLowerCase().indexOf(k) > -1 || (s[1] || '').toLowerCase().indexOf(k) > -1;
+          });
+        }
+        if (!hit) return false;
+      }
+      if (state.category && p.category !== state.category) return false;
+      if (state.region && p.region !== state.region) return false;
+      if (state.status && p.status !== state.status) return false;
+      return true;
+    });
+    if (state.sortKey && state.sortDir) {
+      var dir = state.sortDir === 'asc' ? 1 : -1;
+      list.sort(function(a, b) {
+        if (state.sortKey === 'sales') return (a.sales - b.sales) * dir;
+        var va = String(a[state.sortKey] || ''), vb = String(b[state.sortKey] || '');
+        return va.localeCompare(vb, 'zh-Hans-CN') * dir;
+      });
+    }
+    return list;
+  }
+  function pageItems() {
+    var filtered = getFiltered();
+    var maxPage = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+    if (state.page > maxPage) state.page = maxPage;
+    if (state.page < 1) state.page = 1;
+    var start = (state.page - 1) * state.pageSize;
+    return { total: filtered.length, maxPage: maxPage, rows: filtered.slice(start, start + state.pageSize) };
+  }
+  function selectedIds() {
+    var valid = getFiltered().map(function(p) { return p.id; });
+    return Object.keys(selected).filter(function(id) { return selected[id] && valid.indexOf(id) > -1; });
+  }
+  function prunedSelection() {
+    var valid = getFiltered().map(function(p) { return p.id; });
+    Object.keys(selected).forEach(function(id) { if (valid.indexOf(id) === -1) delete selected[id]; });
+  }
+
+  /* ══════════════ 5. 渲染 ══════════════ */
+  function renderKpi() {
+    var all = FuloMaStore.list('authProducts');
+    document.getElementById('kpiAll').textContent = perms.view ? all.length : '—';
+    document.getElementById('kpiAuthorized').textContent = perms.view ? all.filter(function(p){ return p.status === 'authorized'; }).length : '—';
+    document.getElementById('kpiOnSale').textContent = perms.view ? all.filter(function(p){ return p.status === 'on-sale'; }).length : '—';
+    document.getElementById('kpiOffShelf').textContent = perms.view ? all.filter(function(p){ return p.status === 'off-shelf'; }).length : '—';
+    Array.prototype.forEach.call(document.querySelectorAll('#kpiGrid .kpi-card'), function(c) {
+      var s = c.getAttribute('data-stat');
+      var on = (s === 'all' && !state.status) || (s === state.status && s !== 'all');
+      c.classList.toggle('kpi-card--active', on);
+    });
+  }
+
+  function renderTable() {
+    prunedSelection();
+    var table = document.getElementById('authTable');
+    var tbody = document.getElementById('authTbody');
+    var cardList = document.getElementById('cardList');
+    var empty = document.getElementById('emptyState');
+    var err = document.getElementById('errorState');
+    var denied = document.getElementById('deniedState');
+    var pager = document.getElementById('pagination');
+
+    err.style.display = errored ? '' : 'none';
+    denied.style.display = (!errored && !perms.view) ? '' : 'none';
+    table.style.display = (!errored && perms.view) ? '' : 'none';
+    pager.style.display = (!errored && perms.view) ? '' : 'none';
+    empty.style.display = (!errored && perms.view && !loading) ? '' : 'none';
+
+    if (errored || !perms.view) { tbody.innerHTML = ''; cardList.innerHTML = ''; renderSelection(); return; }
+
+    if (loading) {
+      empty.style.display = 'none';
+      tbody.innerHTML = skeletonRows(6);
+      cardList.innerHTML = '';
+      document.getElementById('totalRecords').textContent = '0';
+      renderSelection();
+      return;
+    }
+
+    var result = pageItems();
+    document.getElementById('totalRecords').textContent = result.total;
+
+    var hasFilter = !!(state.kw || state.category || state.region || state.status);
+    document.getElementById('emptyDesc').textContent = hasFilter ? '请调整筛选条件后重试' : '请等待平台授权下发';
+    document.getElementById('btnEmptyReset').style.display = hasFilter ? '' : 'none';
+    empty.style.display = result.rows.length ? 'none' : '';
+    table.style.display = result.rows.length ? '' : 'none';
+    pager.style.display = result.rows.length ? '' : 'none';
+
+    tbody.innerHTML = result.rows.map(function(p) {
+      var open = !!expanded[p.id];
+      var upState = upBtnState(p);
+      var html = '<tr data-row="' + p.id + '">';
+      html += '<td><input type="checkbox" class="row-checkbox" data-id="' + p.id + '"' + (selected[p.id] ? ' checked' : '') + ' title="选择该商品"></td>';
+      html += '<td><span class="expand-toggle' + (open ? ' expand-toggle--open' : '') + '" data-act="expand" data-id="' + p.id + '" role="button" tabindex="0" title="' + (open ? '收起' : '展开') + ' SKU 明细">' + (open ? '−' : '+') + '</span></td>';
+      html += '<td><div class="product-cell">' + thumbHtml(p) + '<div class="product-info">' +
+                '<span class="product-name">' + escapeHtml(p.name) + '</span>' +
+                '<span class="product-meta"><span class="id-copy" data-act="copy" data-copy="' + escapeHtml(p.id) + '" title="复制 SPU 编号">' + escapeHtml(p.id) + '</span> · <span class="id-copy" data-act="copy" data-copy="' + escapeHtml(p.sku) + '" title="复制 SKU 编码">' + escapeHtml(p.sku) + '</span> ' + typeTag(p.type) + '</span>' +
+              '</div></div></td>';
+      html += '<td>' + escapeHtml(regionName(p.region)) + '</td>';
+      html += '<td>' + escapeHtml(p.category) + '</td>';
+      html += '<td>' + escapeHtml(p.currency) + '</td>';
+      html += '<td>' + formatMoney(p.supplyPrice, p.currency) + '</td>';
+      html += '<td class="api-hide">' + formatMoney(p.retailPrice, p.currency) + '</td>';
+      html += '<td class="api-hide">' + formatInt(p.sales) + '</td>';
+      html += '<td>' + statusHtml(p) + '</td>';
+      html += '<td class="table-actions">' + actionHtml(p, upState) + '</td>';
+      html += '</tr>';
+      if (open) html += expandRowHtml(p);
+      return html;
+    }).join('');
+
+    cardList.innerHTML = result.rows.map(cardHtml).join('');
+    renderSelection();
+    renderPagination(result.total, result.maxPage);
+    renderSortIndicator();
+  }
+
+  function upBtnState(p) {
+    if (p.status === 'on-sale') return { disabled:true, reason:'该商品已上架，无需重复操作' };
+    if (!p.authValid) return { disabled:true, reason:'商品授权已失效，无法上架' };
+    return { disabled:false, reason:'' };
+  }
+  function downBtnState(p) {
+    if (p.status === 'off-shelf') return { disabled:true, reason:'该商品已下架，无需重复操作' };
+    return { disabled:false, reason:'' };
+  }
+  function actionHtml(p, upState) {
+    if (isApiMode) {
+      return '<a class="action-link" data-act="detail" data-id="' + p.id + '">详情</a>';
+    }
+    var downState = downBtnState(p);
+    var html = '<a class="action-link" data-act="detail" data-id="' + p.id + '">详情</a>';
+    html += upState.disabled
+      ? '<span class="action-link action-link--disabled" title="' + upState.reason + '">上架</span>'
+      : '<a class="action-link" data-act="on" data-id="' + p.id + '">上架</a>';
+    html += downState.disabled
+      ? '<span class="action-link action-link--disabled" title="' + downState.reason + '">下架</span>'
+      : '<a class="action-link action-link-danger" data-act="off" data-id="' + p.id + '">下架</a>';
+    return html;
+  }
+  function cardHtml(p) {
+    var open = !!expanded[p.id];
+    var upState = upBtnState(p);
+    var html = '<div class="mc-card" data-card="' + p.id + '">';
+    html += '<div class="mc-card__head">';
+    html += '<input type="checkbox" class="row-checkbox mc-card__check" data-id="' + p.id + '"' + (selected[p.id] ? ' checked' : '') + ' title="选择该商品">';
+    html += '<div style="min-width:0;flex:1;"><div class="mc-card__title">' + escapeHtml(p.name) + '</div>' +
+            '<div class="mc-card__meta">' + escapeHtml(p.id) + ' · ' + escapeHtml(p.sku) + '</div></div>';
+    html += '<div class="mc-card__status">' + statusHtml(p) + '</div>';
+    html += '</div>';
+    html += '<dl class="mc-card__grid">' +
+              '<div><dt>国家/地区</dt><dd>' + escapeHtml(regionName(p.region)) + '</dd></div>' +
+              '<div><dt>分类</dt><dd>' + escapeHtml(p.category) + '</dd></div>' +
+              '<div><dt>货币</dt><dd>' + escapeHtml(p.currency) + '</dd></div>' +
+              (isApiMode ? '' : '<div><dt>销量</dt><dd>' + formatInt(p.sales) + '</dd></div>') +
+              '<div><dt>供货价</dt><dd>' + formatMoney(p.supplyPrice, p.currency) + '</dd></div>' +
+              (isApiMode ? '' : '<div><dt>建议零售价</dt><dd>' + formatMoney(p.retailPrice, p.currency) + '</dd></div>') +
+            '</dl>';
+    html += '<div class="mc-card__foot">';
+    html += '<span class="expand-toggle' + (open ? ' expand-toggle--open' : '') + '" data-act="expand" data-id="' + p.id + '" role="button" tabindex="0" title="展开/收起 SKU 明细">' + (open ? '−' : '+') + '</span>';
+    html += '<div class="mc-card__actions">' + actionHtml(p, upState) + '</div>';
+    html += '</div>';
+    if (open) html += '<div style="margin-top:10px;">' + skuTableHtml(p) + '</div>';
+    return html + '</div>';
+  }
+
+  function expandRowHtml(p) {
+    var colCount = isApiMode ? 9 : 11;
+    return '<tr class="expand-row"><td colspan="' + colCount + '"><div class="expand-panel">' +
+      '<div class="expand-panel__title">SKU 规格明细（共 ' + (p.specs || []).length + ' 个规格）</div>' +
+      skuTableHtml(p) + '</div></td></tr>';
+  }
+  function skuTableHtml(p) {
+    var rows = (p.specs || []).map(function(s) {
+      return '<tr><td><span class="id-copy" data-act="copy" data-copy="' + escapeHtml(s[0]) + '" title="复制 SKU 编码">' + escapeHtml(s[0]) + '</span></td>' +
+             '<td>' + escapeHtml(s[1]) + '</td>' +
+             '<td>' + escapeHtml(regionName(p.region)) + '</td>' +
+             '<td>' + escapeHtml(p.currency) + '</td>' +
+             '<td>' + formatMoney(p.supplyPrice, p.currency) + '</td>' +
+             (isApiMode ? '' : '<td>' + formatMoney(s[2], p.currency) + '</td>') +
+             '<td>' + formatInt(s[4]) + '</td></tr>';
+    }).join('') || '<tr><td colspan="' + (isApiMode ? 6 : 7) + '" style="color:var(--text-tertiary);">暂无 SKU 明细</td></tr>';
+    var headerHtml = '<thead><tr><th>SKU 编码</th><th>规格名称</th><th>国家/地区</th><th>货币</th><th>供货价</th>' +
+      (isApiMode ? '' : '<th>建议零售价</th>') + '<th>销量</th></tr></thead>';
+    return '<div class="sku-scroll"><table class="sku-mini">' + headerHtml + '<tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function skeletonRows(n) {
+    var colN = isApiMode ? 5 : 7;
+    var html = '';
+    for (var i = 0; i < n; i++) {
+      html += '<tr class="skeleton-row">';
+      html += '<td><div class="skeleton" style="width:16px;height:16px;"></div></td>';
+      html += '<td><div class="skeleton" style="width:18px;height:18px;"></div></td>';
+      html += '<td><div class="skeleton" style="width:70%;"></div><div class="skeleton" style="width:45%;margin-top:8px;height:12px;"></div></td>';
+      for (var j = 0; j < colN; j++) html += '<td><div class="skeleton" style="width:60%;"></div></td>';
+      html += '<td><div class="skeleton" style="width:80%;"></div></td>';
+      html += '</tr>';
+    }
+    return html;
+  }
+
+  function renderSelection() {
+    var ids = selectedIds();
+    var hint = document.getElementById('selectedHint');
+    var clearBtn = document.getElementById('btnClearSel');
+    hint.textContent = ids.length ? '（已选 ' + ids.length + ' 项）' : '';
+    clearBtn.style.display = ids.length ? '' : 'none';
+    var all = Array.prototype.slice.call(document.querySelectorAll('.row-checkbox'));
+    var checked = all.filter(function(b) { return b.checked; });
+    var box = document.getElementById('selectAll');
+    box.checked = all.length > 0 && checked.length === all.length;
+    box.indeterminate = checked.length > 0 && checked.length < all.length;
+  }
+
+  function renderPagination(total, maxPage) {
+    var box = document.getElementById('pagination');
+    if (!total) { box.innerHTML = ''; return; }
+    var html = '<span class="page-total">共 ' + total + ' 条 · 第 ' + state.page + '/' + maxPage + ' 页 · 每页 ' + state.pageSize + ' 条</span>';
+    html += '<button class="page-item" data-page="' + (state.page - 1) + '"' + (state.page <= 1 ? ' disabled' : '') + '>‹</button>';
+    var start = Math.max(1, state.page - 2);
+    var end = Math.min(maxPage, start + 4);
+    start = Math.max(1, end - 4);
+    if (start > 1) html += '<span class="page-ellipsis">…</span>';
+    for (var i = start; i <= end; i++) {
+      html += '<button class="page-item' + (i === state.page ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
+    }
+    if (end < maxPage) html += '<span class="page-ellipsis">…</span>';
+    html += '<button class="page-item" data-page="' + (state.page + 1) + '"' + (state.page >= maxPage ? ' disabled' : '') + '>›</button>';
+    html += '<select class="fl-select" id="pageSize">' +
+            '<option value="10"' + (state.pageSize === 10 ? ' selected' : '') + '>10 条/页</option>' +
+            '<option value="20"' + (state.pageSize === 20 ? ' selected' : '') + '>20 条/页</option>' +
+            '<option value="50"' + (state.pageSize === 50 ? ' selected' : '') + '>50 条/页</option></select>';
+    box.innerHTML = html;
+  }
+
+  function applySort(key) {
+    if (state.sortKey !== key) { state.sortKey = key; state.sortDir = 'asc'; }
+    else if (state.sortDir === 'asc') { state.sortDir = 'desc'; }
+    else { state.sortKey = ''; state.sortDir = ''; }
+    state.page = 1;
+    renderTable();
+    if (state.sortKey) {
+      FuloMaToast.info('已按「' + sortLabel(key) + '」' + (state.sortDir === 'asc' ? '升序' : '降序') + '排序');
+    } else {
+      FuloMaToast.info('已取消排序，恢复平台下发顺序');
+    }
+  }
+  function sortLabel(key) {
+    return key === 'name' ? '商品名称' : (key === 'category' ? '分类' : '销量');
+  }
+  function renderSortIndicator() {
+    Array.prototype.forEach.call(document.querySelectorAll('#authTable .th-sort'), function(el) {
+      var key = el.getAttribute('data-sort');
+      var active = key === state.sortKey;
+      el.classList.toggle('th-sort--active', active);
+      el.querySelector('.sort-arrow').textContent = active ? (state.sortDir === 'asc' ? '↑' : '↓') : '⇅';
+    });
+  }
+
+  /* ══════════════ 6. 加载（骨架屏 / 异常） ══════════════ */
+  function loadData(silent) {
+    loading = true;
+    errored = false;
+    renderKpi();
+    renderTable();
+    setTimeout(function() {
+      loading = false;
+      errored = apiError;
+      renderKpi();
+      renderTable();
+      if (!silent) {
+        if (errored) FuloMaToast.error('授权商品列表加载失败，请重试');
+        else FuloMaToast.success('授权商品已同步，共 ' + getFiltered().length + ' 条');
+      }
+    }, 600);
+  }
+
+  /* ══════════════ 7. 上下架 · 前置校验 · 二次确认 ══════════════ */
+  var pendingAction = null; // { type:'on'|'off', ids:[] }
+
+  function requestUp(ids) {
+    if (!checkView()) return;
+    if (!perms.up) { FuloMaToast.error('无上架权限'); return; }
+    if (!hasCert()) { openCertModal({ type:'on', ids:ids }); return; }
+    FuloMaConfirm.show({
+      title: '上架确认',
+      content: '确认上架所选 ' + ids.length + ' 个授权商品？',
+      okText: '确认上架',
+      onOk: function() { doUp(ids); }
+    });
+  }
+
+  function doUp(ids) {
+    var ok = [], skip = [];
+    ids.forEach(function(id) {
+      var p = getProduct(id);
+      if (!p) { skip.push('数据不存在'); return; }
+      if (p.status === 'on-sale') { skip.push('已上架'); return; }
+      if (!p.authValid) { skip.push('授权失效'); return; }
+      FuloMaStore.update('authProducts', id, { status: 'on-sale' });
+      ok.push(id);
+    });
+    renderAll();
+    if (!ok.length) {
+      FuloMaToast.warning('已上架 0 个，跳过 ' + skip.length + ' 个（' + uniqueJoin(skip) + '）');
+    } else if (skip.length) {
+      FuloMaToast.warning('已上架 ' + ok.length + ' 个，跳过 ' + skip.length + ' 个（' + uniqueJoin(skip) + '）');
+    } else {
+      FuloMaToast.success(ids.length > 1 ? '已上架 ' + ok.length + ' 个，跳过 0 个' : '已上架：' + (getProduct(ids[0]) || {}).name);
+    }
+  }
+
+  function requestDown(ids) {
+    if (!checkView()) return;
+    if (!perms.down) { FuloMaToast.error('无下架权限'); return; }
+    if (!hasCert()) { openCertModal({ type:'off', ids:ids }); return; }
+    FuloMaConfirm.show({
+      title: '下架确认',
+      content: '确认下架所选 ' + ids.length + ' 个授权商品？下架后商城前端将不可见。',
+      okText: '确认下架',
+      danger: true,
+      onOk: function() { doDown(ids); }
+    });
+  }
+
+  function doDown(ids) {
+    var ok = [], skip = [];
+    ids.forEach(function(id) {
+      var p = getProduct(id);
+      if (!p) { skip.push('数据不存在'); return; }
+      if (p.status === 'off-shelf') { skip.push('已下架'); return; }
+      FuloMaStore.update('authProducts', id, { status: 'off-shelf' });
+      ok.push(id);
+    });
+    renderAll();
+    if (!ok.length) {
+      FuloMaToast.warning('已下架 0 个，跳过 ' + skip.length + ' 个（' + uniqueJoin(skip) + '）');
+    } else if (skip.length) {
+      FuloMaToast.warning('已下架 ' + ok.length + ' 个，跳过 ' + skip.length + ' 个（' + uniqueJoin(skip) + '）');
+    } else {
+      FuloMaToast.success(ids.length > 1 ? '已下架 ' + ok.length + ' 个' : '已下架：' + (getProduct(ids[0]) || {}).name);
+    }
+  }
+
+  function uniqueJoin(arr) {
+    var seen = {}, out = [];
+    arr.forEach(function(v) { if (!seen[v]) { seen[v] = 1; out.push(v); } });
+    return out.join('/');
+  }
+
+  /* 实名 / 上架权限引导弹窗 */
+  function openCertModal(action) {
+    pendingAction = action;
+    document.getElementById('certRealName').innerHTML = merchant.realName
+      ? '<span class="tag tag--success">已认证</span>'
+      : '<span class="tag tag--error">未认证</span>';
+    document.getElementById('certPackage').innerHTML = merchant.packageOnShelf
+      ? '<span class="tag tag--success">已开通</span>'
+      : '<span class="tag tag--error">未开通</span>';
+    document.getElementById('certModal').style.display = 'flex';
+  }
+  function closeCertModal() {
+    document.getElementById('certModal').style.display = 'none';
+    pendingAction = null;
+  }
+  function doCert() {
+    var action = pendingAction;
+    merchant.realName = true;
+    merchant.packageOnShelf = true;
+    syncDemoSwitches();
+    pendingAction = null;
+    document.getElementById('certModal').style.display = 'none';
+    FuloMaToast.success('已完成实名认证并开通商品上架权限');
+    if (action) {
+      setTimeout(function() {
+        FuloMaToast.info('认证完成，已继续执行本次操作');
+        if (action.type === 'on') requestUp(action.ids); else requestDown(action.ids);
+      }, 600);
+    }
+  }
+
+  /* ══════════════ 8. 详情抽屉（640px，只读回填） ══════════════ */
+  function viewDetail(id) {
+    if (!checkView()) return;
+    var p = getProduct(id);
+    if (!p) { FuloMaToast.error('商品不存在或已被平台回收'); return; }
+    var authTag = p.authValid ? '<span class="tag tag--success">有效</span>' : '<span class="tag tag--error">已失效</span>';
+    var body = '<div class="drawer-note"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:2px;"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/><path d="M8 5v4M8 11v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+      (isApiMode
+        ? '<span>该商品由平台「商品授权」下发，SPU/SKU、分类、地区、货币与供货价均为只读，商户仅可查看。</span>'
+        : '<span>该商品由平台「商品授权」下发，SPU/SKU、分类、地区、货币与价格均为只读，商户仅可执行上架 / 下架。</span>') + '</div>';
+
+    body += '<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:20px;">' + thumbHtml(p) +
+      '<div style="min-width:0;"><div style="font-size:16px;font-weight:600;color:var(--text-primary);line-height:1.4;">' + escapeHtml(p.name) + '</div>' +
+      '<div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' + typeTag(p.type) +
+      '<span class="tag tag--default">' + escapeHtml(p.category) + '</span>' + statusHtml(p) + '</div></div></div>';
+
+    body += '<div class="drawer-section"><div class="drawer-section__title">基础信息</div><div class="drawer-grid">' +
+      fieldHtml('SPU 编号', '<span class="id-copy" data-act="copy" data-copy="' + escapeHtml(p.id) + '" title="复制">' + escapeHtml(p.id) + '</span>') +
+      fieldHtml('基准 SKU', '<span class="id-copy" data-act="copy" data-copy="' + escapeHtml(p.sku) + '" title="复制">' + escapeHtml(p.sku) + '</span>') +
+      fieldHtml('国家/地区', escapeHtml(regionName(p.region))) +
+      fieldHtml('分类', escapeHtml(p.category)) +
+      fieldHtml('交付方式', escapeHtml(p.type)) +
+      fieldHtml('货币', escapeHtml(p.currency)) +
+      '</div></div>';
+
+    body += '<div class="drawer-section"><div class="drawer-section__title">价格信息</div><div class="drawer-grid">' +
+      fieldHtml('供货价', formatMoney(p.supplyPrice, p.currency)) +
+      (isApiMode ? '' : fieldHtml('建议零售价', formatMoney(p.retailPrice, p.currency))) +
+      fieldHtml('累计销量', formatInt(p.sales)) +
+      '</div></div>';
+
+    body += '<div class="drawer-section"><div class="drawer-section__title">授权信息</div><div class="drawer-grid">' +
+      fieldHtml('授权状态', authTag) +
+      fieldHtml('授权时间', escapeHtml(p.authTime)) +
+      fieldHtml('授权有效期', escapeHtml(p.authExpire)) +
+      fieldHtml('供货来源', '平台货源（单向同步）') +
+      '</div></div>';
+
+    body += '<div class="drawer-section" style="margin-bottom:0;"><div class="drawer-section__title">SKU 明细（共 ' + (p.specs || []).length + ' 个规格）</div>' + skuTableHtml(p) + '</div>';
+
+    var drawer = FuloMaDrawer.open({
+      title: '授权商品详情',
+      body: body,
+      footer: (isApiMode
+        ? '<span class="drawer__note">只读展示，授权商品信息由平台统一管理</span><button class="btn" type="button" data-drawer-close>关闭</button>'
+        : '<span class="drawer__note">只读展示，如需调整销售状态请在列表中执行上架 / 下架</span><button class="btn" type="button" data-drawer-close>关闭</button>')
+    });
+    if (window.innerWidth > 768) drawer.drawer.style.width = '640px';
+  }
+
+  function fieldHtml(label, value) {
+    return '<div><div class="drawer-grid__label">' + label + '</div><div class="drawer-grid__value">' + value + '</div></div>';
+  }
+
+  /* ══════════════ 9. 筛选 / 批量 / 通用交互 ══════════════ */
+  function applyFilter() {
+    if (!checkView()) return;
+    state.kw = document.getElementById('fName').value.trim();
+    state.category = document.getElementById('fCategory').value;
+    state.region = document.getElementById('fRegion').value;
+    state.status = document.getElementById('fStatus').value;
+    state.page = 1;
+    selected = {};
+    loadData(true);
+    FuloMaToast.success('已查询');
+  }
+  function resetFilter(silent) {
+    document.getElementById('fName').value = '';
+    document.getElementById('fCategory').value = '';
+    document.getElementById('fRegion').value = '';
+    document.getElementById('fStatus').value = '';
+    document.getElementById('headerSearch').value = '';
+    state.kw = ''; state.category = ''; state.region = ''; state.status = '';
+    state.page = 1; state.sortKey = ''; state.sortDir = '';
+    selected = {};
+    loadData(!!silent);
+    if (!silent) FuloMaToast.info('筛选条件已重置');
+  }
+  function statFilter(stat) {
+    if (!checkView()) return;
+    state.status = stat === 'all' ? '' : stat;
+    state.page = 1;
+    renderKpi();
+    renderTable();
+    FuloMaToast.info(state.status ? '已筛出「' + STATUS_META[stat].text + '」商品' : '已显示全部授权商品');
+  }
+  function renderAll() {
+    renderKpi();
+    renderTable();
+  }
+
+  function copyText(text) {
+    var settled = false;
+    function done(msg, type) {
+      if (settled) return;
+      settled = true;
+      FuloMaToast.show(msg, type);
+    }
+    function fallback() {
+      // 剪贴板 API 不可用 / 未授权 / 无响应时，降级到 execCommand
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) done('已复制：' + text, 'success');
+      else done('当前环境不支持自动复制，请手动复制：' + text, 'warning');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        navigator.clipboard.writeText(text).then(function() { done('已复制：' + text, 'success'); }, fallback);
+      } catch (e) { fallback(); return; }
+      setTimeout(fallback, 600); // 剪贴板请求无响应时的兜底
+    } else {
+      fallback();
+    }
+  }
+
+  /* ══════════════ 10. 事件绑定 ══════════════ */
+  document.getElementById('btnQuery').addEventListener('click', applyFilter);
+  document.getElementById('btnReset').addEventListener('click', function() { resetFilter(false); });
+  document.getElementById('btnEmptyReset').addEventListener('click', function() { resetFilter(false); });
+  document.getElementById('btnRetry').addEventListener('click', function() { loadData(false); });
+  document.getElementById('btnRefresh').addEventListener('click', function() {
+    if (!checkView()) return;
+    loadData(false);
+  });
+  document.getElementById('btnClearSel').addEventListener('click', function() {
+    selected = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.row-checkbox'), function(cb) { cb.checked = false; });
+    renderSelection();
+    FuloMaToast.info('已清空选择');
+  });
+
+  document.getElementById('btnBatchOn').addEventListener('click', function() {
+    if (!checkView()) return;
+    var ids = selectedIds();
+    if (!ids.length) { FuloMaToast.warning('请至少选择1个商品'); return; }
+    requestUp(ids);
+  });
+  document.getElementById('btnBatchOff').addEventListener('click', function() {
+    if (!checkView()) return;
+    var ids = selectedIds();
+    if (!ids.length) { FuloMaToast.warning('请至少选择1个商品'); return; }
+    requestDown(ids);
+  });
+
+  ['fCategory', 'fRegion', 'fStatus'].forEach(function(id) {
+    document.getElementById(id).addEventListener('change', applyFilter);
+  });
+  document.getElementById('fName').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') applyFilter();
+  });
+  document.getElementById('headerSearch').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { document.getElementById('fName').value = this.value; applyFilter(); }
+  });
+
+  document.getElementById('kpiGrid').addEventListener('click', function(e) {
+    var card = e.target.closest('.kpi-card');
+    if (card) statFilter(card.getAttribute('data-stat'));
+  });
+  document.getElementById('kpiGrid').addEventListener('keydown', function(e) {
+    var card = e.target.closest('.kpi-card');
+    if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); statFilter(card.getAttribute('data-stat')); }
+  });
+
+  document.getElementById('authTable').addEventListener('click', function(e) {
+      var sortEl = e.target.closest('.th-sort');
+      if (sortEl) {
+        if (!checkView()) return;
+        applySort(sortEl.getAttribute('data-sort'));
+      }
+  });
+
+  function handleAct(act, id, el) {
+    if (act === 'expand') {
+      expanded[id] = !expanded[id];
+      renderTable();
+      return;
+    }
+    // copy 由 document 级委托统一处理，避免重复复制
+    if (act === 'copy') return;
+    if (act === 'detail') { viewDetail(id); return; }
+    if (act === 'on') {
+      var p = getProduct(id);
+      if (!p) { FuloMaToast.error('商品不存在或已被平台回收'); return; }
+      var upState = upBtnState(p);
+      if (upState.disabled) { FuloMaToast.warning(upState.reason); return; }
+      requestUp([id]);
+      return;
+    }
+    if (act === 'off') {
+      var p2 = getProduct(id);
+      if (!p2) { FuloMaToast.error('商品不存在或已被平台回收'); return; }
+      var downState = downBtnState(p2);
+      if (downState.disabled) { FuloMaToast.warning(downState.reason); return; }
+      requestDown([id]);
+    }
+  }
+
+  document.getElementById('authTbody').addEventListener('click', function(e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    e.preventDefault();
+    handleAct(el.getAttribute('data-act'), el.getAttribute('data-id'), el);
+  });
+  document.getElementById('cardList').addEventListener('click', function(e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    e.preventDefault();
+    handleAct(el.getAttribute('data-act'), el.getAttribute('data-id'), el);
+  });
+
+  function toggleExpandKey(e) {
+    var el = e.target.closest('.expand-toggle');
+    if (!el) return;
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    expanded[el.getAttribute('data-id')] = !expanded[el.getAttribute('data-id')];
+    renderTable();
+  }
+  document.getElementById('authTbody').addEventListener('keydown', toggleExpandKey);
+  document.getElementById('cardList').addEventListener('keydown', toggleExpandKey);
+
+  document.getElementById('selectAll').addEventListener('change', function() {
+    if (!checkView()) { this.checked = false; return; }
+    var rows = pageItems().rows.map(function(p) { return p.id; });
+    var on = this.checked;
+    rows.forEach(function(id) { if (on) selected[id] = true; else delete selected[id]; });
+    Array.prototype.forEach.call(document.querySelectorAll('.row-checkbox'), function(cb) {
+      if (rows.indexOf(cb.getAttribute('data-id')) > -1) cb.checked = on;
+    });
+    renderSelection();
+    FuloMaToast.info(on ? '已全选本页 ' + rows.length + ' 个商品' : '已取消本页全选');
+  });
+
+  function bindCheckbox(container) {
+    container.addEventListener('change', function(e) {
+      if (!e.target.classList.contains('row-checkbox')) return;
+      if (!checkView()) { e.target.checked = false; return; }
+      var id = e.target.getAttribute('data-id');
+      if (e.target.checked) selected[id] = true; else delete selected[id];
+      Array.prototype.forEach.call(document.querySelectorAll('.row-checkbox[data-id="' + id + '"]'), function(cb) {
+        cb.checked = e.target.checked;
+      });
+      renderSelection();
+    });
+  }
+  bindCheckbox(document.getElementById('authTbody'));
+  bindCheckbox(document.getElementById('cardList'));
+
+  document.getElementById('pagination').addEventListener('click', function(e) {
+    var btn = e.target.closest('.page-item');
+    if (!btn || btn.disabled) return;
+    goToPage(Number(btn.getAttribute('data-page')));
+  });
+  document.getElementById('pagination').addEventListener('change', function(e) {
+    if (e.target.id === 'pageSize') {
+      state.pageSize = Number(e.target.value);
+      state.page = 1;
+      renderTable();
+      FuloMaToast.info('每页显示 ' + state.pageSize + ' 条');
+    }
+  });
+  function goToPage(n) {
+    var result = pageItems();
+    if (n < 1 || n > result.maxPage || n === state.page) {
+      if (n < 1 || n > result.maxPage) FuloMaToast.info('已到达边界页');
+      return;
+    }
+    state.page = n;
+    renderTable();
+  }
+
+  // 抽屉：关闭按钮 / 复制（设计系统未内置 data-drawer-close）
+  document.addEventListener('click', function(e) {
+    var copyEl = e.target.closest('[data-act="copy"]');
+    if (copyEl) { copyText(copyEl.getAttribute('data-copy')); return; }
+    var closeBtn = e.target.closest('[data-drawer-close]');
+    if (!closeBtn) return;
+    var bd = closeBtn.closest('.drawer-backdrop');
+    if (bd) bd.remove();
+  });
+
+  // 实名 / 上架权限引导弹窗
+  document.getElementById('certClose').addEventListener('click', closeCertModal);
+  document.getElementById('certCancel').addEventListener('click', closeCertModal);
+  document.getElementById('certGo').addEventListener('click', doCert);
+  document.getElementById('certModal').addEventListener('click', function(e) {
+    if (e.target === this) closeCertModal();
+  });
+
+  // 开关
+  function bindSwitch(id, onChange) {
+    var el = document.getElementById(id);
+    el.addEventListener('change', function(e) {
+      onChange(e.detail.checked);
+      renderKpi();
+      renderTable();
+    });
+  }
+  bindSwitch('swRealName', function(v) {
+    merchant.realName = v;
+    FuloMaToast.info('实名认证状态：' + (v ? '已认证' : '未认证'));
+  });
+  bindSwitch('swPackage', function(v) {
+    merchant.packageOnShelf = v;
+    FuloMaToast.info('商品上架权限：' + (v ? '已开通' : '未开通'));
+  });
+  bindSwitch('swView', function(v) {
+    perms.view = v;
+    if (!v) { FuloMaToast.error('无查看权限'); selected = {}; } else { FuloMaToast.success('已开通查看权限'); }
+  });
+  bindSwitch('swDown', function(v) {
+    perms.down = v;
+    FuloMaToast.info('下架权限：' + (v ? '已开通' : '未开通'));
+  });
+  function syncDemoSwitches() {
+    setSwitch('swRealName', merchant.realName);
+    setSwitch('swPackage', merchant.packageOnShelf);
+    setSwitch('swView', perms.view);
+    setSwitch('swDown', perms.down);
+  }
+  function setSwitch(id, on) {
+    document.getElementById(id).classList.toggle('switch--checked', !!on);
+  }
+  document.getElementById('btnResetDemo').addEventListener('click', function() {
+    FuloMaConfirm.show({
+      title: '复位数据',
+      content: '将丢弃当前所有上下架操作，恢复平台下发的初始授权商品数据，是否继续？',
+      okText: '确认复位',
+      onOk: function() {
+        FuloMaStore.init('authProducts', []);
+        FuloMaStore._data['authProducts'] = seedClone();
+        selected = {};
+        expanded = {};
+        merchant = { realName:true, packageOnShelf:true };
+        perms = { view:true, down:true, up:true };
+        apiError = false;
+        syncDemoSwitches();
+        resetFilter(true);
+        FuloMaToast.success('数据已复位');
+      }
+    });
+  });
+
+  /* ══════════════ 11. 初始化下拉选项 ══════════════ */
+  (function initSelects() {
+    var list = FuloMaStore.list('authProducts');
+
+    var categories = [];
+    (window.FuloMaSupplyCategory ? FuloMaSupplyCategory.active() : []).forEach(function(c) {
+      if (categories.indexOf(c.name) === -1) categories.push(c.name);
+    });
+    if (!categories.length) {
+      list.forEach(function(p) { if (categories.indexOf(p.category) === -1) categories.push(p.category); });
+    }
+    categories = categories.filter(function(c) { return list.some(function(p) { return p.category === c; }); });
+
+    var regions = [];
+    list.forEach(function(p) { if (regions.indexOf(p.region) === -1) regions.push(p.region); });
+
+    function fill(el, values, labelFn, placeholder) {
+      var html = '<option value="">' + placeholder + '</option>';
+      values.forEach(function(v) {
+        html += '<option value="' + escapeHtml(v) + '">' + escapeHtml(labelFn(v)) + '</option>';
+      });
+      el.innerHTML = html;
+    }
+    fill(document.getElementById('fCategory'), categories, function(v) { return v; }, '全部分类');
+    fill(document.getElementById('fRegion'), regions, regionName, '全部国家/地区');
+  })();
+
+  // 初始加载（骨架屏 → 数据）
+  if (isApiMode) {
+    // 调整 KPI 卡文案适配采购选品池语境
+    var kpiAll = document.querySelector('#kpiGrid [data-stat="all"] .kpi-card__sub');
+    var kpiAuth = document.querySelector('#kpiGrid [data-stat="authorized"] .kpi-card__sub');
+    if (kpiAll) kpiAll.textContent = '点击查看全部采购选品';
+    if (kpiAuth) kpiAuth.textContent = '平台授予的采购选品';
+  }
+  loadData(true);
+</script>
+</body>
+</html>

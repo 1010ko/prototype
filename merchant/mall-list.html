@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商城列表 - FuloMa商户端</title>
+<link rel="stylesheet" href="fuloma-design.css?v=20261015">
+<style>
+  /* ── 表格操作栏 ── */
+  .ml-table-bar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border-color);gap:12px;flex-wrap:wrap;}
+  .ml-table-bar__left{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-secondary);}
+  .ml-table-bar__right{display:flex;align-items:center;gap:8px;}
+
+  /* ── 商城单元格 ── */
+  .ml-name{font-size:13px;font-weight:600;color:var(--text-primary);display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .ml-desc{font-size:12px;color:var(--text-tertiary);margin-top:4px;max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ml-sub{font-size:12px;color:var(--text-secondary);line-height:1.7;}
+  .ml-domain code{font-size:12px;font-family:var(--font-mono,monospace);}
+  .ml-cname{font-size:11px;color:var(--text-quaternary);margin-top:4px;}
+  .ml-ops{text-align:right;white-space:nowrap;}
+  .ml-ops .action-link{margin-left:12px;}
+  .ml-ops .action-link:first-child{margin-left:0;}
+  tr.ml-row--new{background:var(--primary-color-light);}
+  tr.ml-row--new:hover{background:var(--primary-color-light);}
+
+  /* ── 状态点 ── */
+  .ml-status{display:inline-flex;align-items:center;gap:6px;}
+  .ml-status__dot{width:6px;height:6px;border-radius:50%;}
+  .ml-status__dot--active{background:var(--color-success);}
+  .ml-status__dot--closed{background:var(--text-quaternary);}
+
+  /* ── 模版卡片 ── */
+  .tpl-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+  .tpl-card{border:2px solid var(--border-color-secondary,#e5e7eb);border-radius:8px;padding:20px;cursor:pointer;transition:all .2s;position:relative;}
+  .tpl-card:hover{border-color:var(--primary-color);box-shadow:0 2px 8px rgba(0,104,224,.1);}
+  .tpl-card--selected{border-color:var(--primary-color);background:var(--primary-color-light);}
+  .tpl-card--selected::after{content:'✓';position:absolute;top:12px;right:16px;width:24px;height:24px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;}
+  .tpl-card__color{width:48px;height:48px;border-radius:8px;margin-bottom:12px;}
+  .tpl-card__name{font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:4px;}
+  .tpl-card__desc{font-size:12px;color:var(--text-tertiary);line-height:1.6;}
+
+  /* ── 步骤条 ── */
+  .wizard-steps{display:flex;align-items:center;margin-bottom:24px;padding:0 24px;}
+  .wizard-step{display:flex;align-items:center;gap:8px;flex:1;position:relative;}
+  .wizard-step__num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:var(--neutral-4,#e5e7eb);color:var(--text-tertiary);flex-shrink:0;transition:all .2s;}
+  .wizard-step--active .wizard-step__num{background:var(--primary-color);color:#fff;}
+  .wizard-step--done .wizard-step__num{background:var(--color-success);color:#fff;}
+  .wizard-step__label{font-size:14px;color:var(--text-tertiary);font-weight:400;white-space:nowrap;}
+  .wizard-step--active .wizard-step__label{color:var(--text-primary);font-weight:500;}
+  .wizard-step--done .wizard-step__label{color:var(--text-secondary);}
+  .wizard-step__line{flex:1;height:2px;background:var(--neutral-4,#e5e7eb);margin:0 12px;transition:background .2s;}
+  .wizard-step__line--done{background:var(--color-success);}
+  .step-panel{display:none;}
+  .step-panel--active{display:block;}
+
+  /* ── 创建/编辑商城版本：分区表单 ── */
+  .wiz-sec{margin-bottom:20px;}
+  .wiz-sec:last-child{margin-bottom:0;}
+  .wiz-sec__title{font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:10px;padding-left:8px;border-left:3px solid var(--primary-color);}
+  .wiz-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;}
+  .wiz-hint{font-size:12px;color:var(--text-tertiary);margin:0 0 10px;}
+  .wiz-langs{display:flex;flex-wrap:wrap;gap:10px;}
+  .wiz-langs label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;}
+
+  /* ── 站点选择（第②步 / 编辑）── */
+  .ml-site-list{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;}
+  .ml-site{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border-color-secondary);border-radius:var(--radius-md);cursor:pointer;transition:border-color .15s;}
+  .ml-site:hover{border-color:var(--primary-color);}
+  .ml-site.is-sel{border-color:var(--primary-color);background:var(--primary-color-light);}
+  .ml-site.is-taken{opacity:.55;cursor:not-allowed;}
+  .ml-site.is-taken:hover{border-color:var(--border-color-secondary);}
+  .ml-site__n{font-size:13px;font-weight:500;color:var(--text-primary);}
+  .ml-site__m{font-size:11px;color:var(--text-tertiary);margin-top:2px;}
+  .ml-site__badge{margin-left:auto;font-size:11px;flex:none;}
+
+  /* ── 版本状态点 ── */
+  .ml-status__dot--draft{background:var(--color-warning);}
+  /* 表单校验错误态（创建/编辑商城版本）*/
+  .fl-input--error,.fl-select.fl-input--error{border-color:var(--color-error);}
+  /* ── 商城信息：Logo 图片上传 / 协议文件上传 ── */
+  .wiz-upload{display:flex;gap:12px;align-items:flex-start;}
+  .wiz-upload__preview{width:64px;height:64px;border:1px dashed var(--border-color);border-radius:8px;background:var(--neutral-2);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;}
+  .wiz-upload__preview img{width:100%;height:100%;object-fit:cover;}
+  .wiz-upload__ph{font-size:11px;color:var(--text-quaternary);}
+  .wiz-upload__ops{flex:1;min-width:0;}
+  .wiz-upload__link{font-size:11px;color:var(--text-secondary);margin-top:6px;word-break:break-all;}
+  .wiz-file{display:flex;align-items:center;gap:8px;}
+  .wiz-file .fl-input{flex:1;min-width:0;}
+
+  @media (max-width:768px){.tpl-grid{grid-template-columns:1fr;}.wizard-steps{padding:0;}.ml-desc{max-width:160px;}}
+</style>
+</head>
+<body data-page="mall-list">
+<div class="layout">
+  <aside class="sidebar" data-active="mall-list"></aside>
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商城管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商城列表</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" id="globalSearch" type="text" placeholder="搜索商城名称 / 域名…">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">5 笔待支付订单即将超时，请及时处理</div><div class="notify-item__time">10 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-06 结算账单待出账</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">账户余额已低于预警阈值 HK$5,000</div><div class="notify-item__time">3 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <a class="dropdown__item" style="justify-content:center;color:var(--primary-color);" href="notification.html" data-notify-more>查看全部通知</a>
+          </div>
+        </div>
+        <div class="admin-header__icon-btn" id="helpBtn" title="帮助中心">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">环</div>
+            <span style="font-size:14px;color:var(--text-secondary);">环球游戏城</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="account-overview.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1.5" y="2.5" width="11" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 6h11" stroke="currentColor" stroke-width="1.3"/></svg>账户总览</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+    </div>
+
+    <div style="padding:24px;flex:1;">
+      <!-- ── 筛选查询 ── -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="fKeyword" type="text" placeholder="搜索版本名称 / 商城名称" style="width:220px;">
+          <select class="fl-select" id="fTemplate">
+            <option value="">全部商城模版</option>
+          </select>
+          <select class="fl-select" id="fStatus">
+            <option value="">全部状态</option>
+            <option value="draft">草稿</option>
+            <option value="enabled">已上架</option>
+            <option value="disabled">已下架</option>
+          </select>
+          <button class="btn btn-primary" id="btnSearch">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <!-- ── 商城列表 ── -->
+      <div class="card">
+        <div class="ml-table-bar">
+          <div class="ml-table-bar__left">
+            <span>共 <strong id="mallCount" style="color:var(--text-primary);">0</strong> 个商城版本</span>
+            <span class="tag tag--default" id="mallActiveCount">已上架 0</span>
+          </div>
+          <div class="ml-table-bar__right">
+            <button class="btn btn-primary" id="btnCreateMall">创建商城版本</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="fl-table">
+            <thead>
+                        <tr>
+                            <th style="width:50px;">序号</th>
+                            <th style="min-width:200px;">商城版本名称</th>
+                            <th style="width:160px;">商城模版</th>
+                            <th style="width:220px;">绑定站点</th>
+                            <th style="width:90px;">状态</th>
+                            <th style="width:130px;">更新时间</th>
+                            <th style="width:130px;">上线时间</th>
+                            <th style="width:200px;text-align:right;">操作</th>
+                          </tr>
+                        </thead>
+            <tbody id="mallTableBody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="mallPagination" style="padding:12px 20px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     创建商城版本 — 四步向导
+     ① 基础信息  ② 商城信息  ③ 选择商城模版  ④ 选择站点
+     ═══════════════════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="wizardModal" style="display:none;">
+  <div class="modal" style="max-width:760px;width:92%;">
+    <div class="modal__header">
+      <span id="wizardTitle">创建商城版本 · 基础信息</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <div class="wizard-steps" id="wizardSteps">
+        <div class="wizard-step wizard-step--active" data-step="1">
+          <span class="wizard-step__num">1</span>
+          <span class="wizard-step__label">基础信息</span>
+        </div>
+        <div class="wizard-step__line" data-step-line="1"></div>
+        <div class="wizard-step" data-step="2">
+          <span class="wizard-step__num">2</span>
+          <span class="wizard-step__label">商城信息</span>
+        </div>
+        <div class="wizard-step__line" data-step-line="2"></div>
+        <div class="wizard-step" data-step="3">
+          <span class="wizard-step__num">3</span>
+          <span class="wizard-step__label">商城模版</span>
+        </div>
+        <div class="wizard-step__line" data-step-line="3"></div>
+        <div class="wizard-step" data-step="4">
+          <span class="wizard-step__num">4</span>
+          <span class="wizard-step__label">选择站点</span>
+        </div>
+      </div>
+
+
+      <!-- 第①步：基础信息 -->
+      <div class="step-panel step-panel--active" data-step-panel="1">
+        <div class="wiz-sec">
+          <div class="wiz-sec__title">基础信息</div>
+          <div class="wiz-grid">
+            <div class="form-item">
+              <label class="form-item__label form-item__label--required">版本名称</label>
+              <input type="text" class="fl-input" id="wizVersionName" placeholder="如：东南亚大促版">
+              <div class="form-item__error"></div>
+            </div>
+            <div class="form-item">
+              <label class="form-item__label form-item__label--required">地区</label>
+              <select class="fl-select" id="wizRegion">
+                <option value="">请选择地区</option>
+                <option value="Southeast Asia">东南亚 (Southeast Asia)</option>
+                <option value="North America">北美 (North America)</option>
+                <option value="Europe">欧洲 (Europe)</option>
+                <option value="East Asia">东亚 (East Asia)</option>
+                <option value="South Asia">南亚 (South Asia)</option>
+                <option value="Middle East">中东 (Middle East)</option>
+                <option value="Global">全球 (Global)</option>
+              </select>
+              <div class="form-item__error"></div>
+            </div>
+            <div class="form-item">
+              <label class="form-item__label form-item__label--required">默认语言</label>
+              <select class="fl-select" id="wizLanguage">
+                <option value="">请选择语言</option>
+                <option value="zh-CN">简体中文</option>
+                <option value="en-US">English (US)</option>
+                <option value="zh-TW">繁體中文</option>
+                <option value="ja-JP">日本語</option>
+                <option value="ko-KR">한국어</option>
+              </select>
+              <div class="form-item__error"></div>
+            </div>
+            <div class="form-item">
+              <label class="form-item__label">支持语言（可多选）</label>
+              <div class="wiz-langs" id="wizLangs"></div>
+              <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">默认语言自动纳入，消费端按此列表展示语言切换</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第②步：商城信息 -->
+      <div class="step-panel" data-step-panel="2">
+        <div class="wiz-sec">
+          <div class="wiz-sec__title">商城信息</div>
+          <div class="wiz-grid">
+            <div class="form-item">
+              <label class="form-item__label form-item__label--required">商城名称</label>
+              <input type="text" class="fl-input" id="wizMallName" placeholder="如：FuloMa 东南亚商城">
+              <div class="form-item__error"></div>
+            </div>
+            <div class="form-item">
+              <label class="form-item__label">客服电话</label>
+              <input type="text" class="fl-input" id="wizPhone" placeholder="如：400-800-1234">
+            </div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">商城 Logo</label>
+            <div class="wiz-upload">
+              <div class="wiz-upload__preview" id="wizLogoPreview"><span class="wiz-upload__ph">未上传</span></div>
+              <div class="wiz-upload__ops">
+                <input type="file" id="wizLogoFile" accept="image/*" hidden>
+                <button class="btn btn-sm" type="button" id="btnWizLogoUpload">上传图片</button>
+                <button class="btn btn-sm" type="button" id="btnWizLogoRemove" style="display:none;">删除</button>
+                <div style="font-size:12px;color:var(--text-tertiary);margin-top:6px;">支持 JPG / PNG，建议 200×200 以上正方形，≤ 2MB</div>
+                <div class="wiz-upload__link" id="wizLogoLink"></div>
+                <div class="form-item__error" id="wizLogoError"></div>
+              </div>
+            </div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">商城简介</label>
+            <textarea class="fl-textarea" id="wizDesc" rows="2" placeholder="简单描述商城定位与主营品类"></textarea>
+          </div>
+          <div class="wiz-grid">
+            <div class="form-item">
+              <label class="form-item__label">客服邮箱</label>
+              <input type="text" class="fl-input" id="wizEmail" placeholder="如：service@fuloma.com">
+            </div>
+            <div class="form-item">
+              <label class="form-item__label">ICP 备案号</label>
+              <input type="text" class="fl-input" id="wizIcp" placeholder="如：京ICP备2024000001号-1">
+            </div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">服务协议</label>
+            <div class="wiz-file">
+              <input type="text" class="fl-input" id="wizAgreement" placeholder="上传文件后自动生成链接">
+              <input type="file" id="wizAgreementFile" accept=".pdf,.doc,.docx,.txt" hidden>
+              <button class="btn btn-sm" type="button" id="btnWizAgreementFile">上传文件</button>
+            </div>
+            <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">支持 PDF / Word / TXT，上传后自动生成访问链接，也可直接填写已有链接</div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">隐私政策</label>
+            <div class="wiz-file">
+              <input type="text" class="fl-input" id="wizPrivacy" placeholder="上传文件后自动生成链接">
+              <input type="file" id="wizPrivacyFile" accept=".pdf,.doc,.docx,.txt" hidden>
+              <button class="btn btn-sm" type="button" id="btnWizPrivacyFile">上传文件</button>
+            </div>
+            <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">支持 PDF / Word / TXT，上传后自动生成访问链接</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第③步：选择商城模版 -->
+      <div class="step-panel" data-step-panel="3">
+        <div class="wiz-sec">
+          <div class="wiz-sec__title">选择商城模版</div>
+          <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:12px;">商城模版决定消费端初始风格与预置功能模块，创建后在「装修」中按模块配置参数。</div>
+          <div class="tpl-grid" id="tplGrid"></div>
+          <div class="form-item"><div class="form-item__error" id="wizTplError"></div></div>
+        </div>
+      </div>
+
+      <!-- 第④步：选择站点 -->
+      <div class="step-panel" data-step-panel="4">
+        <div class="wiz-sec">
+          <div class="wiz-sec__title">选择站点</div>
+          <p class="wiz-hint">一个站点只能绑定一个商城版本；已绑定其他版本的站点不可重复选择。站点的新建与维护在<a class="action-link" href="site-mall.html" target="_blank">「站点管理」</a>完成。</p>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <span class="ed-panel__cnt" id="wizSiteSummary">已选 0 个站点</span>
+            <button class="btn btn-sm" type="button" id="btnWizClearSites" style="margin-left:auto;">清空选择</button>
+          </div>
+          <div class="ml-site-list" id="wizSiteList"></div>
+          <div class="form-item" style="margin-top:10px;">
+            <div class="form-item__error" id="wizSiteError"></div>
+          </div>
+        </div>
+      </div>
+      </div><!-- /modal__body -->
+
+    <div class="modal__footer" id="wizardFooter">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn" id="btnWizardPrev" style="display:none;">上一步</button>
+      <button class="btn btn-primary" id="btnWizardNext">下一步</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     编辑商城版本 — 基础信息 / 商城信息 / 绑定站点
+     ═══════════════════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="editMallModal" style="display:none;">
+  <div class="modal" style="max-width:760px;width:92%;">
+    <div class="modal__header">
+      <span>编辑商城版本</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <input type="hidden" id="editMallId">
+      <div class="wiz-sec">
+        <div class="wiz-sec__title">基础信息</div>
+        <div class="wiz-grid">
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required">版本名称</label>
+            <input type="text" class="fl-input" id="editVersionName" placeholder="如：东南亚大促版">
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required">商城模版</label>
+            <select class="fl-select" id="editTpl"></select>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required">地区</label>
+            <select class="fl-select" id="editMallRegion">
+              <option value="Southeast Asia">东南亚 (Southeast Asia)</option>
+              <option value="North America">北美 (North America)</option>
+              <option value="Europe">欧洲 (Europe)</option>
+              <option value="East Asia">东亚 (East Asia)</option>
+              <option value="South Asia">南亚 (South Asia)</option>
+              <option value="Middle East">中东 (Middle East)</option>
+              <option value="Global">全球 (Global)</option>
+            </select>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required">默认语言</label>
+            <select class="fl-select" id="editMallLanguage">
+              <option value="zh-CN">简体中文</option>
+              <option value="en-US">English (US)</option>
+              <option value="zh-TW">繁體中文</option>
+              <option value="ja-JP">日本語</option>
+              <option value="ko-KR">한국어</option>
+            </select>
+          </div>
+          <div class="form-item" style="grid-column:1 / -1;">
+            <label class="form-item__label">支持语言（可多选）</label>
+            <div class="wiz-langs" id="editLangs"></div>
+          </div>
+        </div>
+      </div>
+      <div class="wiz-sec">
+        <div class="wiz-sec__title">商城信息</div>
+        <div class="wiz-grid">
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required">商城名称</label>
+            <input type="text" class="fl-input" id="editMallName" placeholder="请输入商城名称">
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">商城 Logo</label>
+            <div class="wiz-upload">
+              <div class="wiz-upload__preview" id="editLogoPreview"><span class="wiz-upload__ph">未上传</span></div>
+              <div class="wiz-upload__ops">
+                <input type="file" id="editLogoFile" accept="image/*" hidden>
+                <button class="btn btn-sm" type="button" id="btnEditLogoUpload">上传图片</button>
+                <button class="btn btn-sm" type="button" id="btnEditLogoRemove" style="display:none;">删除</button>
+                <div style="font-size:12px;color:var(--text-tertiary);margin-top:6px;">支持 JPG / PNG，建议 200×200 以上正方形，≤ 2MB</div>
+                <div class="wiz-upload__link" id="editLogoLink"></div>
+                <div class="form-item__error" id="editLogoError"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">商城简介</label>
+          <textarea class="fl-textarea" id="editMallDesc" rows="2" placeholder="商城定位与主营品类"></textarea>
+        </div>
+        <div class="wiz-grid">
+          <div class="form-item">
+            <label class="form-item__label">客服电话</label>
+            <input type="text" class="fl-input" id="editPhone">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">客服邮箱</label>
+            <input type="text" class="fl-input" id="editEmail">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">服务协议</label>
+            <div class="wiz-file">
+              <input type="text" class="fl-input" id="editAgreement" placeholder="上传文件后自动生成链接">
+              <input type="file" id="editAgreementFile" accept=".pdf,.doc,.docx,.txt" hidden>
+              <button class="btn btn-sm" type="button" id="btnEditAgreementFile">上传文件</button>
+            </div>
+            <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">支持 PDF / Word / TXT，上传后自动生成访问链接，也可直接填写已有链接</div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">隐私政策</label>
+            <div class="wiz-file">
+              <input type="text" class="fl-input" id="editPrivacy" placeholder="上传文件后自动生成链接">
+              <input type="file" id="editPrivacyFile" accept=".pdf,.doc,.docx,.txt" hidden>
+              <button class="btn btn-sm" type="button" id="btnEditPrivacyFile">上传文件</button>
+            </div>
+            <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">支持 PDF / Word / TXT，上传后自动生成访问链接</div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">ICP 备案号</label>
+            <input type="text" class="fl-input" id="editIcp">
+          </div>
+        </div>
+      </div>
+      <div class="wiz-sec">
+        <div class="wiz-sec__title">绑定站点</div>
+        <p class="wiz-hint">一个站点只能绑定一个商城版本；已绑定其他版本的站点不可重复选择。</p>
+        <div class="ml-site-list" id="editSiteList"></div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="btnSaveEdit">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="mall-versions.js?v=20261012"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+(function(){
+  'use strict';
+  // 默认以商城结算商户（m002 = 环球游戏城）登录
+  try { sessionStorage.setItem('mockMerchantId', 'm002'); } catch(e) {}
+  try { FuloMaTenant.sync(); } catch(e) {}
+
+  FuloMaTabs.register('mall-list', '商城列表', '商城管理', 'mall-list.html');
+  FuloMaTabs.openTab('mall-list');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'mall-list');
+
+  /* ── 常量 ── */
+  var TEMPLATES = (window.FuloMaMall && FuloMaMall.templates) ? FuloMaMall.templates() : [];
+  var REGION_LABELS = { 'Southeast Asia':'东南亚','North America':'北美','Europe':'欧洲','East Asia':'东亚','South Asia':'南亚','Middle East':'中东','Global':'全球' };
+  var LANGS = [['zh-CN','简体中文'],['en-US','English'],['zh-TW','繁體中文'],['ja-JP','日本語'],['ko-KR','한국어']];
+  var LANG_LABELS = { 'zh-CN':'简体中文','en-US':'English','zh-TW':'繁體中文','ja-JP':'日本語','ko-KR':'한국어' };
+  /* 版本状态机：draft（草稿·待装修）→ enabled（已上架）→ disabled（已下架）；后两者可再次发布上架 */
+  var STATUS_META = {
+    draft:    { text:'草稿',   cls:'tag--warning', dot:'ml-status__dot--draft' },
+    enabled:  { text:'已上架', cls:'tag--success', dot:'ml-status__dot--active' },
+    disabled: { text:'已下架', cls:'tag--default', dot:'ml-status__dot--closed' }
+  };
+  var PAGE_SIZE = 5;
+
+  var filters = { keyword:'', tpl:'', status:'' };
+  var pagination = { page:1 };
+  var lastCreatedId = null;
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function nowStr(){ var d=new Date(); function p(n){return n<10?'0'+n:''+n;} return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+
+  /* ── 数据：商城版本 / 站点（唯一数据源 mall-versions.js，禁止自造）── */
+  function getMalls(){ return window.FuloMaMall ? FuloMaMall.load() : []; }
+  function findMall(id){ return window.FuloMaMall ? FuloMaMall.get(id) : null; }
+  function getSites(){ return window.FuloMaSites ? FuloMaSites.load() : []; }
+  function siteName(id){
+    var s = window.FuloMaSites ? FuloMaSites.get(id) : null;
+    return s ? s.name : id;
+  }
+  function tplName(id){
+    for(var i=0;i<TEMPLATES.length;i++) if(TEMPLATES[i].id === id) return TEMPLATES[i].name;
+    return id || '—';
+  }
+
+  function filteredMalls(){
+    var kw = filters.keyword.trim().toLowerCase();
+    return getMalls().filter(function(v){
+      if(kw && (v.name||'').toLowerCase().indexOf(kw) === -1 && (v.mallName||'').toLowerCase().indexOf(kw) === -1) return false;
+      if(filters.tpl && v.tpl !== filters.tpl) return false;
+      if(filters.status && v.status !== filters.status) return false;
+      return true;
+    });
+  }
+
+  /* ── 列表渲染 ── */
+  function renderTable(){
+    var all = getMalls();
+    var list = filteredMalls();
+    $('mallCount').textContent = all.length;
+    $('mallActiveCount').textContent = '已上架 ' + all.filter(function(v){ return v.status === 'enabled'; }).length;
+
+    var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if(pagination.page > pages) pagination.page = pages;
+    var start = (pagination.page - 1) * PAGE_SIZE;
+    var rows = list.slice(start, start + PAGE_SIZE);
+
+    var tbody = $('mallTableBody');
+    if(all.length === 0){
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state" style="padding:48px 20px;">'
+        + '<div class="empty-state__icon" style="font-size:44px;opacity:.35;margin-bottom:12px;">🏪</div>'
+        + '<div class="empty-state__text">还没有商城版本</div>'
+        + '<div class="empty-state__sub" style="font-size:12px;color:var(--text-tertiary);margin:6px 0 16px;">创建第一个商城版本，装修完成后发布上架</div>'
+        + '<button class="btn btn-primary" onclick="document.getElementById(\'btnCreateMall\').click()">创建商城版本</button>'
+        + '</div></td></tr>';
+      renderPagination(0, pages);
+      return;
+    }
+    if(!rows.length){
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state" style="padding:40px 20px;">'
+        + '<div class="empty-state__text">没有符合筛选条件的商城版本</div>'
+        + '<button class="btn" style="margin-top:12px;" onclick="document.getElementById(\'btnReset\').click()">清空筛选条件</button>'
+        + '</div></td></tr>';
+      renderPagination(list.length, pages);
+      return;
+    }
+
+    tbody.innerHTML = rows.map(function(v, idx){
+      var seq = start + idx + 1;
+      var isNew = v.id === lastCreatedId;
+      var meta = STATUS_META[v.status] || STATUS_META.draft;
+      var sites = (v.siteIds || []).map(function(sid){
+        return '<span class="tag tag--default" style="font-size:11px;padding:0 6px;margin:0 4px 4px 0;">' + esc(siteName(sid)) + '</span>';
+      }).join('') || '<span style="color:var(--text-quaternary);">未绑定站点</span>';
+
+      var ops = '<a class="action-link" href="javascript:void(0)" onclick="goDecorate(\'' + v.id + '\')" title="装修该版本的消费端页面">装修</a>'
+        + '<a class="action-link" href="javascript:void(0)" onclick="openEditMall(\'' + v.id + '\')">编辑</a>'
+        + (v.status === 'enabled'
+          ? '<a class="action-link action-link--warning" href="javascript:void(0)" onclick="toggleMall(\'' + v.id + '\')">下架</a>'
+          : '<a class="action-link" href="javascript:void(0)" onclick="publishMall(\'' + v.id + '\')">发布上架</a>');
+
+      return '<tr class="' + (isNew ? 'ml-row--new' : '') + '">'
+        + '<td class="num-center">' + seq + '</td>'
+        + '<td><div class="ml-name">' + esc(v.name)
+        + '<span class="tag tag--default" style="font-size:11px;padding:0 6px;">' + esc(v.id) + '</span>'
+        + (isNew ? ' <span class="tag tag--warning" style="font-size:11px;padding:0 6px;">待装修</span>' : '')
+        + '</div>'
+        + '<div class="ml-desc" title="' + esc(v.intro || '') + '">' + esc(v.mallName || '未命名商城') + ' · ' + esc(v.intro || '暂无简介') + '</div></td>'
+        + '<td><span class="tag tag--info">' + esc(tplName(v.tpl)) + '</span></td>'
+        + '<td>' + sites + '</td>'
+        + '<td><span class="ml-status"><span class="ml-status__dot ' + meta.dot + '"></span>'
+        + '<span class="tag ' + meta.cls + '">' + meta.text + '</span></span></td>'
+        + '<td><span class="ml-sub">' + esc(v.updated || '—') + '</span></td>'
+        + '<td><span class="ml-sub">' + esc(v.onlineTime || '—') + '</span></td>'
+        + '<td class="ml-ops">' + ops + '</td>'
+        + '</tr>';
+    }).join('');
+
+    renderPagination(list.length, pages);
+  }
+
+  /* ── 分页（图标翻页 + 页码） ── */
+  function renderPagination(total, pages){
+    var box = $('mallPagination');
+    if(total <= PAGE_SIZE){ box.innerHTML = '<span class="page-total">共 ' + total + ' 条</span>'; return; }
+    var html = '<span class="page-total">共 ' + total + ' 条</span>';
+    html += '<button class="page-item' + (pagination.page === 1 ? ' disabled' : '') + '" data-page-go="prev" ' + (pagination.page === 1 ? 'disabled' : '') + '>‹</button>';
+    for(var i = 1; i <= pages; i++){
+      html += '<button class="page-item' + (i === pagination.page ? ' active' : '') + '" data-page-num="' + i + '">' + i + '</button>';
+    }
+    html += '<button class="page-item' + (pagination.page === pages ? ' disabled' : '') + '" data-page-go="next" ' + (pagination.page === pages ? 'disabled' : '') + '>›</button>';
+    box.innerHTML = html;
+  }
+  $('mallPagination').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b || b.disabled) return;
+    var n = b.getAttribute('data-page-num');
+    if(n){ pagination.page = +n; renderTable(); return; }
+    var g = b.getAttribute('data-page-go');
+    var pages = Math.max(1, Math.ceil(filteredMalls().length / PAGE_SIZE));
+    if(g === 'prev' && pagination.page > 1) pagination.page--;
+    if(g === 'next' && pagination.page < pages) pagination.page++;
+    renderTable();
+  });
+
+  /* ── 装修：携带版本 ID 进入装修页 ── */
+  window.goDecorate = function(versionId){
+    var v = findMall(versionId);
+    if(!v){ FuloMaToast.warning('商城版本不存在或已被删除'); return; }
+    window.location.href = 'page-config.html?version=' + encodeURIComponent(v.id);
+  };
+
+  /* ── 表单校验小工具：字段下方提示 ── */
+  function fieldError(inputId, msg){
+    var el = $(inputId);
+    if(!el) return;
+    var item = el.closest ? el.closest('.form-item') : null;
+    var box = item ? item.querySelector('.form-item__error') : null;
+    if(box) box.textContent = msg || '';
+    el.classList.toggle('fl-input--error', !!msg);
+  }
+  function clearErrors(ids){
+    ids.forEach(function(id){ fieldError(id, ''); });
+  }
+  /* 版本名称唯一性（编辑时排除自身） */
+  function nameDup(name, exceptId){
+    name = (name || '').trim();
+    if(!name) return false;
+    return getMalls().some(function(v){ return v.id !== exceptId && (v.name || '') === name; });
+  }
+
+  /* ── 多语言勾选（创建第①步 / 编辑弹窗共用）── */
+  function renderLangs(boxId, selected, defaultLang){
+    var box = $(boxId);
+    if(!box) return;
+    box.innerHTML = LANGS.map(function(l){
+      var isDef = l[0] === defaultLang;
+      var on = isDef || (selected || []).indexOf(l[0]) > -1;
+      return '<label><input type="checkbox" data-lang="' + l[0] + '"' + (on ? ' checked' : '') + (isDef ? ' disabled' : '') + ' style="width:15px;height:15px;"> '
+        + l[1] + (isDef ? '（默认）' : '') + '</label>';
+    }).join('');
+  }
+  function collectLangs(boxId, defaultLang){
+    var box = $(boxId), out = [];
+    if(!box) return [defaultLang];
+    Array.prototype.forEach.call(box.querySelectorAll('[data-lang]'), function(el){
+      if(el.checked) out.push(el.getAttribute('data-lang'));
+    });
+    if(defaultLang && out.indexOf(defaultLang) === -1) out.unshift(defaultLang);
+    return out;
+  }
+
+  /* ── 站点选择（创建第②步 / 编辑弹窗共用；同一站点只允许绑定一个版本）── */
+  function renderSitePicker(box, selected, exceptVersionId, summaryEl){
+    if(!box) return;
+    var sites = getSites();
+    if(!sites.length){
+      box.innerHTML = '<div class="ed-empty">暂无可用站点，请先到<a class="action-link" href="site-mall.html" target="_blank">「站点管理」</a>创建站点</div>';
+      if(summaryEl) summaryEl.textContent = '已选 0 个站点（无可用站点）';
+      return;
+    }
+    box.innerHTML = sites.map(function(s){
+      var owner = window.FuloMaMall ? FuloMaMall.siteOwner(s.id, exceptVersionId) : null;
+      var on = selected.indexOf(s.id) > -1;
+      var taken = !!owner && !on;
+      return '<div class="ml-site' + (on ? ' is-sel' : '') + (taken ? ' is-taken' : '') + '" data-site-id="' + s.id + '"' + (taken ? ' data-site-taken="1"' : '') + '>'
+        + '<input type="checkbox" style="width:15px;height:15px;"' + (on ? ' checked' : '') + (taken ? ' disabled' : '') + '>'
+        + '<div><div class="ml-site__n">' + esc(s.name) + ' <span class="ml-site__m">' + esc(s.id) + '</span></div>'
+        + '<div class="ml-site__m">' + esc(s.domain) + ' · ' + esc(LANG_LABELS[s.lang] || s.lang) + ' · ' + esc(s.currency) + '</div></div>'
+        + (taken ? '<span class="tag tag--warning ml-site__badge">已绑定 ' + esc(owner.name) + '</span>'
+          : (s.status === 'disabled' ? '<span class="tag tag--default ml-site__badge">站点已停用</span>' : ''))
+        + '</div>';
+    }).join('');
+    if(summaryEl) summaryEl.textContent = '已选 ' + selected.length + ' / ' + sites.length + ' 个站点';
+    Array.prototype.forEach.call(box.querySelectorAll('.ml-site'), function(el){
+      el.addEventListener('click', function(){
+        if(el.getAttribute('data-site-taken')){ FuloMaToast.warning('该站点已被其他商城版本绑定'); return; }
+        var sid = el.getAttribute('data-site-id');
+        var i = selected.indexOf(sid);
+        if(i > -1) selected.splice(i, 1); else selected.push(sid);
+        renderSitePicker(box, selected, exceptVersionId, summaryEl);
+      });
+    });
+  }
+
+  /* ── 编辑商城版本 ── */
+  var editSelectedSites = [];
+  var editLogoState = '';        // 编辑态 Logo URL
+  var editLogoPreviewState = ''; // 编辑态 Logo 预览 dataURL
+
+  /* 编辑态 Logo：图片上传 → 本地预览 + 生成 CDN 链接（与新增向导一致）*/
+  function setEditLogo(dataUrl, url){
+    editLogoPreviewState = dataUrl || '';
+    editLogoState = url || '';
+    $('editLogoPreview').innerHTML = dataUrl ? '<img src="' + dataUrl + '" alt="Logo 预览">' : '<span class="wiz-upload__ph">未上传</span>';
+    $('btnEditLogoRemove').style.display = dataUrl ? '' : 'none';
+    $('editLogoLink').textContent = url ? '已生成链接：' + url : '';
+  }
+  window.openEditMall = function(versionId){
+    var v = findMall(versionId);
+    if(!v) return;
+    $('editMallId').value = v.id;
+    $('editVersionName').value = v.name || '';
+    $('editTpl').innerHTML = TEMPLATES.map(function(t){
+      return '<option value="' + t.id + '"' + (t.id === v.tpl ? ' selected' : '') + '>' + esc(t.name) + '</option>';
+    }).join('');
+    $('editMallRegion').value = v.region || 'Southeast Asia';
+    $('editMallLanguage').value = v.defaultLang || 'zh-CN';
+    renderLangs('editLangs', v.langs || [], v.defaultLang || 'zh-CN');
+    $('editMallName').value = v.mallName || '';
+    var vLogo = v.logo || '';
+    if(/^https?:\/\//.test(vLogo) || /^data:image\//.test(vLogo)){ setEditLogo(vLogo, vLogo); }
+    else { setEditLogo('', ''); }
+    $('editMallDesc').value = v.intro || '';
+    $('editPhone').value = v.phone || '';
+    $('editEmail').value = v.email || '';
+    $('editAgreement').value = v.agreement || '';
+    $('editPrivacy').value = v.privacy || '';
+    $('editIcp').value = v.icp || '';
+    editSelectedSites = (v.siteIds || []).slice();
+    renderSitePicker($('editSiteList'), editSelectedSites, v.id, null);
+    clearErrors(['editVersionName', 'editMallName']);
+    $('editMallModal').style.display = 'flex';
+  };
+  $('editMallLanguage').addEventListener('change', function(){
+    renderLangs('editLangs', collectLangs('editLangs', ''), this.value);
+  });
+  $('btnSaveEdit').addEventListener('click', function(){
+    var id = $('editMallId').value;
+    var vName = $('editVersionName').value.trim();
+    var mName = $('editMallName').value.trim();
+    var lang = $('editMallLanguage').value;
+    clearErrors(['editVersionName', 'editMallName']);
+    if(!vName){ fieldError('editVersionName', '请输入版本名称'); FuloMaToast.warning('请输入版本名称'); return; }
+    if(nameDup(vName, id)){ fieldError('editVersionName', '版本名称已存在，请更换'); FuloMaToast.warning('版本名称已存在'); return; }
+    if(!mName){ fieldError('editMallName', '请输入商城名称'); FuloMaToast.warning('请输入商城名称'); return; }
+    if(!editSelectedSites.length){ FuloMaToast.warning('请至少绑定一个站点'); return; }
+    FuloMaMall.update(id, {
+      name: vName, tpl: $('editTpl').value, region: $('editMallRegion').value,
+      defaultLang: lang, langs: collectLangs('editLangs', lang),
+      mallName: mName, logo: editLogoState, intro: $('editMallDesc').value.trim(),
+      phone: $('editPhone').value.trim(), email: $('editEmail').value.trim(),
+      agreement: $('editAgreement').value.trim(), privacy: $('editPrivacy').value.trim(),
+      icp: $('editIcp').value.trim(), siteIds: editSelectedSites.slice(), updated: nowStr()
+    });
+    $('editMallModal').style.display = 'none';
+    renderTable();
+    FuloMaToast.success('商城版本「' + vName + '」已更新');
+  });
+
+  /* ── 发布上架 / 下架（draft|disabled → enabled → disabled）── */
+  function hasDecoCfg(versionId){
+    var pages = ['home', 'detail', 'profile'];
+    for(var i = 0; i < pages.length; i++){
+      try {
+        var d = JSON.parse(localStorage.getItem('fuloma:page-config:' + versionId + ':' + pages[i]) || 'null');
+        if(d && d.savedAt) return true;
+      } catch(e) {}
+    }
+    return false;
+  }
+  window.publishMall = function(versionId){
+    var v = findMall(versionId);
+    if(!v) return;
+    if(!(v.siteIds || []).length){ FuloMaToast.warning('该版本尚未绑定站点，请先编辑绑定站点'); return; }
+    var sites = (v.siteIds || []).map(siteName).join('、');
+    var content = '确认发布商城版本「' + esc(v.name) + '」到站点：' + esc(sites) + '？发布后消费者可立即访问。'
+      + (hasDecoCfg(v.id) ? '' : '<br><span style="color:var(--color-warning);">该版本尚未保存装修配置，将按模版默认样式展示。</span>');
+    FuloMaConfirm.show({
+      title: '发布上架', content: content, okText: '确认发布',
+      onOk: function(){
+        FuloMaMall.update(v.id, { status: 'enabled', updated: nowStr() });
+        renderTable();
+        FuloMaToast.success('商城版本「' + v.name + '」已发布上架');
+      }
+    });
+  };
+  window.toggleMall = function(versionId){
+    var v = findMall(versionId);
+    if(!v) return;
+    FuloMaConfirm.show({
+      title: '确认下架',
+      content: '确定要下架商城版本「' + esc(v.name) + '」吗？下架后消费者无法访问其绑定站点，存量订单售后仍可继续处理。',
+      okText: '确认下架', danger: true,
+      onOk: function(){
+        FuloMaMall.update(v.id, { status: 'disabled', updated: nowStr() });
+        renderTable();
+        FuloMaToast.success('商城版本「' + v.name + '」已下架');
+      }
+    });
+  };
+
+  /* ── 初始化筛选下拉 ── */
+  (function initFilters(){
+    $('fTemplate').innerHTML = '<option value="">全部商城模版</option>' + TEMPLATES.map(function(t){
+      return '<option value="' + t.id + '">' + esc(t.name) + '</option>';
+    }).join('');
+  })();
+
+  /* ── 筛选 ── */
+  function applyFilters(){
+    filters.keyword = $('fKeyword').value;
+    filters.tpl = $('fTemplate').value;
+    filters.status = $('fStatus').value;
+    pagination.page = 1;
+    renderTable();
+  }
+  $('btnSearch').addEventListener('click', applyFilters);
+  $('fKeyword').addEventListener('keydown', function(e){ if(e.key === 'Enter') applyFilters(); });
+  $('fTemplate').addEventListener('change', applyFilters);
+  $('fStatus').addEventListener('change', applyFilters);
+  $('btnReset').addEventListener('click', function(){
+    $('fKeyword').value = '';
+    $('fTemplate').value = '';
+    $('fStatus').value = '';
+    filters.keyword = ''; filters.tpl = ''; filters.status = '';
+    pagination.page = 1;
+    renderTable();
+  });
+  $('globalSearch').addEventListener('keydown', function(e){
+    if(e.key !== 'Enter') return;
+    var kw = this.value.trim();
+    $('fKeyword').value = kw;
+    applyFilters();
+    if(!kw) FuloMaToast.info('已展示全部商城版本');
+  });
+
+  /* ── 弹窗关闭：取消 / 遮罩 / ESC ── */
+  function closeModal(id){ $(id).style.display = 'none'; }
+  ['wizardModal', 'editMallModal'].forEach(function(mid){
+    var box = $(mid);
+    if(!box) return;
+    box.addEventListener('click', function(e){
+      if(e.target === box) closeModal(mid);
+      if(e.target.closest('[data-modal-close]')) closeModal(mid);
+    });
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape') return;
+    closeModal('wizardModal'); closeModal('editMallModal');
+  });
+
+  /* ═════════════ 创建商城版本：四步向导 ═════════════ */
+  var wizardState = { step:1, selectedTemplate:null, sites:[], logo:'', logoPreview:'' };
+  var WIZ_TITLES = ['创建商城版本 · 基础信息','创建商城版本 · 商城信息','创建商城版本 · 商城模版','创建商城版本 · 选择站点'];
+
+  function renderTemplateGrid(){
+    $('tplGrid').innerHTML = TEMPLATES.map(function(t){
+      var selected = wizardState.selectedTemplate && wizardState.selectedTemplate.id === t.id;
+      return '<div class="tpl-card' + (selected ? ' tpl-card--selected' : '') + '" data-tpl-id="' + t.id + '">'
+        + '<div class="tpl-card__color" style="background:' + t.color + ';"></div>'
+        + '<div class="tpl-card__name">' + esc(t.name) + '</div>'
+        + '<div class="tpl-card__desc">' + esc(t.description) + '</div>'
+        + '</div>';
+    }).join('');
+  }
+  $('tplGrid').addEventListener('click', function(e){
+    var card = e.target.closest('.tpl-card'); if(!card) return;
+    var tpl = TEMPLATES.filter(function(t){ return t.id === card.getAttribute('data-tpl-id'); })[0];
+    if(!tpl) return;
+    wizardState.selectedTemplate = tpl;
+    $('wizTplError').textContent = '';
+    Array.prototype.forEach.call(document.querySelectorAll('.tpl-card'), function(c){
+      c.classList.toggle('tpl-card--selected', c.getAttribute('data-tpl-id') === tpl.id);
+    });
+  });
+  $('wizLanguage').addEventListener('change', function(){
+    renderLangs('wizLangs', collectLangs('wizLangs', ''), this.value);
+  });
+
+  /* Logo：上传图片 → 本地预览 + 生成 CDN 链接 */
+  function setLogo(dataUrl, url){
+    wizardState.logoPreview = dataUrl || '';
+    wizardState.logo = url || '';
+    $('wizLogoPreview').innerHTML = dataUrl ? '<img src="' + dataUrl + '" alt="Logo 预览">' : '<span class="wiz-upload__ph">未上传</span>';
+    $('btnWizLogoRemove').style.display = dataUrl ? '' : 'none';
+    $('wizLogoLink').textContent = url ? '已生成链接：' + url : '';
+  }
+  $('btnWizLogoUpload').addEventListener('click', function(){ $('wizLogoFile').click(); });
+  $('btnWizLogoRemove').addEventListener('click', function(){ setLogo('', ''); $('wizLogoFile').value = ''; });
+  $('wizLogoFile').addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    if(!f) return;
+    if(!/^image\//.test(f.type)){ $('wizLogoError').textContent = '仅支持图片文件（JPG / PNG）'; FuloMaToast.warning('仅支持图片文件（JPG / PNG）'); return; }
+    if(f.size > 2 * 1024 * 1024){ $('wizLogoError').textContent = '图片大小不能超过 2MB'; FuloMaToast.warning('图片大小不能超过 2MB'); return; }
+    $('wizLogoError').textContent = '';
+    var ext = (f.name.split('.').pop() || 'png').toLowerCase();
+    var url = 'https://cdn.fuloma.com/mall/logo-' + Date.now().toString(36) + '.' + ext;
+    var fr = new FileReader();
+    fr.onload = function(){ setLogo(fr.result, url); FuloMaToast.success('Logo 已上传，链接已自动生成'); };
+    fr.readAsDataURL(f);
+  });
+
+  /* 协议 / 隐私政策：上传文件 → 自动生成链接 */
+  function bindDocUpload(btnId, fileId, urlId, label){
+    $(btnId).addEventListener('click', function(){ $(fileId).click(); });
+    $(fileId).addEventListener('change', function(){
+      var f = this.files && this.files[0];
+      if(!f) return;
+      var ext = (f.name.split('.').pop() || '').toLowerCase();
+      if(['pdf','doc','docx','txt'].indexOf(ext) === -1){ FuloMaToast.warning('仅支持 PDF / Word / TXT 文件'); return; }
+      if(f.size > 10 * 1024 * 1024){ FuloMaToast.warning('文件大小不能超过 10MB'); return; }
+      $(urlId).value = 'https://cdn.fuloma.com/docs/' + encodeURIComponent(f.name.replace(/\s+/g, '-'));
+      FuloMaToast.success(label + '已上传，链接已自动生成');
+    });
+  }
+  bindDocUpload('btnWizAgreementFile', 'wizAgreementFile', 'wizAgreement', '服务协议');
+  bindDocUpload('btnWizPrivacyFile', 'wizPrivacyFile', 'wizPrivacy', '隐私政策');
+
+  /* 编辑弹窗：Logo 图片上传（与新增向导一致）*/
+  $('btnEditLogoUpload').addEventListener('click', function(){ $('editLogoFile').click(); });
+  $('btnEditLogoRemove').addEventListener('click', function(){ setEditLogo('', ''); $('editLogoFile').value = ''; });
+  $('editLogoFile').addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    if(!f) return;
+    if(!/^image\//.test(f.type)){ $('editLogoError').textContent = '仅支持图片文件（JPG / PNG）'; FuloMaToast.warning('仅支持图片文件（JPG / PNG）'); return; }
+    if(f.size > 2 * 1024 * 1024){ $('editLogoError').textContent = '图片大小不能超过 2MB'; FuloMaToast.warning('图片大小不能超过 2MB'); return; }
+    $('editLogoError').textContent = '';
+    var ext = (f.name.split('.').pop() || 'png').toLowerCase();
+    var url = 'https://cdn.fuloma.com/mall/logo-' + Date.now().toString(36) + '.' + ext;
+    var fr = new FileReader();
+    fr.onload = function(){ setEditLogo(fr.result, url); FuloMaToast.success('Logo 已上传，链接已自动生成'); };
+    fr.readAsDataURL(f);
+  });
+  bindDocUpload('btnEditAgreementFile', 'editAgreementFile', 'editAgreement', '服务协议');
+  bindDocUpload('btnEditPrivacyFile', 'editPrivacyFile', 'editPrivacy', '隐私政策');
+
+  function updateWizardSteps(step){
+    wizardState.step = step;
+    Array.prototype.forEach.call(document.querySelectorAll('.wizard-step'), function(el){
+      var s = parseInt(el.getAttribute('data-step'), 10);
+      el.classList.remove('wizard-step--active','wizard-step--done');
+      if(s < step) el.classList.add('wizard-step--done');
+      if(s === step) el.classList.add('wizard-step--active');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.wizard-step__line'), function(el){
+      el.classList.toggle('wizard-step__line--done', parseInt(el.getAttribute('data-step-line'), 10) < step);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.step-panel'), function(p){
+      p.classList.toggle('step-panel--active', parseInt(p.getAttribute('data-step-panel'), 10) === step);
+    });
+    $('btnWizardNext').textContent = step === 4 ? '确认创建' : '下一步';
+    $('btnWizardPrev').style.display = step === 1 ? 'none' : '';
+    $('wizardTitle').textContent = WIZ_TITLES[step - 1] || WIZ_TITLES[0];
+  }
+
+  function openWizard(){
+    wizardState.step = 1;
+    wizardState.selectedTemplate = null;
+    wizardState.sites = [];
+    updateWizardSteps(1);
+    renderTemplateGrid();
+    setLogo('', '');
+    $('wizLogoFile').value = '';
+    $('wizLogoError').textContent = '';
+    $('wizVersionName').value = '';
+    $('wizRegion').value = '';
+    $('wizLanguage').value = '';
+    renderLangs('wizLangs', [], '');
+    $('wizMallName').value = '';
+    $('wizDesc').value = '';
+    $('wizPhone').value = '';
+    $('wizEmail').value = '';
+    $('wizAgreement').value = '';
+    $('wizPrivacy').value = '';
+    $('wizIcp').value = '';
+    $('wizSiteError').textContent = '';
+    $('wizTplError').textContent = '';
+    clearErrors(['wizVersionName', 'wizMallName', 'wizRegion', 'wizLanguage']);
+    $('wizardModal').style.display = 'flex';
+  }
+  $('btnCreateMall').addEventListener('click', openWizard);
+  $('btnWizardPrev').addEventListener('click', function(){
+    if(wizardState.step === 4) $('wizSiteError').textContent = '';
+    updateWizardSteps(Math.max(1, wizardState.step - 1));
+  });
+  $('btnWizClearSites').addEventListener('click', function(){
+    wizardState.sites = [];
+    $('wizSiteError').textContent = '';
+    renderSitePicker($('wizSiteList'), wizardState.sites, null, $('wizSiteSummary'));
+  });
+
+  $('btnWizardNext').addEventListener('click', function(){
+    var step = wizardState.step;
+
+    /* ① 基础信息 */
+    if(step === 1){
+      var vName = $('wizVersionName').value.trim();
+      clearErrors(['wizVersionName', 'wizRegion', 'wizLanguage']);
+      if(!vName){ fieldError('wizVersionName', '请输入版本名称'); FuloMaToast.warning('请输入版本名称'); return; }
+      if(nameDup(vName, null)){ fieldError('wizVersionName', '版本名称已存在，请更换'); FuloMaToast.warning('版本名称已存在'); return; }
+      if(!$('wizRegion').value){ fieldError('wizRegion', '请选择地区'); FuloMaToast.warning('请选择地区'); return; }
+      if(!$('wizLanguage').value){ fieldError('wizLanguage', '请选择默认语言'); FuloMaToast.warning('请选择默认语言'); return; }
+      updateWizardSteps(2);
+      return;
+    }
+
+    /* ② 商城信息 */
+    if(step === 2){
+      var mName = $('wizMallName').value.trim();
+      clearErrors(['wizMallName']);
+      $('wizLogoError').textContent = '';
+      if(!mName){ fieldError('wizMallName', '请输入商城名称'); FuloMaToast.warning('请输入商城名称'); return; }
+      updateWizardSteps(3);
+      return;
+    }
+
+    /* ③ 商城模版 */
+    if(step === 3){
+      if(!wizardState.selectedTemplate){
+        FuloMaToast.warning('请选择一个商城模版');
+        return;
+      }
+      $('wizTplError').textContent = '';
+      renderSitePicker($('wizSiteList'), wizardState.sites, null, $('wizSiteSummary'));
+      updateWizardSteps(4);
+      return;
+    }
+
+    /* ④ 选择站点 → 确认创建 */
+    if(!wizardState.sites.length){
+      $('wizSiteError').textContent = '请至少选择一个站点';
+      FuloMaToast.warning('请至少选择一个站点');
+      return;
+    }
+    $('wizSiteError').textContent = '';
+
+    var lang = $('wizLanguage').value;
+    var newVersion = {
+      id: FuloMaMall.nextId(),
+      name: $('wizVersionName').value.trim(),
+      siteIds: wizardState.sites.slice(),
+      tpl: wizardState.selectedTemplate.id,
+      region: $('wizRegion').value,
+      langs: collectLangs('wizLangs', lang),
+      defaultLang: lang,
+      mallName: $('wizMallName').value.trim(),
+      intro: $('wizDesc').value.trim(),
+      logo: wizardState.logo,
+      agreement: $('wizAgreement').value.trim(),
+      privacy: $('wizPrivacy').value.trim(),
+      phone: $('wizPhone').value.trim(),
+      email: $('wizEmail').value.trim(),
+      icp: $('wizIcp').value.trim(),
+      status: 'draft',
+      updated: nowStr()
+    };
+    FuloMaMall.add(newVersion);
+
+    /* 创建后回到列表：状态「草稿」，在列表中点击「装修」后再发布上架 */
+    lastCreatedId = newVersion.id;
+    filters.keyword = ''; filters.tpl = ''; filters.status = '';
+    $('fKeyword').value = ''; $('fTemplate').value = ''; $('fStatus').value = '';
+    pagination.page = 1;
+    $('wizardModal').style.display = 'none';
+    renderTable();
+    FuloMaToast.success('商城版本「' + newVersion.name + '」已创建（草稿），请点击「装修」后再发布上架');
+  });
+
+
+  $('helpBtn').addEventListener('click', function(){ window.location.href = 'help-center.html'; });
+
+  /* ── 首屏 ── */
+  renderTable();
+  // 支持从工作台「创建商城」快捷入口直达向导；支持商城模版页「应用模版」携模版直达（#create&tpl=xxx）
+  (function autoCreateFromHash(){
+    var h = window.location.hash || '';
+    if (h.indexOf('#create') !== 0) return;
+    var m = h.match(/tpl=([^&]*)/);
+    var tplId = m ? decodeURIComponent(m[1]) : '';
+    setTimeout(function(){
+      openWizard();
+      if (!tplId) return;
+      var tpl = TEMPLATES.filter(function(t){ return t.id === tplId; })[0];
+      if (!tpl) { FuloMaToast.warning('模版不存在或已被平台下架，请在第③步重新选择'); return; }
+      wizardState.selectedTemplate = tpl;
+      if (tpl.region) $('wizRegion').value = tpl.region;
+      renderTemplateGrid();
+      FuloMaToast.info('已预选模版「' + tpl.name + '」，第③步可查看或更换');
+    }, 300);
+  })();
+})();
+</script>
+</body>
+</html>

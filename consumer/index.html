@@ -8,8 +8,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="region-catalog.js?v=2"></script>
   <script src="product-business-loop.js?v=2"></script>
-  <script src="common.js?v=2"></script>
-  <link rel="stylesheet" href="consumer.css?v=2">
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
 
   <style>
     /* ===== page: index 页面级微调 ===== */
@@ -24,9 +25,95 @@
     .fx-hero__slide--1 { background: radial-gradient(ellipse 46% 90% at 82% 20%, rgba(255, 215, 0, 0.10), transparent 60%); }
     .fx-hero__slide--2 { background: radial-gradient(ellipse 46% 90% at 82% 20%, rgba(93, 90, 248, 0.16), transparent 60%); }
     .fx-hero__slide--3 { background: radial-gradient(ellipse 46% 90% at 82% 20%, rgba(106, 223, 77, 0.10), transparent 60%); }
-    .fx-ticker__item i { color: var(--text-4); font-size: 11px; }
-    .fx-hot-sales { color: var(--text-2); font-weight: 600; }
-    .fx-hot-price { color: var(--primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* ===== 优惠券轮播第 4 帧（金色） ===== */
+    .fx-hero__slide--4 { background: radial-gradient(ellipse 46% 90% at 82% 20%, rgba(255, 215, 0, 0.18), transparent 60%); }
+
+    /* ===== 首页优惠券弹窗（overlay 与 modal 为兄弟节点，不嵌套 display:none 容器） ===== */
+    .cpm-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 1150; display: none; opacity: 0; transition: opacity 0.24s ease; }
+    .cpm-overlay.is-open { opacity: 1; }
+    .cpm-modal {
+      position: fixed; left: 50%; top: 50%; z-index: 1151; display: none; flex-direction: column;
+      width: min(440px, calc(100vw - 40px)); max-height: min(600px, calc(100vh - 48px));
+      transform: translate(-50%, -46%) scale(0.96); opacity: 0;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+      background: linear-gradient(165deg, #191507, var(--bg-raised) 58%);
+      border: 1px solid rgba(255, 215, 0, 0.32); border-radius: 14px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55); overflow: hidden;
+    }
+    .cpm-modal.is-open { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .cpm-modal__head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 0; }
+    .cpm-modal__title { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; color: var(--text-1); }
+    .cpm-modal__title i { color: var(--primary); font-size: 18px; }
+    .cpm-modal__close, .cfg-panel__close { width: 32px; height: 32px; border-radius: 8px; background: transparent; color: var(--text-3); transition: all 0.16s ease; }
+    .cpm-modal__close:hover, .cfg-panel__close:hover { background: var(--surface-2); color: var(--text-1); }
+    .cpm-modal__sub { padding: 8px 20px 14px; font-size: 12.5px; color: var(--text-3); }
+    .cpm-modal__list { flex: 1; overflow-y: auto; padding: 2px 20px; display: flex; flex-direction: column; gap: 10px; }
+    .cpm-card { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-1); }
+    .cpm-card__value { width: 88px; flex-shrink: 0; text-align: center; color: var(--primary); border-right: 1px dashed var(--surface-4); padding-right: 12px; }
+    .cpm-card__value b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .cpm-card__value b small { font-size: 11px; font-weight: 600; }
+    .cpm-card__value span { display: block; font-size: 10.5px; color: var(--text-4); margin-top: 2px; white-space: nowrap; }
+    .cpm-card__info { flex: 1; min-width: 0; }
+    .cpm-card__name { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cpm-card__meta { font-size: 11px; color: var(--text-4); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cpm-card .fx-btn--sm { height: 32px; padding: 0 12px; font-size: 12.5px; flex-shrink: 0; }
+    .cpm-modal__foot { display: flex; align-items: center; gap: 10px; padding: 14px 20px 18px; border-top: 1px solid var(--line); margin-top: 12px; }
+    .cpm-modal__foot .fx-btn--ghost { margin-right: auto; }
+    .cpm-modal__viewlink { font-size: 13px; color: var(--text-2); white-space: nowrap; transition: color 0.15s; }
+    .cpm-modal__viewlink:hover { color: var(--primary); }
+    .cpm-modal__viewlink i { font-size: 10px; margin-left: 4px; }
+
+    /* ===== 悬浮礼包（右下角固定，z-index 高于内容、低于弹窗） ===== */
+    .cfg { position: fixed; right: 24px; bottom: 28px; z-index: 900; }
+    @keyframes cfgPulse {
+      0% { box-shadow: 0 10px 26px rgba(255, 215, 0, 0.35), 0 0 0 0 rgba(255, 215, 0, 0.40); }
+      70% { box-shadow: 0 10px 26px rgba(255, 215, 0, 0.35), 0 0 0 16px rgba(255, 215, 0, 0); }
+      100% { box-shadow: 0 10px 26px rgba(255, 215, 0, 0.35), 0 0 0 0 rgba(255, 215, 0, 0); }
+    }
+    .cfg-btn {
+      position: relative; width: 56px; height: 56px; border-radius: 50%;
+      background: linear-gradient(135deg, #FFE24D, #E6A800); color: #171204;
+      font-size: 20px; display: flex; align-items: center; justify-content: center;
+      animation: cfgPulse 2.4s ease-out infinite; transition: transform 0.18s ease;
+    }
+    .cfg-btn:hover { transform: scale(1.06); }
+    .cfg-btn.is-open { animation-play-state: paused; }
+    .cfg-btn__badge {
+      position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 10px;
+      background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 16px;
+      display: flex; align-items: center; justify-content: center; padding: 0 5px; border: 2px solid var(--bg);
+    }
+    .cfg-btn__badge.is-hidden { display: none; }
+    .cfg-panel {
+      position: absolute; right: 0; bottom: 68px; width: 280px; background: var(--bg-raised);
+      border: 1px solid rgba(255, 215, 0, 0.25); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+      opacity: 0; visibility: hidden; transform: translateY(10px) scale(0.97); transform-origin: bottom right;
+      transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s; overflow: hidden;
+    }
+    .cfg-panel.is-open { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
+    .cfg-panel__head { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 8px; }
+    .cfg-panel__title { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 700; color: var(--text-1); }
+    .cfg-panel__title i { color: var(--primary); font-size: 15px; }
+    .cfg-panel__list { padding: 4px 14px 10px; display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+    .cfg-card { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; }
+    .cfg-card__value { width: 54px; flex-shrink: 0; text-align: center; color: var(--primary); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .cfg-card__value small { font-size: 10px; font-weight: 600; }
+    .cfg-card__info { flex: 1; min-width: 0; }
+    .cfg-card__name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cfg-card__meta { font-size: 10.5px; color: var(--text-4); margin-top: 2px; }
+    .cfg-card .fx-btn--sm { height: 30px; padding: 0 10px; font-size: 12px; flex-shrink: 0; }
+    .cfg-empty { padding: 18px 12px; text-align: center; font-size: 12px; color: var(--text-4); }
+    .cfg-panel__more { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text-2); transition: color 0.15s; }
+    .cfg-panel__more:hover { color: var(--primary); }
+    .cfg-panel__more i { font-size: 10px; color: var(--text-4); }
+    @media (max-width: 768px) {
+      .cfg { right: 16px; bottom: calc(var(--mobnav-h) + var(--mobnav-pad) + 14px); }
+    }
+
+    /* 站点归属提示条（多租户：仅展示当前站点数据） */
+    .fx-site-note { margin: 16px 0 0; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); font-size: 12.5px; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+    .fx-site-note i { color: var(--primary); }
   </style>
 </head>
 <body data-page="index">
@@ -39,49 +126,45 @@
       <div class="fx-hero__dots" id="heroDots"></div>
     </section>
 
-    <!-- 数据统计条（三栏：商品 / 累计订单 / 平均到账） -->
-    <section class="fx-stats" aria-label="stats">
-      <div class="fx-stats__item"><b class="fx-num">200+</b><span data-i18n="stat_products"></span></div>
-      <div class="fx-stats__item"><b class="fx-num">1.2M</b><span data-i18n="stat_orders"></span></div>
-      <div class="fx-stats__item"><b class="fx-num">&lt; 2 min</b><span data-i18n="stat_delivery"></span></div>
-    </section>
-
     <!-- 分类浏览 chips（带数字徽章，JS 按当前地区目录渲染前 5 个） -->
     <div class="fx-cat-chips" id="homeCatChips" aria-label="categories"></div>
-
-    <!-- 实时成交滚动条 -->
-    <div class="fx-ticker">
-      <div class="fx-ticker__label"><i class="fa-solid fa-circle-dot"></i><span data-i18n="ticker_live"></span></div>
-      <div class="fx-ticker__viewport">
-        <div class="fx-ticker__track" id="tickerTrack"></div>
-      </div>
-    </div>
 
     <!-- 品类横滑条（JS 按当前地区目录渲染） -->
     <div id="homeSections"></div>
 
-    <!-- 热销榜 Top 8 -->
-    <section class="fx-section">
-      <div class="fx-section__head">
-        <div class="fx-section__title"><i class="fa-solid fa-ranking-star"></i><span data-i18n="hot_title"></span></div>
-        <a class="fx-section__more" href="products.html"><span data-i18n="more"></span><i class="fa-solid fa-chevron-right"></i></a>
-      </div>
-      <div class="fx-lobby-table">
-        <table class="fx-table">
-          <thead>
-            <tr>
-              <th data-i18n="th_rank"></th>
-              <th data-i18n="th_product"></th>
-              <th data-i18n="th_sales"></th>
-              <th style="text-align:right" data-i18n="th_price"></th>
-            </tr>
-          </thead>
-          <tbody id="hotBody"></tbody>
-        </table>
-      </div>
-    </section>
-
   </main>
+
+  <!-- ========== 首页优惠券弹窗（overlay 与 modal 为兄弟节点，默认均隐藏） ========== -->
+  <div class="cpm-overlay" id="cpmOverlay" data-act="cpm-overlay"></div>
+  <div class="cpm-modal" id="cpmModal" role="dialog" aria-modal="true" aria-label="coupon popup">
+    <div class="cpm-modal__head">
+      <div class="cpm-modal__title"><i class="fa-solid fa-gift"></i><span id="cpmTitle"></span></div>
+      <button type="button" class="cpm-modal__close" data-act="cpm-close" aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="cpm-modal__sub" id="cpmSub"></div>
+    <div class="cpm-modal__list" id="cpmList"></div>
+    <div class="cpm-modal__foot">
+      <button type="button" class="fx-btn fx-btn--ghost" data-act="cpm-dismiss" id="cpmDismiss"></button>
+      <a class="cpm-modal__viewlink" href="coupons.html" id="cpmView"></a>
+      <button type="button" class="fx-btn fx-btn--primary" data-act="cpm-claim-all" id="cpmClaimAll"></button>
+    </div>
+  </div>
+
+  <!-- ========== 悬浮礼包（右下角，弹窗之外独立入口） ========== -->
+  <div class="cfg" id="cfgGift">
+    <div class="cfg-panel" id="cfgPanel">
+      <div class="cfg-panel__head">
+        <div class="cfg-panel__title"><i class="fa-solid fa-gift"></i><span id="cfgTitle"></span></div>
+        <button type="button" class="cfg-panel__close" data-act="cfg-close" aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="cfg-panel__list" id="cfgList"></div>
+      <a class="cfg-panel__more" href="coupons.html" id="cfgMore"></a>
+    </div>
+    <button type="button" class="cfg-btn" id="cfgBtn" data-act="cfg-toggle" aria-label="bonus gift">
+      <i class="fa-solid fa-gift"></i>
+      <span class="cfg-btn__badge fx-num" id="cfgBadge">0</span>
+    </button>
+  </div>
 
   <script>
     /* ===== 页面词条（扩展 FY.i18n 字典，统一走 FY.t） ===== */
@@ -98,10 +181,20 @@
           cta_shop: '立即选购', cta_game: '游戏充值', cta_gift: '查看礼品卡', cta_wallet: '前往钱包',
           sec_new: '新品上架', sec_hot: '热门精选', sec_game: '游戏充值',
           sec_giftcard: '礼品卡', sec_epin: '电子卡密', sec_topup: '直充',
-          ticker_live: '实时成交', ticker_bought: '刚刚购买',
-          hot_title: '热销榜 Top 8', th_rank: '排名', th_product: '商品', th_sales: '24h 销量', th_price: '价格',
-          sold_unit: '件',
-          stat_products: '在售商品', stat_orders: '累计订单', stat_delivery: '平均到账'
+          sec_site: '本站点商品', off_shelf: '已下架',
+          empty_products_title: '暂无可展示的商品', empty_products_desc: '本站点当前没有上架商品',
+          /* ===== 优惠券领取 ===== */
+          coupon_hero_title: '优惠券礼包 <em>限时开领</em>',
+          coupon_hero_desc: '海量优惠券免费领，下单立减更划算。',
+          cta_claim: '立即领取', cta_view_coupons: '查看全部',
+          popup_title: '限时福利 · 优惠券礼包', popup_sub: '专属优惠券已到账，先到先得',
+          claim_all: '一键领取全部', claimed_all: '已全部领取',
+          popup_close: '暂不需要', popup_view: '查看我的优惠券',
+          gift_title: '福利礼包', view_all_coupons: '查看全部优惠券',
+          grab: '立即领取', claimed_btn: '已领取', soldout: '已抢完', limit_reached: '已达限领',
+          left_label: '剩余 {0} 张', cond_min: '满{0}可用', cond_free: '无门槛', valid_to: '有效期至',
+          toast_claimed: '领取成功，券已放入可用券包', toast_soldout: '手慢了，该券已被抢完', toast_limit: '已达限领数量，看看其他券吧',
+          empty_gift: '暂无可领取的优惠券'
         },
         en: {
           hero_eyebrow: 'GLOBAL DIGITAL GOODS · INSTANT DELIVERY',
@@ -114,10 +207,20 @@
           cta_shop: 'Shop Now', cta_game: 'Game Top-ups', cta_gift: 'View Gift Cards', cta_wallet: 'Go to Wallet',
           sec_new: 'New Arrivals', sec_hot: 'Trending', sec_game: 'Game Top-ups',
           sec_giftcard: 'Gift Cards', sec_epin: 'E-PINs', sec_topup: 'Direct Top-up',
-          ticker_live: 'Live Orders', ticker_bought: 'just bought',
-          hot_title: 'Top 8 Best Sellers', th_rank: 'Rank', th_product: 'Product', th_sales: '24h Sales', th_price: 'Price',
-          sold_unit: 'sold',
-          stat_products: 'Products', stat_orders: 'Total Orders', stat_delivery: 'Avg. Delivery'
+          sec_site: 'Site Products', off_shelf: 'Off shelf',
+          empty_products_title: 'No products to show', empty_products_desc: 'This site has no listed products yet',
+          /* ===== Coupons claim ===== */
+          coupon_hero_title: 'Coupon Packs <em>Claim Now</em>',
+          coupon_hero_desc: 'Tons of free coupons to claim — save more on every order.',
+          cta_claim: 'Claim Now', cta_view_coupons: 'View All',
+          popup_title: 'Limited Deals · Coupon Packs', popup_sub: 'Exclusive coupons ready — first come, first served',
+          claim_all: 'Claim All', claimed_all: 'All Claimed',
+          popup_close: 'Not Now', popup_view: 'My Coupons',
+          gift_title: 'Bonus Packs', view_all_coupons: 'View all coupons',
+          grab: 'Claim', claimed_btn: 'Claimed', soldout: 'Sold Out', limit_reached: 'Limit Reached',
+          left_label: '{0} left', cond_min: 'Min. spend {0}', cond_free: 'No minimum', valid_to: 'Valid until',
+          toast_claimed: 'Claimed! Coupon added to your wallet', toast_soldout: 'Too late — this coupon is sold out', toast_limit: 'Claim limit reached for this coupon',
+          empty_gift: 'No coupons to claim right now'
         },
         ja: {
           hero_eyebrow: 'グローバルデジタル商品 · 即時配信',
@@ -130,14 +233,291 @@
           cta_shop: '今すぐ購入', cta_game: 'ゲーム課金', cta_gift: 'ギフトカードを見る', cta_wallet: 'ウォレットへ',
           sec_new: '新着', sec_hot: '人気急上昇', sec_game: 'ゲーム課金',
           sec_giftcard: 'ギフトカード', sec_epin: 'E-PIN', sec_topup: 'ダイレクトチャージ',
-          ticker_live: 'リアルタイム購入', ticker_bought: 'が購入しました',
-          hot_title: '売上ランキング Top 8', th_rank: '順位', th_product: '商品', th_sales: '24h 売上', th_price: '価格',
-          sold_unit: '個',
-          stat_products: '取扱商品', stat_orders: '累計注文', stat_delivery: '平均着金'
+          sec_site: 'この店舗の商品', off_shelf: '販売終了',
+          empty_products_title: '表示できる商品がありません', empty_products_desc: 'この店舗には現在、販売中の商品がありません',
+          /* ===== クーポン受け取り ===== */
+          coupon_hero_title: 'クーポンパック <em>期間限定</em>',
+          coupon_hero_desc: '無料クーポンをたくさんGET、注文がさらにお得に。',
+          cta_claim: '今すぐ受け取る', cta_view_coupons: 'すべて見る',
+          popup_title: '期間限定特典 · クーポンパック', popup_sub: '限定クーポンが届きました、先着順',
+          claim_all: 'すべて受け取る', claimed_all: '受取済み',
+          popup_close: '今は不要', popup_view: 'クーポンを見る',
+          gift_title: '特典パック', view_all_coupons: 'すべてのクーポンを見る',
+          grab: '受け取る', claimed_btn: '受取済み', soldout: '売り切れ', limit_reached: '上限到達',
+          left_label: '残り {0} 枚', cond_min: '{0}以上で利用可', cond_free: '条件なし', valid_to: '有効期限',
+          toast_claimed: '受け取りました。クーポンに追加しました', toast_soldout: 'このクーポンは売り切れました', toast_limit: 'このクーポンの受取上限に達しました',
+          empty_gift: '受け取れるクーポンはありません'
         }
       };
       ['zh', 'en', 'ja'].forEach(function (l) { Object.assign(FY.i18n.dict[l], PAGE_DICT[l]); });
     })();
+
+  /* ============================================================
+   * 首页营销券数据协议（与 coupons.html 内嵌模板字典保持一致，修改须两处同步）
+   * 领取仅发生在首页三个营销入口；coupons.html 只做券包展示
+   * channels: popup=首页弹窗 carousel=轮播图 float=悬浮礼包
+   * localStorage key='fy_claims_v1' 结构：{claimed:{券id:已领张数}, left:{券id:剩余量覆盖}, popupClosedOn:'YYYY-MM-DD'}
+   * ============================================================ */
+  var CLAIM_SEED = [
+    { id:'CLM-001', value:15, min:100, limit:1, total:1000, left:328, channels:['popup','float'],
+      name:{zh:'新人专享礼包券',en:'New-user Bonus Coupon',ja:'新規ユーザー特典クーポン'},
+      desc:{zh:'全场商品通用，每人限领 1 张',en:'Valid on all items, 1 per user',ja:'全商品対象・1人1枚まで'},
+      scope:'all', expiry:'2026-12-31' },
+    { id:'CLM-002', value:30, min:300, limit:1, total:500, left:57, channels:['carousel'],
+      name:{zh:'游戏充值满减券',en:'Game Top-up Voucher',ja:'ゲーム課金クーポン'},
+      desc:{zh:'限游戏充值类商品使用',en:'Game top-ups only',ja:'ゲーム課金商品限定'},
+      scope:'game', expiry:'2026-11-30' },
+    { id:'CLM-003', value:5, min:0, limit:2, total:2000, left:892, channels:['float'],
+      name:{zh:'每日无门槛券',en:'Daily No-minimum Coupon',ja:'毎日ノーミニマムクーポン'},
+      desc:{zh:'全场通用无门槛，每人限领 2 张',en:'No minimum, 2 per user',ja:'最低金額なし・1人2枚まで'},
+      scope:'all', expiry:'2026-10-15' }
+  ];
+  var CLAIM_STORE_KEY = 'fy_claims_v1';
+  var CLAIM_BUSY = {}; /* 防连点：处理中的券 id */
+  function claimReadStore() {
+    try { return JSON.parse(localStorage.getItem(CLAIM_STORE_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function claimWriteStore(store) {
+    try { localStorage.setItem(CLAIM_STORE_KEY, JSON.stringify(store)); } catch (e) { /* 隐私模式忽略 */ }
+  }
+
+  /* ============================================================
+   * 首页优惠券入口配置（由平台端「页面配置 → 优惠券入口」写入）
+   * localStorage key='fy_home_entry_cfg' 结构：{popupEnabled, frequency:'every'|'daily'|'once', giftEnabled}
+   * 未配置时按默认：弹窗开 + 每天一次 + 悬浮礼包开
+   * ============================================================ */
+  var ENTRY_CFG_KEY = 'fy_home_entry_cfg';
+  function entryCfg() {
+    try {
+      var c = JSON.parse(localStorage.getItem(ENTRY_CFG_KEY));
+      if (c && typeof c === 'object') {
+        return {
+          popupEnabled: c.popupEnabled !== false,
+          frequency: c.frequency || 'daily',
+          giftEnabled: c.giftEnabled !== false
+        };
+      }
+    } catch (e) { /* 隐私模式 / 脏数据 → 用默认 */ }
+    return { popupEnabled: true, frequency: 'daily', giftEnabled: true };
+  }
+  /* 按配置控制悬浮礼包显隐（弹窗在启动时按开关 + 频率判断） */
+  function applyEntryCfg() {
+    var cfg = entryCfg();
+    var gift = document.getElementById('cfgGift');
+    if (gift) gift.style.display = cfg.giftEnabled ? '' : 'none';
+    if (!cfg.giftEnabled) setCfg(false);
+  }
+
+  /* ============================================================
+   * 首页页面配置（由平台端「页面配置」写入）
+   * localStorage key='fy_home_page_cfg'
+   * 结构：{cats:{visible,items:[{id,name,ids:[]}]},
+   *        goods:{visible,sections:[{key,name,visible,source:'cat'|'manual',catId,displayCount,ids:[]}]}}
+   * 未配置该项时回退为「按地区目录渲染」
+   * ============================================================ */
+  var PAGE_CFG_KEY = 'fy_home_page_cfg';
+  function pageCfg() {
+    try {
+      var c = JSON.parse(localStorage.getItem(PAGE_CFG_KEY));
+      if (c && typeof c === 'object') return c;
+    } catch (e) { /* 隐私模式 / 脏数据 → 回退默认渲染 */ }
+    return null;
+  }
+  /* 配置里存的是消费端地区目录的商品 id；不属于当前地区目录的忽略 */
+  function resolveIds(ids) {
+    var all = allCatalogItems(), out = [];
+    (ids || []).forEach(function (id) {
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].id === id) { out.push(all[i]); return; }
+      }
+    });
+    return out;
+  }
+  /* 合并 SEED 与 localStorage（left 覆盖、claimed 合并），返回带实时状态的券列表 */
+  function loadClaims() {
+    var store = claimReadStore();
+    return CLAIM_SEED.map(function (seed) {
+      var c = {};
+      for (var k in seed) c[k] = seed[k];
+      c.left = (store.left && typeof store.left[seed.id] === 'number') ? store.left[seed.id] : seed.left;
+      c.claimed = (store.claimed && typeof store.claimed[seed.id] === 'number') ? store.claimed[seed.id] : 0;
+      return c;
+    });
+  }
+  /* 可领判定：有剩余且未达限领 */
+  function claimable(c) { return c.left > 0 && c.claimed < c.limit; }
+  /* 领取校验（left>0、claimed<limit、防连点）→ 更新 claimed/left → 写回 localStorage */
+  function doClaim(id) {
+    if (CLAIM_BUSY[id]) return { ok: false, reason: 'busy' };
+    var seed = null;
+    for (var i = 0; i < CLAIM_SEED.length; i++) {
+      if (CLAIM_SEED[i].id === id) { seed = CLAIM_SEED[i]; break; }
+    }
+    if (!seed) return { ok: false, reason: 'notfound' };
+    CLAIM_BUSY[id] = true;
+    var store = claimReadStore();
+    store.left = store.left || {};
+    store.claimed = store.claimed || {};
+    var left = (typeof store.left[id] === 'number') ? store.left[id] : seed.left;
+    var claimed = store.claimed[id] || 0;
+    var res;
+    if (left <= 0) {
+      res = { ok: false, reason: 'soldout' };
+    } else if (claimed >= seed.limit) {
+      res = { ok: false, reason: 'limit' };
+    } else {
+      store.left[id] = left - 1;
+      store.claimed[id] = claimed + 1;
+      claimWriteStore(store);
+      res = { ok: true };
+    }
+    CLAIM_BUSY[id] = false;
+    return res;
+  }
+  /* 当日日期串（首页弹窗"当日不再弹"判断用） */
+  function claimToday() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  /* ===== 首页优惠券弹窗 + 悬浮礼包（与 coupons.html 共享 loadClaims/doClaim，状态经 localStorage 联动） ===== */
+  var cfgOpen = false;
+
+  function cpmIsOpen() {
+    return document.getElementById('cpmModal').classList.contains('is-open');
+  }
+
+  /* 弹窗内 mini 券卡：$面额 + 门槛 + 名称 + 有效期/剩余 + 领取按钮 */
+  function cpmCardHtml(c, lang) {
+    var name = c.name[lang] || c.name.zh;
+    var cond = c.min > 0 ? FY.t('cond_min').replace('{0}', FY.utils.formatMoney(c.min)) : FY.t('cond_free');
+    var btn;
+    if (c.left <= 0) {
+      btn = '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" disabled>' + FY.t('soldout') + '</button>';
+    } else if (c.claimed >= c.limit) {
+      btn = '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" disabled><i class="fa-solid fa-check"></i>' + FY.t('claimed_btn') + '</button>';
+    } else {
+      btn = '<button type="button" class="fx-btn fx-btn--primary fx-btn--sm" data-claim="' + c.id + '">' + FY.t('grab') + '</button>';
+    }
+    return '<div class="cpm-card">' +
+      '<div class="cpm-card__value"><b class="fx-num"><small>$</small>' + c.value + '</b><span>' + cond + '</span></div>' +
+      '<div class="cpm-card__info">' +
+      '<div class="cpm-card__name">' + FY.utils.escapeHtml(name) + '</div>' +
+      '<div class="cpm-card__meta">' + FY.t('valid_to') + ' ' + c.expiry + ' · ' + FY.t('left_label').replace('{0}', c.left) + '</div>' +
+      '</div>' + btn + '</div>';
+  }
+
+  /* 悬浮礼包 mini 券卡：面额 + 名称 + 剩余 + 领取按钮 */
+  function cfgCardHtml(c, lang) {
+    var name = c.name[lang] || c.name.zh;
+    return '<div class="cfg-card">' +
+      '<div class="cfg-card__value fx-num"><small>$</small>' + c.value + '</div>' +
+      '<div class="cfg-card__info">' +
+      '<div class="cfg-card__name">' + FY.utils.escapeHtml(name) + '</div>' +
+      '<div class="cfg-card__meta">' + FY.t('left_label').replace('{0}', c.left) + '</div>' +
+      '</div>' +
+      '<button type="button" class="fx-btn fx-btn--primary fx-btn--sm" data-claim="' + c.id + '">' + FY.t('grab') + '</button>' +
+      '</div>';
+  }
+
+  function renderCpm() {
+    var lang = FY.i18n.getCurrent();
+    var list = loadClaims().filter(function (c) { return c.channels.indexOf('popup') >= 0; });
+    document.getElementById('cpmTitle').textContent = FY.t('popup_title');
+    document.getElementById('cpmSub').textContent = FY.t('popup_sub');
+    document.getElementById('cpmDismiss').textContent = FY.t('popup_close');
+    document.getElementById('cpmView').innerHTML = '<span>' + FY.utils.escapeHtml(FY.t('popup_view')) + '</span><i class="fa-solid fa-chevron-right"></i>';
+    var hasClaimable = list.some(claimable);
+    var claimAll = document.getElementById('cpmClaimAll');
+    claimAll.disabled = !hasClaimable; /* 全部领完 → 主按钮置灰"已全部领取" */
+    claimAll.textContent = hasClaimable ? FY.t('claim_all') : FY.t('claimed_all');
+    document.getElementById('cpmList').innerHTML = list.map(function (c) { return cpmCardHtml(c, lang); }).join('');
+  }
+
+  function updateCfgBadge() {
+    var n = loadClaims().filter(function (c) { return c.channels.indexOf('float') >= 0 && claimable(c); }).length;
+    var badge = document.getElementById('cfgBadge');
+    badge.textContent = n;
+    badge.classList.toggle('is-hidden', n <= 0); /* 无可领券时隐藏徽章 */
+  }
+
+  function renderCfg() {
+    var lang = FY.i18n.getCurrent();
+    document.getElementById('cfgTitle').textContent = FY.t('gift_title');
+    document.getElementById('cfgMore').innerHTML = '<span>' + FY.utils.escapeHtml(FY.t('view_all_coupons')) + '</span><i class="fa-solid fa-chevron-right"></i>';
+    var list = loadClaims().filter(function (c) { return c.channels.indexOf('float') >= 0 && claimable(c); }).slice(0, 3);
+    var el = document.getElementById('cfgList');
+    el.innerHTML = list.length
+      ? list.map(function (c) { return cfgCardHtml(c, lang); }).join('')
+      : '<div class="cfg-empty">' + FY.utils.escapeHtml(FY.t('empty_gift')) + '</div>';
+    updateCfgBadge();
+  }
+
+  /* 任意入口领取后：弹窗 + 悬浮礼包全部按最新状态重渲染 */
+  function refreshClaimUI() {
+    renderCpm();
+    renderCfg();
+  }
+
+  function openCpm() {
+    renderCpm();
+    var ov = document.getElementById('cpmOverlay'), md = document.getElementById('cpmModal');
+    ov.style.display = 'block';
+    md.style.display = 'flex';
+    document.body.classList.add('fx-lock');
+    /* 强制 reflow 后同步加打开态，保证透明度过渡生效（不依赖 rAF，后台标签也稳定） */
+    void md.offsetHeight;
+    ov.classList.add('is-open');
+    md.classList.add('is-open');
+  }
+
+  function closeCpm(markClosed) {
+    var ov = document.getElementById('cpmOverlay'), md = document.getElementById('cpmModal');
+    ov.classList.remove('is-open');
+    md.classList.remove('is-open');
+    document.body.classList.remove('fx-lock');
+    setTimeout(function () { ov.style.display = 'none'; md.style.display = 'none'; }, 240);
+    if (markClosed) {
+      /* 记录关闭日期，当日不再自动弹出 */
+      var store = claimReadStore();
+      store.popupClosedOn = claimToday();
+      claimWriteStore(store);
+    }
+  }
+
+  function claimAllCpm() {
+    var list = loadClaims().filter(function (c) { return c.channels.indexOf('popup') >= 0 && claimable(c); });
+    if (!list.length) return;
+    var okCount = 0;
+    list.forEach(function (c) { if (doClaim(c.id).ok) okCount++; });
+    if (okCount) FY.toast.show(FY.t('toast_claimed'), 'success');
+    refreshClaimUI();
+  }
+
+  /* 领取按钮统一入口：防连点 → doClaim → toast 反馈 → 联动重渲染 */
+  function handleClaimClick(btn) {
+    if (btn.disabled) return;
+    btn.disabled = true; /* 防连点：点击后立即禁用，重渲染前不可重复提交 */
+    var res = doClaim(btn.getAttribute('data-claim'));
+    if (res.ok) {
+      FY.toast.show(FY.t('toast_claimed'), 'success');
+    } else if (res.reason === 'soldout') {
+      FY.toast.show(FY.t('toast_soldout'), 'warning');
+    } else if (res.reason === 'limit') {
+      FY.toast.show(FY.t('toast_limit'), 'warning');
+    } else {
+      btn.disabled = false; /* 未知异常恢复按钮，便于重试 */
+      return;
+    }
+    refreshClaimUI();
+  }
+
+  function setCfg(open) {
+    cfgOpen = open;
+    document.getElementById('cfgPanel').classList.toggle('is-open', open);
+    document.getElementById('cfgBtn').classList.toggle('is-open', open);
+    if (open) renderCfg(); /* 展开时拉取最新领取状态 */
+  }
 
     /* ===== 数据 ===== */
     var SECTION_META = [
@@ -149,13 +529,6 @@
       { key: 'topup', icon: 'fa-circle-dollar-to-slot', cat: 'topup' }
     ];
 
-    /* 稳定散列：同一商品 ID 每次都得到相同的模拟数值（用户名/销量） */
-    function hashStr(s) {
-      var h = 0;
-      for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-      return h;
-    }
-
     function currentCatalog() {
       return REGION_CATALOGS[getCurrentRegion()] || REGION_CATALOGS[DEFAULT_REGION];
     }
@@ -166,14 +539,39 @@
       return out;
     }
 
+    /* ===== 站点级商品（多租户数据源，优先） =====
+     * FY.db.siteProducts() 返回本站点商品副本：{ id,name,image,sitePrice,status }
+     * status==='off' 或 platformOff 视为已下架（仅展示、不可购买）
+     */
+    function siteProductPool() {
+      var list = [];
+      try { if (FY.db && typeof FY.db.siteProducts === 'function') list = FY.db.siteProducts() || []; }
+      catch (e) { list = []; }
+      /* 品类映射：平台 SPU 品类 → 消费端分类（与侧边导航 game/giftcard/epin 一致） */
+      var CAT_OF = { 'Game Currency': 'game', 'Direct Top-Up': 'game', 'Gift Card': 'giftcard', 'E-PIN': 'epin' };
+      var prods = (window.TDB && window.TDB.products) || [];
+      return list.map(function (p) {
+        var base = null;
+        for (var i = 0; i < prods.length; i++) if (prods[i].id === p.productId) { base = prods[i]; break; }
+        var off = p.status === 'off' || p.platformOff === true;
+        return {
+          id: p.id, name: p.name, brand: p.brand || '',
+          cat: CAT_OF[base && base.category] || 'game',
+          image: p.image || '', price: parseFloat(p.sitePrice) || 0,
+          status: p.status, off: off, tag: off ? FY.t('off_shelf') : ''
+        };
+      });
+    }
+
     function money(item) {
-      return FY.utils.formatMoney(parseFloat(item.price) || 0, '$');
+      return FY.utils.formatMoney(parseFloat(item.price) || 0);
     }
 
     /* ===== 商品卡（横滑条通用） ===== */
     function productCard(item) {
-      /* 商品图：按商品名称生成封面（同商品稳定同图，模拟真实商品图） */
-      var media = '<img src="' + FY.img.cover(item.name, item.cat || item.section || 'other', { price: item.price }) + '" alt="" loading="lazy">';
+      /* 商品图统一走 FY.img.src：本地素材 / 外链 / 按名称生成封面，杜绝历史路径裂图 */
+      var src = FY.img.src(item.image, item.name, item.cat || item.section || 'other', item.price);
+      var media = '<img src="' + src + '" alt="" loading="lazy" data-img-name="' + FY.utils.escapeHtml(item.name) + '" data-img-cat="' + FY.utils.escapeHtml(item.cat || 'other') + '">';
       var tag = item.tag ? '<span class="fx-card__tag">' + FY.utils.escapeHtml(item.tag) + '</span>' : '';
       return '<div class="fx-card fx-card--product" data-product-id="' + FY.utils.escapeHtml(item.id) + '">' +
         '<div class="fx-card__media">' + media + tag + '</div>' +
@@ -202,6 +600,11 @@
           title: FY.t('hero3_title'), desc: FY.t('hero3_desc'),
           actions: '<a class="fx-btn fx-btn--primary" href="balance.html">' + FY.t('cta_wallet') + '</a>' +
             '<a class="fx-btn fx-btn--tonal" href="products.html">' + FY.t('cta_shop') + '</a>'
+        },
+        { /* 优惠券礼包帧：主按钮打开首页优惠券弹窗（不跳转），次按钮直达优惠券包 */
+          title: FY.t('coupon_hero_title'), desc: FY.t('coupon_hero_desc'),
+          actions: '<button type="button" class="fx-btn fx-btn--primary" data-act="open-coupon-modal">' + FY.t('cta_claim') + '</button>' +
+            '<a class="fx-btn fx-btn--tonal" href="coupons.html">' + FY.t('cta_view_coupons') + '</a>'
         }
       ];
     }
@@ -226,63 +629,120 @@
     }
     function startHeroTimer() {
       if (heroTimer) clearInterval(heroTimer);
-      heroTimer = setInterval(function () { goHero((heroIdx + 1) % 3); }, 5000);
+      heroTimer = setInterval(function () { goHero((heroIdx + 1) % heroFrames().length); }, 5000);
     }
 
-    /* ===== 实时成交滚动条 ===== */
-    function renderTicker() {
-      var items = allCatalogItems();
-      var users = ['a***', 'm***', 'k***', 'j***', 's***', 'l***', 'd***', 'r***'];
-      var html = items.slice(0, 10).map(function (it, i) {
-        var user = users[hashStr(it.id) % users.length];
-        return '<div class="fx-ticker__item"><i class="fa-solid fa-bag-shopping"></i><b>' + user + '</b>' +
-          '<span>' + FY.t('ticker_bought') + '</span><b>' + FY.utils.escapeHtml(it.name) + '</b>' +
-          '<span class="fx-ticker__amt">' + money(it) + '</span></div>';
-      }).join('');
-      /* 轨道内容重复一次，配合 translateX(-50%) 实现无缝无限滚动 */
-      document.getElementById('tickerTrack').innerHTML = html + html;
+    /* ===== 品类横滑条（商品模块） =====
+     * 优先按平台端「页面配置 → 商品模块」渲染（fy_home_page_cfg）；
+     * 未配置时回退为按当前地区目录渲染（原逻辑）。
+     */
+    var SECTION_ICON = { new:'fa-bolt', hot:'fa-fire', game:'fa-gamepad', giftcard:'fa-gift', epin:'fa-key', topup:'fa-circle-dollar-to-slot' };
+
+    function sectionHtml(title, icon, items, moreHref) {
+      return '<section class="fx-section">' +
+        '<div class="fx-section__head">' +
+        '  <div class="fx-section__title"><i class="fa-solid ' + icon + '"></i><span>' + FY.utils.escapeHtml(title) + '</span></div>' +
+        '  <a class="fx-section__more" href="' + moreHref + '"><span>' + FY.t('more') + '</span><i class="fa-solid fa-chevron-right"></i></a>' +
+        '</div>' +
+        '<div class="fx-hscroll-wrap">' +
+        '  <button type="button" class="fx-hscroll__nav fx-hscroll__nav--prev" data-scroll="-1" aria-label="prev"><i class="fa-solid fa-chevron-left"></i></button>' +
+        '  <div class="fx-hscroll">' + items.map(productCard).join('') + '</div>' +
+        '  <button type="button" class="fx-hscroll__nav fx-hscroll__nav--next" data-scroll="1" aria-label="next"><i class="fa-solid fa-chevron-right"></i></button>' +
+        '</div></section>';
     }
 
-    /* ===== 品类横滑条 ===== */
     function renderSections() {
+      var el = document.getElementById('homeSections');
+      if (!el) return;
+      /* 优先站点级商品：按分类分组展示（游戏充值/礼品卡/会员订阅，与侧边导航一致） */
+      var sp = siteProductPool();
+      if (sp.length) {
+        var GROUP_META = [
+          { cat: 'game', icon: 'fa-gamepad', key: 'sb_game' },
+          { cat: 'giftcard', icon: 'fa-gift', key: 'sb_giftcard' },
+          { cat: 'epin', icon: 'fa-tag', key: 'sb_subscription' }
+        ];
+        el.innerHTML = GROUP_META.map(function (g) {
+          var items = sp.filter(function (p) { return p.cat === g.cat; });
+          if (!items.length) return ''; /* 该分类本站点无商品 → 板块隐藏 */
+          return sectionHtml(FY.t(g.key), g.icon, items, 'products.html?cat=' + g.cat);
+        }).join('') || emptyProductsHtml();
+        return;
+      }
+      var cfg = pageCfg();
+      if (cfg && cfg.goods && (cfg.goods.sections || []).length) {
+        if (!cfg.goods.visible) { el.innerHTML = emptyProductsHtml(); return; }
+        el.innerHTML = cfg.goods.sections.map(function (s) {
+          if (s.visible === false) return '';
+          var ids = s.ids || [];
+          if (s.source === 'cat') {
+            var cat = ((cfg.cats && cfg.cats.items) || []).filter(function (c) { return c.id === s.catId; })[0];
+            ids = (cat && cat.ids) || [];
+          }
+          var items = resolveIds(ids).slice(0, s.displayCount || 8);
+          if (!items.length) return ''; /* 无可展示商品 → 板块隐藏（与原规则一致） */
+          return sectionHtml(s.name, SECTION_ICON[s.key] || 'fa-layer-group', items, 'products.html?ids=' + encodeURIComponent(ids.join(',')));
+        }).join('') || emptyProductsHtml();
+        return;
+      }
       var catalog = currentCatalog();
-      document.getElementById('homeSections').innerHTML = SECTION_META.map(function (sec) {
+      el.innerHTML = SECTION_META.map(function (sec) {
         var items = catalog[sec.key] || [];
         if (!items.length) return ''; /* 如 CN 地区无礼品卡 → 板块隐藏 */
-        var moreHref = sec.cat ? 'products.html?cat=' + sec.cat : 'products.html';
-        return '<section class="fx-section">' +
-          '<div class="fx-section__head">' +
-          '  <div class="fx-section__title"><i class="fa-solid ' + sec.icon + '"></i><span>' + FY.t('sec_' + sec.key) + '</span></div>' +
-          '  <a class="fx-section__more" href="' + moreHref + '"><span>' + FY.t('more') + '</span><i class="fa-solid fa-chevron-right"></i></a>' +
-          '</div>' +
-          '<div class="fx-hscroll-wrap">' +
-          '  <button type="button" class="fx-hscroll__nav fx-hscroll__nav--prev" data-scroll="-1" aria-label="prev"><i class="fa-solid fa-chevron-left"></i></button>' +
-          '  <div class="fx-hscroll">' + items.map(productCard).join('') + '</div>' +
-          '  <button type="button" class="fx-hscroll__nav fx-hscroll__nav--next" data-scroll="1" aria-label="next"><i class="fa-solid fa-chevron-right"></i></button>' +
-          '</div></section>';
-      }).join('');
+        return sectionHtml(FY.t('sec_' + sec.key), sec.icon, items, sec.cat ? 'products.html?cat=' + sec.cat : 'products.html');
+      }).join('') || emptyProductsHtml();
     }
 
-    /* ===== 热销榜 ===== */
-    function renderHotTable() {
-      var rows = allCatalogItems().map(function (it) {
-        return { item: it, sold: 80 + hashStr(it.id) % 420 };
-      }).sort(function (a, b) { return b.sold - a.sold; }).slice(0, 8);
-      document.getElementById('hotBody').innerHTML = rows.map(function (r, i) {
-        var rankCls = i < 3 ? ' fx-rank--' + (i + 1) : '';
-        var thumb = '<img class="fx-product-cell__thumb" src="' + FY.img.cover(r.item.name, 'other', { price: r.item.price }) + '" alt="">';
-        return '<tr data-product-id="' + FY.utils.escapeHtml(r.item.id) + '">' +
-          '<td><span class="fx-rank' + rankCls + '">' + (i + 1) + '</span></td>' +
-          '<td><div class="fx-product-cell">' + thumb + '<div>' + FY.utils.escapeHtml(r.item.name) +
-          '  <span class="fx-product-cell__sub">' + FY.utils.escapeHtml(r.item.brand) + '</span></div></div></td>' +
-          '<td class="fx-hot-sales">' + r.sold + ' ' + FY.t('sold_unit') + '</td>' +
-          '<td style="text-align:right" class="fx-hot-price">' + money(r.item) + '</td>' +
-          '</tr>';
-      }).join('');
+    /* 无数据空态 */
+    function emptyProductsHtml() {
+      return '<div class="fx-empty">' +
+        '<div class="fx-empty__icon"><i class="fa-solid fa-box-open"></i></div>' +
+        '<div class="fx-empty__title">' + FY.t('empty_products_title') + '</div>' +
+        '<div class="fx-empty__desc">' + FY.t('empty_products_desc') + '</div>' +
+        '</div>';
     }
 
-    /* ===== 分类浏览 chips（按当前地区目录渲染每个分类商品数） ===== */
+    /* ===== 分类导航 chips =====
+     * 优先按平台端「页面配置 → 分类导航」渲染（分类名称 + 所选商品）；
+     * 未配置时回退为按当前地区目录渲染（原逻辑）。
+     */
     function renderChips() {
+      var el = document.getElementById('homeCatChips');
+      if (!el) return;
+      /* 优先站点级商品：全部商品 + 三大分类入口（与侧边导航一致，带图标与数量） */
+      var sp = siteProductPool();
+      if (sp.length) {
+        var CHIP_META = [
+          { cat: '', icon: 'fa-th-large', key: 'nav_products', href: 'products.html' },
+          { cat: 'game', icon: 'fa-gamepad', key: 'sb_game', href: 'products.html?cat=game' },
+          { cat: 'giftcard', icon: 'fa-gift', key: 'sb_giftcard', href: 'products.html?cat=giftcard' },
+          { cat: 'epin', icon: 'fa-tag', key: 'sb_subscription', href: 'products.html?cat=epin' }
+        ];
+        el.innerHTML = CHIP_META.map(function (c) {
+          var n = c.cat ? sp.filter(function (p) { return p.cat === c.cat; }).length : sp.length;
+          return '<a class="fx-cat-chip" href="' + c.href + '">' +
+            '<i class="fa-solid ' + c.icon + '" style="color:var(--primary);"></i>' +
+            '<span>' + FY.utils.escapeHtml(FY.t(c.key)) + '</span>' +
+            '<span class="fx-cat-chip__count">' + n + '</span>' +
+            '</a>';
+        }).join('');
+        return;
+      }
+      var cfg = pageCfg();
+      if (cfg && cfg.cats) {
+        if (!cfg.cats.visible || !(cfg.cats.items || []).length) { el.innerHTML = ''; return; }
+        el.innerHTML = cfg.cats.items.map(function (c) {
+          var ids = c.ids || [];
+          var items = resolveIds(ids);
+          if (!items.length) return '';
+          return '<a class="fx-cat-chip" href="products.html?ids=' + encodeURIComponent(ids.join(',')) + '">' +
+            '<i class="fa-solid fa-tag" style="color:var(--primary);"></i>' +
+            '<span>' + FY.utils.escapeHtml(c.name) + '</span>' +
+            '<span class="fx-cat-chip__count">' + items.length + '</span>' +
+            '</a>';
+        }).join('');
+        return;
+      }
       var catalog = currentCatalog();
       var chips = SECTION_META.filter(function (s) { return s.cat; }).map(function (sec) {
         var items = catalog[sec.key] || [];
@@ -294,23 +754,35 @@
           '<span class="fx-cat-chip__count">' + items.length + '</span>' +
           '</a>';
       }).filter(Boolean);
-      var el = document.getElementById('homeCatChips');
-      if (el) el.innerHTML = chips.join('');
+      el.innerHTML = chips.join('');
     }
 
     /* ===== 全页渲染 ===== */
     function renderAll() {
       renderHero();
-      renderTicker();
       renderChips();
       renderSections();
-      renderHotTable();
       FY.i18n.apply(); /* 同步 data-i18n 静态文案 */
     }
 
     /* ===== 交互 ===== */
     document.addEventListener('click', function (e) {
-      /* 商品卡 / 热销行 → 详情 */
+      /* 悬浮礼包：点击面板外区域收起 */
+      if (cfgOpen && !e.target.closest('#cfgGift')) setCfg(false);
+      /* 优惠券领取按钮（弹窗 / 悬浮礼包内的 data-claim） */
+      var claimBtn = e.target.closest('[data-claim]');
+      if (claimBtn) { handleClaimClick(claimBtn); return; }
+      /* 优惠券弹窗 + 悬浮礼包动作分发 */
+      var actEl = e.target.closest('[data-act]');
+      if (actEl) {
+        var act = actEl.getAttribute('data-act');
+        if (act === 'open-coupon-modal') { openCpm(); return; }
+        if (act === 'cpm-close' || act === 'cpm-dismiss' || act === 'cpm-overlay') { closeCpm(true); return; }
+        if (act === 'cpm-claim-all') { claimAllCpm(); return; }
+        if (act === 'cfg-toggle') { setCfg(!cfgOpen); return; }
+        if (act === 'cfg-close') { setCfg(false); return; }
+      }
+      /* 商品卡 → 详情 */
       var card = e.target.closest('[data-product-id]');
       if (card) {
         window.location.href = 'product-detail.html?id=' + encodeURIComponent(card.getAttribute('data-product-id'));
@@ -342,15 +814,40 @@
     document.addEventListener('DOMContentLoaded', function () {
       renderAll();
       startHeroTimer();
+      refreshClaimUI(); /* 悬浮礼包徽章 + 弹窗内容初始化 */
+      applyEntryCfg();  /* 优惠券入口配置：悬浮礼包显隐 */
+      /* 800ms 后按「优惠券入口」配置弹窗：开关 + 频率（每次 / 每天一次 / 仅一次） */
+      setTimeout(function () {
+        if (cpmIsOpen()) return;
+        var cfg = entryCfg();
+        if (!cfg.popupEnabled) return;
+        var has = loadClaims().some(function (c) { return c.channels.indexOf('popup') >= 0 && claimable(c); });
+        if (!has) return;
+        var store = claimReadStore();
+        if (cfg.frequency === 'once') {
+          if (store.popupShownOnce) return;
+          store.popupShownOnce = true;
+          claimWriteStore(store);
+          openCpm();
+          return;
+        }
+        if (cfg.frequency === 'daily' && store.popupClosedOn === claimToday()) return;
+        openCpm();
+      }, 800);
     });
-    /* 语言切换 → 重渲染动态内容 */
-    document.addEventListener('fy:langchange', renderAll);
+    /* 语言切换 → 重渲染动态内容（弹窗 / 悬浮礼包若打开则同步换语言） */
+    document.addEventListener('fy:langchange', function () {
+      renderAll();
+      refreshClaimUI();
+    });
     /* 地区切换 → 全页重渲染（目录随地区变化） */
     document.addEventListener('fy:regionchange', function () {
       heroIdx = 0;
       renderAll();
       startHeroTimer();
     });
-  </script>
+  
+  document.addEventListener('fuloma:site-change', function () { if (typeof renderAll === 'function') renderAll(); });
+</script>
 </body>
 </html>

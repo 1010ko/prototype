@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>FuloMax - 权益核销单详情</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="consumer.css?v=5">
+  <style>
+    /* 概览头部 */
+    .ed-hero { display: flex; align-items: center; gap: 14px; }
+    .ed-hero__icon {
+      width: 52px; height: 52px; flex: none; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--surface-3); color: var(--primary); font-size: 22px;
+    }
+    .ed-hero__title { font-size: 16px; font-weight: 700; color: var(--text-1); }
+    .ed-hero__sub { font-size: 12.5px; color: var(--text-4); margin-top: 4px; }
+    .ed-hero__right { margin-left: auto; text-align: right; }
+    /* 状态流转 */
+    .fx-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .fx-flow__step {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--surface-2);
+      font-size: 12.5px; color: var(--text-3);
+    }
+    .fx-flow__step.is-done { color: var(--success); border-color: rgba(106, 223, 77, 0.4); background: rgba(106, 223, 77, 0.08); }
+    .fx-flow__step.is-active { color: var(--on-primary); background: var(--primary); border-color: var(--primary); font-weight: 600; }
+    .fx-flow__step.is-fail { color: var(--danger); border-color: rgba(255, 92, 92, 0.4); background: rgba(255, 92, 92, 0.08); }
+    .fx-flow__arrow { color: var(--text-4); font-size: 11px; }
+    /* 操作区 */
+    .fx-detail-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+    .fx-detail-actions .fx-hint { font-size: 12px; color: var(--text-4); }
+    .fx-pill--inuse { color: var(--primary); background: rgba(93, 90, 248, 0.14); }
+    .ed-fail { color: var(--danger); }
+  </style>
+</head>
+<body data-page="entitlement-detail">
+
+<main class="fx-main">
+
+  <!-- ========== 返回 ========== -->
+  <div style="margin-bottom:12px">
+    <a class="fx-btn fx-btn--ghost fx-btn--sm" href="use-management.html"><i class="fa-solid fa-arrow-left"></i>&nbsp;<span data-i18n-zh="返回使用管理" data-i18n-en="Back to Redemption Center" data-i18n-ja="利用管理に戻る"></span></a>
+  </div>
+
+  <div id="edRoot"></div>
+
+</main>
+
+<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="common.js?v=9"></script>
+<script>
+/* ============================================================
+ * 权益核销单详情
+ * url: ?id=<entitlementId>；缺省取 FY.db.myEntitlements()[0]
+ * 数据源：FY.db.entitlement(id) / FY.db.order / FY.db.benefits
+ * 状态机：待领取 → 已领取 → 使用中 → 已完成（失败为终止态）
+ * 不可领 / 已完成的核销单操作按钮禁用
+ * ============================================================ */
+(function () {
+  'use strict';
+
+  var STEPS = ['待领取', '已领取', '使用中', '已完成'];
+  var TONE = { '待领取': 'warning', '已领取': 'muted', '使用中': 'inuse', '已完成': 'success', '失败': 'danger' };
+  var ACT = {
+    '待领取': { label: '立即领取', ok: true },
+    '已领取': { label: '去使用 / 核销', ok: true },
+    '使用中': { label: '确认完成', ok: true },
+    '已完成': { label: '已完成', ok: false },
+    '失败': { label: '重新尝试', ok: false }
+  };
+
+  function fmtTime(iso) {
+    if (!iso) return '—';
+    return String(iso).replace('T', ' ').replace('Z', '').slice(0, 16);
+  }
+  function productName(e) {
+    if (!e) return '—';
+    if (e.type === 'balance') return '储值余额权益';
+    var sp = FY.db.siteProducts().filter(function (p) { return p.productId === e.productId; })[0];
+    if (sp) return sp.name;
+    var p = ((window.TDB && window.TDB.products) || []).filter(function (x) { return x.id === e.productId; })[0];
+    return p ? p.name : '商品权益';
+  }
+  function esc(v) { return FY.utils.escapeHtml(v == null ? '' : String(v)); }
+  function amountText(e) {
+    if (e.type === 'balance') return FY.tenant.money(e.amount);
+    return e.amount === 0 ? '0 元权益' : FY.tenant.money(e.amount);
+  }
+  function cell(label, value) {
+    return '<div class="fx-info-cell"><div class="fx-info-cell__label">' + label + '</div>' +
+      '<div class="fx-info-cell__value">' + value + '</div></div>';
+  }
+
+  /* ---------- 状态流转 ---------- */
+  function flowHtml(e) {
+    var idx = STEPS.indexOf(e.status);
+    var parts = STEPS.map(function (s, i) {
+      var cls = 'fx-flow__step';
+      if (e.status !== '失败') {
+        if (i < idx) cls += ' is-done';
+        else if (i === idx) cls += ' is-active';
+      }
+      return '<span class="' + cls + '">' + s + '</span>';
+    }).join('<span class="fx-flow__arrow"><i class="fa-solid fa-chevron-right"></i></span>');
+    if (e.status === '失败') {
+      parts += '<span class="fx-flow__arrow"><i class="fa-solid fa-chevron-right"></i></span>' +
+        '<span class="fx-flow__step is-fail">失败</span>';
+    }
+    return '<div class="fx-flow">' + parts + '</div>';
+  }
+
+  /* ---------- 主渲染 ---------- */
+  function render(e) {
+    var root = document.getElementById('edRoot');
+
+    if (!e) {
+      root.innerHTML = '<div class="fx-empty">' +
+        '<div class="fx-empty__icon"><i class="fa-solid fa-circle-question"></i></div>' +
+        '<div class="fx-empty__title">未找到该权益核销单</div>' +
+        '<div class="fx-empty__desc">核销单可能不属于当前站点账号，或链接已失效</div>' +
+        '<a class="fx-btn fx-btn--primary fx-btn--sm" href="use-management.html">返回使用管理</a></div>';
+      return;
+    }
+
+    var g = e.grantId ? FY.db.benefits().filter(function (x) { return x.id === e.grantId; })[0] : null;
+    var o = e.orderId ? FY.db.order(e.orderId) : null;
+
+    var orderText = e.orderId
+      ? '订单 ' + esc(e.orderId) + (o ? '（' + esc(FY.orders.label(o.status)) + '）' : '')
+      : '无关联订单';
+    var grantText = e.grantId
+      ? (g ? (esc(g.title) + (g.expireAt ? ' · 有效期至 ' + esc(g.expireAt) : '')) : esc(e.grantId))
+      : '无发放活动';
+
+    var zeroBadge = e.amount === 0
+      ? '<span class="fx-pill fx-pill--warning">0 元权益</span>'
+      : '';
+
+    var a = ACT[e.status] || { label: '—', ok: false };
+    var actionHtml =
+      '<div class="fx-detail-actions">' +
+      '  <button type="button" class="fx-btn fx-btn--primary" id="edAction"' + (a.ok ? '' : ' disabled') + '>' + a.label + '</button>' +
+      (a.ok ? '' : '  <span class="fx-hint">该核销单已' + e.status + '，不可再操作</span>') +
+      '</div>';
+
+    var failHtml = e.status === '失败' && e.failReason
+      ? '<section class="fx-section-card">' +
+        '<div class="fx-section-card__head"><div class="fx-section-card__title">' +
+        '<i class="fa-solid fa-triangle-exclamation ed-fail"></i><span>失败原因</span></div></div>' +
+        '<p class="ed-fail" style="margin:4px 0 0;font-size:13.5px">' + esc(e.failReason) + '</p>' +
+        '</section>'
+      : '';
+
+    root.innerHTML =
+      /* 概览 */
+      '<section class="fx-section-card">' +
+      '  <div class="ed-hero">' +
+      '    <span class="ed-hero__icon"><i class="fa-solid fa-gift"></i></span>' +
+      '    <div>' +
+      '      <div class="ed-hero__title">' + esc(productName(e)) + '</div>' +
+      '      <div class="ed-hero__sub">核销单 ' + esc(e.id) + ' · ' + (e.type === 'balance' ? '储值余额权益' : '商品权益') + '</div>' +
+      '    </div>' +
+      '    <div class="ed-hero__right">' +
+      '      <span class="fx-pill fx-pill--' + (TONE[e.status] || 'muted') + '">' + esc(e.status) + '</span>' +
+      '      <div style="margin-top:6px;font-size:20px;font-weight:800" class="fx-num">' + amountText(e) + '</div>' +
+      '      <div style="margin-top:4px">' + zeroBadge + '</div>' +
+      '    </div>' +
+      '  </div>' +
+      '</section>' +
+
+      /* 权益信息 */
+      '<section class="fx-section-card">' +
+      '  <div class="fx-section-card__head"><div class="fx-section-card__title">' +
+      '    <i class="fa-solid fa-circle-info"></i><span>权益内容</span></div></div>' +
+      '  <div class="fx-info-grid">' +
+      cell('权益类型', e.type === 'balance' ? '储值余额' : '商品权益') +
+      cell('权益内容', esc(productName(e))) +
+      cell('权益金额', '<b class="fx-num">' + amountText(e) + '</b>' + (e.amount === 0 ? ' <span style="color:var(--text-4);font-size:12px">（企业福利，实付 0 元）</span>' : '')) +
+      cell('发放活动', grantText) +
+      '  </div>' +
+      '</section>' +
+
+      /* 状态流转 */
+      '<section class="fx-section-card">' +
+      '  <div class="fx-section-card__head"><div class="fx-section-card__title">' +
+      '    <i class="fa-solid fa-diagram-project"></i><span>状态流转</span></div></div>' +
+      '  <div style="margin-top:4px">' + flowHtml(e) + '</div>' +
+      '</section>' +
+
+      /* 关联与时间 */
+      '<section class="fx-section-card">' +
+      '  <div class="fx-section-card__head"><div class="fx-section-card__title">' +
+      '    <i class="fa-solid fa-link"></i><span>关联信息</span></div></div>' +
+      '  <div class="fx-info-grid">' +
+      cell('关联订单', orderText) +
+      cell('发放活动', grantText) +
+      cell('领取时间', esc(fmtTime(e.claimedAt))) +
+      cell('使用时间', esc(fmtTime(e.usedAt))) +
+      cell('完成时间', esc(fmtTime(e.completedAt))) +
+      '  </div>' +
+      '</section>' +
+
+      failHtml +
+
+      /* 操作 */
+      '<section class="fx-section-card">' + actionHtml + '</section>';
+  }
+
+  /* ---------- 启动 ---------- */
+  function start() {
+    var id = FY.utils.qs('id');
+    var e = id ? FY.db.entitlement(id) : null;
+    if (!e) {
+      var mine = FY.db.myEntitlements() || [];
+      if (!id && mine.length) e = mine[0];
+    }
+    render(e);
+    var btn = document.getElementById('edAction');
+    if (btn && !btn.disabled) {
+      btn.addEventListener('click', function () {
+        FY.toast.show('操作已提交（演示环境）', 'success');
+      });
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!document.body.classList.contains('fx-shell')) FY.shell.boot();
+    start();
+  });
+  document.addEventListener('fy:langchange', start);
+  document.addEventListener('fuloma:site-change', function () { if (typeof renderAll === 'function') renderAll(); });
+  document.addEventListener('fy:sitechange', start);
+})();
+</script>
+</body>
+</html>

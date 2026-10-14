@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>资金账户 - FuloMa商户端</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261015">
+  <style>
+    /* ═══ 本页样式仅做「设计系统组件的场景化排布」，不重复造组件 ═══
+       组件来源：fuloma-design.css（kpi-card / card / filter-bar / tabs-line /
+       detail-grid / fl-table / empty-state / pagination） */
+    .fa-num{font-variant-numeric:tabular-nums}
+    .num-right{text-align:right}
+
+    /* KPI 区：5 张科目卡，宽屏 5 列 → 中屏 3 列 → 小屏 1 列 */
+    .kpi-grid--fa{grid-template-columns:repeat(5,1fr)}
+    @media (max-width:1400px){.kpi-grid--fa{grid-template-columns:repeat(3,1fr)}}
+    @media (max-width:900px){.kpi-grid--fa{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:600px){.kpi-grid--fa{grid-template-columns:1fr}}
+    .kpi-card--link{cursor:pointer;transition:box-shadow .2s}
+    .kpi-card--link:hover{box-shadow:var(--shadow-dropdown)}
+    .kpi-card__foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px;border-top:1px dashed var(--border-color-split);font-size:12px;color:var(--text-tertiary)}
+    .kpi-card__foot .action-link{font-size:12px;margin:0}
+    .kpi-card__value--danger{color:var(--color-error)}
+    .kpi-card__value--muted{color:var(--text-secondary)}
+
+    /* 结算收款账户：3 列只读明细 */
+    .detail-grid--3{grid-template-columns:repeat(3,1fr)}
+    @media (max-width:900px){.detail-grid--3{grid-template-columns:repeat(2,1fr)}}
+    .detail-item__value--strong{font-weight:600}
+    .fa-actions{display:flex;align-items:center;gap:8px}
+
+    /* 余额调节条（财务勾稽：期初 + 收入 − 支出 = 期末）*/
+    .fa-recon{display:flex;flex-wrap:wrap;gap:6px 32px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--border-color-split);background:var(--neutral-2,#fafafa);font-size:13px;color:var(--text-secondary)}
+    .fa-recon__item{display:inline-flex;align-items:baseline;gap:6px}
+    .fa-recon__label{color:var(--text-tertiary)}
+    .fa-recon__value{font-variant-numeric:tabular-nums;font-weight:600;color:var(--text-primary)}
+    .fa-recon__value--in{color:var(--color-success)}
+    .fa-recon__value--out{color:var(--color-error)}
+    .fa-recon__hint{color:var(--text-tertiary);font-size:12px}
+
+    /* 收支流水表格 */
+    .fa-amt{display:inline-block;font-variant-numeric:tabular-nums;font-weight:600}
+    .fa-amt--in{color:var(--color-success)}
+    .fa-amt--out{color:var(--color-error)}
+    .fa-summary{display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .fa-balance{color:var(--text-secondary)}
+    .fa-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-top:1px solid var(--border-color-split)}
+    #flowTabs{padding:0 20px;margin-bottom:0;background:var(--bg-container)}
+    .fa-tab-meta{margin-left:6px;font-size:12px;color:var(--text-tertiary);font-variant-numeric:tabular-nums}
+  </style>
+</head>
+<body data-page="fund-account">
+
+<div class="layout">
+  <aside class="sidebar" data-active="fund-account"></aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">财务管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">资金账户</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索流水号、关联单号…">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">有 1 笔收款账户变更申请待平台审核</div><div class="notify-item__time">20 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-07 结算账单待出账</div><div class="notify-item__time">3 小时前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">冻结池中有 $8,420.00 将于 7 天后过 T+30 观察期，释放为可结算</div><div class="notify-item__time">5 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <div class="dropdown__item" style="justify-content:center;color:var(--primary-color);" data-notify-more>查看全部通知</div>
+          </div>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html">账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');">退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:24px;flex:1;">
+      <div class="fa-tip" style="display:flex;gap:10px;align-items:flex-start;padding:12px 16px;margin-bottom:16px;border-radius:var(--radius-md,8px);background:var(--primary-color-light,#e6f0ff);font-size:13px;color:var(--text-secondary);line-height:1.7;">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex:none;margin-top:2px;"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4M8 5h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <div>
+          <b>资金结算口径</b>：货款由平台代收，<b>平台不向商户收取保证金、商户无提现</b>。订单履约成功后款项进入<b>冻结池</b>，
+          经 <b>T+30 观察期</b>无退款/拒付则释放为<b>可结算</b>；平台按月出账、结算账单<b>待打款</b>后 <b>T+5 个工作日线下公对公</b>打款至已审核的收款账户。
+        </div>
+      </div>
+
+      <!-- ① 资金科目 KPI 区（应收总额 / 可结算 / 冻结中 / 已结算 / 欠款）-->
+      <div class="kpi-grid kpi-grid--fa" id="acctCards"></div>
+
+      <!-- ② 结算收款账户（只读，变更走平台审核）-->
+      <div class="card" id="bankCard" style="padding:0;margin-bottom:16px;">
+        <div class="card__header" style="padding:16px 20px;margin-bottom:0;">
+          <span class="card__title">结算收款账户</span>
+          <div class="fa-actions">
+            <span id="bankStatus"></span>
+            <button class="btn btn-sm btn-primary" id="btnChangeAcct">变更申请</button>
+          </div>
+        </div>
+        <div class="card__body" id="bankBody" style="padding:16px 20px;"></div>
+      </div>
+
+      <!-- ③ 筛选区 -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <select class="fl-select" id="fAccount" style="width:200px;">
+            <option value="">全部科目</option>
+          </select>
+          <select class="fl-select" id="fType" style="width:200px;">
+            <option value="">全部类型</option>
+          </select>
+          <input class="fl-input" id="fDateStart" type="date" style="width:150px;" title="记账日期起">
+          <span style="color:var(--text-tertiary);">至</span>
+          <input class="fl-input" id="fDateEnd" type="date" style="width:150px;" title="记账日期止">
+          <input class="fl-input" id="fKeyword" type="text" placeholder="流水号 / 摘要 / 关联单号" style="width:220px;">
+          <button class="btn btn-primary" id="btnQuery">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <!-- ④ 收支流水（收入 / 支出 Tab + 财务勾稽 + 明细表）-->
+      <div class="table-wrap">
+        <div class="card__header" style="padding:16px 20px;margin-bottom:0;border-bottom:1px solid var(--border-color-split);">
+          <span class="card__title">收支流水</span>
+          <div class="fa-actions">
+            <span style="font-size:12px;color:var(--text-tertiary);">币种 US$ · 方向以「收入 / 支出」计</span>
+            <button class="btn btn-sm" id="btnExport">导出流水</button>
+          </div>
+        </div>
+        <div class="tabs-line" id="flowTabs"></div>
+        <div class="fa-recon" id="reconStrip"></div>
+        <table class="fl-table" id="faTable">
+          <thead>
+            <tr>
+              <th style="width:150px;">记账时间</th>
+              <th style="width:150px;">流水号</th>
+              <th style="width:150px;">资金科目</th>
+              <th style="width:160px;">收支类型</th>
+              <th style="min-width:240px;">摘要</th>
+              <th style="width:150px;">关联单号</th>
+              <th style="width:140px;" class="num-right">发生额</th>
+              <th style="width:140px;" class="num-right">科目余额</th>
+              <th style="width:110px;" class="table-actions">操作</th>
+            </tr>
+          </thead>
+          <tbody id="faTbody"></tbody>
+        </table>
+        <div id="emptyState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="3" stroke="currentColor" stroke-width="2"/><line x1="10" y1="24" x2="54" y2="24" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="19" r="1.5" fill="currentColor"/><circle cx="21" cy="19" r="1.5" fill="currentColor"/><rect x="16" y="32" width="32" height="3" rx="1.5" fill="currentColor" opacity=".3"/><rect x="16" y="40" width="20" height="3" rx="1.5" fill="currentColor" opacity=".3"/></svg>
+          <div class="empty-state__text">暂无符合条件的收支流水</div>
+        </div>
+        <div class="fa-foot">
+          <div style="font-size:13px;color:var(--text-secondary);">共 <span id="totalRecordsBottom">0</span> 条记录</div>
+          <div class="pagination" id="pagination" style="padding:0;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  // ── 模式检测（统一走 FuloMaTenant.mode()，旧的自造 mode 检测已废弃）──
+  try { FuloMaTenant.sync(); } catch(e) {}
+  var dMode = (window.FuloMaTenant && typeof FuloMaTenant.mode === 'function') ? FuloMaTenant.mode() : 'mall';
+  var isApiMode = dMode === 'api';
+  if (isApiMode) document.body.classList.add('mode-api');
+
+  FuloMaTabs.register('fund-account','资金账户','财务管理','fund-account.html');
+  FuloMaTabs.openTab('fund-account');
+  FuloMaTabs.renderTabs('.nav-bar__tabs','fund-account');
+
+  // ══════════════════════════════════════════════════════════
+  //  商户端资金账户（财务视角）
+  //  资金科目：冻结池（T+30 观察期内）/ 可结算余额（已释放待出账）
+  //  收支流水：仅「收入 / 支出」两个方向，冻结释放以内部划转体现
+  // ══════════════════════════════════════════════════════════
+  var ACCT = {};
+  var BANK = null;
+  var CUR = 'US$';
+  function initAcct() {
+    var m = (window.FuloMaTenant && typeof FuloMaTenant.merchant === 'function') ? FuloMaTenant.merchant() : null;
+    if (isApiMode) {
+      ACCT = {
+        charge: { name: '充值账户余额', key: 'charge', opening: 85000.00 },
+        frozen: { name: '采购预冻结', key: 'frozen', opening: 12000.00 }
+      };
+    } else {
+      BANK = (m && m.bankName) ? {
+        bankName: m.bankName, bankAccount: m.bankAccount, bankHolder: m.bankHolder, auditStatus: m.bankAuditStatus
+      } : {
+        bankName: 'DBS Bank', bankAccount: '001-912345-6', bankHolder: 'Global Arcade Pte Ltd', auditStatus: 'approved'
+      };
+      ACCT = {
+        frozen: { name: '冻结中（观察期内）', key: 'frozen', opening: 12480.00 },
+        settleable: { name: '可结算余额', key: 'settleable', opening: 8600.00 }
+      };
+    }
+  }
+  initAcct();
+
+  // 结算侧静态指标（累计已结算 / 商户欠款）
+  var FIN = { paidTotal: 128640.00, paidCount: 6, arrears: 1240.00 };
+
+  // ── 收支类型字典（d: income 收入 / expense 支出）──
+  var TM = isApiMode ? {
+    topup:     { l: '账户充值',       d: 'income' },
+    refundIn:  { l: '采购退款返回',   d: 'income' },
+    adjustIn:  { l: '调账补记',       d: 'income' },
+    consume:   { l: 'API 采购消耗',   d: 'expense' },
+    fee:       { l: '通道手续费',     d: 'expense' },
+    adjustOut: { l: '调账冲回',       d: 'expense' }
+  } : {
+    sale:       { l: '订单货款入账',           d: 'income' },
+    release:    { l: '观察期释放转入',         d: 'income' },
+    adjustIn:   { l: '调账补记',               d: 'income' },
+    refundIn:   { l: '退款退回补足',           d: 'income' },
+    payout:     { l: '线下公对公打款',         d: 'expense' },
+    refundOut:  { l: '订单退款冲减',           d: 'expense' },
+    chargeback: { l: '拒付扣减（本金+罚金）',  d: 'expense' },
+    fee:        { l: '平台服务费',             d: 'expense' },
+    adjustOut:  { l: '调账冲回',               d: 'expense' }
+  };
+
+  function num(n) { var s = Number(n).toFixed(2).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return s[0] + '.' + s[1]; }
+  function money(n) { return CUR + num(n); }
+  function moneySigned(n) { return (Number(n) >= 0 ? '+' : '-') + CUR + num(Math.abs(n)); }
+  function isIncome(t) { return (TM[t] || {}).d === 'income'; }
+  function maskAcct(a) { return a ? a.replace(/\d(?=\d{4})/g, '*') : '—'; }
+
+  // ── 流水种子数据 ──
+  var FLOWS_RAW = isApiMode ? [
+    { id: 'FL20260701001', account: 'charge', type: 'topup',    summary: '账户充值（Stripe）',              refNo: 'CHG20260701001', amount: 50000.00, time: '2026-07-01 08:00:00' },
+    { id: 'FL20260703001', account: 'charge', type: 'consume',  summary: 'API 采购消耗 · Razer Gold PIN',    refNo: 'API20260703001', amount: 1250.00,  time: '2026-07-03 09:10:22' },
+    { id: 'FL20260708001', account: 'frozen', type: 'consume',  summary: '大额采购占用（预冻结）',           refNo: 'API20260708001', amount: 3200.00,  time: '2026-07-08 10:30:45' },
+    { id: 'FL20260712001', account: 'charge', type: 'refundIn', summary: '采购退款返回（供货失败）',         refNo: 'REF20260712001', amount: 800.00,   time: '2026-07-12 14:05:00' },
+    { id: 'FL20260716001', account: 'charge', type: 'consume',  summary: 'API 采购消耗 · Apple Card USD 25', refNo: 'API20260716001', amount: 2180.50,  time: '2026-07-16 11:45:08' },
+    { id: 'FL20260720001', account: 'charge', type: 'fee',      summary: '国际支付通道手续费',               refNo: 'FE20260720001',  amount: 15.00,    time: '2026-07-20 03:00:00' },
+    { id: 'FL20260724001', account: 'charge', type: 'adjustIn', summary: '调账：重复消耗扣款退回',           refNo: 'AD20260724001',  amount: 220.00,   time: '2026-07-24 13:10:22' },
+    { id: 'FL20260727001', account: 'frozen', type: 'adjustOut',summary: '调账：预冻结金额回落',             refNo: 'AD20260727001',  amount: 500.00,   time: '2026-07-27 15:20:10' }
+  ] : [
+    { id: 'FL20260701001', account: 'frozen',     type: 'sale',       summary: '订单货款入账（进冻结池）',     refNo: 'MO20260701001', amount: 8600.00,  time: '2026-07-01 09:12:04' },
+    { id: 'FL20260703001', account: 'settleable', type: 'payout',     summary: '线下公对公打款（2026-06 账单）', refNo: 'STL2026060002', amount: 8000.00,  time: '2026-07-03 15:32:11' },
+    { id: 'FL20260705001', account: 'settleable', type: 'release',    summary: 'T+30 观察期满释放转入',        refNo: 'STL20260705001', amount: 4320.00,  time: '2026-07-05 02:00:00' },
+    { id: 'FL20260707001', account: 'frozen',     type: 'refundOut',  summary: '订单全额退款冲减冻结款',        refNo: 'RF20260707003', amount: 320.00,   time: '2026-07-07 14:22:18' },
+    { id: 'FL20260709001', account: 'frozen',     type: 'sale',       summary: '充值订单货款入账（进冻结池）',  refNo: 'MO20260709002', amount: 2150.00,  time: '2026-07-09 18:41:52' },
+    { id: 'FL20260711001', account: 'settleable', type: 'fee',        summary: '平台服务费（按出账额计收）',     refNo: 'FE20260711001', amount: 43.20,    time: '2026-07-11 02:00:00' },
+    { id: 'FL20260712001', account: 'frozen',     type: 'chargeback', summary: '拒付扣减：本金 $680 + 罚金 $25', refNo: 'CB20260712001', amount: 705.00,   time: '2026-07-12 10:30:45' },
+    { id: 'FL20260714001', account: 'settleable', type: 'release',    summary: 'T+30 观察期满释放转入',        refNo: 'STL20260714002', amount: 3180.00,  time: '2026-07-14 02:00:00' },
+    { id: 'FL20260716001', account: 'frozen',     type: 'sale',       summary: '订单货款入账（进冻结池）',     refNo: 'MO20260716005', amount: 5420.00,  time: '2026-07-16 11:26:33' },
+    { id: 'FL20260718001', account: 'settleable', type: 'adjustIn',   summary: '调账补记：6 月账单差异核销',    refNo: 'AD20260718002', amount: 42.60,    time: '2026-07-18 15:20:10' },
+    { id: 'FL20260720001', account: 'frozen',     type: 'chargeback', summary: '拒付扣减：本金 $1,200 + 罚金 $40', refNo: 'CB20260720002', amount: 1240.00,  time: '2026-07-20 16:48:02' },
+    { id: 'FL20260721001', account: 'settleable', type: 'payout',     summary: '线下公对公打款（2026-05 账单）', refNo: 'STL2026050003', amount: 6500.00,  time: '2026-07-21 17:05:44' },
+    { id: 'FL20260722001', account: 'frozen',     type: 'sale',       summary: '订单货款入账（进冻结池）',     refNo: 'MO20260722007', amount: 3180.00,  time: '2026-07-22 09:33:27' },
+    { id: 'FL20260724001', account: 'settleable', type: 'release',    summary: 'T+30 观察期满释放转入',        refNo: 'STL20260724001', amount: 2240.00,  time: '2026-07-24 02:00:00' },
+    { id: 'FL20260725001', account: 'frozen',     type: 'refundOut',  summary: '售后退款冲减冻结款',            refNo: 'RF20260725001', amount: 180.00,   time: '2026-07-25 10:12:35' },
+    { id: 'FL20260726001', account: 'frozen',     type: 'adjustOut',  summary: '调账冲回：重复入账订单',        refNo: 'AD20260726001', amount: 96.00,    time: '2026-07-26 13:44:09' },
+    { id: 'FL20260727001', account: 'settleable', type: 'fee',        summary: '平台服务费（按出账额计收）',     refNo: 'FE20260727001', amount: 22.40,    time: '2026-07-27 02:00:00' },
+    { id: 'FL20260728001', account: 'frozen',     type: 'sale',       summary: '订单货款入账（进冻结池）',     refNo: 'MO20260728009', amount: 1980.30,  time: '2026-07-28 15:42:11' },
+    { id: 'FL20260729001', account: 'settleable', type: 'release',    summary: 'T+30 观察期满释放转入',        refNo: 'STL20260729001', amount: 1860.00,  time: '2026-07-29 02:00:00' }
+  ];
+  // 逐笔倒推「科目余额」，保证借贷自洽
+  (function () {
+    var bal = {};
+    Object.keys(ACCT).forEach(function (k) { bal[k] = ACCT[k].opening || 0; });
+    FLOWS_RAW.slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; }).forEach(function (f) {
+      bal[f.account] += isIncome(f.type) ? f.amount : -f.amount;
+      f.balance = bal[f.account];
+    });
+  })();
+  FuloMaStore.init('fundFlows', FLOWS_RAW);
+
+  function flows() { return FuloMaStore.list('fundFlows'); }
+  function acctBalance(k) { return (ACCT[k] || {}).opening + flows().filter(function (f) { return f.account === k; })
+    .reduce(function (s, f) { return s + (isIncome(f.type) ? f.amount : -f.amount); }, 0); }
+  function latestTime(k, type) {
+    var arr = flows().filter(function (f) { return f.account === k && (!type || f.type === type); })
+      .sort(function (a, b) { return a.time < b.time ? 1 : -1; });
+    return arr.length ? arr[0].time : '—';
+  }
+  function sumType(dir) {
+    return flows().filter(function (f) { return isIncome(f.type) === (dir === 'income'); })
+      .reduce(function (s, f) { return s + f.amount; }, 0);
+  }
+
+  var page = 1, size = 10, curDir = 'all';
+
+  // ── 科目 KPI 卡（设计系统 kpi-card：图标 + 标签 + 数值 + 辅助说明）──
+  var KPI_ICON = {
+    total:  '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h9A2.5 2.5 0 0 1 17 6.5v7a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 13.5v-7Z" stroke="currentColor" stroke-width="1.5"/><path d="M3 8.5h14M6.5 12.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    settle: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2.5v15M4.5 6h11M4.5 10h11M4.5 14h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    frozen: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2.5 15 6v8l-5 3.5L5 14V6l5-3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    paid:   '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 10.5l2.5 2.5 4.5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    arrears:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2.5 2.5 16.5h15L10 2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7.5v4M10 13.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+  };
+  function kpiCard(c) {
+    var h = '<div class="kpi-card' + (c.link ? ' kpi-card--link' : '') + '"' + (c.link ? ' data-detail="' + c.link + '" title="点击查看该科目流水"' : '') + '>';
+    h += '<div class="kpi-card__icon" style="background:' + c.iconBg + ';color:' + c.iconColor + ';">' + KPI_ICON[c.icon] + '</div>';
+    h += '<div class="kpi-card__label">' + c.label + '</div>';
+    h += '<div class="kpi-card__value fa-num' + (c.valueCls ? ' ' + c.valueCls : '') + '">' + c.value + '</div>';
+    h += '<div class="kpi-card__sub">' + c.sub + '</div>';
+    if (c.foot) {
+      h += '<div class="kpi-card__foot">';
+      if (c.foot.link) h += '<a class="action-link" data-detail="' + c.foot.key + '">' + c.foot.link + '</a>';
+      if (c.foot.note) h += '<span>' + c.foot.note + '</span>';
+      h += '</div>';
+    }
+    return h + '</div>';
+  }
+
+  function renderCards() {
+    var html = '';
+    if (isApiMode) {
+      var chargeBal = acctBalance('charge'), frozenBal0 = acctBalance('frozen');
+      html = [
+        { label: '充值账户可用余额', value: money(chargeBal), icon: 'total', iconBg: 'var(--primary-color-light)', iconColor: 'var(--primary-color)', sub: '可用于 API 采购扣款', foot: { link: '科目流水', key: 'charge' } },
+        { label: '采购预冻结', value: money(frozenBal0), icon: 'frozen', iconBg: 'var(--color-warning-bg)', iconColor: 'var(--color-warning)', sub: '大额采购占用，完成采购后释放', foot: { link: '科目流水', key: 'frozen' } },
+        { label: '本月已消耗', value: money(sumType('expense')), icon: 'arrears', iconBg: 'var(--color-error-bg)', iconColor: 'var(--color-error)', sub: '含采购消耗与通道手续费' },
+        { label: '本月充值', value: money(sumType('income')), icon: 'settle', iconBg: 'var(--color-success-bg)', iconColor: 'var(--color-success)', sub: '含充值、退款返回与调账补记' }
+      ].map(kpiCard).join('');
+    } else {
+      var frozenBal = acctBalance('frozen'), settleBal = acctBalance('settleable');
+      var lastPaid = latestTime('settleable', 'payout');
+      html = [
+        {
+          label: '结算应收总额', value: money(frozenBal + settleBal), icon: 'total',
+          iconBg: 'var(--primary-color-light)', iconColor: 'var(--primary-color)',
+          sub: '可结算 ' + money(settleBal) + ' ＋ 冻结中 ' + money(frozenBal),
+          foot: { note: '平台代收 · 含 T+30 观察期内' }
+        },
+        {
+          label: '可结算余额', value: money(settleBal), icon: 'settle', link: 'settleable',
+          iconBg: 'var(--color-info-bg)', iconColor: 'var(--color-info)',
+          sub: '已过 T+30 观察期 · 下次出账每月 1-5 日',
+          foot: { link: '科目流水', key: 'settleable' }
+        },
+        {
+          label: '冻结中（观察期内）', value: money(frozenBal), icon: 'frozen', link: 'frozen',
+          iconBg: 'var(--color-warning-bg)', iconColor: 'var(--color-warning)',
+          sub: '观察期订单款项，期满无退款/拒付即释放',
+          foot: { link: '科目流水', key: 'frozen' }
+        },
+        {
+          label: '累计已结算', value: money(FIN.paidTotal), icon: 'paid', valueCls: 'kpi-card__value--muted',
+          iconBg: 'var(--color-success-bg)', iconColor: 'var(--color-success)',
+          sub: '最近打款 ' + lastPaid + ' · 共 ' + FIN.paidCount + ' 笔',
+          foot: { note: '线下公对公 · 已登记银行流水号' }
+        },
+        {
+          label: '商户欠款', value: money(FIN.arrears), icon: 'arrears', valueCls: 'kpi-card__value--danger',
+          iconBg: 'var(--color-error-bg)', iconColor: 'var(--color-error)',
+          sub: '拒付本金超出可扣减部分形成，欠款期间冻结结算与新增站点',
+          foot: { note: '清偿后自动恢复出账' }
+        }
+      ].map(kpiCard).join('');
+    }
+    document.getElementById('acctCards').innerHTML = html;
+  }
+
+  // ── 结算收款账户（只读卡：detail-grid 3 列 + 变更申请）──
+  function renderBank() {
+    var card = document.getElementById('bankCard');
+    var statusEl = document.getElementById('bankStatus');
+    var bodyEl = document.getElementById('bankBody');
+    if (isApiMode || !BANK) {
+      card.style.display = 'none';
+      statusEl.innerHTML = ''; bodyEl.innerHTML = '';
+      return;
+    }
+    card.style.display = '';
+    var st = BANK.auditStatus;
+    var tag = st === 'approved' ? 'tag--success' : (st === 'pending' ? 'tag--warning' : 'tag--error');
+    var label = st === 'approved' ? '已审核' : (st === 'pending' ? '审核中' : '未通过');
+    statusEl.innerHTML = '<span class="tag ' + tag + '">' + label + '</span>';
+    bodyEl.innerHTML =
+      '<div class="detail-grid detail-grid--3">'
+      + '<div class="detail-item"><span class="detail-item__label">账户名称</span><span class="detail-item__value detail-item__value--strong">' + BANK.bankHolder + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">开户银行</span><span class="detail-item__value">' + BANK.bankName + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">银行账号</span><span class="detail-item__value fa-num">' + maskAcct(BANK.bankAccount) + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">打款方式</span><span class="detail-item__value">平台线下公对公</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">打款时效</span><span class="detail-item__value">账单待打款后 T+5 个工作日</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">最近打款时间</span><span class="detail-item__value fa-num">' + latestTime('settleable', 'payout') + '</span></div>'
+      + '</div>'
+      + '<p style="font-size:12px;color:var(--text-tertiary);margin:12px 0 0;">收款账户信息只读，变更须提交平台审核；审核期间仍按当前已审核账户打款。</p>';
+    var b = document.getElementById('btnChangeAcct');
+    if (b) b.addEventListener('click', openAccountChangeDrawer);
+  }
+
+  // ── 收支 Tab（全部 / 收入 / 支出）──
+  function baseList() {
+    return filterList(false);
+  }
+  function renderTabs() {
+    var base = baseList();
+    var inc = base.filter(function (f) { return isIncome(f.type); });
+    var exp = base.filter(function (f) { return !isIncome(f.type); });
+    var incSum = inc.reduce(function (s, f) { return s + f.amount; }, 0);
+    var expSum = exp.reduce(function (s, f) { return s + f.amount; }, 0);
+    var tabs = [
+      { d: 'all', l: '全部', n: base.length, extra: '' },
+      { d: 'income', l: '收入', n: inc.length, extra: '+' + money(incSum) },
+      { d: 'expense', l: '支出', n: exp.length, extra: '-' + money(expSum) }
+    ];
+    document.getElementById('flowTabs').innerHTML = tabs.map(function (t) {
+      return '<div class="tab-item' + (curDir === t.d ? ' active' : '') + '" data-dir="' + t.d + '">' + t.l
+        + '<span class="fa-tab-meta">' + t.n + ' 笔' + (t.extra ? ' · ' + t.extra : '') + '</span></div>';
+    }).join('');
+  }
+
+  // ── 余额调节条（期初 + 收入 − 支出 = 期末）──
+  function renderRecon(list) {
+    var acc = document.getElementById('fAccount').value;
+    var keys = acc ? [acc] : Object.keys(ACCT);
+    var ds = document.getElementById('fDateStart').value;
+    var opening = keys.reduce(function (s, k) { return s + ((ACCT[k] || {}).opening || 0); }, 0);
+    flows().forEach(function (f) {
+      if (keys.indexOf(f.account) === -1) return;
+      if (ds && f.time.substring(0, 10) < ds) opening += isIncome(f.type) ? f.amount : -f.amount;
+    });
+    var income = 0, expense = 0;
+    list.forEach(function (f) { if (isIncome(f.type)) income += f.amount; else expense += f.amount; });
+    function item(label, value, cls) {
+      return '<span class="fa-recon__item"><span class="fa-recon__label">' + label + '</span><span class="fa-recon__value' + (cls ? ' ' + cls : '') + '">' + value + '</span></span>';
+    }
+    document.getElementById('reconStrip').innerHTML =
+      item('期初余额', money(opening)) +
+      item('收入', '+' + money(income), 'fa-recon__value--in') +
+      item('支出', '-' + money(expense), 'fa-recon__value--out') +
+      item('期末余额', money(opening + income - expense)) +
+      '<span class="fa-recon__hint">勾稽关系：期初 + 收入 − 支出 = 期末，随筛选条件联动</span>';
+  }
+
+  function filterList(withDir) {
+    var acc = document.getElementById('fAccount').value;
+    var ty = document.getElementById('fType').value;
+    var kw = (document.getElementById('fKeyword').value || '').trim().toLowerCase();
+    var ds = document.getElementById('fDateStart').value;
+    var de = document.getElementById('fDateEnd').value;
+    var l = FuloMaStore.list('fundFlows', function (f) {
+      if (acc && f.account !== acc) return false;
+      if (ty && f.type !== ty) return false;
+      if (withDir && curDir !== 'all' && isIncome(f.type) !== (curDir === 'income')) return false;
+      if (kw && f.id.toLowerCase().indexOf(kw) < 0 && f.summary.toLowerCase().indexOf(kw) < 0 && f.refNo.toLowerCase().indexOf(kw) < 0) return false;
+      if (ds && f.time.substring(0, 10) < ds) return false;
+      if (de && f.time.substring(0, 10) > de) return false;
+      return true;
+    });
+    return l.slice().sort(function (a, b) { return a.time < b.time ? 1 : -1; });
+  }
+  function filtered() { return filterList(true); }
+
+  function renderTable() {
+    var list = filtered();
+    document.getElementById('totalRecordsBottom').textContent = list.length;
+    var tbody = document.getElementById('faTbody');
+    var empty = document.getElementById('emptyState');
+    var tbl = document.getElementById('faTable');
+    if (!list.length) {
+      tbody.innerHTML = ''; tbl.style.display = 'none'; empty.style.display = 'flex';
+      document.getElementById('pagination').innerHTML = ''; renderTabs(); renderRecon(list); return;
+    }
+    tbl.style.display = ''; empty.style.display = 'none';
+    if ((page - 1) * size >= list.length) page = 1;
+    tbody.innerHTML = list.slice((page - 1) * size, (page - 1) * size + size).map(function (f) {
+      var tm = TM[f.type] || { l: f.type, d: 'expense' };
+      var a = ACCT[f.account];
+      var inFlag = isIncome(f.type);
+      return '<tr>'
+        + '<td style="font-size:12px;color:var(--text-tertiary);white-space:nowrap;">' + f.time + '</td>'
+        + '<td><span class="order-no">' + f.id + '</span></td>'
+        + '<td style="color:var(--text-secondary);">' + (a ? a.name : f.account) + '</td>'
+        + '<td><span class="tag ' + (inFlag ? 'tag--success' : 'tag--error') + '">' + tm.l + '</span></td>'
+        + '<td><span class="fa-summary" title="' + f.summary + '">' + f.summary + '</span></td>'
+        + '<td><span class="order-no">' + f.refNo + '</span></td>'
+        + '<td class="num-right"><span class="fa-amt ' + (inFlag ? 'fa-amt--in' : 'fa-amt--out') + '">' + (inFlag ? '+' : '-') + money(f.amount) + '</span></td>'
+        + '<td class="num-right fa-num fa-balance">' + money(f.balance) + '</td>'
+        + '<td class="table-actions"><a class="action-link" data-act="ref" data-id="' + f.id + '">查看关联单</a></td>'
+        + '</tr>';
+    }).join('');
+    renderPagination(list.length);
+    renderTabs();
+    renderRecon(list);
+  }
+
+  function renderPagination(total) {
+    var pages = Math.ceil(total / size), el = document.getElementById('pagination');
+    if (pages <= 1) { el.innerHTML = '<span class="page-size">共 ' + total + ' 条 · 每页 ' + size + ' 条</span>'; return; }
+    var h = '<span class="page-size">每页 ' + size + ' 条</span>';
+    h += '<span class="page-item ' + (page === 1 ? 'disabled' : '') + '" data-page="prev">‹</span>';
+    for (var i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || (i >= page - 1 && i <= page + 1)) h += '<span class="page-item ' + (i === page ? 'active' : '') + '" data-page="' + i + '">' + i + '</span>';
+      else if (i === page - 2 || i === page + 2) h += '<span class="page-item disabled">…</span>';
+    }
+    h += '<span class="page-item ' + (page === pages ? 'disabled' : '') + '" data-page="next">›</span>';
+    el.innerHTML = h;
+  }
+
+  // ── 关联单据抽屉 ──
+  function openRefDrawer(f) {
+    var tm = TM[f.type] || { l: f.type, d: 'expense' };
+    var a = ACCT[f.account];
+    var inFlag = isIncome(f.type);
+    var name = a ? a.name : f.account;
+    var body = ''
+      + '<div class="detail-grid" style="margin-bottom:16px;">'
+      + '<div class="detail-item"><span class="detail-item__label">流水号</span><span class="detail-item__value order-no">' + f.id + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">关联单号</span><span class="detail-item__value order-no">' + f.refNo + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">记账时间</span><span class="detail-item__value fa-num">' + f.time + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">资金科目</span><span class="detail-item__value">' + name + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">收支类型</span><span class="detail-item__value"><span class="tag ' + (inFlag ? 'tag--success' : 'tag--error') + '">' + (inFlag ? '收入' : '支出') + ' · ' + tm.l + '</span></span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">发生额</span><span class="detail-item__value fa-num" style="color:' + (inFlag ? 'var(--color-success)' : 'var(--color-error)') + ';">' + (inFlag ? '+' : '-') + money(f.amount) + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">科目余额</span><span class="detail-item__value fa-num">' + money(f.balance) + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">摘要</span><span class="detail-item__value">' + f.summary + '</span></div>'
+      + '</div>'
+      + '<div class="section-title" style="margin:0 0 8px;">凭证与记账说明</div>'
+      + '<p style="font-size:13px;color:var(--text-secondary);margin:0;">该笔流水对应单据 <b>' + f.refNo + '</b>，'
+      + '科目「' + name + '」' + (inFlag ? '增加' : '减少') + ' ' + money(f.amount) + '。'
+      + (tm.l === '线下公对公打款' ? '打款为<b>平台线下公对公</b>支付，需核对银行流水号与到账单据。' : '')
+      + '如需查看原始单据，请前往对应业务模块（结算账单明细 / 订单中心 / 售后）。</p>';
+    var footer = '<button class="btn" data-copy>复制关联单号</button><button class="btn btn-primary" data-close>关闭</button>';
+    var d = FuloMaDrawer.open({ title: '关联单据摘要', body: body, footer: footer });
+    d.drawer.querySelector('[data-copy]').addEventListener('click', function () { FuloMaToast.success('已复制关联单号：' + f.refNo); });
+    d.drawer.querySelector('[data-close]').addEventListener('click', function () { d.close(); });
+  }
+
+  function openAccountChangeDrawer() {
+    if (!BANK) return;
+    var body = ''
+      + '<div class="detail-grid" style="margin-bottom:16px;">'
+      + '<div class="detail-item"><span class="detail-item__label">当前开户银行</span><span class="detail-item__value">' + (BANK.bankName || '—') + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">当前银行账号</span><span class="detail-item__value">' + maskAcct(BANK.bankAccount) + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">当前账户名称</span><span class="detail-item__value">' + (BANK.bankHolder || '—') + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">审核状态</span><span class="detail-item__value"><span class="tag ' + (BANK.auditStatus === 'approved' ? 'tag--success' : BANK.auditStatus === 'pending' ? 'tag--warning' : 'tag--error') + '">' + (BANK.auditStatus === 'approved' ? '已审核' : BANK.auditStatus === 'pending' ? '审核中' : '未通过') + '</span></span></div>'
+      + '</div>'
+      + '<div class="section-title" style="margin:0 0 8px;">变更结算收款账户</div>'
+      + '<p style="font-size:13px;color:var(--text-secondary);margin:0 0 12px;">结算收款账户变更须提交至平台审核，审核通过后新账户生效；审核期间仍按当前已审核账户打款。</p>'
+      + '<div class="field"><label class="field-label">新开户银行</label><input class="fl-input" id="newBankName" placeholder="请输入开户银行全称" style="width:100%;box-sizing:border-box;"></div>'
+      + '<div class="field"><label class="field-label">新银行账号</label><input class="fl-input" id="newBankAccount" placeholder="请输入银行账号" style="width:100%;box-sizing:border-box;"></div>'
+      + '<div class="field"><label class="field-label">新账户名称</label><input class="fl-input" id="newBankHolder" placeholder="请输入对公账户名称" style="width:100%;box-sizing:border-box;"></div>';
+    var footer = '<button class="btn" id="btnCancelChange">取消</button><button class="btn btn-primary" id="btnSubmitChange">提交变更申请</button>';
+    var d = FuloMaDrawer.open({ title: '变更结算收款账户', body: body, footer: footer, width: '520px' });
+    d.drawer.querySelector('#btnCancelChange').addEventListener('click', function () { d.close(); });
+    d.drawer.querySelector('#btnSubmitChange').addEventListener('click', function () {
+      var nb = d.drawer.querySelector('#newBankName').value.trim();
+      var na = d.drawer.querySelector('#newBankAccount').value.trim();
+      var nh = d.drawer.querySelector('#newBankHolder').value.trim();
+      if (!nb || !na || !nh) { FuloMaToast.warning('请完整填写三项银行信息'); return; }
+      BANK.auditStatus = 'pending';
+      renderBank();
+      d.close();
+      FuloMaToast.success('变更申请已提交至平台审核，审核期间仍按当前账户结算');
+    });
+  }
+
+  // ── 筛选下拉 ──
+  function initFilter() {
+    var sel = document.getElementById('fAccount');
+    sel.innerHTML = '<option value="">全部科目</option>' + Object.keys(ACCT).map(function (k) {
+      return '<option value="' + k + '">' + ACCT[k].name + '</option>';
+    }).join('');
+    syncTypeOptions();
+  }
+  function syncTypeOptions() {
+    var sel = document.getElementById('fType');
+    var cur = sel.value;
+    var opts = '<option value="">全部类型</option>' + Object.keys(TM).filter(function (k) {
+      return curDir === 'all' || (curDir === 'income' && isIncome(k)) || (curDir === 'expense' && !isIncome(k));
+    }).map(function (k) { return '<option value="' + k + '">' + TM[k].l + '</option>'; }).join('');
+    sel.innerHTML = opts;
+    sel.value = cur && Object.keys(TM).some(function (k) { return k === cur; }) ? cur : '';
+  }
+
+  document.getElementById('acctCards').addEventListener('click', function (e) {
+    var d = e.target.closest('[data-detail]');
+    if (!d) return;
+    var k = d.getAttribute('data-detail');
+    document.getElementById('fAccount').value = k;
+    page = 1; renderTable();
+    FuloMaToast.info('已筛选科目：' + ACCT[k].name + '，共 ' + filtered().length + ' 条流水');
+  });
+
+  document.getElementById('flowTabs').addEventListener('click', function (e) {
+    var el = e.target.closest('.tab-item');
+    if (!el) return;
+    curDir = el.getAttribute('data-dir');
+    page = 1;
+    syncTypeOptions();
+    renderTable();
+  });
+
+  ['fAccount', 'fType', 'fDateStart', 'fDateEnd'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function () { page = 1; renderTable(); });
+  });
+  document.getElementById('fKeyword').addEventListener('input', function () { page = 1; renderTable(); });
+
+  document.getElementById('btnQuery').addEventListener('click', function () {
+    page = 1; renderTable();
+    FuloMaToast.info('已按筛选条件查询，共 ' + filtered().length + ' 条');
+  });
+  document.getElementById('btnReset').addEventListener('click', function () {
+    ['fKeyword', 'fDateStart', 'fDateEnd', 'fAccount', 'fType'].forEach(function (id) { document.getElementById(id).value = ''; });
+    curDir = 'all'; syncTypeOptions(); page = 1; renderTable();
+    FuloMaToast.info('筛选条件已重置');
+  });
+  document.getElementById('btnExport').addEventListener('click', function () {
+    var l = filtered();
+    if (!l.length) { FuloMaToast.warning('当前筛选结果为空，无可导出流水'); return; }
+    FuloMaConfirm.show({
+      title: '导出流水', content: '将导出当前筛选结果共 ' + l.length + ' 条流水（含科目余额、关联单号）为 CSV 文件，是否继续？',
+      okText: '确认导出',
+      onOk: function () { FuloMaToast.success('已导出 收支流水_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.csv'); },
+      onCancel: function () { FuloMaToast.info('已取消导出'); }
+    });
+  });
+
+  document.getElementById('faTbody').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    if (el.getAttribute('data-act') === 'ref') {
+      var f = FuloMaStore.get('fundFlows', el.getAttribute('data-id'));
+      if (f) openRefDrawer(f);
+    }
+  });
+
+  document.getElementById('pagination').addEventListener('click', function (e) {
+    var el = e.target.closest('.page-item');
+    if (!el || el.classList.contains('disabled')) return;
+    var p = el.getAttribute('data-page'), pages = Math.ceil(filtered().length / size);
+    if (p === 'prev') { if (page > 1) page--; }
+    else if (p === 'next') { if (page < pages) page++; }
+    else { page = Number(p); }
+    renderTable();
+  });
+
+  initFilter();
+  renderCards();
+  renderBank();
+  renderTable();
+</script>
+</body>
+</html>

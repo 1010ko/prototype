@@ -7,26 +7,40 @@
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <script src="common.js?v=2"></script>
-    <link rel="stylesheet" href="consumer.css?v=2">
+    <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
 
-    <!-- 页面专属样式：优惠券选项行 -->
+    <script src="common.js?v=9"></script>
+    <link rel="stylesheet" href="consumer.css?v=4">
+
     <style>
-    .oc-coupon-opt { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px; border-radius: var(--r-md); background: var(--surface-1); border: 1px solid var(--line); margin-bottom: 10px; transition: all .16s; }
-    .oc-coupon-opt:hover { border-color: var(--surface-4); }
-    .oc-coupon-opt.is-active { border-color: var(--primary); background: rgba(255, 215, 0, 0.07); }
-    .oc-coupon-opt.is-disabled { opacity: .45; cursor: not-allowed; }
-    .oc-coupon-opt__val { min-width: 74px; font-size: 20px; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; text-align: center; }
-    .oc-coupon-opt__info { flex: 1; min-width: 0; }
-    .oc-coupon-opt__name { font-size: 13.5px; font-weight: 600; }
-    .oc-coupon-opt__cond { font-size: 12px; color: var(--text-3); margin-top: 3px; }
-    .oc-coupon-opt__check { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--surface-4); display: grid; place-items: center; color: transparent; font-size: 9px; flex-shrink: 0; }
-    .oc-coupon-opt.is-active .oc-coupon-opt__check { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+      /* ===== 优惠券弹窗选项（本页私有，consumer.css 未覆盖） ===== */
+      .oc-coupon-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px;
+        margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--r-md);
+        background: var(--surface-2); cursor: pointer; text-align: left; transition: all 0.16s; }
+      .oc-coupon-opt:hover { border-color: var(--surface-4); }
+      .oc-coupon-opt.is-active { border-color: var(--primary); background: rgba(93, 90, 248, 0.08); }
+      .oc-coupon-opt.is-disabled { opacity: .45; cursor: not-allowed; }
+      .oc-coupon-opt__val { flex: none; min-width: 62px; font-size: 19px; font-weight: 800; color: var(--primary); text-align: center; }
+      .oc-coupon-opt__info { flex: 1; min-width: 0; }
+      .oc-coupon-opt__name { display: block; font-size: 13.5px; font-weight: 600; color: var(--text-1);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .oc-coupon-opt__cond { display: block; font-size: 11.5px; color: var(--text-4); margin-top: 3px; }
+      .oc-coupon-opt__check { flex: none; width: 18px; height: 18px; border-radius: 50%;
+        border: 1.5px solid var(--surface-4); display: grid; place-items: center; font-size: 9px; color: transparent; }
+      .oc-coupon-opt.is-active .oc-coupon-opt__check { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+      /* 商品清单删除按钮 */
+      .fx-order-item { position: relative; }
+      .fx-order-item .fx-btn--ghost.fx-btn--sm { flex: none; color: var(--text-4); }
+      .fx-order-item .fx-btn--ghost.fx-btn--sm:hover { color: var(--danger); }
+      /* 渠道色块徽标 */
+      .fx-pay-channel__badge { width: 36px; height: 36px; flex-shrink: 0; border-radius: var(--r-md);
+        display: grid; place-items: center; color: #fff; font-size: 15px; font-weight: 800; }
+      .fx-pay-option.is-active .fx-pay-channel__badge { outline: 2px solid rgba(255, 215, 0, 0.55); outline-offset: 1px; }
     </style>
-</head>
-<body data-page="order-confirm">
+  </head>
+  <body data-page="order-confirm">
 
-<main class="fx-main">
+  <main class="fx-main">
 
     <!-- ===== 步骤条：确认订单(1) → 安全支付(2) → 完成(3) ===== -->
     <div class="fx-steps" id="fySteps"></div>
@@ -66,6 +80,8 @@
                 <a class="fx-btn fx-btn--ghost fx-btn--sm" href="products.html"><i class="fa-solid fa-plus"></i><span data-i18n="oc_add_more">继续添加</span></a>
             </div>
             <div id="fyGoodsList"><!-- JS 渲染 --></div>
+            <!-- 商品清单分页 -->
+            <div class="fx-pagination" id="fyGoodsPager"></div>
         </section>
 
         <!-- ===== 优惠券卡 ===== -->
@@ -87,33 +103,9 @@
             <div class="fx-section-card__head">
                 <div class="fx-section-card__title"><i class="fa-solid fa-credit-card"></i><span data-i18n="oc_pay_title">支付方式</span></div>
             </div>
-            <!-- 国家/地区：决定可用的本地支付渠道 -->
-            <div class="fx-field" style="margin-bottom:16px">
-                <label class="fx-field__label" for="fyRegion"><span data-i18n="oc_region">国家/地区</span><em>*</em></label>
-                <div class="fx-select-wrap" style="width:100%;max-width:320px">
-                    <select id="fyRegion" class="fx-input" style="width:100%"></select>
-                </div>
-            </div>
-            <div class="fx-pay-options">
-                <button type="button" class="fx-pay-option is-active" data-pay="balance">
-                    <i class="fa-solid fa-wallet"></i>
-                    <span>
-                        <span class="fx-pay-option__name" data-i18n="pay_method_balance">余额支付</span>
-                        <span class="fx-pay-option__desc" id="fyBalanceDesc"></span>
-                    </span>
-                    <span class="fx-pay-option__check"><i class="fa-solid fa-check"></i></span>
-                </button>
-                <button type="button" class="fx-pay-option" data-pay="online">
-                    <i class="fa-solid fa-globe"></i>
-                    <span>
-                        <span class="fx-pay-option__name" data-i18n="pay_method_online">在线支付</span>
-                        <span class="fx-pay-option__desc" data-i18n="oc_pay_online_desc">选择国家/地区对应的本地支付渠道</span>
-                    </span>
-                    <span class="fx-pay-option__check"><i class="fa-solid fa-check"></i></span>
-                </button>
-            </div>
-            <!-- 在线支付：按国家/地区展示本地支付渠道 -->
-            <div class="fx-local-channels" id="fyLocalChannels" style="display:none"></div>
+            <!-- 支付方式：国际渠道（Stripe / PayPal / Visa / Mastercard） -->
+            <div class="fx-pay-options" id="fyPayOptions"></div>
+            <p style="font-size:12.5px;color:var(--text-4);margin-top:10px" id="fyPayHint"></p>
         </section>
       </div>
 
@@ -152,7 +144,8 @@
 /* ============================================================
  * 确认订单页
  * 数据流：fulomax_checkout（商品）→ 校验/选券/选支付方式
- *         → FY.orders.create() 写订单 → fulomax_pending_order → payment-processing
+ *         → 取本站点「待付款」TDB 订单 id（演示复用）→ payment-processing?id=
+ *         口径：订单 id 一律用数据底座 TDB orders.id（形如 o001），不再自造本地单
  * ============================================================ */
 (function () {
   'use strict';
@@ -175,7 +168,13 @@
       oc_row_sub: '商品金额', oc_row_discount: '优惠券折扣', oc_row_total: '应付金额',
       oc_no_goods: '购物车暂无商品，请先选购', oc_balance_desc: '可用余额 {money}',
       oc_toast_no_checkout: '没有待结算的商品，去挑选好物吧', oc_toast_created: '订单已创建，请完成支付',
-      oc_balance_not_enough: '余额不足，请前往钱包充值或改用在线支付'
+      oc_balance_not_enough: '余额不足，请前往钱包充值或改用在线支付',
+      oc_pay_method_desc: '本站点可用支付渠道', oc_pay_disabled: '该渠道暂不可用',
+      oc_closed_tip: '当前商城已闭店，暂不可下单', oc_banned_tip: '账号受限，暂不可下单',
+      oc_demo_reuse: '演示：复用本站点待付款订单', oc_toast_no_pending: '本站点暂无待付款演示订单，请稍后再试',
+      oc_settle_currency: '结算币种 {cur} · 国际支付渠道', oc_no_goods_desc: '先去挑选心仪的商品再来结算吧',
+      oc_del_item: '移除该商品', oc_item_removed: '已移除：{name}', oc_submitting: '正在创建订单…', oc_submit_fail: '下单失败，请重试',
+      oc_item_confirm: '确定将该商品从本次结算中移除吗？'
     },
     en: {
       oc_step1: 'Review Order', oc_step2: 'Secure Payment', oc_step3: 'Done',
@@ -193,7 +192,13 @@
       oc_row_sub: 'Subtotal', oc_row_discount: 'Coupon discount', oc_row_total: 'Amount due',
       oc_no_goods: 'No items in cart, go pick something', oc_balance_desc: 'Available {money}',
       oc_toast_no_checkout: 'Nothing to check out — browse products first', oc_toast_created: 'Order created, complete payment',
-      oc_balance_not_enough: 'Insufficient balance. Top up your wallet or use online payment'
+      oc_balance_not_enough: 'Insufficient balance. Top up your wallet or use online payment',
+      oc_pay_method_desc: 'Payment channels available for this site', oc_pay_disabled: 'Channel unavailable',
+      oc_closed_tip: 'This store is closed — ordering is unavailable', oc_banned_tip: 'Account restricted — ordering is unavailable',
+      oc_demo_reuse: 'Demo: reusing a pending order of this site', oc_toast_no_pending: 'No pending demo order for this site — please try later',
+      oc_settle_currency: 'Settlement currency {cur} · international payment channels', oc_no_goods_desc: 'Pick something you like before checking out',
+      oc_del_item: 'Remove this item', oc_item_removed: 'Removed: {name}', oc_submitting: 'Creating order…', oc_submit_fail: 'Failed to place the order, please retry',
+      oc_item_confirm: 'Remove this item from the current checkout?'
     },
     ja: {
       oc_step1: '注文確認', oc_step2: '安全決済', oc_step3: '完了',
@@ -211,7 +216,13 @@
       oc_row_sub: '商品金額', oc_row_discount: 'クーポン割引', oc_row_total: '支払総額',
       oc_no_goods: 'カートに商品がありません', oc_balance_desc: '利用可能 {money}',
       oc_toast_no_checkout: '精算する商品がありません', oc_toast_created: '注文を作成しました。お支払いください',
-      oc_balance_not_enough: '残高不足です。チャージするかオンライン決済をご利用ください'
+      oc_balance_not_enough: '残高不足です。チャージするかオンライン決済をご利用ください',
+      oc_pay_method_desc: 'この店舗で利用可能な支払い方法', oc_pay_disabled: 'この渠道は現在利用できません',
+      oc_closed_tip: '現在この店舗は閉店中のため注文できません', oc_banned_tip: 'アカウントが制限されているため注文できません',
+      oc_demo_reuse: 'デモ：当サイトの未払い注文を再利用します', oc_toast_no_pending: '当サイトに未払いのデモ注文がありません',
+      oc_settle_currency: '決済通貨 {cur} · 国際決済チャネル', oc_no_goods_desc: '先に商品を選んでからお会計に進んでください',
+      oc_del_item: 'この商品を削除', oc_item_removed: '削除しました：{name}', oc_submitting: '注文を作成中…', oc_submit_fail: '注文の作成に失敗しました。再試行してください',
+      oc_item_confirm: 'この商品を今回の精算から削除しますか？'
     }
   };
   ['zh', 'en', 'ja'].forEach(function (l) { Object.assign(FY.i18n.dict[l], PAGE_DICT[l]); });
@@ -236,82 +247,30 @@
   var items = (checkout && checkout.items) || [];
   var selectedCoupon = FY.store.get('fulomax_selected_coupon', null);
   var tempCouponIdx = -1;
-  var payMethod = 'balance';
-  var payChannel = '';          /* 在线支付渠道 key（'online:alipay' 等） */
+  var payMethod = 'stripe';     /* 国际支付渠道：stripe / paypal / visa / mastercard（默认 Stripe） */
 
-  /* ---------- 本地支付渠道（按国家/地区过滤；r=null = 通用） ----------
-   * 参考 9/1 前版本 PAY_METHODS（commit 0267aef），裁剪至消费端 12 地区。
+  /* ---------- 国际支付方式（仅 Stripe / PayPal / Visa / Mastercard） ----------
+   * 口径：下单页统一 USD 标价，仅提供国际通用支付渠道。
+   * 不展示任何本地化钱包 / 中文支付方式（原 PAY_CHANNELS 的转数快、八达通、街口支付等已全部移除）。
    */
-  var PAY_CHANNELS = {
-    alipayhk: { n: '支付宝HK', d: '香港版支付宝', i: '支', c: '#00ACEE', r: ['HK'] },
-    fps: { n: 'FPS转数快', d: '香港快速支付', i: 'F', c: '#E4002B', r: ['HK'] },
-    octopus: { n: '八达通', d: '香港交通卡支付', i: '八', c: '#E8721C', r: ['HK'] },
-    alipay: { n: '支付宝', d: '安全便捷', i: '支', c: '#1677FF', r: ['CN'] },
-    wechat: { n: '微信支付', d: '微信快捷支付', i: '微', c: '#07C160', r: ['CN'] },
-    unionpay: { n: '银联支付', d: '支持所有银行卡', i: '银', c: '#E74C3C', r: ['CN', 'MO'] },
-    jkopay: { n: '街口支付', d: '台湾电子钱包', i: '街', c: '#00C300', r: ['TW'] },
-    linepay_tw: { n: 'LINE Pay', d: '台湾 LINE 支付', i: 'L', c: '#00B900', r: ['TW'] },
-    rakuten_pay: { n: '乐天支付', d: '日本乐天生态', i: '乐', c: '#BF0000', r: ['JP'] },
-    linepay_jp: { n: 'LINE Pay', d: '日本 LINE 支付', i: 'L', c: '#00B900', r: ['JP'] },
-    konbini: { n: '便利店付款', d: '7-11 / Lawson / FamilyMart', i: '店', c: '#FF6B35', r: ['JP'] },
-    kakaopay: { n: 'KakaoPay', d: '韩国 KakaoTalk 支付', i: 'K', c: '#FEE500', r: ['KR'] },
-    naverpay: { n: 'Naver Pay', d: '韩国 Naver 支付', i: 'N', c: '#03C75A', r: ['KR'] },
-    toss: { n: 'Toss', d: '韩国新兴金融 App', i: 'T', c: '#245FAB', r: ['KR'] },
-    ovo: { n: 'OVO', d: '印尼电子钱包', i: 'O', c: '#4C2A86', r: ['ID'] },
-    dana: { n: 'DANA', d: '印尼电子钱包', i: 'D', c: '#118EEA', r: ['ID'] },
-    gopay: { n: 'GoPay', d: '印尼 GoJek 钱包', i: 'G', c: '#00AED6', r: ['ID'] },
-    fpx: { n: 'FPX 网上银行', d: '马来西亚银行直付', i: 'F', c: '#E4002B', r: ['MY'] },
-    tng: { n: "Touch 'n Go", d: '马来西亚电子钱包', i: 'T', c: '#0064FF', r: ['MY'] },
-    grabpay_my: { n: 'GrabPay', d: '马来西亚 Grab 钱包', i: 'G', c: '#00B14F', r: ['MY'] },
-    gcash: { n: 'GCash', d: '菲律宾电子钱包', i: 'G', c: '#0075F6', r: ['PH'] },
-    maya: { n: 'Maya', d: '菲律宾银行+钱包', i: 'M', c: '#0C7C59', r: ['PH'] },
-    promptpay: { n: 'PromptPay', d: '泰国统一 QR 支付', i: 'P', c: '#032D5C', r: ['TH'] },
-    truemoney: { n: 'TrueMoney', d: '泰国电子钱包', i: 'T', c: '#FF5B28', r: ['TH'] },
-    momo: { n: 'MoMo', d: '越南电子钱包', i: 'M', c: '#A50064', r: ['VN'] },
-    zalopay: { n: 'ZaloPay', d: '越南 Zalo 支付', i: 'Z', c: '#0068FF', r: ['VN'] },
-    paynow: { n: 'PayNow', d: '新加坡统一支付', i: 'P', c: '#FF6600', r: ['SG'] },
-    grabpay_sg: { n: 'GrabPay', d: '新加坡 Grab 钱包', i: 'G', c: '#00B14F', r: ['SG'] },
-    /* 通用（全地区可见） */
-    visa: { n: 'Visa', d: '全球通用信用卡', i: 'V', c: '#1A1F71', r: null },
-    mastercard: { n: 'Mastercard', d: '全球通用信用卡', i: 'M', c: '#EB001B', r: null },
-    paypal: { n: 'PayPal', d: '全球通用 | 买家保护', i: 'P', c: '#003087', r: null }
-  };
-  function channelsFor(regionCode) {
-    var out = [];
-    Object.keys(PAY_CHANNELS).forEach(function (k) {
-      var ch = PAY_CHANNELS[k];
-      if (ch.r === null || ch.r.indexOf(regionCode) >= 0) out.push(k);
-    });
-    return out;
-  }
-  function renderChannels() {
-    var region = document.getElementById('fyRegion').value || FY.region.getCurrent().code;
-    var box = document.getElementById('fyLocalChannels');
-    var keys = channelsFor(region);
-    box.innerHTML = keys.map(function (k) {
-      var ch = PAY_CHANNELS[k];
-      var active = payChannel === k ? ' is-active' : '';
-      return '<button type="button" class="fx-pay-option fx-pay-channel' + active + '" data-channel="' + k + '">' +
-        '<span class="fx-pay-channel__badge" style="background:' + ch.c + '">' + ch.i + '</span>' +
-        '<span><span class="fx-pay-option__name">' + ch.n + '</span>' +
-        '<span class="fx-pay-option__desc">' + ch.d + '</span></span>' +
-        '<span class="fx-pay-option__check"><i class="fa-solid fa-check"></i></span>' +
-        '</button>';
-    }).join('');
-  }
-  function syncChannelVisibility() {
-    document.getElementById('fyLocalChannels').style.display = payMethod === 'online' ? '' : 'none';
-    if (payMethod === 'online') {
-      if (!payChannel) {
-        var keys = channelsFor(document.getElementById('fyRegion').value || FY.region.getCurrent().code);
-        payChannel = keys[0] || '';
-      }
-      renderChannels();
-    }
+  var PAY_METHODS = [
+    { key: 'stripe',     name: 'Stripe',     desc: 'Card payment powered by Stripe', letter: 'S', color: '#635BFF' },
+    { key: 'paypal',     name: 'PayPal',     desc: 'Pay with your PayPal account',   letter: 'P', color: '#003087' },
+    { key: 'visa',       name: 'Visa',       desc: 'Visa credit / debit card',       letter: 'V', color: '#1A1F71' },
+    { key: 'mastercard', name: 'Mastercard', desc: 'Mastercard credit / debit card', letter: 'M', color: '#EB001B' }
+  ];
+  function payChannelName(key) {
+    for (var i = 0; i < PAY_METHODS.length; i++) if (PAY_METHODS[i].key === key) return PAY_METHODS[i].name;
+    return '';
   }
 
-  /* ---------- 金额与商品工具 ---------- */
-  function money(v) { return FY.utils.formatMoney(v, '$'); }
+  /* ---------- 金额与商品工具（USD 标价） ---------- */
+  var ORDER_CURRENCY = 'USD';
+  function money(v) {
+    var n = Number(v) || 0;
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function moneyWithCode(v) { return money(v) + ' ' + ORDER_CURRENCY; }
   function subtotal() {
     return items.reduce(function (s, it) { return s + it.price * (it.quantity || it.qty || 1); }, 0);
   }
@@ -329,14 +288,10 @@
     if (c.maxValue) d = Math.min(d, c.maxValue);
     return Math.min(d, sub);
   }
-  /* 缩略图路径归一：兼容 checkout 完整路径（images/x.svg）与裸名（x） */
-  function thumbSrc(img) {
-    var name = img || 'prod-category-other';
-    if (/^images\//.test(name)) return name;
-    return 'images/' + encodeURIComponent(name.replace(/\.svg$/, '')) + '.svg';
-  }
+  /* 缩略图统一走 FY.img.src：本地素材 / 历史路径 / 生成封面，兼容 checkout 各种取值 */
   function itemThumb(it) {
-    return '<img class="fx-order-item__img" src="' + thumbSrc(it.image) + '" alt="" onerror="this.style.visibility=\'hidden\'">';
+    var src = FY.img.src(it.image, it.name || 'FuloMax', 'other', it.price);
+    return '<img class="fx-order-item__img" src="' + src + '" alt="" data-img-name="' + FY.utils.escapeHtml(it.name || 'FuloMax') + '">';
   }
 
   /* ---------- 渲染：步骤条 ---------- */
@@ -349,20 +304,63 @@
       '<div class="fx-step"><span class="fx-step__dot">3</span><span>' + t('oc_step3') + '</span></div>';
   }
 
-  /* ---------- 渲染：商品清单 ---------- */
+  /* ---------- 渲染：商品清单（列表 + 删除 CRUD + 分页） ---------- */
+  var GOODS_PAGE_SIZE = 5;
+  var goodsPage = 1;
   function renderGoods() {
     var el = document.getElementById('fyGoodsList');
+    var pager = document.getElementById('fyGoodsPager');
     if (!items.length) {
-      el.innerHTML = '<div style="padding:8px 0;font-size:13px;color:var(--text-4)"><i class="fa-regular fa-face-frown" style="margin-right:8px"></i>' + t('oc_no_goods') + '</div>';
+      el.innerHTML = '<div class="fx-empty" style="padding:16px 0">' +
+        '<div class="fx-empty__icon"><i class="fa-solid fa-cart-shopping"></i></div>' +
+        '<div class="fx-empty__title">' + t('oc_no_goods') + '</div>' +
+        '<div class="fx-empty__desc">' + t('oc_no_goods_desc') + '</div>' +
+        '<a class="fx-btn fx-btn--primary fx-btn--sm" href="products.html">' + t('nav_products') + '</a></div>';
+      if (pager) pager.innerHTML = '';
       return;
     }
-    el.innerHTML = items.map(function (it) {
+    var totalPages = Math.max(1, Math.ceil(items.length / GOODS_PAGE_SIZE));
+    if (goodsPage > totalPages) goodsPage = totalPages;
+    var pageItems = items.slice((goodsPage - 1) * GOODS_PAGE_SIZE, goodsPage * GOODS_PAGE_SIZE);
+    el.innerHTML = pageItems.map(function (it) {
       var qty = it.quantity || it.qty || 1;
+      var idx = items.indexOf(it);
       return '<div class="fx-order-item">' + itemThumb(it) +
         '<div class="fx-order-item__info"><div class="fx-order-item__name">' + FY.utils.escapeHtml(it.name || '') + '</div>' +
         '<div class="fx-order-item__spec">' + FY.utils.escapeHtml(it.spec || '') + '</div></div>' +
-        '<div class="fx-order-item__price">' + money(it.price * qty) + '<div class="fx-order-item__qty">× ' + qty + '</div></div></div>';
+        '<div class="fx-order-item__price">' + money(it.price * qty) + '<div class="fx-order-item__qty">× ' + qty + '</div></div>' +
+        '<button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" data-del-item="' + idx + '" title="' + t('oc_del_item') + '">' +
+        '<i class="fa-regular fa-trash-can"></i></button></div>';
     }).join('');
+    /* 分页器 */
+    if (pager) {
+      pager.innerHTML = totalPages <= 1 ? '' :
+        '<button type="button" class="fx-page-btn" data-goods-pn="prev"' + (goodsPage === 1 ? ' disabled' : '') + ' aria-label="prev"><i class="fa-solid fa-chevron-left"></i></button>' +
+        pages(totalPages, goodsPage, 'data-goods-pn') +
+        '<button type="button" class="fx-page-btn" data-goods-pn="next"' + (goodsPage === totalPages ? ' disabled' : '') + ' aria-label="next"><i class="fa-solid fa-chevron-right"></i></button>';
+    }
+  }
+  /* 页码按钮串 */
+  function pages(totalPages, cur, attr) {
+    var html = '';
+    for (var i = 1; i <= totalPages; i++) {
+      html += '<button type="button" class="fx-page-btn' + (i === cur ? ' is-active' : '') + '" ' + attr + '="' + i + '">' + i + '</button>';
+    }
+    return html;
+  }
+  /* 删除商品项（CRUD 模拟：内存 + 回写 store） */
+  function deleteItem(idx) {
+    if (idx < 0 || idx >= items.length) return;
+    var removed = items.splice(idx, 1)[0];
+    if (checkout) {
+      checkout.items = items;
+      FY.store.set('fulomax_checkout', checkout);
+    }
+    if (goodsPage > Math.max(1, Math.ceil(items.length / GOODS_PAGE_SIZE))) {
+      goodsPage = Math.max(1, Math.ceil(items.length / GOODS_PAGE_SIZE));
+    }
+    FY.toast.show(t('oc_item_removed', { name: (removed && removed.name) || '' }), 'success');
+    renderAll();
   }
 
   /* ---------- 渲染：优惠券行 ---------- */
@@ -378,12 +376,21 @@
     }
   }
 
-  /* ---------- 渲染：余额提示 ---------- */
-  function renderPayDesc() {
-    document.getElementById('fyBalanceDesc').textContent = t('oc_balance_desc', { money: money(FY.wallet.balance()) });
+  /* ---------- 渲染：支付方式（仅国际渠道 Stripe / PayPal / Visa / Mastercard） ---------- */
+  function renderPayOptions() {
+    var box = document.getElementById('fyPayOptions');
+    if (!box) return;
+    if (!PAY_METHODS.some(function (o) { return o.key === payMethod; })) payMethod = 'stripe';
+    box.innerHTML = PAY_METHODS.map(function (o) {
+      return '<button type="button" class="fx-pay-option' + (o.key === payMethod ? ' is-active' : '') + '" data-pay="' + o.key + '">' +
+        '<span class="fx-pay-channel__badge" style="background:' + o.color + '">' + o.letter + '</span>' +
+        '<span><span class="fx-pay-option__name">' + FY.utils.escapeHtml(o.name) + '</span>' +
+        '<span class="fx-pay-option__desc">' + FY.utils.escapeHtml(o.desc || '') + '</span></span>' +
+        '<span class="fx-pay-option__check"><i class="fa-solid fa-check"></i></span></button>';
+    }).join('');
   }
 
-  /* ---------- 渲染：价格明细 ---------- */
+  /* ---------- 渲染：价格明细（USD 标价） ---------- */
   function renderPrice() {
     var sub = subtotal();
     var disc = couponDiscount(selectedCoupon);
@@ -391,17 +398,8 @@
     document.getElementById('fyPriceDetail').innerHTML =
       '<div class="fx-price-row"><span>' + t('oc_row_sub') + '</span><b>' + money(sub) + '</b></div>' +
       '<div class="fx-price-row"><span>' + t('oc_row_discount') + '</span><b class="is-minus">' + (disc > 0 ? '-' + money(disc) : money(0)) + '</b></div>' +
-      '<div class="fx-price-row fx-price-row--total"><span>' + t('oc_row_total') + '</span><b>' + money(due) + '</b></div>';
-  }
-
-  /* ---------- 地区下拉 ---------- */
-  function renderRegions() {
-    var sel = document.getElementById('fyRegion');
-    var lang = FY.i18n.getCurrent();
-    var cur = FY.region.getCurrent().code;
-    sel.innerHTML = FY.region.list.map(function (r) {
-      return '<option value="' + r.code + '"' + (r.code === cur ? ' selected' : '') + '>' + r.flag + ' ' + r.name[lang] + ' (' + r.currency + ')</option>';
-    }).join('');
+      '<div class="fx-price-row fx-price-row--total"><span>' + t('oc_row_total') + '</span><b>' + money(due) + '</b></div>' +
+      '<div style="font-size:12px;color:var(--text-4);text-align:right">' + t('oc_settle_currency', { cur: ORDER_CURRENCY }) + '</div>';
   }
 
   /* ---------- 表单校验 ---------- */
@@ -454,67 +452,66 @@
     FY.modal.open('fyCouponModal');
   }
 
-  /* ---------- 提交下单 ---------- */
+  /* ---------- 演示：选一条本站点「待付款」订单（取自数据底座 TDB） ----------
+   * 优先本人待付款订单（FY.db.myOrders），无则取本站点任意待付款订单（FY.db.list('orders')，已按站点过滤）。
+   * 返回 {id,...} 或 null；id 形如 o001，与支付页 FY.db.order(id) 口径一致。
+   */
+  function pickPendingOrder() {
+    var mine = (FY.db.myOrders(['mall']) || []).filter(function (o) { return o.status === 'pending'; });
+    if (mine.length) return mine[0];
+    var all = (FY.db.list('orders') || []).filter(function (o) { return o.status === 'pending'; });
+    return all.length ? all[0] : null;
+  }
+
+  /* ---------- 提交下单（按钮 loading → 成功跳转 / 失败回弹） ---------- */
   function submitOrder() {
-    if (!FY.auth.require()) return;
+    var btn = document.getElementById('fySubmitBtn');
+    if (btn && btn.disabled) return;
+    if (FY.tenant.isClosed()) { FY.toast.show(t('oc_closed_tip'), 'error'); return; }
+    if (FY.tenant.isBanned()) { FY.toast.show(t('oc_banned_tip'), 'error'); return; }
+    if (FY.tenant && FY.tenant.guardConsumer && !FY.tenant.guardConsumer()) return;
     if (!items.length) {
       FY.toast.show(t('oc_toast_no_checkout'), 'warning');
       setTimeout(function () { window.location.href = 'products.html'; }, 800);
       return;
     }
     if (!validateForm()) return;
-    var sub = subtotal();
-    var disc = couponDiscount(selectedCoupon);
-    var due = Math.max(0, sub - disc);
-    if (payMethod === 'balance' && FY.wallet.balance() < due) {
-      FY.toast.show(t('oc_balance_not_enough'), 'error');
-      return;
+    /* loading */
+    if (btn) {
+      btn.disabled = true;
+      btn.dataset.label = btn.textContent;
+      btn.innerHTML = '<span class="fx-spinner"></span>' + t('oc_submitting');
     }
-    var order = FY.orders.create({
-      items: items.map(function (it) {
-        return {
-          productId: it.id || '', name: it.name || '', spec: it.spec || '',
-          image: it.image || 'prod-category-other', price: it.price,
-          qty: it.quantity || it.qty || 1, currency: it.currency || 'USD'
-        };
-      }),
-      amount: Number(due.toFixed(2)), discount: Number(disc.toFixed(2)),
-      payMethod: payMethod === 'online' ? 'online:' + (payChannel || 'online') : payMethod,
-      payChannelName: payMethod === 'online' && PAY_CHANNELS[payChannel] ? PAY_CHANNELS[payChannel].n : '',
-      region: document.getElementById('fyRegion').value,
-      email: document.getElementById('fyEmail').value.trim(),
-      phone: document.getElementById('fyPhone').value.trim(),
-      couponCode: selectedCoupon ? selectedCoupon.code : ''
-    });
-    FY.store.set('fulomax_pending_order', { orderNo: order.orderNo });
-    FY.store.remove('fulomax_selected_coupon');
-    FY.toast.show(t('oc_toast_created'), 'success');
-    setTimeout(function () { window.location.href = 'payment-processing.html'; }, 600);
+    setTimeout(function () {
+      var pendingOrder = pickPendingOrder();
+      if (!pendingOrder || !pendingOrder.id) {
+        /* 失败：恢复按钮 + 错误提示 */
+        if (btn) { btn.disabled = false; btn.innerHTML = btn.dataset.label || t('oc_go_pay'); }
+        FY.toast.show(t('oc_toast_no_pending'), 'warning');
+        setTimeout(function () { window.location.href = 'orders.html?tab=pending'; }, 900);
+        return;
+      }
+      var tdbId = String(pendingOrder.id);
+      FY.store.remove('fulomax_pending_order');            /* 清理可能残留的本地单号，避免串单 */
+      FY.store.set('fulomax_pay_order', tdbId);            /* 兼容支付页从 store 读取 */
+      /* 记录所选国际支付渠道 → 支付处理页展示 */
+      FY.store.set('fulomax_pay_channel', payMethod);
+      FY.store.remove('fulomax_selected_coupon');
+      /* 成功 */
+      if (btn) btn.innerHTML = '<i class="fa-solid fa-check"></i>' + t('oc_toast_created');
+      FY.toast.show(t('oc_toast_created') + '（' + t('oc_demo_reuse') + '）', 'success');
+      setTimeout(function () { window.location.href = 'payment-processing.html?id=' + encodeURIComponent(tdbId); }, 600);
+    }, 900);
   }
 
   /* ---------- 事件绑定 ---------- */
   function bindEvents() {
-    /* 支付方式：余额 / 在线（在线展开本地渠道，随收货地区联动） */
-    document.querySelectorAll('.fx-pay-options .fx-pay-option').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        document.querySelectorAll('.fx-pay-options .fx-pay-option').forEach(function (b) { b.classList.remove('is-active'); });
-        btn.classList.add('is-active');
-        payMethod = btn.getAttribute('data-pay');
-        syncChannelVisibility();
-      });
-    });
-    /* 渠道点选（事件委托，渠道列表随地区重渲染） */
-    document.getElementById('fyLocalChannels').addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-channel]');
-      if (!btn) return;
-      document.querySelectorAll('.fx-pay-channel').forEach(function (b) { b.classList.remove('is-active'); });
-      btn.classList.add('is-active');
-      payChannel = btn.getAttribute('data-channel');
-    });
-    /* 收货地区变化 → 本地渠道列表刷新 */
-    document.getElementById('fyRegion').addEventListener('change', function () {
-      payChannel = '';
-      if (payMethod === 'online') renderChannels();
+    /* 支付方式：本站点渠道（事件委托，重渲染后仍生效） */
+    document.getElementById('fyPayOptions').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-pay]');
+      if (!btn || btn.disabled) return;
+      payMethod = btn.getAttribute('data-pay');
+      renderPayOptions();
     });
     /* 优惠券弹窗 */
     document.getElementById('fyCouponRow').addEventListener('click', openCouponModal);
@@ -545,17 +542,56 @@
     document.getElementById('fySubmitBtn').addEventListener('click', submitOrder);
   }
 
+  /* ---------- 商品清单：删除（CRUD） / 分页 ---------- */
+  function bindGoodsEvents() {
+    var list = document.getElementById('fyGoodsList');
+    if (list) {
+      list.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-del-item]');
+        if (del) {
+          FY.confirm.show(t('oc_del_item'), t('oc_item_confirm'), function () {
+            deleteItem(Number(del.getAttribute('data-del-item')));
+          });
+          return;
+        }
+      });
+    }
+    var pager = document.getElementById('fyGoodsPager');
+    if (pager) {
+      pager.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-goods-pn]');
+        if (!b || b.disabled) return;
+        var act = b.getAttribute('data-goods-pn');
+        var tp = Math.max(1, Math.ceil(items.length / GOODS_PAGE_SIZE));
+        if (act === 'prev') goodsPage = Math.max(1, goodsPage - 1);
+        else if (act === 'next') goodsPage = Math.min(tp, goodsPage + 1);
+        else goodsPage = parseInt(act, 10);
+        renderGoods();
+      });
+    }
+  }
+
   /* ---------- 全页渲染（含语言切换重渲染） ---------- */
   function renderAll() {
-    renderSteps(); renderGoods(); renderCouponRow(); renderPayDesc(); renderPrice(); renderRegions();
+    renderSteps(); renderGoods(); renderCouponRow(); renderPrice(); renderPayOptions();
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    /* 页面守卫：登录 + 站点可用 + 未封禁 */
+    if (!FY.tenant.guardConsumer()) return;
     renderAll();
     bindEvents();
+    bindGoodsEvents();
     /* 预选邮箱（来自登录用户） */
     var u = FY.auth.user();
     if (u && u.email) document.getElementById('fyEmail').value = u.email;
+    /* 闭店 / 账号受限：禁用提交并提示 */
+    if (FY.tenant.isClosed() || FY.tenant.isBanned()) {
+      var sbtn = document.getElementById('fySubmitBtn');
+      if (sbtn) { sbtn.disabled = true; sbtn.classList.add('is-disabled'); }
+      var hint = document.getElementById('fyPayHint');
+      if (hint) hint.textContent = FY.tenant.isBanned() ? t('oc_banned_tip') : t('oc_closed_tip');
+    }
     /* 无结算数据：toast 后跳商品页 */
     if (!items.length) {
       FY.toast.show(t('oc_toast_no_checkout'), 'warning');
@@ -563,6 +599,9 @@
     }
   });
   document.addEventListener('fy:langchange', renderAll);
+  /* 站点切换 → 支付方式与可复用订单随站点刷新（不展示站点名称） */
+  document.addEventListener('fuloma:site-change', function () { renderAll(); });
+  document.addEventListener('fy:sitechange', function () { renderAll(); });
 })();
 </script>
 </body>

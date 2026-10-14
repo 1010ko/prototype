@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>游客管理 - FuloMa商户端</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261015">
+  <style>
+    .gm-body { padding:24px; flex:1; min-width:0; }
+    .gm-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .gm-toolbar__spacer { flex:1; min-width:8px; }
+    .gm-switch-wrap { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--text-secondary); }
+    .gm-summary { margin-top:12px; padding-top:12px; border-top:1px dashed var(--border-color-split); font-size:13px; color:var(--text-secondary); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .gm-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:var(--radius-sm); background:var(--primary-color-light); color:var(--primary-color); font-size:12px; }
+    .gm-info { padding:12px 16px; margin-bottom:16px; border-radius:var(--radius-md); background:var(--fill-color-secondary); font-size:13px; color:var(--text-secondary); line-height:1.8; }
+    .gm-info b { color:var(--text-primary); font-weight:600; }
+    .fl-table { min-width:1180px; }
+    .fl-table thead th, #gmTbody td { white-space:nowrap; }
+    th.gm-sortable { cursor:pointer; user-select:none; white-space:nowrap; }
+    th.gm-sortable:hover { color:var(--primary-color); }
+    .gm-sort-ind { font-size:10px; color:var(--text-quaternary); margin-left:2px; }
+    th.gm-sortable.is-active .gm-sort-ind { color:var(--primary-color); }
+    .gm-skeleton-bar { height:14px; border-radius:4px; }
+    .gm-log { border-left:2px solid var(--border-color-split); padding-left:12px; margin-top:8px; }
+    .gm-log__item { margin-bottom:10px; font-size:12px; color:var(--text-secondary); line-height:1.7; }
+    .gm-log__time { color:var(--text-tertiary); font-variant-numeric:tabular-nums; }
+    .gm-error { padding:32px 16px; text-align:center; }
+    .gm-error__text { font-size:14px; color:var(--text-secondary); margin-bottom:12px; }
+    .gm-inline { display:inline-flex; align-items:center; gap:6px; }
+    /* PRD 3.6：详情抽屉 560px */
+    .drawer-backdrop .drawer { width:560px; }
+    @media (max-width: 768px) {
+      .gm-body { padding:16px; }
+      .fl-table { min-width:0; }
+      .fl-table thead { display:none; }
+      .fl-table tbody tr { display:block; border:1px solid var(--border-color-split); border-radius:var(--radius-md); margin:12px; padding:8px 0; }
+      .fl-table tbody td { display:flex !important; justify-content:space-between; align-items:flex-start; gap:12px; border:none; padding:6px 16px !important; white-space:normal !important; }
+      .fl-table tbody td::before { content:attr(data-label); color:var(--text-tertiary); font-size:12px; flex-shrink:0; }
+      .fl-table tbody td.table-actions { justify-content:flex-end; flex-wrap:wrap !important; }
+      .gm-toolbar .btn { margin-bottom:8px; }
+      /* 窄屏筛选栏：列向排布且左对齐（设计系统默认 align-items:center 会导致居中） */
+      .filter-bar { align-items:stretch; }
+      .filter-bar .fl-input, .filter-bar .fl-select { width:100%; }
+    }
+  </style>
+</head>
+<body data-page="guest-management" data-nav-key="guest-management">
+
+<div class="layout">
+  <aside class="sidebar" data-active="guest-management"></aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">用户中心</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">游客管理</a></span>
+        
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索游客、用户、会员…">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">5 笔待支付订单即将超时，请及时处理</div><div class="notify-item__time">10 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">近 7 天游客转正率低于目标值 15%</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">12 条游客记录已超 90 天留存周期待清理</div><div class="notify-item__time">3 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <div class="dropdown__item" style="justify-content:center;color:var(--primary-color);" data-notify-more>查看全部通知</div>
+          </div>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html">账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');">退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="gm-body">
+     
+      
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--primary-color-light);color:var(--primary-color);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M9 21v-2a4 4 0 0 1 4-4H5a4 4 0 0 1-4 4v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><div class="kpi-card__label">游客总数</div><div class="kpi-card__value" id="gmKpiTotal">0</div><div class="kpi-card__sub">本商户全部商城匿名访客（90 天留存）</div></div>
+        <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--color-success-bg);color:var(--color-success);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 10l4 4 10-10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi-card__label">注册数</div><div class="kpi-card__value" id="gmKpiRegistered">0</div><div class="kpi-card__sub">已完成注册的游客</div></div>
+        <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--color-warning-bg);color:var(--color-warning);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi-card__label">注册转化率</div><div class="kpi-card__value" id="gmKpiRate">0%</div><div class="kpi-card__sub">注册数 / 游客总数，目标 ≥ 15%</div></div>
+        <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--color-info-bg,#e8f3ff);color:var(--color-info,#1890ff);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v8M6 10h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><div class="kpi-card__label">今日新客数</div><div class="kpi-card__value" id="gmKpiToday">0</div><div class="kpi-card__sub">今日首次访问的游客</div></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <select class="fl-select" id="gmSource" data-placeholder="全部来源渠道"></select>
+          <select class="fl-select" id="gmSite" data-placeholder="全部商城站点"></select>
+          <select class="fl-select" id="gmCountry" data-placeholder="全部国家/地区"></select>
+          <select class="fl-select" id="gmStatus" data-placeholder="全部状态"></select>
+          <button class="btn" id="gmReset">重置</button>
+          <button class="btn btn-primary" id="gmSearch">查询</button>
+        </div>
+        <div class="gm-summary" id="gmSummary"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;padding:12px 20px;">
+        <div class="gm-toolbar">
+          <button class="btn" id="gmExport">导出</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="fl-table">
+          <thead>
+            <tr>
+              <th>游客ID</th>
+              <th>设备指纹</th>
+              <th>国家/地区</th>
+              <th>来源渠道</th>
+              <th>所属商城站点</th>
+              <th class="gm-sortable" data-sort="firstVisitAt">首次访问<span class="gm-sort-ind" data-ind="firstVisitAt">▼</span></th>
+              <th class="gm-sortable" data-sort="lastVisitAt">最近访问<span class="gm-sort-ind" data-ind="lastVisitAt">▼</span></th>
+              <th class="gm-sortable" data-sort="visitCount">访问次数<span class="gm-sort-ind" data-ind="visitCount">▼</span></th>
+              <th>状态</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="gmTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination" id="gmPager" style="margin-top:16px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 指纹查看授权弹窗在详情抽屉内动态生成 -->
+
+<script src="../data/tenant-db.js?v=20261010"></script>
+<script src="../data/tdb-helpers.js?v=20261010"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  FuloMaTabs.register('guest-management', '游客管理', '用户中心', 'guest-management.html');
+  FuloMaTabs.openTab('guest-management');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'guest-management');
+
+  /* ── 多租户上下文（W2 统一口径，禁止自造 localStorage key） ── */
+  FuloMaTenant.sync();
+  var MODE        = FuloMaTenant.mode();
+  var MERCHANT_ID = FuloMaTenant.merchantId();
+  var SITE_ID     = FuloMaTenant.siteId();
+  var SITE_NAME   = FuloMaTenant.siteName();
+  var SITE_CUR    = FuloMaTenant.currency();
+
+  /* ── 商城专属页守卫（API 模式账号无此模块） ── */
+  if (FuloMaTenant.guardMall('游客管理')) {
+
+  /* ───────── 通用工具 ───────── */
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtDT(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function nowDT() { return fmtDT(new Date()); }
+  function dtAgo(days, h, m) { var d = new Date(); d.setDate(d.getDate() - days); d.setHours(h || 10, m || 0, 0, 0); return fmtDT(d); }
+  function todayAt(h, m) { var d = new Date(); d.setHours(h || 10, m || 0, 0, 0); return fmtDT(d); }
+  function todayKey() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function parseDT(s) { var m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : new Date(0); }
+  function daysSince(s) { return Math.floor((Date.now() - parseDT(s).getTime()) / 86400000); }
+  function maskFp(fp) { if (!fp) return '—'; return fp.slice(0, 3) + '***' + fp.slice(-3); }
+  function tag(cls, text) { return '<span class="tag ' + cls + '">' + esc(text) + '</span>'; }
+
+  /* ───────── 枚举（PRD 02 字段口径） ───────── */
+  var SOURCE_CHANNEL = [
+    { code: 'ad', name: '站外广告' },
+    { code: 'share', name: '分享' },
+    { code: 'direct', name: '直接访问' },
+    { code: 'search', name: '搜索' }
+  ];
+  /* 国家/地区：与 dictionaries.js 的 region 字典同源（ISO 3166 码，不含 CN） */
+  var COUNTRIES = [
+    { code: 'US', name: '美国' }, { code: 'CA', name: '加拿大' },
+    { code: 'SG', name: '新加坡' }, { code: 'TH', name: '泰国' },
+    { code: 'MY', name: '马来西亚' }, { code: 'ID', name: '印度尼西亚' },
+    { code: 'PH', name: '菲律宾' }, { code: 'VN', name: '越南' },
+    { code: 'GB', name: '英国' }, { code: 'AU', name: '澳大利亚' },
+    { code: 'JP', name: '日本' }, { code: 'KR', name: '韩国' }
+  ];
+  var GUEST_STATUS = { visitor: { text: '游客', cls: 'tag--info' }, registered: { text: '已转正', cls: 'tag--success' } };
+  var RETENTION_DAYS = 90;
+
+  function sourceName(code) { for (var i = 0; i < SOURCE_CHANNEL.length; i++) if (SOURCE_CHANNEL[i].code === code) return SOURCE_CHANNEL[i].name; return code || '—'; }
+  function countryOf(code) { for (var i = 0; i < COUNTRIES.length; i++) if (COUNTRIES[i].code === code) return COUNTRIES[i]; return null; }
+  function countryLabel(code) { var c = countryOf(code); return c ? c.name + '（' + c.code + '）' : (code || '—'); }
+  function countryName(code) { var c = countryOf(code); return c ? c.name : (code || '—'); }
+  function siteNameOf(id) { for (var i = 0; i < SITES.length; i++) if (SITES[i].id === id) return SITES[i].name; return '—'; }
+
+  /* ───────── 模拟数据 ───────── */
+  /* 站点维度：游客按商城站点归属（列表为商户级，可跨商城查看，「所属商城站点」参与筛选）。
+     注：gm_users 不站点化 —— 注册用户属商户级（TDB.users[] 只有 merchantId 无 siteId，
+     PRD 2.16 验收「切换商城后用户列表不变」），站点化会导致游客的关联用户落到别的商城而显示为空。 */
+  var SITES = FuloMaTenant.sites();
+  function withSite(rows) {
+    rows.forEach(function (r, i) {
+      if (!r.siteId && SITES.length) { var s = SITES[i % SITES.length]; r.siteId = s.id; if (!r.siteName) r.siteName = s.name; }
+      if (!r.siteName) r.siteName = '—';
+    });
+    return rows;
+  }
+  FuloMaStore.init('gm_users', [
+    { id: 'U001', name: '星空下的旅人', phone: '13800138001' },
+    { id: 'U002', name: '风铃草', phone: '13900139002' },
+    { id: 'U003', name: '夜未央', phone: '13700137003' },
+    { id: 'U005', name: '海蓝', phone: '13500135005' }
+  ]);
+  FuloMaStore.init('gm_guests', withSite([
+    { id: 'V20261013001', fingerprint: 'fp_aN3xT7kQ9mB2pR', source: 'ad', country: 'US', ip: '104.28.66.19', landing: '/product/hulu-25', firstVisitAt: todayAt(9, 12), lastVisitAt: todayAt(10, 26), visitCount: 3, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261013002', fingerprint: 'fp_sK5vLm2Wd8YcQ4', source: 'search', country: 'SG', ip: '175.156.20.77', landing: '/product/mlbb-50', firstVisitAt: todayAt(11, 5), lastVisitAt: todayAt(11, 41), visitCount: 2, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261013003', fingerprint: 'fp_jR8pZv4Xb0HnT6', source: 'share', country: 'MY', ip: '118.201.44.62', landing: '/mall', firstVisitAt: todayAt(13, 38), lastVisitAt: todayAt(14, 2), visitCount: 1, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261012011', fingerprint: 'fp_aB3xQ7kL9mN2pR', source: 'ad', country: 'US', ip: '113.118.201.46', landing: '/product/hulu-25', firstVisitAt: dtAgo(1, 9, 12), lastVisitAt: dtAgo(1, 21, 5), visitCount: 18, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261011007', fingerprint: 'fp_k9QzLm4Td8WcY1', source: 'share', country: 'TH', ip: '115.205.33.87', landing: '/mall', firstVisitAt: dtAgo(2, 14, 26), lastVisitAt: dtAgo(2, 10, 18), visitCount: 9, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261010012', fingerprint: 'fp_mT2pRv6Xb0HnQ4', source: 'direct', country: 'JP', ip: '49.77.156.203', landing: '/index', firstVisitAt: dtAgo(3, 20, 3), lastVisitAt: dtAgo(3, 19, 42), visitCount: 24, status: 'visitor', userId: '', registeredAt: '', pendingConvert: true },
+    { id: 'V20261009003', fingerprint: 'fp_wZ7yJc1Ne5AqS8', source: 'search', country: 'GB', ip: '171.212.9.66', landing: '/product/steam-wallet', firstVisitAt: dtAgo(4, 11, 40), lastVisitAt: dtAgo(4, 15, 27), visitCount: 6, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261008009', fingerprint: 'fp_Q4tGh8UiO2ZvB7', source: 'ad', country: 'PH', ip: '117.30.44.129', landing: '/promotion/summer', firstVisitAt: dtAgo(5, 8, 55), lastVisitAt: dtAgo(5, 22, 11), visitCount: 31, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261007005', fingerprint: 'fp_Ln6Df3Rc9YtK2', source: 'share', country: 'SG', ip: '116.226.72.18', landing: '/product/razer-gold', firstVisitAt: dtAgo(6, 16, 8), lastVisitAt: dtAgo(6, 9, 33), visitCount: 12, status: 'registered', userId: 'U001', registeredAt: dtAgo(6, 9, 40), pendingConvert: false },
+    { id: 'V20261006018', fingerprint: 'fp_Xc5Bv0Mq7WjE3', source: 'search', country: 'AU', ip: '183.14.132.75', landing: '/product/apple-card', firstVisitAt: dtAgo(7, 13, 21), lastVisitAt: dtAgo(7, 20, 52), visitCount: 4, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261005011', fingerprint: 'fp_Rt8Yn2UiO5ZpA6', source: 'direct', country: 'CA', ip: '122.246.18.204', landing: '/index', firstVisitAt: dtAgo(8, 7, 44), lastVisitAt: dtAgo(9, 11, 6), visitCount: 15, status: 'registered', userId: 'U002', registeredAt: dtAgo(9, 11, 15), pendingConvert: false },
+    { id: 'V20261004014', fingerprint: 'fp_Jh3Kp9LmV4TxZ2', source: 'ad', country: 'VN', ip: '114.222.66.91', landing: '/product/nordvpn', firstVisitAt: dtAgo(10, 18, 12), lastVisitAt: dtAgo(11, 16, 38), visitCount: 7, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20261003002', fingerprint: 'fp_Pb7Qw1Es4NcY9', source: 'share', country: 'ID', ip: '125.69.87.33', landing: '/mall', firstVisitAt: dtAgo(12, 10, 2), lastVisitAt: dtAgo(13, 21, 19), visitCount: 20, status: 'registered', userId: 'U005', registeredAt: dtAgo(13, 21, 30), pendingConvert: false },
+    { id: 'V20261002006', fingerprint: 'fp_Dv2Cm8Ri5ZqL0', source: 'search', country: 'KR', ip: '180.164.51.77', landing: '/product/google-play', firstVisitAt: dtAgo(14, 15, 31), lastVisitAt: dtAgo(16, 8, 47), visitCount: 11, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20260708021', fingerprint: 'fp_Yu5Tb0Wn3MjQ8', source: 'direct', country: 'US', ip: '119.137.62.58', landing: '/index', firstVisitAt: dtAgo(126, 9, 5), lastVisitAt: dtAgo(112, 20, 14), visitCount: 2, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20260624017', fingerprint: 'fp_Eq1Zn7Bs4VdK6', source: 'ad', country: 'TH', ip: '27.150.203.19', landing: '/promotion/spring', firstVisitAt: dtAgo(158, 14, 50), lastVisitAt: dtAgo(141, 17, 22), visitCount: 5, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20260606008', fingerprint: 'fp_Io9Rw3Xa6FgT2', source: 'search', country: 'MY', ip: '58.213.119.42', landing: '/product/hulu-25', firstVisitAt: dtAgo(182, 11, 15), lastVisitAt: dtAgo(169, 13, 8), visitCount: 3, status: 'visitor', userId: '', registeredAt: '', pendingConvert: false },
+    { id: 'V20260522013', fingerprint: 'fp_Uy4Hc8Kp2LmV7', source: 'share', country: 'JP', ip: '115.219.94.106', landing: '/mall', firstVisitAt: dtAgo(203, 16, 27), lastVisitAt: dtAgo(192, 10, 41), visitCount: 1, status: 'registered', userId: 'U003', registeredAt: dtAgo(192, 10, 55), pendingConvert: false }
+  ]));
+  /* gm_logs 不单独站点化：日志按 guestId 关联展示，随 gm_guests 的站点收敛自然裁剪 */
+  FuloMaStore.init('gm_logs', [
+    { id: 'L003', guestId: 'V20260923005', time: dtAgo(6, 9, 40), operator: '张经理', action: '游客转正', detail: '关联用户 U001（星空下的旅人）' },
+    { id: 'L002', guestId: 'V20260921011', time: dtAgo(9, 11, 15), operator: '张经理', action: '游客转正', detail: '关联用户 U002（风铃草）' },
+    { id: 'L001', guestId: 'V20260919002', time: dtAgo(13, 21, 30), operator: '李运营', action: '游客转正', detail: '关联用户 U005（海蓝）' }
+  ]);
+
+  /* ───────── 页面状态 ───────── */
+  var state = {
+    page: 1, pageSize: 20,
+    sortKey: 'lastVisitAt', sortDir: 'desc',
+    loading: false, failed: false,
+    filters: { source: '', site: '', country: '', status: '' }
+  };
+  var COL_COUNT = 10;
+
+  /* ───────── 筛选条件下拉 ───────── */
+  function siteOptions(withAll) {
+    var html = withAll ? '<option value="">全部商城站点</option>' : '';
+    return html + SITES.map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>';
+    }).join('');
+  }
+  (function initSelects() {
+    var src = document.getElementById('gmSource');
+    src.innerHTML = '<option value="">全部来源渠道</option>' + SOURCE_CHANNEL.map(function (s) {
+      return '<option value="' + s.code + '">' + s.name + '</option>';
+    }).join('');
+    document.getElementById('gmSite').innerHTML = siteOptions(true);
+    document.getElementById('gmCountry').innerHTML = '<option value="">全部国家/地区</option>' + COUNTRIES.map(function (c) {
+      return '<option value="' + c.code + '">' + c.name + '（' + c.code + '）</option>';
+    }).join('');
+    var st = document.getElementById('gmStatus');
+    st.innerHTML = '<option value="">全部状态</option>'
+      + '<option value="visitor">' + GUEST_STATUS.visitor.text + '</option>'
+      + '<option value="registered">' + GUEST_STATUS.registered.text + '</option>';
+  })();
+
+  /* ───────── 数据计算 ───────── */
+  function allGuests() { return FuloMaStore.list('gm_guests'); }
+  function filteredGuests() {
+    var f = state.filters;
+    var list = allGuests().filter(function (g) {
+      if (f.source && g.source !== f.source) return false;
+      if (f.site && g.siteId !== f.site) return false;
+      if (f.country && g.country !== f.country) return false;
+      if (f.status && g.status !== f.status) return false;
+      return true;
+    });
+    var key = state.sortKey, dir = state.sortDir === 'asc' ? 1 : -1;
+    list.sort(function (a, b) {
+      var va = a[key], vb = b[key];
+      if (key === 'firstVisitAt' || key === 'lastVisitAt') { va = parseDT(va).getTime(); vb = parseDT(vb).getTime(); }
+      if (va === vb) return a.id < b.id ? -1 : 1;
+      return va > vb ? dir : -dir;
+    });
+    return list;
+  }
+  function isOverdue(g) { return g.status === 'visitor' && !g.pendingConvert && daysSince(g.lastVisitAt) > RETENTION_DAYS; }
+
+  /* ───────── 渲染 ───────── */
+  function renderKpi() {
+    var list = allGuests();
+    var registered = list.filter(function (g) { return g.status === 'registered'; }).length;
+    var today = todayKey();
+    var newToday = list.filter(function (g) { return String(g.firstVisitAt).slice(0, 10) === today; }).length;
+    document.getElementById('gmKpiTotal').textContent = list.length;
+    document.getElementById('gmKpiRegistered').textContent = registered;
+    document.getElementById('gmKpiRate').textContent = (list.length ? Math.round(registered / list.length * 1000) / 10 : 0) + '%';
+    document.getElementById('gmKpiToday').textContent = newToday;
+  }
+
+  function renderSummary(total) {
+    var f = state.filters;
+    var chips = [];
+    if (f.source) chips.push('来源渠道「' + sourceName(f.source) + '」');
+    if (f.site) chips.push('商城站点「' + esc(siteNameOf(f.site)) + '」');
+    if (f.country) chips.push('国家/地区「' + esc(countryName(f.country)) + '」');
+    if (f.status) chips.push('状态「' + GUEST_STATUS[f.status].text + '」');
+    var el = document.getElementById('gmSummary');
+    if (!chips.length) {
+      el.innerHTML = '<span>未设置筛选条件，展示全部 <b>' + total + '</b> 条游客数据</span>';
+      return;
+    }
+    el.innerHTML = chips.join(' · ') + ' · '
+      + '<span>命中 <b>' + total + '</b> 条</span>'
+      + ' <a class="action-link" data-act="clear-filters" style="margin-left:4px;">清空条件</a>';
+  }
+
+  function renderSortInd() {
+    var ths = document.querySelectorAll('th.gm-sortable');
+    for (var i = 0; i < ths.length; i++) {
+      var k = ths[i].getAttribute('data-sort');
+      var ind = ths[i].querySelector('.gm-sort-ind');
+      if (!ind) continue;
+      if (k === state.sortKey) { ths[i].classList.add('is-active'); ind.textContent = state.sortDir === 'asc' ? '▲' : '▼'; }
+      else { ths[i].classList.remove('is-active'); ind.textContent = '▼'; }
+    }
+  }
+
+  function skeletonRows() {
+    var html = '';
+    for (var i = 0; i < 6; i++) {
+      var cells = '';
+      for (var c = 0; c < COL_COUNT; c++) cells += '<td><div class="skeleton gm-skeleton-bar"></div></td>';
+      html += '<tr>' + cells + '</tr>';
+    }
+    return html;
+  }
+
+  function renderBody() {
+    var tbody = document.getElementById('gmTbody');
+    if (state.loading) { tbody.innerHTML = skeletonRows(); return; }
+    if (state.failed) {
+      tbody.innerHTML = '<tr><td colspan="' + COL_COUNT + '"><div class="gm-error">'
+        + '<div class="gm-error__text">游客列表加载失败（接口异常），请稍后重试</div>'
+        + '<button class="btn btn-primary" data-act="retry">重试</button></div></td></tr>';
+      return;
+    }
+    var list = filteredGuests();
+    var total = list.length;
+    var pages = Math.max(1, Math.ceil(total / state.pageSize));
+    if (state.page > pages) state.page = pages;
+    var start = (state.page - 1) * state.pageSize;
+    var pageData = list.slice(start, start + state.pageSize);
+
+    if (!pageData.length) {
+      var hasFilter = state.filters.source || state.filters.site || state.filters.country || state.filters.status;
+      tbody.innerHTML = '<tr><td colspan="' + COL_COUNT + '"><div class="empty-state">'
+        + '<div class="empty-state__text">' + (hasFilter ? '没有符合条件的游客，试试调整筛选条件' : '暂无游客数据') + '</div>'
+        + (hasFilter ? '<button class="btn" style="margin-top:12px;" data-act="clear-filters">清空筛选条件</button>' : '')
+        + '</div></td></tr>';
+      renderPager(total);
+      return;
+    }
+
+    tbody.innerHTML = pageData.map(function (g) {
+      var meta = GUEST_STATUS[g.status];
+      var actions = '<a class="action-link" data-act="detail" data-id="' + g.id + '">详情</a>';
+      var statusCell = tag(meta.cls, meta.text);
+      if (isOverdue(g)) statusCell += ' ' + tag('tag--error', '超期');
+      return '<tr data-id="' + g.id + '">'
+        + '<td data-label="游客ID"><span class="cell-strong">' + esc(g.id) + '</span></td>'
+        + '<td data-label="设备指纹"><span style="font-family:var(--font-family-mono,monospace);">' + esc(maskFp(g.fingerprint)) + '</span></td>'
+        + '<td data-label="国家/地区">' + esc(countryLabel(g.country)) + '</td>'
+        + '<td data-label="来源渠道">' + tag('tag--default', sourceName(g.source)) + '</td>'
+        + '<td data-label="所属商城站点">' + esc(g.siteName || siteNameOf(g.siteId)) + '</td>'
+        + '<td data-label="首次访问">' + esc(g.firstVisitAt) + '</td>'
+        + '<td data-label="最近访问">' + esc(g.lastVisitAt) + '</td>'
+        + '<td data-label="访问次数">' + g.visitCount + '</td>'
+        + '<td data-label="状态">' + statusCell + '</td>'
+        + '<td data-label="操作" class="table-actions" style="text-align:right;">' + actions + '</td>'
+        + '</tr>';
+    }).join('');
+    renderPager(total);
+  }
+
+  function renderPager(total) {
+    var pages = Math.max(1, Math.ceil(total / state.pageSize));
+    var html = '<span class="page-total">共 <b>' + total + '</b> 条</span>'
+      + '<select class="page-size" id="gmPageSize">'
+      + [20, 50, 100].map(function (n) { return '<option value="' + n + '"' + (n === state.pageSize ? ' selected' : '') + '>' + n + ' 条/页</option>'; }).join('')
+      + '</select>'
+      + '<button class="page-item" data-page="prev"' + (state.page <= 1 ? ' disabled' : '') + '>‹</button>';
+    var maxBtn = 5;
+    var from = Math.max(1, Math.min(state.page - 2, pages - maxBtn + 1));
+    if (from < 1) from = 1;
+    var to = Math.min(pages, from + maxBtn - 1);
+    for (var i = from; i <= to; i++) {
+      html += '<button class="page-item' + (i === state.page ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
+    }
+    html += '<button class="page-item" data-page="next"' + (state.page >= pages ? ' disabled' : '') + '>›</button>';
+    var pager = document.getElementById('gmPager');
+    pager.innerHTML = html;
+    var sizeSel = document.getElementById('gmPageSize');
+    if (sizeSel) sizeSel.addEventListener('change', function () { state.pageSize = Number(this.value); state.page = 1; renderBody(); });
+  }
+
+  function loadList(withLoading) {
+    if (withLoading) { state.loading = true; state.failed = false; renderBody(); }
+    setTimeout(function () {
+      state.loading = false;
+      state.failed = false;
+      if (state.failed) { FuloMaToast.error('游客列表加载失败'); }
+      renderSortInd();
+      renderKpi();
+      renderBody();
+      renderSummary(filteredGuests().length);
+    }, withLoading ? 520 : 0);
+  }
+
+  /* ───────── 详情抽屉 ───────── */
+  function userName(uid) {
+    var u = FuloMaStore.get('gm_users', uid);
+    return u ? u.name + '（' + u.id + '）' : '—';
+  }
+
+  function openDetail(id) {
+    var g = FuloMaStore.get('gm_guests', id);
+    if (!g) { FuloMaToast.error('游客记录不存在'); return; }
+    var meta = GUEST_STATUS[g.status];
+    var expireAt = fmtDT(new Date(parseDT(g.firstVisitAt).getTime() + RETENTION_DAYS * 86400000));
+    var logs = FuloMaStore.list('gm_logs').filter(function (l) { return l.guestId === g.id; });
+    var body = ''
+      + '<div class="section-title">基础信息</div>'
+      + '<div class="detail-grid">'
+      + '<div class="detail-item"><div class="detail-item__label">游客ID</div><div class="detail-item__value">' + esc(g.id) + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">状态</div><div class="detail-item__value">' + tag(meta.cls, meta.text) + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">设备指纹（脱敏）</div><div class="detail-item__value"><span id="gmFpText">' + esc(maskFp(g.fingerprint)) + '</span> <a class="action-link" data-act="auth-fp" data-id="' + g.id + '">查看全文</a></div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">来源渠道</div><div class="detail-item__value">' + esc(sourceName(g.source)) + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">国家/地区</div><div class="detail-item__value">' + esc(countryLabel(g.country)) + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">所属商城站点</div><div class="detail-item__value">' + esc(g.siteName || siteNameOf(g.siteId)) + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">IP（脱敏）</div><div class="detail-item__value">' + esc(g.ip.replace(/\.\d+$/, '.*')) + ' <a class="action-link" data-act="view-ip" data-id="' + g.id + '">查看完整IP</a></div></div>'
+      + '</div>'
+      + '<div class="section-title" style="margin-top:20px;">访问信息</div>'
+      + '<div class="detail-grid">'
+      + '<div class="detail-item"><div class="detail-item__label">首次访问</div><div class="detail-item__value">' + esc(g.firstVisitAt) + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">最近访问</div><div class="detail-item__value">' + esc(g.lastVisitAt) + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">访问次数</div><div class="detail-item__value">' + g.visitCount + ' 次</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">留存到期（' + RETENTION_DAYS + '天）</div><div class="detail-item__value">' + esc(expireAt) + (isOverdue(g) ? ' ' + tag('tag--error', '已超期') : '') + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">落地页面</div><div class="detail-item__value">' + esc(g.landing || '—') + '</div></div>'
+      + '<div class="detail-item"><div class="detail-item__label">留存剩余</div><div class="detail-item__value">' + esc(Math.max(0, RETENTION_DAYS - daysSince(g.firstVisitAt)) + ' 天') + '</div></div>'
+      + '</div>'
+      + '<div class="section-title" style="margin-top:20px;">操作日志</div>'
+      + '<div class="gm-log">'
+      + (logs.length ? logs.map(function (l) {
+        return '<div class="gm-log__item"><span class="gm-log__time">' + esc(l.time) + '</span> · ' + esc(l.operator) + ' · ' + esc(l.action) + '<br>' + esc(l.detail) + '</div>';
+      }).join('') : '<div style="font-size:12px;color:var(--text-tertiary);">暂无操作日志</div>')
+      + '</div>';
+
+    var footer = '<button class="btn" data-act="close-drawer">关闭</button>'
+      + (g.status === 'registered' ? '<a class="btn btn-primary" href="user-management.html">查看关联用户</a>' : '');
+
+    var d = FuloMaDrawer.open({ title: '游客详情 · ' + g.id, body: body, footer: footer });
+    bindDrawer(d, g);
+  }
+
+  function bindDrawer(d, g) {
+    var root = d.drawer;
+    root.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-act]');
+      if (!el) return;
+      var act = el.getAttribute('data-act');
+      if (act === 'close-drawer') { d.close(); return; }
+      if (act === 'auth-fp') { requestFingerprintAuth(root, g); return; }
+      if (act === 'view-ip') { FuloMaToast.warning('无查看权限：明文 IP 属隐私字段，需明文授权后方可查看'); return; }
+    });
+  }
+
+  /* 指纹明文授权（PRD 4.3 指纹授权 Modal） */
+  function requestFingerprintAuth(root, g) {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.display = 'flex';
+    backdrop.innerHTML = '<div class="modal" style="max-width:480px;">'
+      + '<div class="modal__header"><span>指纹查看授权</span><span class="drawer__close" data-modal-close>×</span></div>'
+      + '<div class="modal__body">'
+      + '<div class="gm-info">设备指纹属脱敏字段，查看明文需管理员授权（授权码：<b>8888</b>）。</div>'
+      + '<form id="gmAuthForm">'
+      + '<div class="form-item"><label class="form-item__label form-item__label--required">授权方式</label>'
+      + '<select class="fl-select" id="atMode" style="width:100%;"><option value="admin">管理员授权</option><option value="ticket">工单授权</option></select></div>'
+      + '<div class="form-item"><label class="form-item__label form-item__label--required">授权码</label>'
+      + '<input class="fl-input" id="atCode" data-rule="required|min:4" placeholder="请输入授权码" style="width:100%;">'
+      + '<div class="form-item__error"></div></div>'
+      + '</form></div>'
+      + '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-primary" id="gmAuthOk">确认授权</button></div>'
+      + '</div>';
+    document.body.appendChild(backdrop);
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop || e.target.closest('[data-modal-close]')) backdrop.remove();
+    });
+    backdrop.querySelector('#gmAuthOk').addEventListener('click', function () {
+      var form = backdrop.querySelector('#gmAuthForm');
+      if (!FuloMaForm.validate(form)) { FuloMaToast.error('请检查表单'); return; }
+      var code = backdrop.querySelector('#atCode').value.trim();
+      if (code !== '8888') { FuloMaToast.error('无查看权限：授权码无效'); return; }
+      backdrop.remove();
+      var textEl = root.querySelector('#gmFpText');
+      if (textEl) textEl.textContent = g.fingerprint;
+      FuloMaToast.success('授权成功，已展示明文指纹');
+    });
+  }
+
+  /* ───────── 导出 ───────── */
+  function exportGuests() {
+    var list = filteredGuests();
+    if (!list.length) { FuloMaToast.warning('当前筛选结果为空，无可导出数据'); return; }
+    if (list.length > 1000) { FuloMaToast.success('导出任务已提交，数据量较大将异步生成'); return; }
+    var header = ['游客ID', '设备指纹(脱敏)', '国家/地区', '来源渠道', '所属商城站点', '首次访问', '最近访问', '访问次数', '状态', '关联用户'];
+    var rows = list.map(function (g) {
+      return [g.id, maskFp(g.fingerprint), countryName(g.country), sourceName(g.source), g.siteName || siteNameOf(g.siteId),
+        g.firstVisitAt, g.lastVisitAt, g.visitCount,
+        GUEST_STATUS[g.status].text, g.userId ? userName(g.userId) : ''].join(',');
+    });
+    var csv = '\ufeff' + header.join(',') + '\n' + rows.join('\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '游客列表_' + nowDT().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    FuloMaToast.success('导出成功（已脱敏，共 ' + list.length + ' 条）');
+  }
+
+  /* ───────── 事件绑定 ───────── */
+  document.getElementById('gmSearch').addEventListener('click', function () {
+    state.filters.source = document.getElementById('gmSource').value;
+    state.filters.site = document.getElementById('gmSite').value;
+    state.filters.country = document.getElementById('gmCountry').value;
+    state.filters.status = document.getElementById('gmStatus').value;
+    state.page = 1;
+    loadList(true);
+    FuloMaToast.success('查询成功');
+  });
+  document.getElementById('gmReset').addEventListener('click', function () {
+    document.getElementById('gmSource').value = '';
+    document.getElementById('gmSite').value = '';
+    document.getElementById('gmCountry').value = '';
+    document.getElementById('gmStatus').value = '';
+    state.filters = { source: '', site: '', country: '', status: '' };
+    state.page = 1;
+    loadList(true);
+    FuloMaToast.info('已重置筛选条件');
+  });
+  document.getElementById('gmExport').addEventListener('click', exportGuests);
+
+  document.getElementById('gmTbody').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    if (act === 'retry') { loadList(true); return; }
+    if (act === 'clear-filters') { document.getElementById('gmReset').click(); return; }
+    if (act === 'detail') { openDetail(el.getAttribute('data-id')); return; }
+  });
+  document.getElementById('gmSummary').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act="clear-filters"]');
+    if (!el) return;
+    document.getElementById('gmReset').click();
+  });
+
+  var thead = document.querySelector('.fl-table thead');
+  thead.addEventListener('click', function (e) {
+    var th = e.target.closest('th.gm-sortable');
+    if (!th) return;
+    var key = th.getAttribute('data-sort');
+    if (state.sortKey === key) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+    else { state.sortKey = key; state.sortDir = 'desc'; }
+    renderSortInd();
+    renderBody();
+    FuloMaToast.info('已按' + th.textContent.replace(/[▼▲]/g, '').trim() + (state.sortDir === 'asc' ? '升序' : '降序') + '排序');
+  });
+
+  document.getElementById('gmPager').addEventListener('click', function (e) {
+    var btn = e.target.closest('.page-item');
+    if (!btn || btn.disabled) return;
+    var v = btn.getAttribute('data-page');
+    if (v === 'prev') state.page = Math.max(1, state.page - 1);
+    else if (v === 'next') state.page = state.page + 1;
+    else state.page = Number(v);
+    renderBody();
+  });
+
+  /* ───────── 初始化 ───────── */
+  renderSortInd();
+  renderKpi();
+  loadList(true);
+  renderSummary(filteredGuests().length);
+  } /* ── end: FuloMaTenant.guardMall('游客管理') ── */
+</script>
+</body>
+</html>

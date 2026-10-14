@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>登录 - FuloMa商户端</title>
-<link rel="stylesheet" href="fuloma-design.css">
+<link rel="stylesheet" href="fuloma-design.css?v=20261015">
 <style>
   body { background: linear-gradient(135deg, #f0f5ff 0%, #e6f0ff 50%, #f0f2f5 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
   .login-wrap { width: 100%; max-width: 920px; min-height: 520px; background: var(--bg-container); border-radius: 16px; box-shadow: 0 10px 40px rgba(0,104,224,0.12); display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
@@ -143,8 +143,11 @@
 
       <button class="login-submit" type="submit" id="submitBtn">登 录</button>
 
-      <div class="demo-account-tip" id="demoAccountTip" title="点击自动填入">
-        <span class="demo-label">模拟账号</span>账号 <strong>admin</strong> / 密码 <strong>Admin123</strong>（登录后谷歌验证码输入任意6位数字）
+      <div class="demo-account-tip" id="demoAccountApi" title="点击自动填入API商户账号">
+        <span class="demo-label">账号</span>API商户：<strong>api@fuloma.demo</strong> / 密码 <strong>Api123456</strong>
+      </div>
+      <div class="demo-account-tip" id="demoAccountMall" title="点击自动填入商城商户账号" style="margin-top:8px;">
+        <span class="demo-label">账号</span>商城商户：<strong>mall@fuloma.demo</strong> / 密码 <strong>Mall123456</strong>
       </div>
     </form>
 
@@ -154,7 +157,7 @@
   </div>
 </div>
 
-<script src="fuloma-design.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
 <script>
   var failCount = 0;
   var locked = false;
@@ -217,13 +220,24 @@
     btn.disabled = true; btn.textContent = '验证中...';
     setTimeout(function() {
       btn.disabled = false; btn.textContent = '提交验证码';
-      // Mock: 6位任意码通过（演示用）
+      // Mock: 6位任意码通过
       try {
+        var uname = document.getElementById('username').value.trim();
         if (document.getElementById('remember').checked) {
-          localStorage.setItem('fulomax_merchant_remember', document.getElementById('username').value.trim());
+          localStorage.setItem('fulomax_merchant_remember', uname);
         } else {
           localStorage.removeItem('fulomax_merchant_remember');
         }
+        // 根据账号存储模式 + 写入该模式默认权限码全集
+        // （角色管理/操作员页可增删权限码并即时生效，菜单按 codes 过滤）
+        var loginMode = uname.indexOf('mall@') === 0 ? 'mall' : 'api';
+        if (window.FuloMaAuth && FuloMaAuth.save) {
+          FuloMaAuth.save(loginMode, FuloMaAuth.defaultCodes(loginMode));
+        } else {
+          localStorage.setItem('fuloma:merchant-mode', loginMode);
+        }
+        // 清除旧模式值兼容
+        localStorage.removeItem('fuloma:merchant-mode-legacy');
       } catch(e) {}
       FuloMaToast.success('登录成功，正在进入工作台...');
       setTimeout(function() { window.location.href = 'dashboard.html'; }, 600);
@@ -247,8 +261,12 @@
     btn.disabled = true; btn.textContent = '登录中...';
     setTimeout(function() {
       btn.disabled = false; btn.textContent = '登 录';
-      // Mock: admin / Admin123 通过
-      if (u === 'admin' && p === 'Admin123') {
+      // Mock: 账号通过密码验证
+      var validAccounts = {
+        'api@fuloma.demo': 'Api123456',
+        'mall@fuloma.demo': 'Mall123456'
+      };
+      if (validAccounts[u] === p) {
         failCount = 0;
         pwdVerified = true;
         document.getElementById('loginForm').style.display = 'none';
@@ -283,14 +301,62 @@
     if (e.key === 'Enter') document.getElementById('submitBtn').click();
   });
 
-  // Demo account auto-fill
-  document.getElementById('demoAccountTip').addEventListener('click', function() {
+  // Demo account auto-fill + banner switching
+  var bannerData = {
+    api: {
+      title: '商户采购<br>API对接一体化平台',
+      sub: '连接平台供给，畅享商品采购、订单管理、API对接、对账结算等全流程能力。',
+      feats: [
+        'API直连，自动下单与回调通知',
+        '余额支付，对公充值安全可靠',
+        '谷歌二次验证+IP白名单双重保障'
+      ]
+    },
+    mall: {
+      title: '商户商城<br>运营管理一体化平台',
+      sub: '支持商品上架、订单处理、分销管理、客户运营、支付结算等全链路管理。',
+      feats: [
+        '商品管理与页面装修配置',
+        '订单处理与售后纠纷管理',
+        '分销体系与客户运营工具',
+        '支付结算与对账一体化'
+      ]
+    }
+  };
+
+  function setBanner(mode) {
+    var d = bannerData[mode] || bannerData.api;
+    document.querySelector('.login-banner-title').innerHTML = d.title;
+    document.querySelector('.login-banner-sub').textContent = d.sub;
+    var featList = document.querySelector('.login-banner-feats');
+    var featHtml = '';
+    d.feats.forEach(function(f) {
+      featHtml += '<li><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' + f + '</li>';
+    });
+    featList.innerHTML = featHtml;
+  }
+
+  function fillAccount(uname, pwd, mode) {
     setError('username', '');
     setError('password', '');
-    document.getElementById('username').value = 'admin';
-    document.getElementById('password').value = 'Admin123';
-    FuloMaToast.info('已填入模拟账号，请点击登录');
+    document.getElementById('username').value = uname;
+    document.getElementById('password').value = pwd;
+    setBanner(mode);
+    FuloMaToast.info('已填入' + (mode === 'api' ? 'API商户' : '商城商户') + '账号，请点击登录');
+  }
+
+  document.getElementById('demoAccountApi').addEventListener('click', function() {
+    fillAccount('api@fuloma.demo', 'Api123456', 'api');
   });
+  document.getElementById('demoAccountMall').addEventListener('click', function() {
+    fillAccount('mall@fuloma.demo', 'Mall123456', 'mall');
+  });
+
+  // 初始化默认Banner为API模式
+  try {
+    var storedMode = localStorage.getItem('fuloma:merchant-mode');
+    if (storedMode === 'mall') setBanner('mall');
+  } catch(e) {}
 </script>
 </body>
 </html>

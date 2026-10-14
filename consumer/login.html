@@ -5,29 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>登录 - FuloMax</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="common.js?v=2"></script>
-  <link rel="stylesheet" href="consumer.css?v=2">
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
 </head>
 <body data-standalone>
+  <main class="fx-auth">
+    <div class="fx-auth-card">
+      <div class="fx-auth__logo">
+        <img class="fx-auth__logo-mark" src="assets/logo.png" alt="FuloMax" onerror="this.style.display='none';this.nextElementSibling.style.margin='0';">
+        <span class="fx-auth__logo-text">FuloMax</span>
+      </div>
+      <h1 class="fx-auth-card__title" data-i18n-zh="登录" data-i18n-en="Sign in" data-i18n-ja="ログイン">登录</h1>
+      <p class="fx-auth-card__sub" data-i18n-zh="欢迎回来，登录后即可继续购物和管理账户" data-i18n-en="Welcome back — sign in to continue shopping and manage your account" data-i18n-ja="おかえりなさい、ログインしてショッピングとアカウント管理を続けましょう">欢迎回来，登录后即可继续购物和管理账户</p>
 
-<!-- ============ 居中认证卡片（standalone：不注入边栏/顶栏/footer） ============ -->
-<div class="fx-auth">
-
-  <!-- Logo -->
-  <a href="index.html" class="fx-auth__logo">
-    <img class="fx-auth__logo-mark" src="assets/logo.png" alt="FuloMax">
-    <span class="fx-auth__logo-text">FuloMax</span>
-  </a>
-
-  <!-- 卡片 -->
-  <div class="fx-auth-card">
-    <div class="fx-auth-card__title" data-i18n-zh="欢迎回来" data-i18n-en="Welcome back" data-i18n-ja="おかえりなさい">欢迎回来</div>
-    <div class="fx-auth-card__sub" data-i18n-zh="登录您的 FuloMax 账号，管理订单与钱包" data-i18n-en="Sign in to your FuloMax account to manage orders and wallet" data-i18n-ja="FuloMax アカウントにログインし、注文とウォレットを管理">登录您的 FuloMax 账号，管理订单与钱包</div>
-
-    <!-- 演示账号提示条 -->
+      <!-- 演示账号提示条 -->
     <div class="fx-auth-demo">
       <i class="fa-solid fa-circle-info"></i>
-      <span data-i18n-zh="演示账号：demo@fulomax.com，任意密码即可登录" data-i18n-en="Demo account: demo@fulomax.com — any password works" data-i18n-ja="デモアカウント：demo@fulomax.com、パスワードは任意でログイン可能">演示账号：demo@fulomax.com，任意密码即可登录</span>
+      <span data-i18n-zh="演示账号：zhangsan@example.com（任意密码）；受限账号：zhaoliu@example.com" data-i18n-en="Demo: zhangsan@example.com (any password); restricted: zhaoliu@example.com" data-i18n-ja="デモ：zhangsan@example.com（任意パスワード）／制限中：zhaoliu@example.com">演示账号：zhangsan@example.com（任意密码）；受限账号：zhaoliu@example.com</span>
     </div>
 
     <form id="loginForm" novalidate>
@@ -89,7 +84,7 @@
     <button type="button" class="fx-chip" data-lang="en">English</button>
     <button type="button" class="fx-chip" data-lang="ja">日本語</button>
   </div>
-</div>
+  </main>
 
 <script>
   /* ============ 页面动态文案（错误 / toast / loading，三语） ============ */
@@ -100,6 +95,8 @@
       pwd_required: '请输入密码',
       verifying: '验证中…',
       welcome: '欢迎回来，{name}',
+      banned: '账号已被限制，无法登录，请联系客服',
+      closed: '该账号已注销，不可再登录；原邮箱可重新注册为全新账号，如需继续使用请重新注册。',
       forgot: '请通过「邮箱重置密码」找回账号：我们会向注册邮箱发送重置指引'
     },
     en: {
@@ -108,6 +105,8 @@
       pwd_required: 'Please enter your password',
       verifying: 'Verifying…',
       welcome: 'Welcome back, {name}',
+      banned: 'This account has been restricted. Login denied — please contact support.',
+      closed: 'This account has been closed and can no longer sign in; the original email can be re-registered as a brand-new account. To continue, please register again.',
       forgot: 'Use "Reset via email" to recover your account: we will send reset instructions to your registered email'
     },
     ja: {
@@ -116,6 +115,8 @@
       pwd_required: 'パスワードを入力してください',
       verifying: '確認中…',
       welcome: 'おかえりなさい、{name} さん',
+      banned: 'このアカウントは制限されています。ログインできません。サポートへお問い合わせください。',
+      closed: 'このアカウントは削除済みのため再ログインできません。元のメールアドレスで新規アカウントとして再登録できます。引き続きご利用の場合は再登録してください。',
       forgot: '「メールでパスワードリセット」からアカウントを回復できます：登録メールに再設定手順を送信します'
     }
   };
@@ -177,12 +178,36 @@
     if (!pwd) { setFieldError(pwdInput, pwdError, pt('pwd_required')); valid = false; }
     if (!valid) return;
 
+    var btnHtml = loginBtn.innerHTML;
     loginBtn.disabled = true;
     loginBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>' + pt('verifying');
 
     setTimeout(function () {
-      var nickname = email.split('@')[0];
-      FY.auth.login({ nickname: nickname, email: email, level: 'Gold' });
+      /* 按邮箱命中 accounts（BR-10）：登录态属于账号，同商户跨站点免登录 */
+      var accounts = (window.TDB && window.TDB.accounts) || [];
+      var acc = null;
+      for (var i = 0; i < accounts.length; i++) { if (accounts[i].email === email) { acc = accounts[i]; break; } }
+
+      /* 注销账号拦截（BR-58）：已匿名化不可再登录，原邮箱可重新注册为全新账号 */
+      if (acc && acc.anonymized === true) {
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = btnHtml;
+        FY.toast.show(pt('closed'), 'error', 3200);
+        return;
+      }
+
+      /* 封禁账号拦截（BR-71）：提示并保持未登录 */
+      if (acc && acc.banned === true) {
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = btnHtml;
+        FY.toast.show(pt('banned'), 'error', 3200);
+        return;
+      }
+
+      var nickname = (acc && acc.name) || email.split('@')[0];
+      /* 关联商户：优先账号所属商户，缺省取当前站点商户 */
+      var mid = (acc && acc.merchantId) || FY.tenant.merchantId();
+      FY.auth.login({ nickname: nickname, email: email, level: 'Gold', merchantId: mid });
       if (rememberCb.checked) FY.store.setRaw('fulomax_remember_account', email);
       else FY.store.remove('fulomax_remember_account');
       FY.toast.show(pt('welcome').replace('{name}', nickname), 'success');

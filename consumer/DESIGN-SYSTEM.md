@@ -1,6 +1,6 @@
 # FuloMax 消费端设计规范（DESIGN-SYSTEM v2.0）
 
-> 本规范基于对 `https://qzino.com` 的实地测量（DOM 结构、computed styles、色值频次统计）全新编写，
+> 本规范基于对 `https://fuloma.com` 的实地测量（DOM 结构、computed styles、色值频次统计）全新编写，
 > 取代此前所有探索性规范文件。消费端全部页面（`prototype/consumer/*.html`）以本文件与
 > `consumer.css` 为唯一视觉与组件来源。
 
@@ -10,19 +10,19 @@
 
 | 原则       | 说明                                                                  |
 | ---------- | --------------------------------------------------------------------- |
-| 暗色沉浸   | 近黑画布`#070708`，靠透明度分层而非灰色块制造纵深（Qzino 同源手法） |
+| 暗色沉浸   | 近黑画布`#070708`，靠透明度分层而非灰色块制造纵深（FuloMa 同源手法） |
 | 单一强调色 | 青柠绿`#BCEB39` 仅用于主 CTA、选中态、价格强调；禁止彩色滥用        |
 | 内容先行   | 顶栏薄（64px）+ 左侧可收缩边栏（240px/68px）、内容区自适应剩余宽度    |
 | 紧凑高效   | 卡片小而密（网格 minmax 160px），行高 1.4，列表页信息密度优先         |
 | 克制动效   | 仅 hover 缩放/边框亮起、弹窗淡入、toast 滑入；单次动效 ≤ 0.3s        |
 
-## 2. 色彩系统（Qzino 实测提取）
+## 2. 色彩系统（FuloMa 实测提取）
 
 ### 2.1 基础色板
 
 | Token           | 值                         | 用途                          |
 | --------------- | -------------------------- | ----------------------------- |
-| `--bg`        | `#070708`                | 页面画布（Qzino body 实测值） |
+| `--bg`        | `#070708`                | 页面画布（FuloMa body 实测值） |
 | `--bg-raised` | `#0D0E11`                | 顶栏、弹窗、抽屉实体面        |
 | `--surface-1` | `rgba(220,227,244,0.04)` | 卡片底                        |
 | `--surface-2` | `rgba(220,227,244,0.08)` | 悬浮卡片、输入框底            |
@@ -43,13 +43,13 @@
 
 | Token               | 值          | 用途                                           |
 | ------------------- | ----------- | ---------------------------------------------- |
-| `--primary`       | `#BCEB39` | 主 CTA、选中态、链接强调（Qzino 主按钮实测值） |
+| `--primary`       | `#BCEB39` | 主 CTA、选中态、链接强调（FuloMa 主按钮实测值） |
 | `--primary-hover` | `#C8F44E` | 主按钮 hover                                   |
 | `--on-primary`    | `#0A0B0E` | 主按钮上的深色文字                             |
 | `--success`       | `#6ADF4D` | 成功、已支付、充值                             |
 | `--warning`       | `#F6B535` | 待付款、倒计时、警示                           |
 | `--danger`        | `#FF5C5C` | 已取消、争议、错误                             |
-| `--info`          | `#5D5AF8` | 信息提示（Qzino 紫点缀）                       |
+| `--info`          | `#5D5AF8` | 信息提示（FuloMa 紫点缀）                       |
 
 主按钮文字必须使用 `--on-primary` 深色，保证 ≥ 4.5:1 对比度。
 
@@ -109,14 +109,14 @@ font-family: "PingFang SC", "HarmonyOS Sans SC", "Helvetica Neue", Arial, sans-s
 | 变体             | 样式                                                     | 用途                                 |
 | ---------------- | -------------------------------------------------------- | ------------------------------------ |
 | `.btn-primary` | 底`--primary`、字 `--on-primary`、圆角 10px、高 44px | 立即购买、确认支付、充值             |
-| `.btn-tonal`   | 底`--surface-2`、字 `--text-2`、边框 `--line`      | 登录（Qzino tonal 次按钮）、次级操作 |
+| `.btn-tonal`   | 底`--surface-2`、字 `--text-2`、边框 `--line`      | 登录（FuloMa tonal 次按钮）、次级操作 |
 | `.btn-ghost`   | 透明底、字`--text-2`、hover 亮边                       | 取消、返回                           |
 | `.btn-danger`  | 底透明、字`--danger`、边框 `danger/40%`              | 取消订单、撤销争议                   |
 | 尺寸             | lg 48px（支付）、md 44px（常规）、sm 36px（表格行内）    |                                      |
 
 ### 5.2 卡片
 
-- **商品卡**（Qzino 游戏卡同构）：竖版，图区 1:1 顶置，名 + 品牌 + 价格三行；hover：`translateY(-2px)` + 边框 `--surface-4` + 图 `scale(1.04)`
+- **商品卡**（FuloMa 游戏卡同构）：竖版，图区 1:1 顶置，名 + 品牌 + 价格三行；hover：`translateY(-2px)` + 边框 `--surface-4` + 图 `scale(1.04)`
 - **色块卡**（电子卡密/直充）：无图时用 `face` 渐变块，白字面额
 - **板块卡**：`--surface-1` 底、10px 圆角、`--line` 描边
 - 售罄：图区 56% 黑遮罩 + "已售罄" 白字角标，卡片禁 hover 位移
@@ -136,7 +136,7 @@ font-family: "PingFang SC", "HarmonyOS Sans SC", "Helvetica Neue", Arial, sans-s
 ### 5.5 表格与标签
 
 - 状态标签：`--surface-2` 底 + 功能色文字的 12px 药丸（`pill`）
-- 空状态：图标 + 主句 + 次句 + 行动按钮（对应 Qzino no-activity 组件）
+- 空状态：图标 + 主句 + 次句 + 行动按钮（对应 FuloMa no-activity 组件）
 
 ## 6. 动效
 
@@ -146,7 +146,6 @@ font-family: "PingFang SC", "HarmonyOS Sans SC", "Helvetica Neue", Arial, sans-s
 | cardHover | 0.18s ease          | 商品卡悬停            |
 | modalIn   | 0.24s ease          | 弹窗淡入缩放(0.96→1) |
 | toastIn   | 0.3s ease           | 提示滑入              |
-| ticker    | 30s linear infinite | 首页实时成交滚动条    |
 
 ## 7. 代码规范
 

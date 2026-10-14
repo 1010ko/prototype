@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>充值管理 - FuloMa商户端</title>
+<link rel="stylesheet" href="fuloma-design.css?v=20261015">
+<style>
+  .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
+  .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden; }
+  .kpi-card__label { font-size:13px; color:var(--text-secondary); }
+  .kpi-card__value { font-size:28px; font-weight:var(--font-weight-semibold); color:var(--text-primary); line-height:1.2; }
+  .kpi-card__sub { font-size:12px; color:var(--text-tertiary); }
+  .chart-grid { display:grid; grid-template-columns:1fr 2fr; gap:16px; margin-bottom:16px; }
+  .chart-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; }
+  .chart-card__title { font-size:15px; font-weight:var(--font-weight-semibold); margin:0 0 16px; }
+  .chart-flex { display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+  .legend { display:flex; flex-direction:column; gap:8px; }
+  .legend-item { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-secondary); }
+  .legend-dot { width:10px; height:10px; border-radius:2px; flex-shrink:0; }
+  .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .filter-bar .fl-input, .filter-bar .fl-select { width:180px; }
+  .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+  .table-actions { display:flex; gap:4px; flex-wrap:wrap; }
+  .table-actions .action-link { margin-right:12px; }
+  .eu-cell { display:flex; flex-direction:column; gap:2px; }
+  .eu-cell__name { font-weight:500; }
+  .eu-cell__account { font-size:12px; color:var(--text-tertiary); }
+  .status-badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:500; }
+  .status-pending { background:#fef3c7; color:#92400e; }
+  .status-processing { background:#dbeafe; color:#1e40af; }
+  .status-success { background:#d1fae5; color:#065f46; }
+  .status-failed { background:#fee2e2; color:#991b1b; }
+  .method-tag { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:4px; font-size:12px; }
+  .pay-online { background:#d1fae5; color:#065f46; }
+  .pay-bank { background:#ede9fe; color:#5b21b6; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .form-grid .full { grid-column:1 / -1; }
+  .quick-amount { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .quick-amount button { padding:4px 12px; font-size:12px; border:1px solid var(--border-color); background:var(--bg-container); border-radius:4px; cursor:pointer; }
+  .quick-amount button:hover { border-color:var(--primary-color); color:var(--primary-color); }
+  .pay-method-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .pay-method-item { display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px; border:1px solid var(--border-color); border-radius:6px; cursor:pointer; font-size:12px; }
+  .pay-method-item--active { border-color:var(--primary-color); background:var(--primary-color-light); color:var(--primary-color); }
+  .balance-tip { background:var(--primary-color-light); color:var(--primary-color); padding:8px 12px; border-radius:6px; font-size:13px; margin-top:8px; }
+  .detail-section { margin-bottom:20px; }
+  .detail-section__title { font-size:14px; font-weight:600; color:var(--text-primary); margin-bottom:12px; padding-left:8px; border-left:3px solid var(--primary-color); }
+  .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 24px; }
+  .detail-item { display:flex; font-size:13px; }
+  .detail-item__label { color:var(--text-tertiary); width:100px; flex-shrink:0; }
+  .detail-item__value { color:var(--text-primary); font-weight:500; }
+  .timeline { padding-left:20px; border-left:2px solid var(--border-color-split); }
+  .timeline-item { position:relative; padding-bottom:16px; }
+  .timeline-item:last-child { padding-bottom:0; }
+  .timeline-item__dot { position:absolute; left:-26px; top:4px; width:10px; height:10px; border-radius:50%; background:var(--primary-color); }
+  .timeline-item__time { font-size:12px; color:var(--text-tertiary); }
+  .timeline-item__text { font-size:13px; color:var(--text-primary); margin-top:2px; }
+  .er-toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; flex-wrap:wrap; }
+  .er-toolbar__left { display:flex; align-items:center; gap:12px; }
+</style>
+</head>
+<body data-page="enterprise-recharge">
+<div class="layout">
+  <aside class="sidebar" data-active="enterprise-recharge"></aside>
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">企业管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">充值管理</a></span>
+      </div>
+      <div class="admin-header__right">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">字节跳动 提交了一笔企业充值待审核</div><div class="notify-item__time">12 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-06 结算账单待出账</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <a class="dropdown__item" style="justify-content:center;color:var(--primary-color);" href="notification.html" data-notify-more>查看全部通知</a>
+          </div>
+        </div>
+        <div class="admin-header__icon-btn" id="helpBtn" title="帮助中心">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">环</div>
+            <span style="font-size:14px;color:var(--text-secondary);">环球游戏城</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="account-overview.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1.5" y="2.5" width="11" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 6h11" stroke="currentColor" stroke-width="1.3"/></svg>账户总览</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+    </div>
+    <div class="admin-content" style="padding:24px;">
+
+      <!-- KPI -->
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <!-- Charts -->
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-card__title">结算方式分布</div>
+          <div class="chart-flex">
+            <div id="donutChart" style="width:160px;"></div>
+            <div class="legend" id="donutLegend"></div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card__title">近7天充值趋势</div>
+          <div id="lineChart"></div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="fKeyword" type="text" placeholder="充值单号 / 企业名称">
+          <select class="fl-select" id="fEnterprise">
+            <option value="">全部企业用户</option>
+          </select>
+          <select class="fl-select" id="fMethod">
+            <option value="">全部结算方式</option>
+            <option value="online">线上结算</option>
+            <option value="bank_transfer">线下公对公打账</option>
+          </select>
+          <select class="fl-select" id="fStatus">
+            <option value="">全部状态</option>
+            <option value="pending">待审核</option>
+            <option value="processing">处理中</option>
+            <option value="success">已到账</option>
+            <option value="failed">失败</option>
+          </select>
+          <input class="fl-input" id="fDateStart" type="date" style="width:150px;">
+          <span style="color:var(--text-tertiary);">~</span>
+          <input class="fl-input" id="fDateEnd" type="date" style="width:150px;">
+          <button class="btn btn-primary" id="btnSearch">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-wrap">
+        <div class="er-toolbar" style="padding:16px 20px;border-bottom:1px solid var(--border-color-split);margin-bottom:0;">
+          <div class="er-toolbar__left">
+            <button class="btn btn-primary" id="btnAdd">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="margin-right:4px;"><line x1="8" y1="2" x2="8" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="2" y1="8" x2="14" y2="8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>新增充值
+            </button>
+            <button class="btn" id="btnExport">导出</button>
+          </div>
+        </div>
+        <table class="fl-table">
+          <thead>
+            <tr>
+              <th>充值单号</th>
+              <th>企业用户</th>
+              <th>充值金额</th>
+              <th>结算方式</th>
+              <th>充值时间</th>
+              <th>到账时间</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="rechargeTbody"></tbody>
+        </table>
+        <div id="emptyState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="4" stroke="currentColor" stroke-width="2"/><path d="M10 24h44M22 36h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">暂无充值记录</div>
+        </div>
+        <div id="errorState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="2"/><path d="M32 20v16M32 44v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">数据加载失败，请稍后重试</div>
+          <button class="btn" id="btnRetry" style="margin-top:12px;">重试</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-top:1px solid var(--border-color-split);">
+          <div style="font-size:13px;color:var(--text-secondary);" id="pageInfo">共 0 条记录</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 充值详情弹窗 ════════════ -->
+<div class="modal-backdrop" id="detailModal" style="display:none;">
+  <div class="modal modal-lg">
+    <div class="modal__header">
+      <span>充值详情</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body" id="detailBody"></div>
+    <div class="modal__footer" id="detailFooter"></div>
+  </div>
+</div>
+
+<!-- ════════════ 新增充值弹窗 ════════════ -->
+<div class="modal-backdrop" id="addModal" style="display:none;">
+  <div class="modal" style="max-width:560px;width:92%;">
+    <div class="modal__header">
+      <span>新增企业充值</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <div class="form-grid">
+        <div class="form-item">
+          <label class="form-item__label">企业用户 <span style="color:var(--color-error);">*</span></label>
+          <select class="fl-select" id="addEnterprise" style="width:100%;"><option value="">请选择企业用户</option></select>
+        </div>
+        <div class="form-item full">
+          <label class="form-item__label">充值金额（USD） <span style="color:var(--color-error);">*</span></label>
+          <input type="number" class="fl-input" id="addAmount" min="1" step="0.01" placeholder="请输入充值金额" style="width:100%;">
+          <div class="quick-amount">
+            <button type="button" data-amt="1000">$1,000</button>
+            <button type="button" data-amt="5000">$5,000</button>
+            <button type="button" data-amt="10000">$10,000</button>
+            <button type="button" data-amt="50000">$50,000</button>
+          </div>
+          <div class="balance-tip" id="addBalanceTip" style="display:none;"></div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">结算方式 <span style="color:var(--color-error);">*</span></label>
+          <select class="fl-select" id="addSettlement" style="width:100%;">
+            <option value="online">线上结算</option>
+            <option value="bank_transfer">线下公对公打账</option>
+          </select>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">支付方式</label>
+          <select class="fl-select" id="addMethod" style="width:100%;">
+            <option value="stripe">Stripe</option>
+            <option value="paypal">PayPal</option>
+            <option value="bank_transfer">对公转账</option>
+            <option value="manual">手动入账</option>
+          </select>
+        </div>
+        <div class="form-item full">
+          <label class="form-item__label">备注</label>
+          <input type="text" class="fl-input" id="addRemark" placeholder="选填，如：银行对公转账待确认" style="width:100%;">
+        </div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="btnAddSubmit">提交充值</button>
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  // ── 确保使用商城商户(m002 = Global Arcade) ──
+  try { sessionStorage.setItem('mockMerchantId', 'm002'); } catch(e) {}
+
+  // ── Tab 注册 ──
+  FuloMaTabs.register('enterprise-recharge', '充值管理', '企业管理', 'enterprise-recharge.html');
+  FuloMaTabs.openTab('enterprise-recharge');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'enterprise-recharge');
+
+  var STORE_KEY = 'enterprise-recharges';
+
+  // -- Constants Mapping --
+  var STATUS_MAP = {
+    pending:    { text: '待审核', cls: 'status-pending' },
+    processing: { text: '处理中', cls: 'status-processing' },
+    success:    { text: '已到账', cls: 'status-success' },
+    failed:     { text: '失败',   cls: 'status-failed' }
+  };
+  var METHOD_MAP = {
+    stripe:        { text: 'Stripe', cls: 'pay-online', settlement: 'online' },
+    paypal:        { text: 'PayPal',   cls: 'pay-online', settlement: 'online' },
+    bank_transfer: { text: '对公转账', cls: 'pay-bank',   settlement: 'bank_transfer' },
+    manual:        { text: '手动入账', cls: 'pay-bank',   settlement: 'bank_transfer' }
+  };
+  var SETTLEMENT_MAP = {
+    online:        { text: '线上结算',       cls: 'pay-online' },
+    bank_transfer: { text: '线下公对公打账', cls: 'pay-bank' }
+  };
+
+  // ── 当前商户的企业客户（TDB 过滤） ──────────────────────────────
+  function getEnterprises() {
+    var mid = TDBH.merchantId();
+    var enterprises = (window.TDB && window.TDB.enterprises) || [];
+    return enterprises.filter(function(e) { return e.merchantId === mid; });
+  }
+  function entById(id) {
+    return getEnterprises().filter(function(e) { return e.id === id; })[0];
+  }
+  function money(n, currency) { return TDBH.money(Number(n) || 0, currency || 'USD'); }
+  function nowStr() {
+    var d = new Date();
+    var p = function(n) { return n < 10 ? '0' + n : String(n); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  // ── 种子数据（属本商户 m002） ──────────────────────────────
+  var SEED_RECHARGES = [
+    { id: 'ER20260728001', merchantId: 'm002', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', account: 'zhouming@tencent.com', amount: 50000, method: 'paypal', settlement: 'online', status: 'success', operator: 'Global Game City', rechargeTime: '2026-07-28 09:30', arrivalTime: '2026-07-28 09:31', remark: 'PayPal自助充值', failReason: '', timeline: [{ t: '2026-07-28 09:30', text: '充值申请创建' }, { t: '2026-07-28 09:31', text: '支付成功，金额已到账' }] },
+    { id: 'ER20260728002', merchantId: 'm002', enterpriseId: 'e002', enterprise: 'ByteDance', account: 'wufang@bytedance.com', amount: 30000, method: 'stripe', settlement: 'online', status: 'success', operator: 'System', rechargeTime: '2026-07-28 10:15', arrivalTime: '2026-07-28 10:16', remark: '', failReason: '', timeline: [{ t: '2026-07-28 10:15', text: '充值申请创建' }, { t: '2026-07-28 10:16', text: '支付成功，金额已到账' }] },
+    { id: 'ER20260727003', merchantId: 'm002', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', account: 'zhouming@tencent.com', amount: 100000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'pending', operator: 'Global Game City', rechargeTime: '2026-07-27 14:20', arrivalTime: '', remark: '银行对公转账待确认', failReason: '', timeline: [{ t: '2026-07-27 14:20', text: '充值申请创建，等待商户审核' }] },
+    { id: 'ER20260726004', merchantId: 'm002', enterpriseId: 'e002', enterprise: 'ByteDance', account: 'wufang@bytedance.com', amount: 20000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'processing', operator: 'Global Game City', rechargeTime: '2026-07-26 11:08', arrivalTime: '', remark: '已审核通过，等待到账确认', failReason: '', timeline: [{ t: '2026-07-26 11:08', text: '充值申请创建' }, { t: '2026-07-26 15:30', text: '审核通过，进入处理中' }] },
+    { id: 'ER20260725005', merchantId: 'm002', enterpriseId: 'e002', enterprise: 'ByteDance', account: 'wufang@bytedance.com', amount: 10000, method: 'manual', settlement: 'bank_transfer', status: 'success', operator: 'Global Game City', rechargeTime: '2026-07-25 16:42', arrivalTime: '2026-07-25 16:43', remark: '线下收款手动录入', failReason: '', timeline: [{ t: '2026-07-25 16:42', text: '充值申请创建' }, { t: '2026-07-25 16:43', text: '手动确认到账' }] },
+    { id: 'ER20260724006', merchantId: 'm002', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', account: 'zhouming@tencent.com', amount: 5000, method: 'paypal', settlement: 'online', status: 'failed', operator: 'System', rechargeTime: '2026-07-24 08:55', arrivalTime: '', remark: '支付超时失败', failReason: '支付网关超时，订单自动关闭', timeline: [{ t: '2026-07-24 08:55', text: '充值申请创建' }, { t: '2026-07-24 09:00', text: '支付超时，标记为失败' }] },
+    { id: 'ER20260723007', merchantId: 'm002', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', account: 'zhouming@tencent.com', amount: 80000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'success', operator: 'Global Game City', rechargeTime: '2026-07-23 13:20', arrivalTime: '2026-07-23 18:45', remark: '', failReason: '', timeline: [{ t: '2026-07-23 13:20', text: '充值申请创建' }, { t: '2026-07-23 14:00', text: '已通过' }, { t: '2026-07-23 18:45', text: '确认到账' }] },
+    { id: 'ER20260722008', merchantId: 'm002', enterpriseId: 'e002', enterprise: 'ByteDance', account: 'wufang@bytedance.com', amount: 50000, method: 'stripe', settlement: 'online', status: 'success', operator: 'System', rechargeTime: '2026-07-22 19:30', arrivalTime: '2026-07-22 19:31', remark: '', failReason: '', timeline: [{ t: '2026-07-22 19:30', text: '充值申请创建' }, { t: '2026-07-22 19:31', text: '支付成功' }] }
+  ];
+  FuloMaStore.init(STORE_KEY, SEED_RECHARGES);
+
+  // ── 仅取本商户记录 ──────────────────────────────
+  function myRecharges() {
+    var mid = TDBH.merchantId();
+    return FuloMaStore.list(STORE_KEY).filter(function(r) { return r.merchantId === mid; });
+  }
+
+  // ── 下拉填充 ──────────────────────────────
+  (function() {
+    var fEnt = document.getElementById('fEnterprise');
+    var aEnt = document.getElementById('addEnterprise');
+    getEnterprises().forEach(function(e) {
+      fEnt.appendChild(new Option(e.name, e.id));
+      aEnt.appendChild(new Option(e.name, e.id));
+    });
+  })();
+
+  // ── KPI ──────────────────────────────
+  function kpiCard(label, value, sub, color, icon) {
+    var bg = { primary: 'var(--primary-color-light);color:var(--primary-color)', success: 'var(--color-success-bg);color:var(--color-success)', warning: 'var(--color-warning-bg);color:var(--color-warning)', info: 'var(--color-info-bg);color:var(--color-info)' }[color];
+    return '<div class="kpi-card"><div class="kpi-card__icon" style="background:' + bg + ';"><svg width="20" height="20" viewBox="0 0 20 20" fill="none">' + icon + '</svg></div><div class="kpi-card__label">' + label + '</div><div class="kpi-card__value">' + value + '</div><div class="kpi-card__sub">' + sub + '</div></div>';
+  }
+
+  function renderKPI() {
+    var list = myRecharges();
+    var successCount = list.filter(function(r) { return r.status === 'success'; }).length;
+    var pendingCount = list.filter(function(r) { return r.status === 'pending'; }).length;
+    var processingCount = list.filter(function(r) { return r.status === 'processing'; }).length;
+    var failedCount = list.filter(function(r) { return r.status === 'failed'; }).length;
+    var totalAmount = list.filter(function(r) { return r.status === 'success'; }).reduce(function(s, r) { return s + r.amount; }, 0);
+    document.getElementById('kpiGrid').innerHTML =
+      kpiCard('到账笔数', successCount, '累计到账 ' + money(totalAmount), 'success', '<path d="M10 3v7M10 13v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/>')
+      + kpiCard('待审核', pendingCount, '等待商户审核', 'warning', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
+      + kpiCard('处理中', processingCount, '审核通过待到账', 'info', '<path d="M10 2a8 8 0 1 0 8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/>')
+      + kpiCard('失败记录', failedCount, '需要重新提交', 'primary', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M7 7l6 6M13 7l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>');
+  }
+
+  // ── 图表 ──────────────────────────────
+  function renderCharts() {
+    var list = myRecharges();
+    var settlements = ['online', 'bank_transfer'];
+    var colors = ['var(--color-success)', 'var(--primary-color)'];
+    var donutData = settlements.map(function(s) {
+      var items = list.filter(function(r) { return r.settlement === s && r.status === 'success'; });
+      return { label: SETTLEMENT_MAP[s].text, value: parseFloat(items.reduce(function(sum, r) { return sum + r.amount / 10000; }, 0).toFixed(1)) };
+    }).filter(function(d) { return d.value > 0; });
+    if (donutData.length === 0) donutData = [{ label: '暂无', value: 1 }];
+    FuloMaChart.donutChart(document.getElementById('donutChart'), donutData, { size: 160, centerLabel: 'USD' });
+    document.getElementById('donutLegend').innerHTML = donutData.map(function(d, i) {
+      return '<div class="legend-item"><span class="legend-dot" style="background:' + colors[i % colors.length] + ';"></span>' + d.label + '：' + d.value + ' 万</div>';
+    }).join('');
+
+    var days = ['07-22', '07-23', '07-24', '07-25', '07-26', '07-27', '07-28'];
+    var lineData = days.map(function(d) {
+      var total = list.filter(function(r) { return r.rechargeTime.slice(5, 10) === d && r.status === 'success'; }).reduce(function(s, r) { return s + r.amount / 10000; }, 0);
+      return { label: d, value: parseFloat(total.toFixed(1)) };
+    });
+    FuloMaChart.lineChart(document.getElementById('lineChart'), lineData, { width: 560, height: 200 });
+  }
+
+  // ── 筛选 ──────────────────────────────
+  function getFiltered() {
+    var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
+    var eid = document.getElementById('fEnterprise').value;
+    var sm = document.getElementById('fMethod').value;
+    var st = document.getElementById('fStatus').value;
+    var ds = document.getElementById('fDateStart').value;
+    var de = document.getElementById('fDateEnd').value;
+    return myRecharges().filter(function(r) {
+      if (kw && !(r.id.toLowerCase().indexOf(kw) > -1 || r.enterprise.toLowerCase().indexOf(kw) > -1)) return false;
+      if (eid && r.enterpriseId !== eid) return false;
+      if (sm && r.settlement !== sm) return false;
+      if (st && r.status !== st) return false;
+      if (ds && r.rechargeTime.slice(0, 10) < ds) return false;
+      if (de && r.rechargeTime.slice(0, 10) > de) return false;
+      return true;
+    });
+  }
+
+  // ── 表格 ──────────────────────────────
+  function renderTable() {
+    var list = getFiltered();
+    var tbody = document.getElementById('rechargeTbody');
+    var empty = document.getElementById('emptyState');
+    document.getElementById('errorState').style.display = 'none';
+    if (list.length === 0) { tbody.innerHTML = ''; empty.style.display = 'flex'; }
+    else {
+      empty.style.display = 'none';
+      tbody.innerHTML = list.map(function(r) {
+        var s = STATUS_MAP[r.status];
+        var sm = SETTLEMENT_MAP[r.settlement];
+        return '<tr data-id="' + r.id + '">'
+          + '<td><strong style="font-family:monospace;font-size:12px;">' + r.id + '</strong></td>'
+          + '<td><div class="eu-cell"><span class="eu-cell__name">' + r.enterprise + '</span><span class="eu-cell__account">' + r.account + '</span></div></td>'
+          + '<td><strong style="color:' + (r.status === 'success' ? 'var(--color-success)' : 'var(--text-primary)') + ';">' + money(r.amount) + '</strong></td>'
+          + '<td><span class="method-tag ' + sm.cls + '">' + sm.text + '</span></td>'
+          + '<td>' + r.rechargeTime + '</td>'
+          + '<td>' + (r.arrivalTime || '<span style="color:var(--text-tertiary);">-</span>') + '</td>'
+          + '<td><span class="status-badge ' + s.cls + '">' + s.text + '</span></td>'
+          + '<td class="table-actions"><a class="action-link" data-act="view" data-id="' + r.id + '">详情</a>'
+            + (r.status === 'pending' ? '<a class="action-link" data-act="approve" data-id="' + r.id + '">审核通过</a><a class="action-link" data-act="markFailed" data-id="' + r.id + '" style="color:var(--color-error);">标记失败</a>' : '')
+            + (r.status === 'processing' ? '<a class="action-link" data-act="confirmArrival" data-id="' + r.id + '">确认到账</a><a class="action-link" data-act="markFailed" data-id="' + r.id + '" style="color:var(--color-error);">标记失败</a>' : '')
+            + (r.status === 'failed' ? '<a class="action-link" data-act="resubmit" data-id="' + r.id + '">重新提交</a>' : '')
+            + '</td>'
+          + '</tr>';
+      }).join('');
+    }
+    document.getElementById('pageInfo').textContent = '共 ' + list.length + ' 条记录';
+  }
+
+  // ── 表格操作 ──────────────────────────────
+  document.getElementById('rechargeTbody').addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-act]'); if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var r = FuloMaStore.get(STORE_KEY, id); if (!r) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'view') showDetail(r);
+    else if (act === 'approve') approveRecharge(r);
+    else if (act === 'markFailed') markRechargeFailed(r);
+    else if (act === 'confirmArrival') confirmRechargeArrival(r);
+    else if (act === 'resubmit') resubmitRecharge(r);
+  });
+
+  // ── 审核/流转操作 ──────────────────────────────
+  function approveRecharge(r) {
+    FuloMaConfirm.show({
+      title: '已通过',
+      content: '确认审核通过充值单 ' + r.id + '？金额：' + money(r.amount) + '，通过后将进入处理中状态。',
+      okText: '确认通过',
+      onOk: function() {
+        var t = nowStr();
+        r.status = 'processing';
+        r.timeline.push({ t: t, text: '审核通过，进入处理中' });
+        FuloMaStore.update(STORE_KEY, r.id, r);
+        renderKPI(); renderCharts(); renderTable();
+        FuloMaToast.success('审核已通过');
+      }
+    });
+  }
+
+  function markRechargeFailed(r) {
+    FuloMaConfirm.show({
+      title: '标记失败',
+      content: '确认将充值单 ' + r.id + ' 标记为失败？标记后企业需要重新提交。',
+      okText: '确认标记',
+      onOk: function() {
+        var t = nowStr();
+        r.status = 'failed';
+        r.failReason = '商户标记失败，请重新提交';
+        r.timeline.push({ t: t, text: '标记为失败' });
+        FuloMaStore.update(STORE_KEY, r.id, r);
+        renderKPI(); renderCharts(); renderTable();
+        FuloMaToast.success('已标记为失败');
+      }
+    });
+  }
+
+  function confirmRechargeArrival(r) {
+    FuloMaConfirm.show({
+      title: '确认到账',
+      content: '确认充值已到账？金额：' + money(r.amount) + '，确认后将写入企业钱包余额。',
+      okText: '确认到账',
+      onOk: function() {
+        var t = nowStr();
+        r.status = 'success';
+        r.arrivalTime = t;
+        r.timeline.push({ t: t, text: '确认到账，金额已入企业钱包' });
+        FuloMaStore.update(STORE_KEY, r.id, r);
+        renderKPI(); renderCharts(); renderTable();
+        FuloMaToast.success('已确认到账');
+      }
+    });
+  }
+
+  function resubmitRecharge(r) {
+    FuloMaConfirm.show({
+      title: '重新提交',
+      content: '将重新提交充值申请 ' + r.id + '，状态将回到待审核。',
+      okText: '确认提交',
+      onOk: function() {
+        var t = nowStr();
+        r.status = 'pending';
+        r.failReason = '';
+        r.timeline.push({ t: t, text: '重新提交，等待审核' });
+        FuloMaStore.update(STORE_KEY, r.id, r);
+        renderKPI(); renderCharts(); renderTable();
+        FuloMaToast.success('已重新提交，等待审核');
+      }
+    });
+  }
+
+  // ── 详情弹窗 ──────────────────────────────
+  function showDetail(r) {
+    var s = STATUS_MAP[r.status];
+    var sm = SETTLEMENT_MAP[r.settlement];
+    var mInfo = METHOD_MAP[r.method];
+    var body = document.getElementById('detailBody');
+    var failSection = r.status === 'failed' && r.failReason ?
+      '<div class="detail-section"><div class="detail-section__title">失败原因</div><div style="background:#fef2f2;color:#991b1b;padding:12px;border-radius:6px;font-size:13px;">' + r.failReason + '</div></div>' : '';
+
+    body.innerHTML =
+      '<div class="detail-section"><div class="detail-section__title">基本信息</div><div class="detail-grid">'
+      + '<div class="detail-item"><span class="detail-item__label">充值单号</span><span class="detail-item__value" style="font-family:monospace;">' + r.id + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">当前状态</span><span class="status-badge ' + s.cls + '">' + s.text + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">企业用户</span><span class="detail-item__value">' + r.enterprise + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">登录账号</span><span class="detail-item__value">' + r.account + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">充值金额</span><span class="detail-item__value" style="color:var(--color-success);font-size:15px;">' + money(r.amount) + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">支付方式</span><span class="detail-item__value">' + mInfo.text + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">结算方式</span><span class="detail-item__value"><span class="method-tag ' + sm.cls + '">' + sm.text + '</span></span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">交易流水号</span><span class="detail-item__value" style="font-family:monospace;">' + (r.id + '-' + r.method.toUpperCase()) + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">创建时间</span><span class="detail-item__value">' + r.rechargeTime + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">到账时间</span><span class="detail-item__value">' + (r.arrivalTime || '-') + '</span></div>'
+      + '</div></div>'
+      + '<div class="detail-section"><div class="detail-section__title">补充信息</div><div class="detail-grid">'
+      + '<div class="detail-item"><span class="detail-item__label">备注</span><span class="detail-item__value">' + (r.remark || '-') + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">创建人</span><span class="detail-item__value">' + r.operator + '</span></div>'
+      + '</div></div>'
+      + failSection
+      + '<div class="detail-section"><div class="detail-section__title">状态流转记录</div><div class="timeline">'
+      + r.timeline.map(function(tl) { return '<div class="timeline-item"><div class="timeline-item__dot"></div><div class="timeline-item__time">' + tl.t + '</div><div class="timeline-item__text">' + tl.text + '</div></div>'; }).join('')
+      + '</div></div>';
+
+    var footer = document.getElementById('detailFooter');
+    var btns = '<div style="flex:1;"></div>';
+    if (r.status === 'pending') {
+      btns += '<button class="btn btn-primary" data-detail-act="approve" data-detail-id="' + r.id + '">审核通过</button>';
+      btns += '<button class="btn" style="color:var(--color-error);" data-detail-act="markFailed" data-detail-id="' + r.id + '">标记失败</button>';
+    } else if (r.status === 'processing') {
+      btns += '<button class="btn btn-primary" data-detail-act="confirmArrival" data-detail-id="' + r.id + '">确认到账</button>';
+      btns += '<button class="btn" style="color:var(--color-error);" data-detail-act="markFailed" data-detail-id="' + r.id + '">标记失败</button>';
+    } else if (r.status === 'failed') {
+      btns += '<button class="btn btn-primary" data-detail-act="resubmit" data-detail-id="' + r.id + '">重新提交</button>';
+    }
+    btns += '<button class="btn" data-modal-close>关闭</button>';
+    footer.innerHTML = btns;
+    document.getElementById('detailModal').style.display = 'flex';
+  }
+
+  // ── 新增充值 ──────────────────────────────
+  function openAddModal() {
+    document.getElementById('addEnterprise').value = '';
+    document.getElementById('addAmount').value = '';
+    document.getElementById('addSettlement').value = 'online';
+    document.getElementById('addMethod').value = 'stripe';
+    document.getElementById('addRemark').value = '';
+    document.getElementById('addBalanceTip').style.display = 'none';
+    document.getElementById('addModal').style.display = 'flex';
+  }
+
+  function refreshBalanceTip() {
+    var ent = entById(document.getElementById('addEnterprise').value);
+    var tip = document.getElementById('addBalanceTip');
+    if (!ent) { tip.style.display = 'none'; return; }
+    var wallets = TDBH.enterpriseWalletOf(ent.id);
+    if (wallets && wallets.length) {
+      var total = wallets.reduce(function(s, w) { return s + (w.balance || 0); }, 0);
+      tip.textContent = '当前企业钱包余额：' + money(total, wallets[0].currency || 'USD');
+    } else {
+      tip.textContent = '该企业暂无钱包余额';
+    }
+    tip.style.display = 'block';
+  }
+
+  document.getElementById('btnAdd').addEventListener('click', openAddModal);
+  document.getElementById('addEnterprise').addEventListener('change', refreshBalanceTip);
+
+  document.querySelectorAll('.quick-amount button').forEach(function(b) {
+    b.addEventListener('click', function() {
+      document.getElementById('addAmount').value = this.getAttribute('data-amt');
+    });
+  });
+
+  document.getElementById('btnAddSubmit').addEventListener('click', function() {
+    var ent = entById(document.getElementById('addEnterprise').value);
+    var amount = parseFloat(document.getElementById('addAmount').value);
+    var settlement = document.getElementById('addSettlement').value;
+    var method = document.getElementById('addMethod').value;
+    var remark = document.getElementById('addRemark').value.trim();
+
+    if (!ent) { FuloMaToast.warning('请选择企业用户'); return; }
+    if (!amount || amount <= 0) { FuloMaToast.warning('请输入有效的充值金额'); return; }
+
+    var t = nowStr();
+    var record = {
+      id: 'ER' + Date.now(),
+      merchantId: TDBH.merchantId(),
+      enterpriseId: ent.id,
+      enterprise: ent.name,
+      account: ent.contactEmail || '',
+      amount: amount,
+      method: method,
+      settlement: settlement,
+      status: 'pending',
+      operator: 'Global Game City',
+      rechargeTime: t,
+      arrivalTime: '',
+      remark: remark,
+      failReason: '',
+      timeline: [{ t: t, text: '充值申请创建，等待商户审核' }]
+    };
+    FuloMaStore.add(STORE_KEY, record);
+    document.getElementById('addModal').style.display = 'none';
+    FuloMaToast.success('充值申请已提交，等待审核');
+    renderKPI(); renderCharts(); renderTable();
+  });
+
+  // ── 筛选/导出 ──────────────────────────────
+  document.getElementById('btnSearch').addEventListener('click', renderTable);
+  document.getElementById('btnReset').addEventListener('click', function() {
+    ['fKeyword', 'fEnterprise', 'fMethod', 'fStatus', 'fDateStart', 'fDateEnd'].forEach(function(id) { document.getElementById(id).value = ''; });
+    renderTable();
+  });
+  document.getElementById('fKeyword').addEventListener('input', renderTable);
+  ['fEnterprise', 'fMethod', 'fStatus'].forEach(function(id) { document.getElementById(id).addEventListener('change', renderTable); });
+
+  document.getElementById('btnExport').addEventListener('click', function() {
+    var list = getFiltered();
+    if (!list.length) { FuloMaToast.warning('没有可导出的数据'); return; }
+    var rows = [['Recharge ID', '企业用户', '登录账号', 'Recharge Amount', '结算方式', 'Payment Method', 'Status', '充值时间', '到账时间', 'Remark']];
+    list.forEach(function(r) {
+      rows.push([r.id, r.enterprise, r.account, r.amount, SETTLEMENT_MAP[r.settlement].text, METHOD_MAP[r.method].text, STATUS_MAP[r.status].text, r.rechargeTime, r.arrivalTime || '', r.remark || '']);
+    });
+    var csv = '\ufeff' + rows.map(function(row) { return row.map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = '企业充值记录_2026-07-28.csv';
+    link.click();
+    FuloMaToast.success('已导出 ' + list.length + ' 条记录');
+  });
+
+  // ── 弹窗关闭 ──────────────────────────────
+  document.querySelectorAll('[data-modal-close]').forEach(function(el) {
+    el.addEventListener('click', function() {
+      this.closest('.modal-backdrop').style.display = 'none';
+    });
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(function(bg) {
+    bg.addEventListener('click', function(e) { if (e.target === bg) bg.style.display = 'none'; });
+  });
+
+  // ── 详情弹窗 footer 操作（动态按钮用事件代理） ───
+  document.getElementById('detailFooter').addEventListener('click', function(e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.hasAttribute('data-detail-act')) {
+      var id = btn.getAttribute('data-detail-id');
+      var r = FuloMaStore.get(STORE_KEY, id);
+      if (!r) return;
+      var act = btn.getAttribute('data-detail-act');
+      if (act === 'approve') { approveRecharge(r); document.getElementById('detailModal').style.display = 'none'; }
+      else if (act === 'markFailed') { markRechargeFailed(r); document.getElementById('detailModal').style.display = 'none'; }
+      else if (act === 'confirmArrival') { confirmRechargeArrival(r); document.getElementById('detailModal').style.display = 'none'; }
+      else if (act === 'resubmit') { resubmitRecharge(r); document.getElementById('detailModal').style.display = 'none'; }
+    } else if (btn.hasAttribute('data-modal-close')) {
+      document.getElementById('detailModal').style.display = 'none';
+    }
+  });
+
+  document.getElementById('helpBtn').addEventListener('click', function() {
+    window.location.href = 'help-center.html';
+  });
+
+  // ── 加载态（骨架屏）/ 错误降级 ──────────────────────────────
+  function renderSkeleton() {
+    var tbody = document.getElementById('rechargeTbody');
+    var html = '';
+    for (var i = 0; i < 5; i++) {
+      html += '<tr>';
+      for (var c = 0; c < 8; c++) {
+        html += '<td><div class="skeleton" style="height:14px;width:' + (55 + ((i * 7 + c * 9) % 40)) + '%;"></div></td>';
+      }
+      html += '</tr>';
+    }
+    tbody.innerHTML = html;
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorState').style.display = 'none';
+  }
+  function showError() {
+    document.getElementById('rechargeTbody').innerHTML = '';
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorState').style.display = 'flex';
+  }
+  function loadList() {
+    renderSkeleton();
+    setTimeout(function() {
+      try { renderKPI(); renderCharts(); renderTable(); } catch (e) { showError(); }
+    }, 300);
+  }
+
+  // ── 初始化 ──────────────────────────────
+  renderKPI();
+  renderCharts();
+  loadList();
+  document.getElementById('btnRetry').addEventListener('click', loadList);
+</script>
+</body>
+</html>

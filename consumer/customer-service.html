@@ -5,21 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FuloMax - 客服服务</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="common.js?v=2"></script>
-  <link rel="stylesheet" href="consumer.css?v=2">
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
 </head>
 <body data-page="customer-service">
 
 <main class="fx-main">
-
-  <!-- ========== 未登录提示条 ========== -->
-  <div class="fx-section-card" id="loginNotice" style="display:none;border-color:rgba(246,181,53,0.35);background:rgba(246,181,53,0.06);">
-    <div style="display:flex;align-items:center;gap:12px;">
-      <i class="fa-solid fa-circle-info" style="color:var(--warning);font-size:16px;"></i>
-      <span style="flex:1;" data-i18n-zh="登录后可查看订单状态并获得人工客服支持。" data-i18n-en="Log in to view order status and get assisted support." data-i18n-ja="ログインすると注文状況の確認と有人サポートが利用できます。"></span>
-      <a class="fx-btn fx-btn--primary fx-btn--sm" href="login.html" data-i18n="login"></a>
-    </div>
-  </div>
 
   <!-- ========== 页头 + FAQ 搜索 ========== -->
   <header style="text-align:center;margin-bottom:26px;">
@@ -43,7 +35,7 @@
   </div>
 
   <!-- ========== 联系卡 ========== -->
-  <section class="fx-contact-card" style="margin-top:28px;">
+  <section class="fx-contact-card" id="contactSection" style="margin-top:28px;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:14px;">
         <div class="fx-contact-row__icon" style="width:48px;height:48px;font-size:19px;"><i class="fa-solid fa-headset"></i></div>
@@ -171,7 +163,7 @@
         { q: { zh: '钱包余额可以提现吗？', en: 'Can I withdraw my wallet balance?', ja: 'ウォレット残高は出金できますか？' },
           a: { zh: '暂不支持提现。钱包余额仅可用于在平台内购买数字商品与游戏充值，如需使用请直接在商城消费。', en: 'Withdrawal is not supported. Wallet balance can only be used for purchases on FuloMax (digital goods and game top-ups).', ja: '出金には対応しておりません。ウォレット残高は FuloMax 内でのデジタル商品・ゲーム課金の購入のみにご利用いただけます。' } },
         { q: { zh: '如何注销账户？', en: 'How do I close my account?', ja: 'アカウントの削除方法は？' },
-          a: { zh: '请通过在线客服或 support@fulomax.com 提交注销申请，需确认无进行中订单且钱包余额为零后办理。', en: 'Contact live chat or support@fulomax.com. Closure requires no active orders and a zero wallet balance.', ja: 'オンラインサポートまたは support@fulomax.com へ申請してください。進行中の注文がなく残高がゼロであることが条件です。' } }
+          a: { zh: '请通过在线客服或 support@fulomax.com 提交注销申请，需确认无进行中订单且钱包余额为零后办理。注销后不可再登录；原邮箱可重新注册为全新账号；订单与核销记录依法保留（匿名化处理）。', en: 'Contact live chat or support@fulomax.com. Closure requires no active orders and a zero wallet balance. After closure you can no longer sign in; the original email can be re-registered as a brand-new account; orders and redemption records are retained as required by law (anonymized).', ja: 'オンラインサポートまたは support@fulomax.com へ申請してください。進行中の注文がなく残高がゼロであることが条件です。削除後は再ログインできません。元のメールアドレスで新規アカウントとして再登録できます。注文・利用（核销）記録は法令に基づき保持されます（匿名化処理）。' } }
       ]
     }
   ];
@@ -200,6 +192,113 @@
   function LC() {
     var lang = FY.i18n.getCurrent();
     return CHAT[lang] || CHAT.zh;
+  }
+
+  /* ---------- 读取平台端配置 fy_cs_cfg ---------- */
+  var CS_CFG = null;
+  try {
+    var raw = localStorage.getItem('fy_cs_cfg');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.version) CS_CFG = parsed;
+    }
+  } catch (e) { /* 降级使用默认值 */ }
+
+  /* 有配置时覆盖 FAQ_GROUPS */
+  if (CS_CFG && CS_CFG.faqGroups && CS_CFG.faqGroups.length) {
+    FAQ_GROUPS = CS_CFG.faqGroups
+      .filter(function (g) { return g.enabled; })
+      .map(function (g) {
+        return {
+          icon: g.icon || 'fa-circle-question',
+          title: g.title || { zh: '', en: '', ja: '' },
+          items: (g.items || []).filter(function (i) { return i.enabled; })
+        };
+      });
+  }
+
+  /* 有配置时覆盖 CHAT */
+  if (CS_CFG && CS_CFG.chat) {
+    var cc = CS_CFG.chat;
+    CHAT.zh.welcome = cc.welcome.zh || CHAT.zh.welcome;
+    CHAT.en.welcome = cc.welcome.en || CHAT.en.welcome;
+    CHAT.ja.welcome = cc.welcome.ja || CHAT.ja.welcome;
+    CHAT.zh.offline = cc.offline.zh || CHAT.zh.offline;
+    CHAT.en.offline = cc.offline.en || CHAT.en.offline;
+    CHAT.ja.offline = cc.offline.ja || CHAT.ja.offline;
+    if (cc.quickQuestions && cc.quickQuestions.length) {
+      CHAT.zh.quick = cc.quickQuestions.map(function (q) { return q.zh; }).filter(Boolean);
+      CHAT.en.quick = cc.quickQuestions.map(function (q) { return q.en; }).filter(Boolean);
+      CHAT.ja.quick = cc.quickQuestions.map(function (q) { return q.ja; }).filter(Boolean);
+    }
+  }
+
+  /* 有配置时重渲染联系卡片区 */
+  function renderContactSection() {
+    if (!CS_CFG || !CS_CFG.contacts) return;
+    var lang = FY.i18n.getCurrent();
+    var c = CS_CFG.contacts;
+    var rows = '';
+
+    /* 工作时间行 */
+    if (CS_CFG.chat) {
+      var ws = CS_CFG.chat.workStart || '09:00';
+      var we = CS_CFG.chat.workEnd || '23:00';
+      var whText = {
+        zh: '人工客服：每日 ' + ws + ' - ' + we + ' (GMT+8)；机器人 7×24',
+        en: 'Human agents: ' + ws + '-' + we + ' GMT+8 daily; bot 24/7',
+        ja: '有人対応：毎日 ' + ws + '-' + we + ' (GMT+8)・ボットは 24 時間'
+      };
+      rows += '<div class="fx-contact-row"><div class="fx-contact-row__icon"><i class="fa-regular fa-clock"></i></div>' +
+        '<div style="flex:1;"><div class="fx-contact-row__label">' +
+        (lang === 'en' ? 'Working hours' : lang === 'ja' ? '営業時間' : '工作时间') +
+        '</div><div class="fx-contact-row__value">' + FY.utils.escapeHtml(whText[lang] || whText.zh) + '</div></div></div>';
+    }
+
+    /* 邮箱 */
+    if (c.email && c.email.enabled && c.email.address) {
+      var el = c.email.label[lang] || c.email.label.zh || (lang === 'en' ? 'Email support' : lang === 'ja' ? 'メールサポート' : '邮箱支持');
+      rows += '<div class="fx-contact-row"><div class="fx-contact-row__icon"><i class="fa-regular fa-envelope"></i></div>' +
+        '<div style="flex:1;"><div class="fx-contact-row__label">' + FY.utils.escapeHtml(el) + '</div>' +
+        '<div class="fx-contact-row__value">' + FY.utils.escapeHtml(c.email.address) + '</div></div>' +
+        '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" data-copy="' + FY.utils.escapeHtml(c.email.address) + '">' +
+        (lang === 'en' ? 'Copy' : lang === 'ja' ? 'コピー' : '复制') + '</button></div>';
+    }
+
+    /* 社交媒体 */
+    var socialMap = {
+      x: { icon: 'fa-brands fa-x-twitter', defaultLabel: { zh: 'X 支持', en: 'X Support', ja: 'X サポート' } },
+      telegram: { icon: 'fa-brands fa-telegram', defaultLabel: { zh: 'Telegram 支持', en: 'Telegram Support', ja: 'Telegram サポート' } },
+      facebook: { icon: 'fa-brands fa-facebook', defaultLabel: { zh: 'Facebook 支持', en: 'Facebook Support', ja: 'Facebook サポート' } }
+    };
+    if (c.social && c.social.length) {
+      c.social.forEach(function (s) {
+        if (!s.enabled) return;
+        var sm = socialMap[s.type];
+        if (!sm) return;
+        var label = (s.label && s.label[lang]) || sm.defaultLabel[lang];
+        var desc = (s.desc && s.desc[lang]) || (s.label && (s.label[lang] || s.label.zh)) || s.url;
+        rows += '<a class="fx-contact-row fx-contact-row--link" href="' + FY.utils.escapeHtml(s.url) + '" target="_blank" rel="noopener">' +
+          '<div class="fx-contact-row__icon"><i class="' + sm.icon + '"></i></div>' +
+          '<div style="flex:1;"><div class="fx-contact-row__label">' + FY.utils.escapeHtml(label) + '</div>' +
+          '<div class="fx-contact-row__value">' + FY.utils.escapeHtml(desc) + '</div></div>' +
+          '<i class="fa-solid fa-arrow-up-right-from-square" style="font-size:12px;color:var(--text-4)"></i></a>';
+      });
+    }
+
+    /* 替换联系卡片区（保留头部按钮行） */
+    var section = document.getElementById('contactSection');
+    if (section) {
+      /* 保留第一个子元素（头部按钮行），替换其余 */
+      var header = section.firstElementChild;
+      section.innerHTML = '';
+      if (header) section.appendChild(header);
+      section.insertAdjacentHTML('beforeend', rows || '<div style="padding:16px;text-align:center;color:var(--text-3);font-size:13px;">暂无联系渠道</div>');
+      /* 重新绑定复制按钮 */
+      section.querySelectorAll('[data-copy]').forEach(function (b) {
+        b.addEventListener('click', function () { FY.utils.copyText(b.getAttribute('data-copy')); });
+      });
+    }
   }
 
   /* ---------- 渲染 FAQ ---------- */
@@ -310,6 +409,12 @@
   /* ---------- 启动 ---------- */
   document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('loginNotice').style.display = FY.auth.isLogin() ? 'none' : '';
+    /* 站点归属提示条 + 站点级客服标题 */
+    var sn = document.getElementById('siteNoticeText');
+    var chatTitle = document.querySelector('.fx-chat__title');
+    if (chatTitle) chatTitle.textContent = FY.tenant.siteName() + ' 在线客服';
+    /* 有平台端配置时重渲染联系渠道区 */
+    renderContactSection();
     renderFaq('');
     bindAcc();
 
@@ -346,6 +451,7 @@
 
     /* 语言切换 → FAQ / 会话文案重渲染 */
     document.addEventListener('fy:langchange', function () {
+      renderContactSection();
       renderFaq(document.getElementById('faqSearch').value);
       if (chatOpened) {
         document.getElementById('chatBody').innerHTML = '';

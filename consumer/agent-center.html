@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>FuloMax - 代理中心</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
+  <style>
+    /* ===== page: agent-center 代理中心（信息卡 / 佣金概览 / 佣金明细 / 推广） ===== */
+    .ac-id { position: relative; overflow: hidden; padding: 22px 22px;
+      background:
+        radial-gradient(ellipse 55% 120% at 90% 0%, rgba(255,215,0,0.12), transparent 60%),
+        linear-gradient(135deg, #12141A, #0B0C10);
+      border: 1px solid rgba(255,215,0,0.22); }
+    .ac-id__glow { position:absolute; inset:-40% -10% auto -10%; height:230px; pointer-events:none;
+      background: radial-gradient(ellipse 45% 70% at 50% 10%, rgba(255,215,0,0.14), transparent 70%); }
+    .ac-id__grid { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 22px; align-items: center; }
+    .ac-id__main { display: flex; gap: 15px; align-items: flex-start; min-width: 0; }
+    .ac-id__avatar { width: 60px; height: 60px; border-radius: 17px; flex: none; display: grid; place-items: center;
+      font-size: 23px; font-weight: 800; color: #1a1400;
+      background: linear-gradient(135deg, var(--primary), #FFB800); box-shadow: 0 4px 18px rgba(255,215,0,0.30); }
+    .ac-id__name { font-size: 18px; font-weight: 800; color: var(--text-1); display: flex; align-items: center;
+      gap: 8px; flex-wrap: wrap; }
+    .ac-id__meta { margin-top: 7px; font-size: 12.5px; color: var(--text-3); line-height: 1.9; }
+    .ac-id__meta i { width: 15px; color: var(--primary); text-align: center; margin-right: 5px; }
+    .ac-id__no { font-family: ui-monospace, monospace; }
+    .ac-id__benefit-btn { margin-top: 11px; }
+    .ac-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; }
+    .ac-badge--success { background: rgba(106,223,77,0.12); color: var(--success); border-color: rgba(106,223,77,0.28); }
+
+    /* 二维码区块 */
+    .ac-qr { display: flex; align-items: center; gap: 16px; padding: 13px 15px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: var(--r-md); }
+    .ac-qr__pic { width: 96px; height: 96px; flex: none; border-radius: 10px; background: #fff; padding: 6px; }
+    .ac-qr__pic svg { display: block; width: 100%; height: 100%; }
+    .ac-qr__side { min-width: 168px; }
+    .ac-qr__code { font-size: 16px; font-weight: 800; color: var(--primary); letter-spacing: 1px;
+      font-family: ui-monospace, monospace; }
+    .ac-qr__label { font-size: 11px; color: var(--text-4); margin-bottom: 5px; }
+    .ac-qr__btns { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+
+    /* 佣金概览 */
+    .ac-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .ac-stat { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 15px 14px; }
+    .ac-stat__label { font-size: 11.5px; color: var(--text-4); display: flex; align-items: center; gap: 6px; }
+    .ac-stat__val { font-size: 20px; font-weight: 800; color: var(--text-1); margin-top: 7px; font-variant-numeric: tabular-nums; }
+    .ac-stat__val--gold { color: var(--primary); }
+
+    /* 分段切换 + 明细列表 */
+    .ac-seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface-2);
+      border: 1px solid var(--line); border-radius: var(--r-md); }
+    .ac-seg button { border: none; background: transparent; padding: 7px 15px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 600; color: var(--text-3); cursor: pointer; transition: all .18s var(--ease); }
+    .ac-seg button:hover { color: var(--text-1); }
+    .ac-seg button.is-active { background: var(--surface-3); color: var(--text-1); }
+    .ac-comm { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+    .ac-comm__row { display: flex; align-items: center; gap: 12px; padding: 13px 15px;
+      border-bottom: 1px solid var(--line); background: var(--surface-1); }
+    .ac-comm__row:last-child { border-bottom: none; }
+    .ac-comm__icon { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center;
+      font-size: 14px; background: rgba(255,215,0,0.09); color: var(--primary); }
+    .ac-comm__main { flex: 1; min-width: 0; }
+    .ac-comm__t { font-size: 13px; font-weight: 600; color: var(--text-1);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ac-comm__sub { font-size: 11.5px; color: var(--text-4); margin-top: 3px; }
+    .ac-comm__amt { font-size: 14px; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; }
+    .ac-comm__amt::before { content: '+'; }
+
+    /* tabs：推广商品 / 推广订单 */
+    .ac-tabs { display: flex; gap: 4px; background: var(--surface-1); border: 1px solid var(--line);
+      border-radius: var(--r-md); padding: 4px; width: fit-content; margin-bottom: 14px; }
+    .ac-tabs button { border: none; background: transparent; padding: 8px 20px; border-radius: 8px;
+      font-size: 13px; font-weight: 600; color: var(--text-3); cursor: pointer; }
+    .ac-tabs button.is-active { background: var(--surface-3); color: var(--text-1); }
+    .ac-prod { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+    .ac-prod:last-child { border-bottom: none; }
+    .ac-prod__img { width: 52px; height: 52px; border-radius: 11px; overflow: hidden; flex: none; background: var(--surface-2); }
+    .ac-prod__img img { width: 100%; height: 100%; object-fit: cover; }
+    .ac-prod__main { flex: 1; min-width: 0; cursor: pointer; }
+    .ac-prod__name { font-size: 13.5px; font-weight: 600; color: var(--text-1);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ac-prod__price { font-size: 13px; font-weight: 800; color: var(--primary); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .ac-order { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 15px; margin-bottom: 10px; background: var(--surface-1); cursor: pointer; }
+    .ac-order:hover { border-color: rgba(255,215,0,0.35); }
+    .ac-order__head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-4); }
+    .ac-order__head .fx-pill { margin-left: auto; }
+    .ac-order__body { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+    .ac-order__img { width: 44px; height: 44px; border-radius: 10px; overflow: hidden; flex: none; background: var(--surface-2); }
+    .ac-order__img img { width: 100%; height: 100%; object-fit: cover; }
+    .ac-order__name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-1);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ac-order__money { text-align: right; font-size: 12px; color: var(--text-3); }
+    .ac-order__comm { font-size: 13.5px; font-weight: 800; color: var(--primary); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .ac-note { font-size: 11.5px; color: var(--text-4); line-height: 1.6; margin-top: 12px; display: flex; gap: 6px; }
+    .ac-note i { color: var(--primary); margin-top: 2px; }
+
+    @media (max-width: 720px) {
+      .ac-id__grid { grid-template-columns: 1fr; }
+      .ac-qr { justify-content: flex-start; }
+      .ac-stats { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body data-page="agent-center">
+
+<main class="fx-main">
+
+  <!-- ========== 个人信息卡 ========== -->
+  <section class="fx-section-card ac-id">
+    <div class="ac-id__glow" aria-hidden="true"></div>
+    <div class="ac-id__grid">
+      <div class="ac-id__main">
+        <div class="ac-id__avatar" id="acAvatar">A</div>
+        <div style="min-width:0;">
+          <div class="ac-id__name">
+            <span id="acNick">Agent</span>
+            <span class="ac-badge ac-badge--success" id="acStatusBadge"><i class="fa-solid fa-circle-check"></i><span data-i18n-zh="已生效" data-i18n-en="Active" data-i18n-ja="有効"></span></span>
+          </div>
+          <div class="ac-id__meta">
+            <div><i class="fa-solid fa-hashtag"></i><span data-i18n-zh="代理 ID" data-i18n-en="Agent ID" data-i18n-ja="代理ID"></span>：<span class="ac-id__no" id="acAgentNo">--</span></div>
+            <div><i class="fa-solid fa-store"></i><span data-i18n-zh="所属站点" data-i18n-en="Site" data-i18n-ja="所属サイト"></span>：<span id="acSite">--</span></div>
+          </div>
+          <button type="button" class="fx-btn fx-btn--tonal fx-btn--sm ac-id__benefit-btn" id="acBenefitBtn">
+            <i class="fa-solid fa-medal"></i><span data-i18n-zh="我的代理权益" data-i18n-en="My Agent Benefits" data-i18n-ja="代理権益を見る"></span>
+            <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i>
+          </button>
+        </div>
+      </div>
+      <!-- 二维码 + 邀请码 -->
+      <div class="ac-qr">
+        <div class="ac-qr__pic" id="acQrPic" aria-label="invite qr code"></div>
+        <div class="ac-qr__side">
+          <div class="ac-qr__label" data-i18n-zh="我的邀请码" data-i18n-en="My Invite Code" data-i18n-ja="招待コード"></div>
+          <div class="ac-qr__code" id="acInviteCode">--</div>
+          <div class="ac-qr__btns">
+            <button type="button" class="fx-btn fx-btn--primary fx-btn--sm" id="acCopyCode"><i class="fa-solid fa-copy"></i> <span data-i18n-zh="复制邀请码" data-i18n-en="Copy Code" data-i18n-ja="コードをコピー"></span></button>
+            <button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" id="acCopyLink"><i class="fa-solid fa-link"></i> <span data-i18n-zh="复制邀请链接" data-i18n-en="Copy Link" data-i18n-ja="リンクをコピー"></span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 佣金概览 ========== -->
+  <section class="fx-section-card">
+    <div class="fx-section-card__head">
+      <div class="fx-section-card__title"><i class="fa-solid fa-sack-dollar"></i><span data-i18n-zh="佣金概览" data-i18n-en="Commission Overview" data-i18n-ja="コミッション概要"></span></div>
+    </div>
+    <div class="ac-stats">
+      <div class="ac-stat">
+        <div class="ac-stat__label"><i class="fa-solid fa-coins" style="color:var(--primary);"></i><span data-i18n-zh="佣金总额" data-i18n-en="Total" data-i18n-ja="コミッション総額"></span></div>
+        <div class="ac-stat__val ac-stat__val--gold" id="stTotal">0</div>
+      </div>
+      <div class="ac-stat">
+        <div class="ac-stat__label"><i class="fa-solid fa-hand-holding-dollar"></i><span data-i18n-zh="直推佣金" data-i18n-en="Direct" data-i18n-ja="直接"></span></div>
+        <div class="ac-stat__val" id="stDirect">0</div>
+      </div>
+      <div class="ac-stat">
+        <div class="ac-stat__label"><i class="fa-solid fa-diagram-project"></i><span data-i18n-zh="间接佣金" data-i18n-en="Indirect" data-i18n-ja="間接"></span></div>
+        <div class="ac-stat__val" id="stIndirect">0</div>
+      </div>
+      <div class="ac-stat">
+        <div class="ac-stat__label"><i class="fa-solid fa-user-group"></i><span data-i18n-zh="发展奖励" data-i18n-en="Referral Bonus" data-i18n-ja="開発報酬"></span></div>
+        <div class="ac-stat__val" id="stReferral">0</div>
+      </div>
+    </div>
+    <div class="ac-note"><i class="fa-solid fa-circle-info"></i><span data-i18n-zh="代理佣金由商户线下结算并支付，不经过平台资金，无平台结算周期。" data-i18n-en="Agent commission is settled and paid offline by the merchant; it does not go through platform funds and has no platform settlement cycle." data-i18n-ja="代理コミッションは加盟店がオフラインで精算・支払し、プラットフォーム資金を経由せず、精算サイクルもありません。"></span></div>
+  </section>
+
+  <!-- ========== 佣金明细 ========== -->
+  <section class="fx-section-card">
+    <div class="fx-section-card__head">
+      <div class="fx-section-card__title"><i class="fa-solid fa-list-ul"></i><span data-i18n-zh="佣金明细" data-i18n-en="Commission Records" data-i18n-ja="コミッション明細"></span></div>
+      <div class="ac-seg" id="acCommSeg">
+        <button type="button" class="is-active" data-type="direct" data-i18n-zh="直推佣金" data-i18n-en="Direct" data-i18n-ja="直接"></button>
+        <button type="button" data-type="indirect" data-i18n-zh="间接佣金" data-i18n-en="Indirect" data-i18n-ja="間接"></button>
+        <button type="button" data-type="referral" data-i18n-zh="发展奖励" data-i18n-en="Referral" data-i18n-ja="開発報酬"></button>
+      </div>
+    </div>
+    <div class="ac-comm" id="acCommList"></div>
+  </section>
+
+  <!-- ========== 推广：商品 / 订单 ========== -->
+  <section class="fx-section-card">
+    <div class="fx-section-card__head">
+      <div class="fx-section-card__title"><i class="fa-solid fa-bullhorn"></i><span data-i18n-zh="推广中心" data-i18n-en="Promotion Center" data-i18n-ja="プロモーション"></span></div>
+    </div>
+    <div class="ac-tabs" id="acTabs">
+      <button type="button" class="is-active" data-tab="products" data-i18n-zh="推广商品" data-i18n-en="Products" data-i18n-ja="商品"></button>
+      <button type="button" data-tab="orders" data-i18n-zh="推广订单" data-i18n-en="Orders" data-i18n-ja="注文"></button>
+    </div>
+    <div id="acPaneProducts"></div>
+    <div id="acPaneOrders" style="display:none;"></div>
+  </section>
+
+</main>
+
+<!-- ========== 代理申请弹窗 ========== -->
+<div class="fx-modal-overlay" id="acApplyModal" style="display:none;">
+  <div class="fx-modal" role="dialog" aria-modal="true" style="max-width:440px;">
+    <div class="fx-modal__head">
+      <div class="fx-modal__title"><i class="fa-solid fa-rocket" style="color:var(--primary);margin-right:7px;"></i><span data-i18n-zh="申请成为代理" data-i18n-en="Apply to Become an Agent" data-i18n-ja="代理に申し込む"></span></div>
+      <button type="button" class="fx-modal__close" data-close aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="fx-modal__body" id="acApplyBody"></div>
+    <div class="fx-modal__foot" id="acApplyFoot"></div>
+  </div>
+</div>
+
+<!-- ========== 代理权益弹窗（上级 + 三类权益） ========== -->
+<div class="fx-modal-overlay" id="acBenefitModal" style="display:none;">
+  <div class="fx-modal" role="dialog" aria-modal="true" style="max-width:440px;">
+    <div class="fx-modal__head">
+      <div class="fx-modal__title"><i class="fa-solid fa-medal" style="color:var(--primary);margin-right:7px;"></i><span data-i18n-zh="我的代理权益" data-i18n-en="My Agent Benefits" data-i18n-ja="代理権益"></span></div>
+      <button type="button" class="fx-modal__close" data-close aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="fx-modal__body" id="acBenefitBody"></div>
+    <div class="fx-modal__foot">
+      <button type="button" class="fx-btn fx-btn--primary" data-close data-i18n="ok"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORE_KEY = 'fm_agent_application';
+
+  /* ---------- 页面词典 ---------- */
+  var PAGE = {
+    zh: {
+      parent_label: '上级代理', parent_root: '平台运营（一级代理）',
+      benefits_title: '可享受三类佣金收益',
+      b_direct: '直推佣金', b_direct_d: '好友通过你的邀请链接下单，按站点佣金率结算。',
+      b_indirect: '间接佣金', b_indirect_d: '下级代理成交订单，按等级差价结算间接佣金。',
+      b_referral: '发展奖励', b_referral_d: '邀请新代理通过审核并产生成交，获得发展奖励。',
+      st_pending: '待结算', st_settled: '已结算', st_withdrawn: '已提现', st_refunded: '已取消', st_cancelled: '已取消', st_paid: '已结算',
+      comm_empty: '暂无该类型的佣金记录',
+      order_relation: '关联订单',
+      ord_st_pending: '待结算', ord_st_paid: '已结算', ord_st_settled: '已结算', ord_st_refunded: '已退款',
+      copy_link_ok: '推广链接已复制', code_copied: '邀请码已复制', link_copied: '邀请链接已复制',
+      products_empty: '本站点暂无可推广商品', orders_empty: '暂无推广订单',
+      off_shelf: '已下架', comm_amt: '佣金', order_amt: '订单金额',
+      /* 申请弹窗 */
+      apply_title: '申请成为代理',
+      apply_desc: '提交后由商户运营审核，无需选择商城与等级，审核通过后自动成为当前站点代理。',
+      apply_email: '邮箱', apply_email_req: '邮箱（必填）', apply_email_ph: 'your@email.com',
+      apply_phone: '手机号（选填）', apply_phone_ph: '+86 138 0000 0000',
+      apply_submit: '提交申请', apply_submitted: '申请已提交，请等待商户审核',
+      apply_err_email: '请输入有效的邮箱地址',
+      apply_pending_title: '申请审核中', apply_pending_desc: '我们将在 1-3 个工作日内完成审核，结果将通过邮件通知你。',
+      apply_ok_title: '审核已通过', apply_ok_desc: '恭喜！你已成为 FuloMax 代理，立即开始推广吧。',
+      apply_no_title: '申请未通过', apply_no_reason: '拒绝原因',
+      apply_reapply: '重新提交', apply_goto_center: '前往代理中心',
+      apply_sim_ok: '模拟通过', apply_sim_no: '模拟拒绝',
+      apply_no_data: '暂不是代理，点击下方按钮申请成为 FuloMax 代理',
+      apply_no_btn: '申请成为代理'
+    },
+    en: {
+      parent_label: 'Parent Agent', parent_root: 'Platform Operations (Level-1 Agent)',
+      benefits_title: 'Three types of commission',
+      b_direct: 'Direct Commission', b_direct_d: 'Friends ordering via your invite link pay out at the site rate.',
+      b_indirect: 'Indirect Commission', b_indirect_d: 'Sub-agent orders earn you the rate difference.',
+      b_referral: 'Referral Bonus', b_referral_d: 'Invite new agents; once approved and selling, you receive a bonus.',
+      st_pending: 'Pending', st_settled: 'Settled', st_withdrawn: 'Withdrawn', st_refunded: 'Cancelled', st_cancelled: 'Cancelled', st_paid: 'Settled',
+      comm_empty: 'No commission records of this type',
+      order_relation: 'Related order',
+      ord_st_pending: 'Pending', ord_st_paid: 'Settled', ord_st_settled: 'Settled', ord_st_refunded: 'Refunded',
+      copy_link_ok: 'Promotion link copied', code_copied: 'Invite code copied', link_copied: 'Invite link copied',
+      products_empty: 'No products available to promote on this site', orders_empty: 'No promotion orders yet',
+      off_shelf: 'Off shelf', comm_amt: 'Commission', order_amt: 'Amount',
+      apply_title: 'Apply to Become an Agent',
+      apply_desc: 'Applications are reviewed by merchant operations. No mall or level selection needed — you become an agent of the current site automatically upon approval.',
+      apply_email: 'Email', apply_email_req: 'Email (required)', apply_email_ph: 'your@email.com',
+      apply_phone: 'Phone (optional)', apply_phone_ph: '+1 555 000 0000',
+      apply_submit: 'Submit Application', apply_submitted: 'Application submitted — awaiting merchant review',
+      apply_err_email: 'Please enter a valid email address',
+      apply_pending_title: 'Application Under Review', apply_pending_desc: 'Review takes 1-3 business days. The result will be sent by email.',
+      apply_ok_title: 'Application Approved', apply_ok_desc: 'Congratulations! You are now a FuloMax agent. Start promoting right away.',
+      apply_no_title: 'Application Rejected', apply_no_reason: 'Reason',
+      apply_reapply: 'Re-apply', apply_goto_center: 'Go to Agent Center',
+      apply_sim_ok: 'Simulate Approve', apply_sim_no: 'Simulate Reject',
+      apply_no_data: 'You are not yet an agent. Click below to apply to become a FuloMax agent.',
+      apply_no_btn: 'Apply to Become an Agent'
+    },
+    ja: {
+      parent_label: '上位代理', parent_root: 'プラットフォーム運営（1級代理）',
+      benefits_title: '3種類のコミッション',
+      b_direct: '直接コミッション', b_direct_d: '招待リンク経由の注文にサイト設定の率で支払われます。',
+      b_indirect: '間接コミッション', b_indirect_d: '下位代理の成約に対しレート差額が支払われます。',
+      b_referral: '開発報酬', b_referral_d: '新規代理を招待し、承認・成約発生で報酬を獲得。',
+      st_pending: '精算待ち', st_settled: '精算済み', st_withdrawn: '出金済み', st_refunded: '取消', st_cancelled: '取消', st_paid: '精算済み',
+      comm_empty: 'この種別のコミッション記録はありません',
+      order_relation: '関連注文',
+      ord_st_pending: '精算待ち', ord_st_paid: '精算済み', ord_st_settled: '精算済み', ord_st_refunded: '返金済み',
+      copy_link_ok: 'プロモーションリンクをコピーしました', code_copied: '招待コードをコピーしました', link_copied: '招待リンクをコピーしました',
+      products_empty: 'このサイトで宣伝できる商品がありません', orders_empty: 'プロモーション注文はまだありません',
+      off_shelf: '販売終了', comm_amt: 'コミッション', order_amt: '注文金額',
+      apply_title: '代理に申し込む',
+      apply_desc: '申請は加盟店オペレーションが審査します。モールやランクの選択は不要で、承認されると現在のサイトの代理として自動登録されます。',
+      apply_email: 'メール', apply_email_req: 'メール（必須）', apply_email_ph: 'your@email.com',
+      apply_phone: '携帯番号（任意）', apply_phone_ph: '+81 90 0000 0000',
+      apply_submit: '申請を送信', apply_submitted: '申請を送信しました。加盟店の審査をお待ちください',
+      apply_err_email: '有効なメールアドレスを入力してください',
+      apply_pending_title: '審査中です', apply_pending_desc: '審査は1〜3営業日以内に完了し、結果はメールでお知らせします。',
+      apply_ok_title: '承認されました', apply_ok_desc: 'FuloMax代理になりました。すぐに宣伝を始めましょう。',
+      apply_no_title: '申請が承認されませんでした', apply_no_reason: '理由',
+      apply_reapply: '再申請する', apply_goto_center: '代理センターへ',
+      apply_sim_ok: '承認をシミュレート', apply_sim_no: '却下をシミュレート',
+      apply_no_data: 'まだ代理ではありません。下のボタンからFuloMax代理に申し込めます。',
+      apply_no_btn: '代理に申し込む'
+    }
+  };
+  function L(key) {
+    var lang = FY.i18n.getCurrent();
+    return (PAGE[lang] && PAGE[lang][key]) || PAGE.zh[key];
+  }
+  function esc(s) { return FY.utils.escapeHtml(s); }
+  function money(n) { return FY.tenant.money(Number(n) || 0); }
+  function fmtDate(v) {
+    if (!v) return '—';
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return String(v);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  /* ---------- 站点 / 身份工具 ---------- */
+  function siteId() { return (FY.tenant.siteId && FY.tenant.siteId()) || 'default'; }
+  function siteName() { return (FY.tenant.siteName && FY.tenant.siteName()) || ''; }
+  function siteDomain() {
+    var s = FY.tenant.currentSite && FY.tenant.currentSite();
+    return (s && s.domain) || 'fulomax.com';
+  }
+  function inviteCode() {
+    var sid = String(siteId()).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'SITE';
+    return 'FM' + sid + '8F2K';
+  }
+  function inviteUrl() {
+    return 'https://' + siteDomain() + '/join?site=' + encodeURIComponent(siteId()) + '&code=' + inviteCode();
+  }
+  function agentNo() {
+    var u = FY.auth.user() || {};
+    var seed = String(siteId()) + ':' + (u.email || 'demo') + ':' + inviteCode();
+    var h = 0; for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    return 'AG' + String(100000 + h % 900000);
+  }
+  function agentName() {
+    var u = FY.auth.user() || {};
+    return u.nickname || (u.email && u.email.split('@')[0]) || 'Demo User';
+  }
+
+  /* ---------- Store 工具 ---------- */
+  function getApp() { return FY.store.get(STORE_KEY, null); }
+  function setApp(patch) {
+    var cur = getApp() || {};
+    for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) cur[k] = patch[k];
+    FY.store.set(STORE_KEY, cur);
+    return cur;
+  }
+
+  /* ---------- 数据：佣金（gap 归入间接）与订单 ---------- */
+  function commissions() {
+    try { return FY.db.agentCommissions() || []; } catch (e) { return []; }
+  }
+  function normType(t) { return t === 'gap' || t === 'indirect' ? 'indirect' : (t === 'referral' ? 'referral' : 'direct'); }
+  function orders() {
+    try { return FY.db.agentOrders() || []; } catch (e) { return []; }
+  }
+  function siteProducts() {
+    try { return FY.db.siteProducts() || []; } catch (e) { return []; }
+  }
+  function productOf(id) {
+    var list = siteProducts();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id || list[i].productId === id) return list[i];
+    return null;
+  }
+
+  /* ---------- 装饰二维码（按邀请码稳定生成的伪 QR 图案） ---------- */
+  function qrSvg(text) {
+    var N = 21, cells = [], h = 0;
+    for (var i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+    function rnd(x, y) {
+      var v = (h + x * 73856093 ^ y * 19349663) >>> 0;
+      return (v % 100) < 48;
+    }
+    function inFinder(x, y) {
+      return (x < 7 && y < 7) || (x >= N - 7 && y < 7) || (x < 7 && y >= N - 7);
+    }
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      if (inFinder(x, y)) continue;
+      if (rnd(x, y)) cells.push('<rect x="' + x + '" y="' + y + '" width="1" height="1"/>');
+    }
+    function finder(ox, oy) {
+      return '<rect x="' + ox + '" y="' + oy + '" width="7" height="7" fill="#0b0c10"/>' +
+        '<rect x="' + (ox + 1) + '" y="' + (oy + 1) + '" width="5" height="5" fill="#fff"/>' +
+        '<rect x="' + (ox + 2) + '" y="' + (oy + 2) + '" width="3" height="3" fill="#0b0c10"/>';
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + N + ' ' + N + '" shape-rendering="crispEdges">' +
+      '<rect width="' + N + '" height="' + N + '" fill="#fff"/>' +
+      '<g fill="#0b0c10">' + cells.join('') + '</g>' +
+      finder(0, 0) + finder(N - 7, 0) + finder(0, N - 7) + '</svg>';
+  }
+
+  /* ---------- 渲染：个人信息卡 ---------- */
+  function renderIdentity() {
+    document.getElementById('acAvatar').textContent = agentName().charAt(0).toUpperCase();
+    document.getElementById('acNick').textContent = agentName();
+    document.getElementById('acAgentNo').textContent = agentNo();
+    document.getElementById('acSite').textContent = siteName() || siteId();
+    document.getElementById('acInviteCode').textContent = inviteCode();
+    document.getElementById('acQrPic').innerHTML = qrSvg(inviteCode());
+  }
+
+  /* ---------- 渲染：佣金概览 ---------- */
+  function renderStats() {
+    var sum = { direct: 0, indirect: 0, referral: 0 };
+    commissions().forEach(function (c) {
+      var t = normType(c.type);
+      sum[t] += Number(c.amount) || 0;
+    });
+    document.getElementById('stTotal').textContent = money(sum.direct + sum.indirect + sum.referral);
+    document.getElementById('stDirect').textContent = money(sum.direct);
+    document.getElementById('stIndirect').textContent = money(sum.indirect);
+    document.getElementById('stReferral').textContent = money(sum.referral);
+  }
+
+  /* ---------- 渲染：佣金明细（三类切换） ---------- */
+  var TYPE_ICON = { direct: 'fa-hand-holding-dollar', indirect: 'fa-diagram-project', referral: 'fa-user-group' };
+  function statusLabel(s) { return L('st_' + s) || s || '—'; }
+  function statusTone(s) {
+    if (s === 'settled' || s === 'paid' || s === 'withdrawn') return 'success';
+    if (s === 'pending') return 'warning';
+    return 'muted';
+  }
+  function renderCommissions(type) {
+    var box = document.getElementById('acCommList');
+    var rows = commissions().filter(function (c) { return normType(c.type) === type; })
+      .sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+    if (!rows.length) {
+      box.innerHTML = '<div style="padding:34px 10px;text-align:center;color:var(--text-4);font-size:12.5px;">' +
+        '<i class="fa-regular fa-folder-open" style="font-size:26px;display:block;margin-bottom:9px;"></i>' +
+        esc(L('comm_empty')) + '</div>';
+      return;
+    }
+    box.innerHTML = rows.map(function (c) {
+      var title = type === 'referral' ? L('b_referral') : (type === 'indirect' ? L('b_indirect') : L('b_direct'));
+      var sub = esc(L('order_relation')) + '：' + esc(c.agentOrderId || '—') + ' · ' + esc(fmtDate(c.createdAt));
+      return '<div class="ac-comm__row">' +
+        '<div class="ac-comm__icon"><i class="fa-solid ' + TYPE_ICON[type] + '"></i></div>' +
+        '<div class="ac-comm__main"><div class="ac-comm__t">' + esc(title) + ' · ' + esc(c.id || '') + '</div>' +
+        '<div class="ac-comm__sub">' + sub + '</div></div>' +
+        '<span class="fx-pill fx-pill--' + statusTone(c.status) + '">' + esc(statusLabel(c.status)) + '</span>' +
+        '<div class="ac-comm__amt">' + money(c.amount) + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* ---------- 渲染：推广商品 ---------- */
+  function renderProductsPane() {
+    var box = document.getElementById('acPaneProducts');
+    var list = siteProducts();
+    if (!list.length) {
+      box.innerHTML = '<div style="padding:30px 10px;text-align:center;color:var(--text-4);font-size:12.5px;">' +
+        '<i class="fa-solid fa-box-open" style="font-size:26px;display:block;margin-bottom:9px;"></i>' + esc(L('products_empty')) + '</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (p) {
+      var off = p.status === 'off' || p.platformOff === true;
+      var src = FY.img.src(p.image, p.name, 'game', p.sitePrice);
+      var link = location.origin + location.pathname.replace(/[^/]*$/, '') +
+        'product-detail.html?id=' + encodeURIComponent(p.id) + '&code=' + inviteCode();
+      return '<div class="ac-prod" data-id="' + esc(p.id) + '">' +
+        '<div class="ac-prod__img"><img src="' + esc(src) + '" alt="" data-img-name="' + esc(p.name) + '"></div>' +
+        '<div class="ac-prod__main" data-detail="' + esc(p.id) + '">' +
+          '<div class="ac-prod__name">' + esc(p.name) + (off ? ' <span class="fx-pill fx-pill--muted" style="font-size:10px;">' + esc(L('off_shelf')) + '</span>' : '') + '</div>' +
+          '<div class="ac-prod__price">' + FY.utils.formatMoney(parseFloat(p.sitePrice) || 0) + '</div>' +
+        '</div>' +
+        '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" data-copy-link="' + esc(link) + '"' + (off ? ' disabled' : '') + '>' +
+          '<i class="fa-solid fa-link"></i> <span data-i18n-zh="复制链接" data-i18n-en="Copy" data-i18n-ja="コピー"></span></button>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* ---------- 渲染：推广订单 ---------- */
+  function renderOrdersPane() {
+    var box = document.getElementById('acPaneOrders');
+    var list = orders().slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+    if (!list.length) {
+      box.innerHTML = '<div style="padding:30px 10px;text-align:center;color:var(--text-4);font-size:12.5px;">' +
+        '<i class="fa-solid fa-bag-shopping" style="font-size:26px;display:block;margin-bottom:9px;"></i>' + esc(L('orders_empty')) + '</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (o) {
+      var p = productOf(o.productId);
+      var pName = (p && p.name) || o.productId || '—';
+      var img = FY.img.src(p && p.image, pName, 'game');
+      var st = o.status || '';
+      return '<div class="ac-order" data-no="' + esc(String(o.orderId || o.id)) + '">' +
+        '<div class="ac-order__head"><span class="fx-num">' + esc(String(o.orderId || o.id)) + '</span>' +
+        '<span>· ' + esc(fmtDate(o.createdAt)) + '</span>' +
+        '<span class="fx-pill fx-pill--' + statusTone(st) + '">' + esc(L('ord_st_' + st) || st) + '</span></div>' +
+        '<div class="ac-order__body">' +
+          '<div class="ac-order__img"><img src="' + esc(img) + '" alt="" data-img-name="' + esc(pName) + '"></div>' +
+          '<div class="ac-order__name">' + esc(pName) + '</div>' +
+          '<div class="ac-order__money"><div>' + esc(L('order_amt')) + ' ' + money(o.amount) + '</div>' +
+          '<div class="ac-order__comm">+' + money(o.commissionAmount) + '</div></div>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  /* ---------- 代理权益弹窗 ---------- */
+  function openBenefits() {
+    var items = [
+      ['fa-hand-holding-dollar', 'b_direct', 'b_direct_d'],
+      ['fa-diagram-project', 'b_indirect', 'b_indirect_d'],
+      ['fa-user-group', 'b_referral', 'b_referral_d']
+    ];
+    var html =
+      '<div style="display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:var(--r-md);background:var(--surface-2);border:1px solid var(--line);margin-bottom:14px;">' +
+        '<i class="fa-solid fa-sitemap" style="color:var(--primary);"></i>' +
+        '<span style="font-size:12.5px;color:var(--text-2);"><b style="color:var(--text-1);">' + esc(L('parent_label')) + '：</b>' + esc(L('parent_root')) + '</span>' +
+      '</div>' +
+      '<div style="font-size:13px;font-weight:700;color:var(--text-1);margin-bottom:10px;">' + esc(L('benefits_title')) + '</div>' +
+      items.map(function (it) {
+        return '<div style="display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--line);">' +
+          '<div style="width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;color:var(--primary);background:rgba(255,215,0,0.09);"><i class="fa-solid ' + it[0] + '"></i></div>' +
+          '<div><div style="font-size:13px;font-weight:700;color:var(--text-1);">' + esc(L(it[1])) + '</div>' +
+          '<div style="font-size:12px;color:var(--text-4);line-height:1.65;margin-top:3px;">' + esc(L(it[2])) + '</div></div></div>';
+      }).join('');
+    document.getElementById('acBenefitBody').innerHTML = html;
+    FY.modal.open('acBenefitModal');
+  }
+
+  /* ---------- 复制 ---------- */
+  function fallbackCopy(text, done) {
+    var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { FY.toast.show(FY.t('copy_failed'), 'error'); }
+    ta.remove();
+  }
+  function copy(text, okKey) {
+    var done = function () { FY.toast.show(L(okKey), 'success'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done)['catch'](function () { fallbackCopy(text, done); });
+    } else fallbackCopy(text, done);
+  }
+
+  /* ---------- 申请弹窗：表单校验 ---------- */
+  function markError(id, errId, msg) {
+    var input = document.getElementById(id), el = document.getElementById(errId);
+    if (el) el.textContent = msg || '';
+    if (input) {
+      if (msg) { input.classList.add('is-error'); input.focus(); }
+      else input.classList.remove('is-error');
+    }
+  }
+  function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+  function isPhone(v) { return !v || /^[\d\s+()\-]{6,20}$/.test(v); }
+
+  /* ---------- 申请弹窗：渲染 ---------- */
+  function renderApplyModal() {
+    var body = document.getElementById('acApplyBody');
+    var foot = document.getElementById('acApplyFoot');
+    var st = appStatus();
+
+    if (st === 'none' || st === 'rejected') {
+      /* 申请表单 */
+      var app = getApp() || {};
+      var html =
+        '<div style="font-size:12.5px;color:var(--text-3);line-height:1.7;margin-bottom:14px;">' +
+          '<i class="fa-solid fa-circle-info" style="color:var(--primary);margin-right:5px;"></i>' + esc(L('apply_desc')) +
+        '</div>' +
+        '<div class="fx-field" style="margin-bottom:12px;">' +
+          '<label class="fx-field__label" for="acApplyEmail">' + esc(L('apply_email_req')) + '<em>*</em></label>' +
+          '<input type="email" class="fx-input" id="acApplyEmail" maxlength="60" autocomplete="off" placeholder="' + esc(L('apply_email_ph')) + '" value="' + esc(app.email || ((FY.auth.user() || {}).email || '')) + '">' +
+          '<div class="fx-field__error" id="acApplyEmailErr"></div>' +
+        '</div>' +
+        '<div class="fx-field" style="margin-bottom:4px;">' +
+          '<label class="fx-field__label" for="acApplyPhone">' + esc(L('apply_phone')) + '</label>' +
+          '<input type="tel" class="fx-input" id="acApplyPhone" maxlength="20" autocomplete="off" placeholder="' + esc(L('apply_phone_ph')) + '" value="' + esc(app.phone || '') + '">' +
+          '<div class="fx-field__error" id="acApplyPhoneErr"></div>' +
+        '</div>';
+      body.innerHTML = html;
+      foot.innerHTML =
+        '<button type="button" class="fx-btn fx-btn--ghost" data-close style="margin-right:8px;">' + FY.t('cancel') + '</button>' +
+        '<button type="button" class="fx-btn fx-btn--primary" id="acApplySubmit">' +
+          '<i class="fa-solid fa-paper-plane"></i> ' + esc(L('apply_submit')) + '</button>';
+      return;
+    }
+
+    if (st === 'pending') {
+      /* 审核中 */
+      body.innerHTML =
+        '<div style="text-align:center;padding:8px 0;">' +
+          '<div style="width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:24px;margin:0 auto 12px;' +
+            'color:var(--warning);background:rgba(246,181,53,0.12);"><i class="fa-solid fa-hourglass-half"></i></div>' +
+          '<div style="font-size:16px;font-weight:800;color:var(--text-1);">' + esc(L('apply_pending_title')) + '</div>' +
+          '<div style="font-size:12.5px;color:var(--text-3);line-height:1.7;margin-top:8px;">' + esc(L('apply_pending_desc')) + '</div>' +
+          '<div style="margin-top:14px;font-size:11px;color:var(--text-4);">— ' + esc(fmtDate(getApp() && getApp().applyAt)) + ' —</div>' +
+        '</div>';
+      foot.innerHTML =
+        '<div style="width:100%;text-align:center;">' +
+          '<div style="margin-bottom:10px;font-size:11.5px;color:var(--text-4);">' + esc(L('apply_sim_ok')) + ' · ' + esc(L('apply_sim_no')) + '</div>' +
+          '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" id="acSimOk"><i class="fa-solid fa-check"></i> ' + esc(L('apply_sim_ok')) + '</button> ' +
+          '<button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" id="acSimNo"><i class="fa-solid fa-xmark"></i> ' + esc(L('apply_sim_no')) + '</button>' +
+        '</div>';
+      return;
+    }
+
+    if (st === 'approved') {
+      /* 已通过（弹窗中显示后进入代理中心） */
+      body.innerHTML =
+        '<div style="text-align:center;padding:8px 0;">' +
+          '<div style="width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:24px;margin:0 auto 12px;' +
+            'color:var(--success);background:rgba(106,223,77,0.12);"><i class="fa-solid fa-circle-check"></i></div>' +
+          '<div style="font-size:16px;font-weight:800;color:var(--text-1);">' + esc(L('apply_ok_title')) + '</div>' +
+          '<div style="font-size:12.5px;color:var(--text-3);line-height:1.7;margin-top:8px;">' + esc(L('apply_ok_desc')) + '</div>' +
+        '</div>';
+      foot.innerHTML =
+        '<button type="button" class="fx-btn fx-btn--primary fx-btn--grow" id="acGotoCenter">' +
+          '<i class="fa-solid fa-sitemap"></i> ' + esc(L('apply_goto_center')) + '</button>';
+      return;
+    }
+  }
+
+  /* ---------- 申请弹窗：打开 ---------- */
+  function openApply() {
+    renderApplyModal();
+    FY.modal.open('acApplyModal');
+  }
+
+  /* ---------- 申请弹窗：提交 ---------- */
+  function submitApply() {
+    var emailEl = document.getElementById('acApplyEmail');
+    var phoneEl = document.getElementById('acApplyPhone');
+    var email = emailEl.value.trim(), phone = phoneEl.value.trim();
+    var ok = true;
+
+    if (!email || !isEmail(email)) { markError('acApplyEmail', 'acApplyEmailErr', L('apply_err_email')); ok = false; }
+    else markError('acApplyEmail', 'acApplyEmailErr', '');
+
+    if (phone && !isPhone(phone)) { markError('acApplyPhone', 'acApplyPhoneErr', L('apply_err_phone')); ok = false; }
+    else markError('acApplyPhone', 'acApplyPhoneErr', '');
+
+    if (!ok) return;
+    setApp({ email: email, phone: phone, status: 'pending', applyAt: new Date().toISOString(), reviewedAt: null, reason: '' });
+    FY.toast.show(L('apply_submitted'), 'success');
+    renderApplyModal();
+    bindApplyModalFoot();
+  }
+
+  /* ---------- 申请弹窗：底部按钮事件绑定 ---------- */
+  function bindApplyModalFoot() {
+    var submit = document.getElementById('acApplySubmit');
+    if (submit) submit.addEventListener('click', submitApply);
+
+    var simOk = document.getElementById('acSimOk');
+    if (simOk) simOk.addEventListener('click', function () {
+      setApp({ status: 'approved', reviewedAt: new Date().toISOString(), reason: '' });
+      FY.toast.show(FY.t('agent_status_approved'), 'success');
+      renderApplyModal();
+      bindApplyModalFoot();
+    });
+
+    var simNo = document.getElementById('acSimNo');
+    if (simNo) simNo.addEventListener('click', function () {
+      setApp({ status: 'rejected', reviewedAt: new Date().toISOString(), reason: '推广资料不完整，请补充真实联系方式后重新申请。' });
+      FY.toast.show(FY.t('agent_status_rejected'), 'info');
+      renderApplyModal();
+      bindApplyModalFoot();
+    });
+
+    var gotoCenter = document.getElementById('acGotoCenter');
+    if (gotoCenter) gotoCenter.addEventListener('click', function () {
+      FY.modal.close('acApplyModal');
+      initFullAgentView();
+    });
+  }
+
+  /* ---------- 事件 ---------- */
+  function bind() {
+    document.getElementById('acBenefitBtn').addEventListener('click', openBenefits);
+    document.getElementById('acCopyCode').addEventListener('click', function () { copy(inviteCode(), 'code_copied'); });
+    document.getElementById('acCopyLink').addEventListener('click', function () { copy(inviteUrl(), 'link_copied'); });
+
+    document.getElementById('acCommSeg').addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-type]');
+      if (!btn) return;
+      this.querySelectorAll('button').forEach(function (b) { b.classList.remove('is-active'); });
+      btn.classList.add('is-active');
+      renderCommissions(btn.getAttribute('data-type'));
+    });
+
+    document.getElementById('acTabs').addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-tab]');
+      if (!btn) return;
+      this.querySelectorAll('button').forEach(function (b) { b.classList.remove('is-active'); });
+      btn.classList.add('is-active');
+      var tab = btn.getAttribute('data-tab');
+      document.getElementById('acPaneProducts').style.display = tab === 'products' ? '' : 'none';
+      document.getElementById('acPaneOrders').style.display = tab === 'orders' ? '' : 'none';
+    });
+
+    document.getElementById('acPaneProducts').addEventListener('click', function (e) {
+      var copyBtn = e.target.closest('[data-copy-link]');
+      if (copyBtn && !copyBtn.disabled) { copy(copyBtn.getAttribute('data-copy-link'), 'copy_link_ok'); return; }
+      var detail = e.target.closest('[data-detail]');
+      if (detail) window.location.href = 'product-detail.html?id=' + encodeURIComponent(detail.getAttribute('data-detail'));
+    });
+    document.getElementById('acPaneOrders').addEventListener('click', function (e) {
+      var card = e.target.closest('.ac-order');
+      if (card) FY.toast.show(card.getAttribute('data-no'), 'info');
+    });
+
+    document.querySelectorAll('.fx-modal-overlay').forEach(function (ov) {
+      ov.addEventListener('click', function (e) {
+        if (e.target === ov || e.target.closest('[data-close]')) FY.modal.close(ov.id);
+      });
+    });
+
+    document.addEventListener('fy:langchange', function () {
+      renderIdentity();
+      var activeType = document.querySelector('#acCommSeg button.is-active');
+      renderCommissions(activeType ? activeType.getAttribute('data-type') : 'direct');
+      renderProductsPane();
+      renderOrdersPane();
+    });
+    document.addEventListener('fuloma:site-change', function () { window.location.reload(); });
+  }
+
+  /* ---------- 入口校验 ---------- */
+  function appStatus() {
+    var app = getApp();
+    var st = String((app && app.status) || '');
+    if (st === 'approved' || st === '已通过') return 'approved';
+    if (st === 'pending' || st === '待审核' || st === '审核中') return 'pending';
+    if (st === 'rejected' || st === '已拒绝' || st === '已驳回') return 'rejected';
+    return 'none';
+  }
+
+  /* ---------- 完整代理视图渲染 ---------- */
+  function initFullAgentView() {
+    bind();
+    renderIdentity();
+    renderStats();
+    renderCommissions('direct');
+    renderProductsPane();
+    renderOrdersPane();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!FY.tenant.guardConsumer()) return;
+    var st = appStatus();
+    if (st === 'approved') {
+      initFullAgentView();
+    } else {
+      /* 未申请/审核中/已拒绝：弹出申请弹窗（含对应状态） */
+      bind();
+      openApply();
+      bindApplyModalFoot();
+    }
+  });
+})();
+</script>
+</body>
+</html>

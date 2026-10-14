@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>代理列表 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261013">
+  <style>
+    /* 平台端代理列表：纯只读视图（管理类操作下沉商户端） */
+    .filter-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .table-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+    .table-toolbar__info { font-size:13px; color:var(--text-secondary); }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+    .table-actions { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
+    .agent-cell { display:flex; align-items:center; gap:10px; min-width:0; }
+    .agent-avatar { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:13px; font-weight:600; flex-shrink:0; }
+    .agent-cell__main { min-width:0; }
+    /* 长代理名/长邮箱/长商城名单行省略，完整值经 title 悬浮查看 */
+    .cell-strong { font-weight:600; color:var(--text-primary); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .agent-cell__meta { font-size:12px; color:var(--text-tertiary); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .mall-name { display:inline-block; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:top; }
+    .text-muted { color:var(--text-tertiary); }
+    /* 编号/联系方式/推荐人不折行 */
+    .num-cell { font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .cell-nowrap { white-space:nowrap; }
+    /* 分页条：左侧统计 + 右侧每页条数/页码 */
+    .pager-bar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-top:1px solid var(--border-color-split); flex-wrap:wrap; gap:12px; }
+    .pager-bar__right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .form-grid .full { grid-column:1 / -1; }
+  </style>
+</head>
+<body data-page="agent-management">
+
+<div class="layout">
+<aside class="sidebar" data-active="agent-management"></aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">用户管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">代理列表</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、代理、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="operators.html">账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');">退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="admin-content">
+      <!-- 只读说明 -->
+      <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:12px;">平台端代理列表为只读视图；代理的新增、编辑、删除、等级配置与审核均由商户端维护。</div>
+
+      <div class="filter-bar" style="margin-bottom:16px;">
+        <input class="fl-input" id="agSearch" type="text" placeholder="搜索代理名称 / 手机号" style="width:220px;">
+        <select class="fl-select" id="agFilterMall"><option value="">全部商城</option></select>
+        <select class="fl-select" id="agFilterStatus">
+          <option value="">全部状态</option>
+          <option value="enabled">启用</option>
+          <option value="disabled">禁用</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="agQueryBtn">查询</button>
+        <button class="btn btn-sm" id="agResetBtn">重置</button>
+      </div>
+      <div class="table-toolbar">
+        <div class="table-toolbar__info" id="agSummary">—</div>
+        <button class="btn btn-sm" id="agExportBtn">导出</button>
+      </div>
+      <div class="table-wrap">
+        <table class="fl-table fl-table--sticky-actions" style="min-width:1040px;">
+          <thead>
+            <tr>
+              <th style="width:56px;">序号</th><th style="min-width:200px;">代理名称</th><th>代理编号</th>
+              <th>所属商城</th><th style="text-align:right;">返佣余额</th><th>状态</th><th>推荐人</th><th>联系方式</th><th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="agTbody"></tbody>
+        </table>
+        <div id="agEmpty" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="22" r="10" stroke="currentColor" stroke-width="2"/><path d="M14 54c0-10 8-16 18-16s18 6 18 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">暂无符合条件的代理</div>
+        </div>
+        <div id="agError" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="2"/><path d="M32 20v16M32 44v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">数据加载失败，请稍后重试</div>
+          <button class="btn" id="agRetryBtn" style="margin-top:12px;">重试</button>
+        </div>
+        <div class="pager-bar">
+          <div style="font-size:13px;color:var(--text-secondary);" id="agPageInfo">共 0 条记录</div>
+          <div class="pager-bar__right">
+            <select class="fl-select" id="agPageSize" style="width:104px;">
+              <option value="10">10 条/页</option>
+              <option value="20">20 条/页</option>
+              <option value="50">50 条/页</option>
+            </select>
+            <div class="pagination" id="agPagerList" style="padding:0;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 代理详情弹窗（只读） ════════════ -->
+<div class="modal-backdrop" id="agentDetailModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span id="agentModalTitle">代理详情</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <form id="agentForm">
+        <div class="form-grid">
+          <div class="form-item">
+            <label class="form-item__label">代理名称</label>
+            <input class="fl-input" type="text" id="fAgName" disabled style="width:100%;">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">代理编号</label>
+            <input class="fl-input" type="text" id="fAgId" disabled style="width:100%;">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">所属商城</label>
+            <input class="fl-input" type="text" id="fAgMall" disabled style="width:100%;">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">返佣余额</label>
+            <input class="fl-input" type="text" id="fAgCommissionBalance" disabled style="width:100%;">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">状态</label>
+            <input class="fl-input" type="text" id="fAgStatus" disabled style="width:100%;">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">推荐人</label>
+            <input class="fl-input" type="text" id="fAgReferrer" disabled style="width:100%;">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">联系方式</label>
+            <input class="fl-input" type="text" id="fAgPhone" disabled style="width:100%;">
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">邮箱</label>
+            <input class="fl-input" type="text" id="fAgEmail" disabled style="width:100%;">
+          </div>
+          <div class="form-item full">
+            <label class="form-item__label">创建时间</label>
+            <input class="fl-input" type="text" id="fAgCreatedAt" disabled style="width:100%;">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close id="btnCancel">关闭</button>
+      <button class="btn btn-primary" id="btnSave" style="display:none;">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="fuloma-design.js?v=20261013"></script>
+<script>
+(function () {
+  'use strict';
+
+  FuloMaTabs.register('agent-management', '代理列表', '用户管理', 'agent-management.html');
+  FuloMaTabs.openTab('agent-management');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'agent-management');
+
+  var AVATAR_COLORS = ['#0068e0', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2', '#2f54eb'];
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function colorFor(name) {
+    var h = 0, s = String(name || '');
+    for (var i = 0; i < s.length; i++) h = s.charCodeAt(i) + ((h << 5) - h);
+    return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length];
+  }
+  function tag(meta, key) {
+    var m = meta[key] || { text: key, cls: 'tag--default' };
+    return '<span class="tag ' + m.cls + '">' + esc(m.text) + '</span>';
+  }
+  // 状态：enabled 启用 / disabled 禁用（与商户端代理列表同源，平台端只读）
+  var AG_STATUS = { enabled: { text: '启用', cls: 'tag--success' }, disabled: { text: '禁用', cls: 'tag--default' } };
+  // 货币：US$（与商户端代理列表口径一致，平台端只读展示；代理无等级，佣金以站点级返佣余额体现）
+  function money(n) {
+    var v = Number(n || 0);
+    return 'US$' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // ── 数据（内存 Mock，刷新重置） ──
+  FuloMaStore.init('fm_siteMalls', [
+    { id: 'SM001', name: 'FuloMax香港站', channel: 'Independent Site', domain: 'hk.fulomax.com' },
+    { id: 'SM002', name: 'FuloMax新加坡站', channel: 'Independent Site', domain: 'sg.fulomax.com' },
+    { id: 'SM003', name: 'FuloMax马来西亚站', channel: 'Independent Site', domain: 'my.fulomax.com' },
+    { id: 'SM004', name: 'FuloMax马来西亚跨境数字娱乐旗舰站', channel: 'Flagship Site', domain: 'my-flag.fulomax.com' }
+  ]);
+  FuloMaStore.init('fm_agents', [
+    { id: 'AG001', name: '张伟', loginAccount: 'zhangwei', phone: '13800138001', email: 'zhangwei@fulomax.com', mallId: 'SM001', referrerId: null, commissionBalance: 12850.00, status: 'enabled', createdAt: '2025-03-11 10:30:00' },
+    { id: 'AG002', name: '李娜', loginAccount: 'lina', phone: '+852 9123 4567', email: 'lina@fulomax.com', mallId: 'SM001', referrerId: 'AG001', commissionBalance: 6420.50, status: 'enabled', createdAt: '2025-08-16 14:20:00' },
+    { id: 'AG003', name: '王芳', loginAccount: 'wangfang', phone: '13700137003', email: 'wangfang@fulomax.com', mallId: 'SM002', referrerId: null, commissionBalance: 9800.00, status: 'enabled', createdAt: '2025-09-17 09:15:00' },
+    { id: 'AG004', name: '刘洋', loginAccount: 'liuyang', phone: '13600136004', email: 'liuyang@fulomax.com', mallId: 'SM002', referrerId: 'AG003', commissionBalance: 3120.75, status: 'disabled', createdAt: '2025-11-18 16:45:00' },
+    { id: 'AG005', name: '陈静', loginAccount: 'chenjing', phone: '+65 8123 4567', email: 'chenjing@fulomax.com', mallId: 'SM003', referrerId: 'AG002', commissionBalance: 2380.20, status: 'enabled', createdAt: '2026-01-09 11:00:00' },
+    { id: 'AG006', name: 'GBA Cross-Border E-Commerce Agency Ltd', loginAccount: 'gba_agency', phone: '+852 9876 5432', email: 'service@gba-crossborder-agency.com', mallId: 'SM004', referrerId: null, commissionBalance: 25600.00, status: 'enabled', createdAt: '2026-02-02 08:40:00' },
+    { id: 'AG007', name: '赵敏', loginAccount: 'zhaomin', phone: '15200152007', email: 'zhaomin@fulomax.com', mallId: 'SM001', referrerId: 'AG006', commissionBalance: 11200.00, status: 'enabled', createdAt: '2026-02-15 13:05:00' },
+    { id: 'AG008', name: '欧阳志远', loginAccount: 'ouyangzhiyuan', phone: '+1 415 555 0132', email: 'ouyang@fulomax.com', mallId: 'SM003', referrerId: 'AG003', commissionBalance: 450.00, status: 'disabled', createdAt: '2025-12-20 20:10:00' },
+    { id: 'AG009', name: '周慧敏', loginAccount: 'zhouhuimin', phone: '18600186009', email: 'zhouhuimin@fulomax.com', mallId: 'SM002', referrerId: 'AG001', commissionBalance: 5600.30, status: 'enabled', createdAt: '2026-03-08 09:50:00' },
+    { id: 'AG010', name: '吴彦祖', loginAccount: 'wuyanzu', phone: '+48 512 345 678', email: 'wuyanzu@fulomax.com', mallId: 'SM004', referrerId: 'AG002', commissionBalance: 8900.00, status: 'enabled', createdAt: '2026-03-21 15:35:00' },
+    { id: 'AG011', name: '郑凯', loginAccount: 'zhengkai', phone: '13900139011', email: 'zhengkai@fulomax.com', mallId: 'SM001', referrerId: null, commissionBalance: 7300.00, status: 'enabled', createdAt: '2026-04-12 10:15:00' },
+    { id: 'AG012', name: '孙丽', loginAccount: 'sunli', phone: '+852 6111 2222', email: 'sunli@fulomax.com', mallId: 'SM003', referrerId: 'AG005', commissionBalance: 1840.00, status: 'enabled', createdAt: '2026-05-06 16:20:00' },
+    { id: 'AG013', name: '马晓东', loginAccount: 'maxiaodong', phone: '15800158013', email: 'maxiaodong@fulomax.com', mallId: 'SM002', referrerId: 'AG007', commissionBalance: 920.00, status: 'disabled', createdAt: '2026-06-19 11:45:00' },
+    { id: 'AG014', name: '何静怡', loginAccount: 'hejingyi', phone: '+65 9000 1234', email: 'hejingyi@fulomax.com', mallId: 'SM004', referrerId: null, commissionBalance: 15600.00, status: 'enabled', createdAt: '2026-07-28 09:05:00' }
+  ]);
+
+  function agents() { return FuloMaStore.list('fm_agents'); }
+  function malls() { return FuloMaStore.list('fm_siteMalls'); }
+  function agentById(id) { return agents().find(function (a) { return a.id === id; }); }
+  function mallName(id) { var m = malls().find(function (x) { return x.id === id; }); return m ? m.name : '—'; }
+  function agentName(id) { var a = agentById(id); return a ? a.name : '—'; }
+
+  // ── 分页状态（默认 10 条/页，可切 10/20/50）──
+  var PAGE = { page: 1, size: 10 };
+
+  // ── 渲染（只读 · 真分页） ──
+  function agFiltered() {
+    var kw = (document.getElementById('agSearch').value || '').trim().toLowerCase();
+    var fMall = document.getElementById('agFilterMall').value;
+    var fStatus = document.getElementById('agFilterStatus').value;
+    return agents().filter(function (a) {
+      if (kw && String(a.name || '').toLowerCase().indexOf(kw) < 0 && String(a.phone || '').toLowerCase().indexOf(kw) < 0) { return false; }
+      if (fMall && a.mallId !== fMall) { return false; }
+      if (fStatus && a.status !== fStatus) { return false; }
+      return true;
+    });
+  }
+
+  function agRender() {
+    var list = agFiltered();
+    var total = list.length;
+    var pages = Math.max(1, Math.ceil(total / PAGE.size));
+    if (PAGE.page > pages) PAGE.page = pages;
+    if (PAGE.page < 1) PAGE.page = 1;
+    var start = (PAGE.page - 1) * PAGE.size;
+    var pageList = list.slice(start, start + PAGE.size);
+
+    var tbody = document.getElementById('agTbody');
+    var empty = document.getElementById('agEmpty');
+    document.getElementById('agError').style.display = 'none';
+    if (!total) {
+      tbody.innerHTML = '';
+      empty.style.display = 'flex';
+    } else {
+      empty.style.display = 'none';
+      tbody.innerHTML = pageList.map(function (a, i) {
+        var referrerCell = a.referrerId ? esc(agentName(a.referrerId)) : '<span class="text-muted">无</span>';
+        var mall = mallName(a.mallId);
+        return '<tr data-id="' + a.id + '">'
+          + '<td class="num-cell">' + (start + i + 1) + '</td>'
+          + '<td><div class="agent-cell">'
+          +   '<div class="agent-avatar" style="background:' + colorFor(a.name) + '">' + esc(String(a.name).charAt(0)) + '</div>'
+          +   '<div class="agent-cell__main"><div class="cell-strong" title="' + esc(a.name) + '">' + esc(a.name) + '</div>'
+          +   '<div class="agent-cell__meta" title="' + esc(a.email || '') + '">' + esc(a.email || '未填写邮箱') + '</div></div>'
+          + '</div></td>'
+          + '<td class="num-cell">' + esc(a.id) + '</td>'
+          + '<td><span class="mall-name" title="' + esc(mall) + '">' + esc(mall) + '</span></td>'
+          + '<td class="num-right"><span class="fa-num">' + money(a.commissionBalance) + '</span></td>'
+          + '<td class="cell-nowrap">' + tag(AG_STATUS, a.status) + '</td>'
+          + '<td class="cell-nowrap">' + referrerCell + '</td>'
+          + '<td class="num-cell">' + esc(a.phone) + '</td>'
+          + '<td class="table-actions">'
+          +   '<a class="action-link" data-act="view" data-id="' + a.id + '">查看详情</a>'
+          + '</td></tr>';
+      }).join('');
+    }
+
+    agRenderPager(total, pages);
+
+    var all = agents().length;
+    var enabled = agents().filter(function (a) { return a.status === 'enabled'; }).length;
+    var cbTotal = agents().reduce(function (s, a) { return s + Number(a.commissionBalance || 0); }, 0);
+    document.getElementById('agSummary').innerHTML = '共 <strong>' + all + '</strong> 位代理'
+      + ' · 启用 ' + enabled + ' · 禁用 ' + (all - enabled)
+      + ' · 返佣余额合计 <strong>' + money(cbTotal) + '</strong>'
+      + (total !== all ? ' · 当前筛选 <strong>' + total + '</strong> 条' : '');
+  }
+
+  // ── 分页条（页码可点，首末箭头禁用态，统计随筛选联动）──
+  function agRenderPager(total, pages) {
+    var html = '<div class="page-item' + (PAGE.page === 1 ? ' disabled' : '') + '" data-page="' + (PAGE.page - 1) + '">‹</div>';
+    for (var i = 1; i <= pages; i++) {
+      html += '<div class="page-item' + (i === PAGE.page ? ' active' : '') + '" data-page="' + i + '">' + i + '</div>';
+    }
+    html += '<div class="page-item' + (PAGE.page === pages ? ' disabled' : '') + '" data-page="' + (PAGE.page + 1) + '">›</div>';
+    document.getElementById('agPagerList').innerHTML = html;
+    var from = total === 0 ? 0 : (PAGE.page - 1) * PAGE.size + 1;
+    var to = Math.min(PAGE.page * PAGE.size, total);
+    document.getElementById('agPageInfo').textContent = total === 0
+      ? '共 0 条记录'
+      : '共 ' + total + ' 条记录，当前显示第 ' + from + '–' + to + ' 条';
+  }
+
+  function agSyncFilterOptions() {
+    var mallSel = document.getElementById('agFilterMall');
+    var curMall = mallSel.value;
+    mallSel.innerHTML = '<option value="">全部商城</option>'
+      + malls().map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + '</option>'; }).join('');
+    mallSel.value = curMall;
+  }
+
+  // ── 代理详情弹窗（只读：字段全 disabled + 保存隐藏 + 次按钮「关闭」）──
+  function agOpenView(id) {
+    var a = agentById(id);
+    if (!a) { FuloMaToast.error('代理不存在或已被删除'); return; }
+    var form = document.getElementById('agentForm');
+    form.querySelectorAll('input,select,textarea').forEach(function (el) { el.disabled = true; });
+    document.getElementById('btnSave').style.display = 'none';
+    document.getElementById('btnCancel').textContent = 'Close';
+    document.getElementById('agentModalTitle').textContent = '代理详情';
+    document.getElementById('fAgName').value = a.name || '—';
+    document.getElementById('fAgId').value = a.id || '—';
+    document.getElementById('fAgMall').value = mallName(a.mallId);
+    document.getElementById('fAgCommissionBalance').value = (a.commissionBalance != null ? money(a.commissionBalance) : '—');
+    document.getElementById('fAgStatus').value = (AG_STATUS[a.status] || AG_STATUS.disabled).text;
+    document.getElementById('fAgReferrer').value = a.referrerId ? agentName(a.referrerId) : '无';
+    document.getElementById('fAgPhone').value = a.phone || '—';
+    document.getElementById('fAgEmail').value = a.email || '—';
+    document.getElementById('fAgCreatedAt').value = a.createdAt || '—';
+    document.getElementById('agentDetailModal').style.display = 'flex';
+  }
+
+  // ── 事件（筛选变化后回第 1 页）──
+  function agApplyFilter() { PAGE.page = 1; agRender(); }
+  document.getElementById('agQueryBtn').addEventListener('click', function () { agApplyFilter(); FuloMaToast.success('查询完成'); });
+  document.getElementById('agResetBtn').addEventListener('click', function () {
+    document.getElementById('agSearch').value = '';
+    document.getElementById('agFilterMall').value = '';
+    document.getElementById('agFilterStatus').value = '';
+    agApplyFilter();
+  });
+  // 导出：按当前筛选结果生成导出任务（只读视图不落库）
+  document.getElementById('agExportBtn').addEventListener('click', function () {
+    var n = agFiltered().length;
+    if (!n) { FuloMaToast.warning('当前筛选结果为空，暂无可导出数据'); return; }
+    FuloMaToast.success('代理列表导出任务已创建，共 ' + n + ' 条');
+  });
+  document.getElementById('agSearch').addEventListener('input', agApplyFilter);
+  document.getElementById('agFilterMall').addEventListener('change', agApplyFilter);
+  document.getElementById('agFilterStatus').addEventListener('change', agApplyFilter);
+  document.getElementById('agPageSize').addEventListener('change', function () {
+    PAGE.size = parseInt(this.value, 10) || 10;
+    PAGE.page = 1;
+    agRender();
+  });
+  document.getElementById('agPagerList').addEventListener('click', function (e) {
+    var item = e.target.closest('.page-item');
+    if (!item || item.classList.contains('disabled')) return;
+    var p = parseInt(item.getAttribute('data-page'), 10);
+    if (!p || p === PAGE.page) return;
+    PAGE.page = p;
+    agRender();
+  });
+
+  // 行内操作（仅查看详情 → 只读 modal，替代原抽屉）
+  document.getElementById('agTbody').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) { return; }
+    if (el.getAttribute('data-act') === 'view') { agOpenView(el.getAttribute('data-id')); }
+  });
+
+  // 弹窗关闭（× / 次按钮「关闭」/ 遮罩点击）
+  document.getElementById('agentDetailModal').addEventListener('click', function (e) {
+    if (e.target === this || e.target.closest('[data-modal-close]')) { this.style.display = 'none'; }
+  });
+  // 只读态保存防误提交（双保险）
+  document.getElementById('btnSave').addEventListener('click', function () {
+    var form = document.getElementById('agentForm');
+    if (form.querySelector('[disabled]')) return;
+  });
+
+  // ── 加载态 / 错误降级 ──
+  function agSkeleton() {
+    var tbody = document.getElementById('agTbody');
+    var html = '';
+    for (var i = 0; i < 5; i++) {
+      html += '<tr>';
+      for (var c = 0; c < 9; c++) {
+        html += '<td><div class="skeleton" style="height:14px;width:' + (55 + ((i * 7 + c * 9) % 40)) + '%;"></div></td>';
+      }
+      html += '</tr>';
+    }
+    tbody.innerHTML = html;
+    document.getElementById('agEmpty').style.display = 'none';
+    document.getElementById('agError').style.display = 'none';
+  }
+  function agShowError() {
+    document.getElementById('agTbody').innerHTML = '';
+    document.getElementById('agEmpty').style.display = 'none';
+    document.getElementById('agError').style.display = 'flex';
+  }
+  function agLoad() {
+    agSkeleton();
+    setTimeout(function () {
+      try { agRender(); } catch (e) { agShowError(); }
+    }, 300);
+  }
+
+  agSyncFilterOptions();
+  agLoad();
+  document.getElementById('agRetryBtn').addEventListener('click', agLoad);
+})();
+</script>
+</body>
+</html>

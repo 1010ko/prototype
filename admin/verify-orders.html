@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>核销订单 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261015">
+  <style>
+    /* ── 结构类沿用 admin 既有页面约定（merchant-orders/enterprise-purchase-orders 同款） ── */
+    .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
+    .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; }
+    .kpi-card__label { font-size:13px; color:var(--text-secondary); }
+    .kpi-card__value { font-size:26px; font-weight:var(--font-weight-semibold,600); color:var(--text-primary); line-height:1.25; font-variant-numeric:tabular-nums; }
+    .kpi-card__sub { font-size:12px; color:var(--text-tertiary); }
+    .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width:180px; }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+    .pager-bar { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-top:1px solid var(--border-color-split); flex-wrap:wrap; gap:12px; }
+    .detail-section { margin-bottom:22px; }
+    .detail-section:last-child { margin-bottom:0; }
+    .detail-section__title { font-size:14px; font-weight:600; color:var(--text-primary); margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border-color-split); }
+    .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; }
+    .detail-item { display:flex; font-size:13px; line-height:1.6; }
+    .detail-item__label { color:var(--text-tertiary); width:84px; flex-shrink:0; }
+    .detail-item__value { color:var(--text-primary); flex:1; word-break:break-all; }
+
+    /* ── 页内补充类（vo- 前缀） ── */
+    .vo-tip { display:flex; gap:10px; align-items:flex-start; padding:12px 16px; margin-bottom:16px; border-radius:var(--radius-md,8px); background:var(--primary-color-light,#e6f0ff); font-size:13px; color:var(--text-secondary); line-height:1.7; }
+    .vo-tip b { color:var(--text-primary); }
+    .vo-tip svg { flex:none; margin-top:3px; }
+    .vo-error { display:none; align-items:center; gap:12px; padding:12px 16px; margin-bottom:16px; border:1px solid var(--color-error-border,#ffccc7); background:var(--color-error-bg,#fff2f0); border-radius:var(--radius-md,8px); color:var(--color-error,#ff4d4f); font-size:13px; }
+    .vo-error--show { display:flex; }
+    .vo-error__spacer { flex:1; }
+    .vo-num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .vo-num--strong { font-weight:600; }
+    .vo-vo-no { font-family:monospace; font-size:12px; white-space:nowrap; }
+    .vo-cust { display:flex; align-items:center; gap:8px; }
+    .vo-avatar { width:26px; height:26px; border-radius:50%; color:#fff; font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; flex:none; }
+    .vo-cust__email { font-size:13px; white-space:nowrap; }
+    .vo-sub { font-size:12px; color:var(--text-tertiary); white-space:nowrap; }
+    .vo-weak { color:var(--text-tertiary); }
+    .vo-type { display:flex; flex-direction:column; gap:3px; }
+    .vo-toolbar { display:flex; align-items:center; gap:10px; padding:12px 20px; border-bottom:1px solid var(--border-color-split); flex-wrap:wrap; }
+    .vo-toolbar__count { font-size:13px; color:var(--text-secondary); }
+    .vo-toolbar__right { margin-left:auto; font-size:13px; color:var(--text-secondary); }
+    .vo-skeleton td { padding:12px 10px; }
+    .vo-skeleton .sk { height:14px; border-radius:4px; background:var(--fill-color-quaternary,#f2f3f5); }
+    .vo-void-reason { border:1px solid var(--color-error-border,#ffccc7); background:var(--color-error-bg,#fff2f0); border-radius:var(--radius-md,8px); padding:12px 14px; font-size:13px; color:var(--text-secondary); line-height:1.7; }
+    .vo-void-reason--missing { color:var(--color-error,#ff4d4f); font-weight:600; }
+    .vo-chain-note { font-size:12px; color:var(--text-tertiary); line-height:1.8; margin:0; }
+    .vo-date-sep { color:var(--text-tertiary); }
+    @media (max-width:1280px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } }
+  </style>
+</head>
+<body data-page="verify-orders">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR（由 fuloma-design.js 渲染，key 由卡A注册）════════════ -->
+  <aside class="sidebar" data-active="verify-orders"></aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">订单风控</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">核销订单</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、核销订单、企业…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="operators.html">账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');">退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:24px;flex:1;">
+
+      <!-- 加载失败条 -->
+      <div class="vo-error" id="voError">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 5v4M8 11h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span id="voErrorText">核销订单数据加载失败</span>
+        <span class="vo-error__spacer"></span>
+        <button class="btn btn-sm" id="voRetry">重试</button>
+      </div>
+
+      <!-- 口径提示条 -->
+      <div class="vo-tip">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4M8 5h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <div>
+          <b>核销订单</b>：企业通过发放工具（邮件 / 商品 / 抽奖等）发放权益，客户在消费端领取并核销后生成。状态：<b>待核销 → 已核销</b>（终态）；发放撤销或超期作废为 <b>已失效</b>（终态）。本页为跨商户只读监管视图，平台不触发任何状态迁移。
+        </div>
+      </div>
+
+      <!-- KPI -->
+      <div class="kpi-grid" id="voKpi"></div>
+
+      <!-- 筛选卡 -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <select class="fl-select" id="voMerchant" title="所属商户">
+            <option value="">全部商户</option>
+          </select>
+          <select class="fl-select" id="voSite" title="所属站点">
+            <option value="">全部站点</option>
+          </select>
+          <select class="fl-select" id="voType" title="核销类型">
+            <option value="">全部类型</option>
+            <option value="goods">商品</option>
+            <option value="balance">账户余额</option>
+            <option value="coupon">优惠券</option>
+          </select>
+          <select class="fl-select" id="voStatus" title="状态">
+            <option value="">全部状态</option>
+            <option value="pending">待核销</option>
+            <option value="verified">已核销</option>
+            <option value="voided">已失效</option>
+          </select>
+          <input class="fl-input" id="voKeyword" type="text" placeholder="VO 单号 / 企业 / 客户邮箱" maxlength="40" style="width:220px;">
+          <label class="vo-sub" for="voDateStart" style="white-space:nowrap;">发放时间</label>
+          <input class="fl-input" id="voDateStart" type="date" style="width:150px;" title="发放开始日期">
+          <span class="vo-date-sep">至</span>
+          <input class="fl-input" id="voDateEnd" type="date" style="width:150px;" title="发放结束日期">
+          <button class="btn btn-primary" id="voSearch">查询</button>
+          <button class="btn" id="voReset">重置</button>
+        </div>
+      </div>
+
+      <!-- 列表卡 -->
+      <div class="table-wrap">
+        <div class="vo-toolbar">
+          <button class="btn btn-primary" id="voExport">批量导出</button>
+          <span class="vo-toolbar__count">已选 <b id="voChecked">0</b> 条</span>
+          <span class="vo-toolbar__right" id="voTotalInfo">共 0 条记录</span>
+        </div>
+        <table class="fl-table fl-table--sticky-actions" style="min-width:1560px;">
+          <thead>
+            <tr>
+              <th style="width:42px;text-align:center;"><input type="checkbox" class="select-all" id="voSelectAll" title="全选本页"></th>
+              <th style="width:52px;">序号</th>
+              <th style="min-width:130px;">VO 单号</th>
+              <th style="min-width:130px;">所属商户</th>
+              <th style="min-width:150px;">所属站点</th>
+              <th style="min-width:140px;">采购企业</th>
+              <th style="min-width:180px;">领用客户</th>
+              <th style="min-width:150px;">核销类型 / 权益内容</th>
+              <th style="width:70px;text-align:right;">数量</th>
+              <th style="width:100px;text-align:right;">单价</th>
+              <th style="width:110px;text-align:right;">价值</th>
+              <th style="min-width:90px;">状态</th>
+              <th style="min-width:130px;">发放时间</th>
+              <th style="min-width:130px;">核销时间</th>
+              <th style="width:80px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="voTbody"></tbody>
+        </table>
+
+        <div class="empty-state" id="voEmpty" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="4" stroke="currentColor" stroke-width="2"/><path d="M10 26h44M22 36h20M22 44h12" stroke="currentColor" stroke-width="2"/></svg>
+          <div class="empty-state__text" id="voEmptyText">暂无核销订单</div>
+          <button class="btn" id="voEmptyReset" style="margin-top:12px;">清空筛选条件</button>
+        </div>
+
+        <div class="pager-bar">
+          <div style="font-size:13px;color:var(--text-secondary);" id="voPageInfo">共 0 条记录</div>
+          <div class="pagination" id="voPager" style="padding:0;"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  FuloMaTabs.register('verify-orders', '核销订单', '订单风控', 'verify-orders.html');
+  FuloMaTabs.openTab('verify-orders');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'verify-orders');
+
+  /* ── 纯工具：转义 / 标签 / 数值 ─────────────────────── */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function tag(cls, text) { return '<span class="tag ' + cls + '">' + esc(text) + '</span>'; }
+  function intNum(v) { return String(parseInt(Number(v), 10) || 0); }
+  function money(n, cur) {
+    var v = Number(n || 0);
+    var c = cur || 'USD';
+    if (window.TDBH && typeof TDBH.money === 'function') return TDBH.money(v, c);
+    return c + ' ' + v.toFixed(2);
+  }
+  function fmtDT(iso) {
+    if (iso === null || iso === undefined || iso === '') return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)
+      + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function dayOf(iso) { return iso ? String(iso).slice(0, 10) : ''; }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+  }
+  function colorFor(s) {
+    var h = 0, str = String(s || '');
+    for (var i = 0; i < str.length; i++) h = str.charCodeAt(i) + ((h << 5) - h);
+    return ['#0068e0', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2'][Math.abs(h) % 6];
+  }
+
+  /* ── 状态 / 类型字典（三态三类型，未知值兜底 default） ── */
+  var VERIFY_STATUS = {
+    pending:  { text: '待核销', cls: 'tag--warning' },
+    verified: { text: '已核销', cls: 'tag--success' },
+    voided:   { text: '已失效', cls: 'tag--default' }
+  };
+  var VERIFY_TYPE = {
+    goods:  { text: '商品',     cls: 'tag--info' },
+    balance:{ text: '账户余额', cls: 'tag--primary' },
+    coupon: { text: '优惠券',   cls: 'tag--default' }
+  };
+
+  var state = {
+    page: 1, pageSize: 10,
+    loading: true, failed: false,
+    selected: [],
+    filters: { merchant: '', site: '', type: '', status: '', kw: '', from: '', to: '' }
+  };
+
+  /* ── 数据底座校验 ───────────────────────────────────── */
+  function baseOk() {
+    return !!(window.TDB && window.TDBH && Array.isArray(window.TDB.enterpriseVerifyOrders));
+  }
+  function allOrders() { return (window.TDB && window.TDB.enterpriseVerifyOrders) || []; }
+
+  /* ── 名称 map 一次性构建（跨商户，缺失不抛错） ───────── */
+  function buildMaps() {
+    var maps = { merchant: {}, site: {}, ent: {}, acc: {}, grant: {}, prod: {}, coupon: {} };
+    function index(coll, key) {
+      (((window.TDB && window.TDB[coll]) || [])).forEach(function (r) { if (r && r.id != null) maps[key][r.id] = r; });
+    }
+    index('merchants', 'merchant');
+    index('sites', 'site');
+    index('enterprises', 'ent');
+    index('accounts', 'acc');
+    index('benefitGrants', 'grant');
+    index('products', 'prod');
+    index('coupons', 'coupon');
+    return maps;
+  }
+  var MAP = baseOk() ? buildMaps() : { merchant: {}, site: {}, ent: {}, acc: {}, grant: {}, prod: {}, coupon: {} };
+
+  /* 外键解析：命中显名称；有 id 无记录显 id（弱化）；无 id 显 — */
+  function resolveName(map, id) {
+    if (id === null || id === undefined || id === '') return { text: '—', missing: true, empty: true };
+    var row = map[id];
+    if (row) return { text: row.name || row.title || id, missing: false, empty: false };
+    return { text: String(id), missing: true, empty: false };
+  }
+  function merchantName(o) { return resolveName(MAP.merchant, o.merchantId); }
+  function siteName(o) { return resolveName(MAP.site, o.siteId); }
+  function enterpriseName(o) { return resolveName(MAP.ent, o.enterpriseId); }
+  function accountOf(o) {
+    if (o.accountId === null || o.accountId === undefined || o.accountId === '') return null;
+    return MAP.acc[o.accountId] || null;
+  }
+  function grantOf(o) {
+    if (o.grantId === null || o.grantId === undefined || o.grantId === '') return null;
+    return MAP.grant[o.grantId] || null;
+  }
+  /* 权益内容：balance 显“账户余额”；goods 显商品名；coupon 显券名；外键缺失显 id/— */
+  function itemName(o) {
+    if (o.type === 'goods') return resolveName(MAP.prod, o.productId);
+    if (o.type === 'coupon') return resolveName(MAP.coupon, o.couponId);
+    if (o.type === 'balance') return { text: '账户余额', missing: false, empty: false };
+    return { text: '—', missing: true, empty: true };
+  }
+  /* 发放渠道（OQ-9）：仅当 VO 或批次记录自带来源字段时展示，不新增类型枚举；现种子无该字段 → — */
+  function grantChannel(o, g) {
+    var v = o.channel || o.source || o.grantChannel || (g && (g.channel || g.source || g.grantChannel));
+    var dict = { email: '邮件发放', product: '商品发放', lottery: '抽奖发放', lottery_wheel: '大转盘抽奖' };
+    if (v === null || v === undefined || v === '') return '';
+    return dict[v] || String(v);
+  }
+
+  function showError(msg) {
+    document.getElementById('voErrorText').textContent = msg || '核销订单数据加载失败';
+    document.getElementById('voError').classList.add('vo-error--show');
+  }
+  function clearError() { document.getElementById('voError').classList.remove('vo-error--show'); }
+
+  /* ── 筛选 + 排序（排序基准 verifiedAt||claimedAt||createdAt，倒序，无效日期置底） ── */
+  function refTime(o) {
+    var iso = o.verifiedAt || o.claimedAt || o.createdAt;
+    var t = iso ? new Date(iso).getTime() : NaN;
+    return isNaN(t) ? null : t;
+  }
+  function filtered() {
+    var f = state.filters;
+    var kw = String(f.kw || '').trim().toLowerCase();
+    var list = allOrders().filter(function (o) {
+      if (f.merchant && o.merchantId !== f.merchant) return false;
+      if (f.site && o.siteId !== f.site) return false;
+      if (f.type && o.type !== f.type) return false;
+      if (f.status && o.status !== f.status) return false;
+      if (kw) {
+        var acc = accountOf(o);
+        var hay = [
+          String(o.id || '').toLowerCase(),
+          String(o.id || '').toUpperCase(),
+          (enterpriseName(o).text || '').toLowerCase(),
+          (acc ? (acc.email || '') : '').toLowerCase(),
+          (acc ? (acc.name || '') : '').toLowerCase()
+        ].join(' ');
+        if (hay.indexOf(kw) < 0 && hay.indexOf(kw.toUpperCase()) < 0) return false;
+      }
+      /* 日期区间：以发放时间 sentAt 为基准；空值记录在设置了区间时不命中 */
+      var sent = dayOf(o.sentAt);
+      if (f.from && (!sent || sent < f.from)) return false;
+      if (f.to && (!sent || sent > f.to)) return false;
+      return true;
+    });
+    return list.sort(function (a, b) {
+      var ta = refTime(a), tb = refTime(b);
+      if (ta === null && tb === null) return 0;
+      if (ta === null) return 1;
+      if (tb === null) return -1;
+      return tb - ta;
+    });
+  }
+
+  /* ── 商户 → 站点 级联下拉 ─────────────────────────── */
+  function initMerchantOptions() {
+    var ms = (window.TDB && window.TDB.merchants) || [];
+    var html = '<option value="">全部商户</option>' + ms.map(function (m) {
+      var suffix = m.status === 'disabled' ? '（已禁用）' : '';
+      return '<option value="' + esc(m.id) + '">' + esc((m.name || m.id) + suffix) + '</option>';
+    }).join('');
+    document.getElementById('voMerchant').innerHTML = html;
+  }
+  function rebuildSiteOptions(preserveValue) {
+    var mid = state.filters.merchant;
+    var sites = ((window.TDB && window.TDB.sites) || []).filter(function (s) {
+      return !mid || s.merchantId === mid;
+    });
+    var html = '<option value="">全部站点</option>' + sites.map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name || s.id) + '</option>';
+    }).join('');
+    var sel = document.getElementById('voSite');
+    sel.innerHTML = html;
+    sel.value = preserveValue && sites.some(function (s) { return s.id === preserveValue; }) ? preserveValue : '';
+    state.filters.site = sel.value;
+  }
+
+  /* ── KPI（全量口径，与列表同源） ───────────────────── */
+  function sumByCurrency(rows, field) {
+    var bag = {};
+    rows.forEach(function (o) {
+      var c = o.currency || 'USD';
+      bag[c] = (bag[c] || 0) + Number(o[field] || 0);
+    });
+    var parts = Object.keys(bag).sort().map(function (c) { return money(bag[c], c); });
+    return parts.join(' · ') || money(0, 'USD');
+  }
+  function renderKpi() {
+    var list = allOrders();
+    var verified = list.filter(function (o) { return o.status === 'verified'; });
+    var pending = list.filter(function (o) { return o.status === 'pending'; });
+    var voided = list.filter(function (o) { return o.status === 'voided'; });
+    var verifiedQty = verified.reduce(function (s, o) { return s + Number(o.quantity || 0); }, 0);
+    var merchants = {};
+    list.forEach(function (o) { merchants[o.merchantId] = true; });
+    var cards = [
+      { label: '核销订单数', value: String(list.length), sub: '已核销 ' + verified.length + ' · 待核销 ' + pending.length + ' · 已失效 ' + voided.length + ' · 覆盖 ' + Object.keys(merchants).length + ' 家商户' },
+      { label: '已核销数量', value: intNum(verifiedQty), sub: '已核销订单权益数量合计' },
+      { label: '核销价值', value: sumByCurrency(verified, 'value'), sub: '仅统计已核销（终态）订单价值' },
+      { label: '待核销价值', value: sumByCurrency(pending, 'value'), sub: '待核销 ' + pending.length + ' 笔 · 客户已领取待核销' }
+    ];
+    document.getElementById('voKpi').innerHTML = cards.map(function (c) {
+      return '<div class="kpi-card"><div class="kpi-card__label">' + esc(c.label) + '</div>'
+        + '<div class="kpi-card__value">' + esc(c.value) + '</div>'
+        + '<div class="kpi-card__sub">' + esc(c.sub) + '</div></div>';
+    }).join('');
+  }
+
+  /* ── 表格渲染 ─────────────────────────────────────── */
+  function weakCell(r) {
+    return r.empty ? '<span class="vo-weak">—</span>'
+      : (r.missing ? '<span class="vo-weak" title="外键记录缺失">' + esc(r.text) + '</span>' : esc(r.text));
+  }
+  function customerCell(o) {
+    var acc = accountOf(o);
+    var primary, secondary, initial;
+    if (acc) {
+      primary = acc.email || acc.name || o.accountId;
+      secondary = acc.email ? (acc.name || '') : '';
+      initial = String(primary || '?').charAt(0).toUpperCase();
+    } else {
+      primary = o.accountId || '—';
+      secondary = '';
+      initial = '?';
+    }
+    return '<div class="vo-cust"><span class="vo-avatar" style="background:' + colorFor(o.accountId || primary) + '">' + esc(initial) + '</span>'
+      + '<div><div class="vo-cust__email">' + esc(primary) + '</div>'
+      + (secondary ? '<div class="vo-sub">' + esc(secondary) + '</div>' : '<div class="vo-sub vo-weak">未匹配客户资料</div>')
+      + '</div></div>';
+  }
+  function typeCell(o) {
+    var t = VERIFY_TYPE[o.type] || { text: o.type, cls: 'tag--default' };
+    var item = itemName(o);
+    return '<div class="vo-type">' + tag(t.cls, t.text)
+      + '<span class="vo-sub' + (item.missing ? ' vo-weak' : '') + '">' + (item.empty ? '—' : esc(item.text)) + '</span></div>';
+  }
+
+  function renderTable() {
+    var tbody = document.getElementById('voTbody');
+    var empty = document.getElementById('voEmpty');
+    renderKpi();
+
+    if (state.loading) {
+      var sk = '';
+      for (var i = 0; i < 6; i++) {
+        sk += '<tr class="vo-skeleton">';
+        for (var c = 0; c < 15; c++) sk += '<td><div class="sk" style="width:' + (45 + ((i * 7 + c * 13) % 45)) + '%;"></div></td>';
+        sk += '</tr>';
+      }
+      tbody.innerHTML = sk;
+      empty.style.display = 'none';
+      document.getElementById('voPager').innerHTML = '';
+      document.getElementById('voTotalInfo').textContent = '数据加载中…';
+      document.getElementById('voPageInfo').textContent = '数据加载中…';
+      return;
+    }
+
+    var rows = filtered();
+    var total = rows.length;
+    document.getElementById('voChecked').textContent = state.selected.length;
+
+    if (!total) {
+      tbody.innerHTML = '';
+      empty.style.display = 'flex';
+      var hasAny = allOrders().length > 0;
+      document.getElementById('voEmptyText').textContent = hasAny ? '没有符合筛选条件的核销订单，请调整筛选条件' : '暂无核销订单';
+      document.getElementById('voEmptyReset').style.display = hasAny ? '' : 'none';
+      document.getElementById('voSelectAll').checked = false;
+      document.getElementById('voSelectAll').indeterminate = false;
+      document.getElementById('voPager').innerHTML = '';
+      document.getElementById('voTotalInfo').textContent = '共 0 条记录';
+      document.getElementById('voPageInfo').textContent = '共 0 条记录';
+      return;
+    }
+    empty.style.display = 'none';
+
+    var pages = Math.ceil(total / state.pageSize) || 1;
+    if (state.page > pages) state.page = pages;
+    if (state.page < 1) state.page = 1;
+    var start = (state.page - 1) * state.pageSize;
+    var pageData = rows.slice(start, start + state.pageSize);
+    var pageIds = pageData.map(function (o) { return o.id; });
+    var pickedOnPage = pageIds.filter(function (id) { return state.selected.indexOf(id) >= 0; });
+
+    tbody.innerHTML = pageData.map(function (o, i) {
+      var st = VERIFY_STATUS[o.status] || { text: o.status, cls: 'tag--default' };
+      var checked = state.selected.indexOf(o.id) >= 0;
+      var mName = merchantName(o), sName = siteName(o), eName = enterpriseName(o);
+      return '<tr data-id="' + esc(o.id) + '">'
+        + '<td style="text-align:center;"><input type="checkbox" class="row-checkbox" data-pick="' + esc(o.id) + '"' + (checked ? ' checked' : '') + '></td>'
+        + '<td class="vo-weak">' + (start + i + 1) + '</td>'
+        + '<td><span class="vo-vo-no">' + esc(o.id || '—') + '</span></td>'
+        + '<td>' + weakCell(mName) + '</td>'
+        + '<td>' + weakCell(sName) + '</td>'
+        + '<td>' + weakCell(eName) + '</td>'
+        + '<td>' + customerCell(o) + '</td>'
+        + '<td>' + typeCell(o) + '</td>'
+        + '<td style="text-align:right;"><span class="vo-num">' + intNum(o.quantity) + '</span></td>'
+        + '<td style="text-align:right;"><span class="vo-num vo-weak">' + money(o.unitValue, o.currency) + '</span></td>'
+        + '<td style="text-align:right;"><span class="vo-num vo-num--strong">' + money(o.value, o.currency) + '</span></td>'
+        + '<td>' + tag(st.cls, st.text) + '</td>'
+        + '<td><span class="vo-num">' + esc(fmtDT(o.sentAt)) + '</span></td>'
+        + '<td>' + (o.verifiedAt
+            ? '<span class="vo-num">' + esc(fmtDT(o.verifiedAt)) + '</span>'
+            : '<span class="vo-weak">—</span>') + '</td>'
+        + '<td class="table-actions"><a class="action-link" data-act="detail" data-id="' + esc(o.id) + '">详情</a></td>'
+        + '</tr>';
+    }).join('');
+
+    var selectAll = document.getElementById('voSelectAll');
+    selectAll.checked = pickedOnPage.length === pageIds.length;
+    selectAll.indeterminate = pickedOnPage.length > 0 && pickedOnPage.length < pageIds.length;
+
+    renderPager(total, pages);
+    var from = start + 1, to = Math.min(start + state.pageSize, total);
+    var info = '共 ' + total + ' 条记录，当前显示第 ' + from + '–' + to + ' 条';
+    document.getElementById('voTotalInfo').textContent = '共 ' + total + ' 条记录';
+    document.getElementById('voPageInfo').textContent = info;
+  }
+
+  function renderPager(total, pages) {
+    var el = document.getElementById('voPager');
+    if (!total) { el.innerHTML = ''; return; }
+    var h = '<span class="page-item' + (state.page === 1 ? ' disabled' : '') + '" data-page="prev">‹</span>';
+    for (var i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || (i >= state.page - 1 && i <= state.page + 1)) {
+        h += '<span class="page-item' + (i === state.page ? ' active' : '') + '" data-page="' + i + '">' + i + '</span>';
+      } else if (i === state.page - 2 || i === state.page + 2) {
+        h += '<span class="page-item disabled">…</span>';
+      }
+    }
+    h += '<span class="page-item' + (state.page === pages ? ' disabled' : '') + '" data-page="next">›</span>';
+    el.innerHTML = h;
+  }
+
+  /* ── 详情抽屉（只读，footer 仅关闭） ───────────────── */
+  function detailItem(label, valueHtml) {
+    return '<div class="detail-item"><span class="detail-item__label">' + esc(label) + '</span>'
+      + '<span class="detail-item__value">' + valueHtml + '</span></div>';
+  }
+  function openDetail(id) {
+    var o = allOrders().filter(function (x) { return x.id === id; })[0];
+    if (!o) { FuloMaToast.warning('核销订单不存在或已被清理'); renderTable(); return; }
+    var st = VERIFY_STATUS[o.status] || { text: o.status, cls: 'tag--default' };
+    var t = VERIFY_TYPE[o.type] || { text: o.type, cls: 'tag--default' };
+    var item = itemName(o);
+    var g = grantOf(o);
+    var channel = grantChannel(o, g);
+
+    var grantHtml;
+    if (g) grantHtml = esc(g.title || g.id) + '<div class="vo-sub">批次号 ' + esc(g.id) + '</div>';
+    else grantHtml = o.grantId ? '<span class="vo-weak" title="发放批次记录缺失">' + esc(o.grantId) + '</span>' : '<span class="vo-weak">—</span>';
+
+    var body = ''
+      + '<div class="detail-section"><div class="detail-section__title">订单与权益</div><div class="detail-grid">'
+      + detailItem('VO 单号', '<span class="vo-vo-no">' + esc(o.id || '—') + '</span>')
+      + detailItem('状态', tag(st.cls, st.text))
+      + detailItem('所属商户', weakCell(merchantName(o)))
+      + detailItem('所属站点', weakCell(siteName(o)))
+      + detailItem('采购企业', weakCell(enterpriseName(o)))
+      + detailItem('领用客户', (function () {
+          var acc = accountOf(o);
+          if (!acc) return '<span class="vo-weak">' + esc(o.accountId || '—') + '</span>';
+          return esc(acc.email || acc.name || o.accountId) + (acc.name && acc.email ? '<div class="vo-sub">' + esc(acc.name) + '</div>' : '');
+        })())
+      + detailItem('发放批次', grantHtml)
+      + detailItem('发放渠道', channel ? esc(channel) : '<span class="vo-weak">—</span>')
+      + detailItem('核销类型', tag(t.cls, t.text))
+      + detailItem('权益内容', item.empty ? '<span class="vo-weak">—</span>' : ('<span class="' + (item.missing ? 'vo-weak' : '') + '">' + esc(item.text) + '</span>'))
+      + detailItem('数量', '<span class="vo-num">' + intNum(o.quantity) + '</span>')
+      + detailItem('单价', '<span class="vo-num">' + money(o.unitValue, o.currency) + '</span>')
+      + detailItem('价值', '<span class="vo-num vo-num--strong">' + money(o.value, o.currency) + '</span>')
+      + detailItem('币种', esc(o.currency || '—'))
+      + '</div></div>'
+      + '<div class="detail-section"><div class="detail-section__title">时间链路（发放 → 领取 → 核销）</div><div class="detail-grid">'
+      + detailItem('发放时间', '<span class="vo-num">' + esc(fmtDT(o.sentAt)) + '</span>')
+      + detailItem('领取时间', '<span class="vo-num">' + esc(fmtDT(o.claimedAt)) + '</span>')
+      + detailItem('核销时间', '<span class="vo-num">' + esc(fmtDT(o.verifiedAt)) + '</span>')
+      + detailItem('创建时间', '<span class="vo-num">' + esc(fmtDT(o.createdAt)) + '</span>')
+      + '</div></div>';
+
+    if (o.status === 'voided') {
+      body += '<div class="detail-section"><div class="detail-section__title">失效信息</div>'
+        + (o.voidReason
+            ? '<div class="vo-void-reason">' + esc(o.voidReason) + '</div>'
+            : '<div class="vo-void-reason vo-void-reason--missing">失效原因缺失（数据异常）</div>')
+        + '</div>';
+    } else {
+      body += '<p class="vo-chain-note">核销链路：企业采购 → 发放工具发放（批次 ' + esc(o.grantId || '—') + '）→ 客户在消费端领取 → 完成核销。核销完成后价值计入企业已消耗份额；平台仅做只读监管。</p>';
+    }
+
+    var d = FuloMaDrawer.open({
+      title: '核销订单详情',
+      body: body,
+      footer: '<button class="btn btn-primary" data-close>关闭</button>',
+      width: '680px'
+    });
+    d.drawer.querySelector('[data-close]').addEventListener('click', function () { d.close(); });
+  }
+
+  /* ── 批量导出（勾选口径；空集 warning 拦截；非空二确；静态文件名 toast） ── */
+  function exportSelected() {
+    if (!state.selected.length) {
+      FuloMaToast.warning('请先勾选需要导出的核销订单');
+      return;
+    }
+    var rows = allOrders().filter(function (o) { return state.selected.indexOf(o.id) >= 0; });
+    if (!rows.length) {
+      FuloMaToast.warning('所选订单已不存在，请重新勾选');
+      state.selected = [];
+      renderTable();
+      return;
+    }
+    FuloMaConfirm.show({
+      title: '批量导出',
+      content: '将导出已勾选的 ' + rows.length + ' 条核销订单（按当前筛选口径）为 CSV 文件，是否继续？',
+      okText: '确认导出',
+      onOk: function () {
+        FuloMaToast.success('已导出 核销订单_' + today() + '.csv（共 ' + rows.length + ' 行，静态模拟）');
+      },
+      onCancel: function () { FuloMaToast.info('已取消导出'); }
+    });
+  }
+
+  /* ── 加载（模拟异步 + 失败重试） ───────────────────── */
+  function loadList(withLoading) {
+    if (withLoading) { state.loading = true; renderTable(); }
+    setTimeout(function () {
+      state.loading = false;
+      renderTable();
+    }, withLoading ? 360 : 0);
+  }
+
+  /* ── 筛选交互 ─────────────────────────────────────── */
+  function dateRangeValid() {
+    var f = state.filters;
+    if (f.from && f.to && f.to < f.from) {
+      FuloMaToast.warning('结束日期不能早于开始日期');
+      return false;
+    }
+    return true;
+  }
+  function applyFilter(resetPage) {
+    if (resetPage) state.page = 1;
+    state.selected = [];
+    renderTable();
+  }
+
+  document.getElementById('voMerchant').addEventListener('change', function () {
+    state.filters.merchant = this.value;
+    rebuildSiteOptions();   /* 切商户联动重置站点 */
+    applyFilter(true);
+  });
+  document.getElementById('voSite').addEventListener('change', function () {
+    state.filters.site = this.value;
+    applyFilter(true);
+  });
+  document.getElementById('voType').addEventListener('change', function () {
+    state.filters.type = this.value;
+    applyFilter(true);
+  });
+  document.getElementById('voStatus').addEventListener('change', function () {
+    state.filters.status = this.value;
+    applyFilter(true);
+  });
+  document.getElementById('voKeyword').addEventListener('input', function () {
+    state.filters.kw = this.value;
+    applyFilter(true);
+  });
+  document.getElementById('voDateStart').addEventListener('change', function () {
+    state.filters.from = this.value;
+    if (!dateRangeValid()) return;   /* 倒置拦截：不应用本次日期 */
+    applyFilter(true);
+  });
+  document.getElementById('voDateEnd').addEventListener('change', function () {
+    state.filters.to = this.value;
+    if (!dateRangeValid()) return;
+    applyFilter(true);
+  });
+  document.getElementById('voSearch').addEventListener('click', function () {
+    if (!dateRangeValid()) return;
+    state.page = 1;
+    renderTable();
+    FuloMaToast.info('查询完成，共 ' + filtered().length + ' 条核销订单');
+  });
+
+  function resetFilters() {
+    state.filters = { merchant: '', site: '', type: '', status: '', kw: '', from: '', to: '' };
+    ['voKeyword', 'voType', 'voStatus', 'voDateStart', 'voDateEnd'].forEach(function (k) {
+      document.getElementById(k).value = '';
+    });
+    document.getElementById('voMerchant').value = '';
+    rebuildSiteOptions();
+    applyFilter(true);
+    FuloMaToast.info('筛选条件已重置');
+  }
+  document.getElementById('voReset').addEventListener('click', resetFilters);
+  document.getElementById('voEmptyReset').addEventListener('click', resetFilters);
+
+  /* ── 勾选（全选限本页；翻页 / 筛选清空，避免误导出） ── */
+  document.getElementById('voSelectAll').addEventListener('change', function () {
+    var checked = this.checked;
+    var pageIds = filtered().slice((state.page - 1) * state.pageSize, state.page * state.pageSize).map(function (o) { return o.id; });
+    if (checked) {
+      pageIds.forEach(function (id) { if (state.selected.indexOf(id) < 0) state.selected.push(id); });
+    } else {
+      state.selected = state.selected.filter(function (id) { return pageIds.indexOf(id) < 0; });
+    }
+    renderTable();
+  });
+  document.getElementById('voTbody').addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-pick]');
+    if (!cb) return;
+    var id = cb.getAttribute('data-pick');
+    if (cb.checked) { if (state.selected.indexOf(id) < 0) state.selected.push(id); }
+    else state.selected = state.selected.filter(function (x) { return x !== id; });
+    document.getElementById('voChecked').textContent = state.selected.length;
+    var pageIds = filtered().slice((state.page - 1) * state.pageSize, state.page * state.pageSize).map(function (o) { return o.id; });
+    var picked = pageIds.filter(function (pid) { return state.selected.indexOf(pid) >= 0; });
+    var selectAll = document.getElementById('voSelectAll');
+    selectAll.checked = picked.length === pageIds.length;
+    selectAll.indeterminate = picked.length > 0 && picked.length < pageIds.length;
+  });
+
+  /* ── 行操作（仅详情） / 分页 / 导出 / 重试 ─────────── */
+  document.getElementById('voTbody').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    if (el.getAttribute('data-act') === 'detail') openDetail(el.getAttribute('data-id'));
+  });
+  document.getElementById('voPager').addEventListener('click', function (e) {
+    var el = e.target.closest('.page-item');
+    if (!el || el.classList.contains('disabled')) return;
+    var p = el.getAttribute('data-page');
+    var pages = Math.ceil(filtered().length / state.pageSize) || 1;
+    if (p === 'prev') { if (state.page > 1) state.page--; }
+    else if (p === 'next') { if (state.page < pages) state.page++; }
+    else state.page = Number(p) || 1;
+    state.selected = [];
+    renderTable();
+  });
+  document.getElementById('voExport').addEventListener('click', exportSelected);
+  document.getElementById('voRetry').addEventListener('click', function () {
+    clearError();
+    FuloMaToast.info('正在重新加载核销订单…');
+    if (!baseOk()) { showError('核销订单数据加载失败：数据底座缺失或 enterpriseVerifyOrders 集合异常，请稍后重试'); return; }
+    MAP = buildMaps();
+    initMerchantOptions();
+    rebuildSiteOptions();
+    renderKpi();
+    loadList(true);
+  });
+
+  /* ── 初始化 ──────────────────────────────────────── */
+  (function init() {
+    if (!window.TDB || !window.TDBH) {
+      showError('核销订单数据加载失败：数据底座 tenant-db.js / tdb-helpers.js 未加载，请刷新页面重试');
+      return;
+    }
+    if (!Array.isArray(window.TDB.enterpriseVerifyOrders)) {
+      showError('核销订单数据加载失败：数据实体 enterpriseVerifyOrders 缺失或格式异常');
+      return;
+    }
+    clearError();
+    initMerchantOptions();
+    rebuildSiteOptions();
+    loadList(true);
+  })();
+</script>
+</body>
+</html>

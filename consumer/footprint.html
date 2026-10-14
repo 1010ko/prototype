@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>FuloMax - 足迹历史</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="region-catalog.js?v=2"></script>
+  <script src="platform-products.js?v=2"></script>
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
+  <style>
+    /* ===== page: footprint ===== */
+    .fx-page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
+    .fx-group-title { font-size:13.5px; font-weight:700; color:var(--text-2); margin:18px 4px 10px; display:flex; align-items:center; gap:8px; }
+    .fx-group-title:first-of-type { margin-top:0; }
+    .fx-card--product { position:relative; }
+    .fx-card__del {
+      position:absolute; top:8px; right:8px; z-index:2;
+      width:30px; height:30px; border-radius:50%; border:none; cursor:pointer;
+      background:rgba(255,255,255,0.92); color:var(--text-3);
+      display:flex; align-items:center; justify-content:center; font-size:14px;
+      box-shadow:0 2px 8px rgba(0,0,0,0.15); transition:transform .12s var(--ease), color .12s;
+    }
+    .fx-card__del:hover { transform:scale(1.08); color:var(--danger); }
+    .fx-card__region {
+      position:absolute; top:8px; left:8px; z-index:2;
+      font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px;
+      background:rgba(10,10,15,0.6); color:#fff; backdrop-filter:blur(4px);
+    }
+    .fx-card__meta { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px; }
+    .fx-card__time { font-size:11.5px; color:var(--text-4); white-space:nowrap; }
+    .fx-card__time i { margin-right:3px; }
+  </style>
+</head>
+<body data-page="footprint">
+
+<main class="fx-main">
+
+  <!-- ========== 未登录提示条 ========== -->
+  <div class="fx-section-card" id="loginNotice" style="display:none;border-color:rgba(246,181,53,0.35);background:rgba(246,181,53,0.06);">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <i class="fa-solid fa-circle-info" style="color:var(--warning);font-size:16px;"></i>
+      <span style="flex:1;" data-i18n-zh="登录后可跨设备同步浏览足迹；当前为本地预览。" data-i18n-en="Log in to sync browsing history across devices; this is a local preview." data-i18n-ja="ログインすると端末間で閲覧履歴が同期されます。現在はローカルプレビューです。"></span>
+    </div>
+  </div>
+
+  <!-- ========== 页头 ========== -->
+  <header class="fx-page-head">
+    <div>
+      <h1 class="fx-page-title" data-i18n-zh="足迹历史" data-i18n-en="Browsing History" data-i18n-ja="閲覧履歴"></h1>
+      <p class="fx-page-sub"><span id="fpCount"></span></p>
+    </div>
+    <button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" id="clearBtn" data-i18n-zh="清空" data-i18n-en="Clear" data-i18n-ja="クリア"></button>
+  </header>
+
+  <!-- ========== 分组容器 ========== -->
+  <div id="fpGroups"></div>
+
+  <!-- ========== 空态 ========== -->
+  <div class="fx-empty" id="fpEmpty" style="display:none;">
+    <div class="fx-empty__icon"><i class="fa-regular fa-clock-rotate-left"></i></div>
+    <div class="fx-empty__title" data-i18n-zh="还没有浏览足迹" data-i18n-en="No browsing history yet" data-i18n-ja="まだ閲覧履歴がありません"></div>
+    <div class="fx-empty__desc" data-i18n-zh="浏览过的商品会显示在这里" data-i18n-en="Products you view will appear here" data-i18n-ja="閲覧した商品がここに表示されます"></div>
+    <button type="button" class="fx-btn fx-btn--primary fx-btn--sm" id="browseBtn" data-i18n-zh="去逛逛" data-i18n-en="Browse" data-i18n-ja="見に行く"></button>
+  </div>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var PAGE = {
+    zh: {
+      cnt: '共 {n} 条足迹',
+      today: '今天', yesterday: '昨天',
+      remove_tip: '删除该足迹',
+      confirm_clear_title: '清空足迹',
+      confirm_clear_msg: '确定要清空全部浏览足迹吗？此操作不可撤销。',
+      cleared: '已清空足迹'
+    },
+    en: {
+      cnt: '{n} items',
+      today: 'Today', yesterday: 'Yesterday',
+      remove_tip: 'Remove from history',
+      confirm_clear_title: 'Clear history',
+      confirm_clear_msg: 'Clear all browsing history? This cannot be undone.',
+      cleared: 'History cleared'
+    },
+    ja: {
+      cnt: '{n} 件の履歴',
+      today: '今日', yesterday: '昨日',
+      remove_tip: '履歴から削除',
+      confirm_clear_title: '履歴をクリア',
+      confirm_clear_msg: 'すべての閲覧履歴を削除しますか？元に戻せません。',
+      cleared: '閲覧履歴をクリアしました'
+    }
+  };
+  function L(k) { var l = FY.i18n.getCurrent(); return (PAGE[l] && PAGE[l][k]) || PAGE.zh[k]; }
+  function esc(s) { return FY.utils.escapeHtml(s == null ? '' : String(s)); }
+  function money(item) { return FY.utils.formatMoney(parseFloat(item.price) || 0, '$'); }
+
+  function groupKey(ts) {
+    var now = new Date();
+    var startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var startYest = startToday - 86400000;
+    if (ts >= startToday) return 'today';
+    if (ts >= startYest) return 'yesterday';
+    return 'old:' + FY.utils.formatDate(new Date(ts), 'YYYY-MM-DD');
+  }
+
+  function footprintCard(p, t) {
+    var cover = FY.img.cover(p.name, p.cat || 'other', { price: p.price });
+    var tag = p.tag ? '<span class="fx-card__tag">' + esc(p.tag) + '</span>' : '';
+    var regionBadge = (p.regionCode && p.regionCode !== getCurrentRegion())
+      ? '<span class="fx-card__region">' + esc(p.regionCode) + '</span>' : '';
+    var timeStr = FY.utils.formatDate(new Date(t), 'HH:mm');
+    return '<div class="fx-card fx-card--product" data-product-id="' + esc(p.id) + '">' +
+      regionBadge +
+      '<button type="button" class="fx-card__del" data-remove="' + esc(p.id) + '" title="' + L('remove_tip') + '"><i class="fa-regular fa-trash-can"></i></button>' +
+      '<div class="fx-card__media"><img src="' + cover + '" alt="" loading="lazy">' + tag + '</div>' +
+      '<div class="fx-card__body">' +
+        '<div class="fx-card__name">' + esc(p.name) + '</div>' +
+        '<div class="fx-card__brand">' + esc(p.brand) + '</div>' +
+        '<div class="fx-card__meta"><span class="fx-card__price">' + money(p) + '</span>' +
+        '<span class="fx-card__time"><i class="fa-regular fa-clock"></i>' + timeStr + '</span></div>' +
+      '</div></div>';
+  }
+
+  function render() {
+    var list = FY.history.list();
+    var container = document.getElementById('fpGroups');
+    var empty = document.getElementById('fpEmpty');
+    var head = document.getElementById('fpCount');
+    if (head) head.textContent = L('cnt').replace('{n}', list.length);
+    var clearBtn = document.getElementById('clearBtn');
+    if (clearBtn) clearBtn.style.display = list.length ? '' : 'none';
+
+    if (!list.length) {
+      container.innerHTML = '';
+      empty.style.display = '';
+      return;
+    }
+
+    var buckets = {}, order = [];
+    list.forEach(function (h) {
+      var p = FY.product.resolve(h.id);
+      if (!p) return;
+      var k = groupKey(h.t);
+      if (!buckets[k]) { buckets[k] = { items: [] }; order.push(k); }
+      buckets[k].items.push({ p: p, t: h.t });
+    });
+
+    /* 顺序：今天 → 昨天 → 更早（日期倒序） */
+    order.sort(function (a, b) {
+      function w(x) { return x === 'today' ? 0 : (x === 'yesterday' ? 1 : 2); }
+      if (w(a) !== w(b)) return w(a) - w(b);
+      if (w(a) === 2) return b.localeCompare(a); /* 更早：日期大者在前 */
+      return 0;
+    });
+
+    if (!order.length) {
+      container.innerHTML = '';
+      empty.style.display = '';
+      return;
+    }
+    empty.style.display = 'none';
+
+    var html = order.map(function (k) {
+      var label = k === 'today' ? L('today') : (k === 'yesterday' ? L('yesterday') : k.replace('old:', ''));
+      var cards = buckets[k].items.map(function (it) { return footprintCard(it.p, it.t); }).join('');
+      return '<div class="fx-group-title">' + esc(label) + '</div><div class="fx-grid">' + cards + '</div>';
+    }).join('');
+    container.innerHTML = html;
+  }
+
+  function bind() {
+    document.getElementById('fpGroups').addEventListener('click', function (e) {
+      var rm = e.target.closest('[data-remove]');
+      if (rm) {
+        FY.history.remove(rm.getAttribute('data-remove'));
+        render();
+        return;
+      }
+      var card = e.target.closest('[data-product-id]');
+      if (card) window.location.href = 'product-detail.html?id=' + encodeURIComponent(card.getAttribute('data-product-id'));
+    });
+    document.getElementById('clearBtn').addEventListener('click', function () {
+      FY.confirm.show(L('confirm_clear_title'), L('confirm_clear_msg'), function () {
+        FY.history.clear();
+        render();
+        FY.toast.show(L('cleared'), 'success');
+      });
+    });
+    document.getElementById('browseBtn').addEventListener('click', function () {
+      window.location.href = 'products.html';
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    document.getElementById('loginNotice').style.display = FY.auth.isLogin() ? 'none' : '';
+    bind();
+    render();
+  });
+  document.addEventListener('fy:langchange', render);
+})();
+</script>
+</body>
+</html>

@@ -7,8 +7,40 @@
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <script src="common.js?v=2"></script>
-    <link rel="stylesheet" href="consumer.css?v=2">
+    <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+
+    <script src="common.js?v=9"></script>
+    <link rel="stylesheet" href="consumer.css?v=4">
+    <style>
+        /* ===== page: orders —— F1 完整八态列表 ===== */
+        .pg-od__tabs { width: 100%; flex-wrap: wrap; }
+        .pg-od__archived {
+            display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+            font-size: 12.5px; color: var(--text-4); cursor: pointer;
+        }
+        .pg-od__archived:hover { color: var(--primary); }
+        /* 弹窗内纵向状态时间线 */
+        .pg-od__tl { border-left: 2px solid var(--line); padding-left: 16px; margin: 4px 0 0 4px; }
+        .pg-od__tl-item { position: relative; padding-bottom: 14px; }
+        .pg-od__tl-item:last-child { padding-bottom: 0; }
+        .pg-od__tl-item::before {
+            content: ''; position: absolute; left: -21px; top: 5px; width: 10px; height: 10px;
+            border-radius: 50%; background: var(--surface-4);
+        }
+        .pg-od__tl-item.is-done::before { background: var(--primary); }
+        .pg-od__tl-name { font-size: 13px; font-weight: 600; color: var(--text-1); }
+        .pg-od__tl-time { font-size: 11.5px; color: var(--text-4); margin-top: 2px; font-variant-numeric: tabular-nums; }
+        /* 支付方式选择（USD + 国际支付） */
+        .pg-od__pm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .pg-od__pm button {
+            display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+            border: 1px solid var(--line); border-radius: var(--r-md);
+            background: var(--surface-2); color: var(--text-2); font-size: 13px; cursor: pointer;
+        }
+        .pg-od__pm button.is-on { border-color: var(--primary); color: var(--text-1); background: rgba(255, 215, 0, 0.08); }
+        .pg-od__pm i { color: var(--primary); }
+        @media (max-width: 480px) { .pg-od__pm { grid-template-columns: 1fr; } }
+    </style>
 </head>
 <body data-page="orders">
 
@@ -16,312 +48,771 @@
 
     <!-- ===== 页头 ===== -->
     <div style="margin-bottom:4px">
-        <h1 class="fx-page-title" data-i18n="ol_title">我的订单</h1>
-        <p class="fx-page-sub" data-i18n="ol_sub">全部订单状态、卡密与售后入口</p>
+        <h1 class="fx-page-title" id="fyTitle">我的订单</h1>
+        <p class="fx-page-sub" id="fySub">全部订单状态、卡密与售后入口</p>
     </div>
 
-    <!-- ===== 状态 Tab ===== -->
-    <div class="fx-tabs" id="fyTabs" style="margin-top:16px;flex-wrap:wrap"></div>
+    <!-- ===== 状态 Tab（全部八态 + 异常态 + 终态） ===== -->
+    <div class="fx-tabs pg-od__tabs" id="fyTabs"></div>
 
-    <!-- ===== 工具条：搜索 + 时间筛选 ===== -->
+    <!-- ===== 工具条：搜索 + 时间 + 归档 ===== -->
     <div class="fx-toolbar">
         <div class="fx-input-wrap" style="flex:1;max-width:340px">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="fySearch" class="fx-input" data-i18n="ol_search_ph" placeholder="搜索订单号 / 商品名称">
+            <input type="text" id="fySearch" class="fx-input" placeholder="搜索订单号 / 商品名称">
         </div>
         <div class="fx-select-wrap">
             <select id="fyTime" class="fx-input" style="height:44px;width:auto">
-                <option value="all" data-i18n="ol_time_all">全部时间</option>
-                <option value="7" data-i18n="ol_time_7">近 7 天</option>
-                <option value="30" data-i18n="ol_time_30">近 30 天</option>
-                <option value="90" data-i18n="ol_time_90">近 90 天</option>
+                <option value="all">全部时间</option>
+                <option value="7">近 7 天</option>
+                <option value="30">近 30 天</option>
+                <option value="90">近 90 天</option>
             </select>
         </div>
         <div class="fx-toolbar__spacer"></div>
+        <span class="pg-od__archived" id="fyArchived" style="display:none"></span>
         <span style="font-size:12.5px;color:var(--text-4)" id="fyCount"></span>
     </div>
 
     <!-- ===== 订单卡片流 ===== -->
-    <div id="fyOrderList"></div>
+    <div id="fyList"></div>
+
+    <!-- ===== 加载骨架 / 失败重试 ===== -->
+    <div class="fx-skeleton" id="fySkeleton" style="display:none">
+        <div class="fx-skeleton__card">
+            <div class="fx-skeleton__row">
+                <div class="fx-skeleton__bar" style="flex:0 0 30%"></div>
+                <div class="fx-skeleton__bar" style="flex:0 0 18%"></div>
+                <div class="fx-skeleton__bar" style="flex:0 0 12%;margin-left:auto"></div>
+            </div>
+            <div class="fx-skeleton__row">
+                <div class="fx-skeleton__bar" style="flex:0 0 64px;height:64px;border-radius:var(--r-md)"></div>
+                <div class="fx-skeleton__bar" style="flex:1"></div>
+                <div class="fx-skeleton__bar" style="flex:0 0 88px"></div>
+            </div>
+        </div>
+    </div>
+    <div class="fx-load-error" id="fyError" style="display:none">
+        <div class="fx-load-error__icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="fx-load-error__title" id="fyErrorTitle">订单加载失败</div>
+        <div class="fx-load-error__desc" id="fyErrorDesc">请检查网络后重试</div>
+        <button type="button" class="fx-btn fx-btn--primary" id="fyRetry">重试</button>
+    </div>
+
+    <!-- ===== 空状态 ===== -->
+    <div class="fx-empty" id="fyEmpty" style="display:none">
+        <div class="fx-empty__icon"><i class="fa-solid fa-inbox"></i></div>
+        <div class="fx-empty__title" id="fyEmptyTitle">暂无订单</div>
+        <div class="fx-empty__desc" id="fyEmptyDesc">换个筛选条件，或去挑选心仪的商品</div>
+        <a class="fx-btn fx-btn--primary" href="products.html" id="fyEmptyBtn">去逛逛</a>
+    </div>
+
+    <!-- ===== 分页 ===== -->
+    <div class="fx-pagination" id="fyPagination"></div>
 
 </main>
 
-<!-- ===== 页面专属样式 ===== -->
-<style>
-/* 订单卡片操作区按钮换行 */
-.fx-order-card__foot { flex-wrap: wrap; }
-</style>
+<!-- ===== 订单快速详情弹窗 ===== -->
+<div class="fx-modal-overlay" id="fyDetailModal" style="display:none">
+    <div class="fx-modal" role="dialog" aria-modal="true" style="max-width:460px">
+        <div class="fx-modal__head">
+            <div class="fx-modal__title" id="fyDetailTitle">订单详情</div>
+            <button type="button" class="fx-modal__close" data-close aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="fx-modal__body" id="fyDetailBody"></div>
+    </div>
+</div>
+
+<!-- ===== 支付弹窗（USD + 国际支付） ===== -->
+<div class="fx-modal-overlay" id="fyPayModal" style="display:none">
+    <div class="fx-modal" role="dialog" aria-modal="true" style="max-width:420px">
+        <div class="fx-modal__head">
+            <div class="fx-modal__title" id="fyPayTitle">支付订单</div>
+            <button type="button" class="fx-modal__close" data-close aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="fx-modal__body" id="fyPayBody"></div>
+    </div>
+</div>
 
 <script>
 /* ============================================================
- * 订单列表页
- * 数据源：FY.orders.list()（8 态共享数据层）
- * 操作闭环：去支付 / 取消 / 查看卡密 / 确认收货 / 再次购买 /
- *           申请售后(openDispute) / 撤销争议(withdrawDispute)
+ * 我的订单（消费端）— PRD §2.1 BR-26 mall 单 8 态
+ * 口径：业务逻辑PRD-消费端.md §2.1 / §§3.3（BR-25 ~ BR-30）
+ *   pending → paid → fulfilling → fulfilled → completed（正常）
+ *   pending → closed（超时未支付，终态）
+ *   paid → refunding → refunded（未履约退款，终态）
+ *   completed → refunding → refunded（售后退款，终态）
+ *   终态闭合：completed / refunded / closed
+ * 数据源：TDB.orders（字段口径 amount / status / currency / createdAt）
+ *       经 FY.db.myOrders(['mall']) 做「本人 + 本站点」过滤（BR-11/BR-16）
+ * 状态叠加层：localStorage fuloma_order_v2（TDB 为只读种子，变更写叠加层，与详情页/售后页共用）
+ * 六件套：筛选 / 列表 / CRUD 模拟 / 弹窗 / 分页 / 空态
  * ============================================================ */
 (function () {
   'use strict';
 
-  /* ---------- 页面状态 ---------- */
-  /* 2026-09-09：已取消并入已完成；退款售后由「售后记录」页承载，不再设 tab
-   * 2026-09-10：已支付 + 已发货合并为「已支付/待领取」 */
-  var TABS = [
-    { key: 'all', statuses: null },
-    { key: 'pending_payment', statuses: ['pending_payment'] },
-    { key: 'paid', statuses: ['paid', 'delivered'] },
-    { key: 'completed', statuses: ['completed', 'cancelled'] }
-  ];
-  var curTab = 'all';
-  var keyword = '';
-  var timeRange = 'all';
+  /* ============================ 订单状态机（PRD §2.1 BR-26：mall 单 8 态） ============================ */
+  var F1 = {
+    pending:    { zh: '待支付', en: 'Pending Payment',  ja: '未払い',       tone: 'warning', icon: 'fa-clock' },
+    paid:       { zh: '已支付', en: 'Paid',              ja: '支払済み',     tone: 'info',    icon: 'fa-check-circle' },
+    fulfilling: { zh: '履约中', en: 'Fulfilling',        ja: '履行中',       tone: 'info',    icon: 'fa-spinner' },
+    fulfilled:  { zh: '已履约', en: 'Fulfilled',         ja: '履行済み',     tone: 'info',    icon: 'fa-box' },
+    completed:  { zh: '已完成', en: 'Completed',         ja: '完了',         tone: 'success', icon: 'fa-flag-checkered' },
+    refunding:  { zh: '退款中', en: 'Refunding',         ja: '返金中',       tone: 'warning', icon: 'fa-rotate-left' },
+    refunded:   { zh: '已退款', en: 'Refunded',          ja: '返金済み',     tone: 'muted',   icon: 'fa-check-double' },
+    closed:     { zh: '已关闭', en: 'Closed',            ja: 'クローズ',     tone: 'muted',   icon: 'fa-ban' }
+  };
+  /* 旧 F1 10 态叠加层 / TDB 旧字段 → PRD 8 态归一 */
+  var LEGACY = {
+    /* TDB 正式状态（本就是 8 态，透传） */
+    pending: 'pending', paid: 'paid', fulfilling: 'fulfilling',
+    fulfilled: 'fulfilled', completed: 'completed',
+    refunding: 'refunding', refunded: 'refunded', closed: 'closed',
+    /* TDB 历史旧值 */
+    pending_payment: 'pending', delivered: 'fulfilled',
+    cancelled: 'closed',
+    /* 旧 F1 10 态叠加层（localStorage fuloma_order_f1_v1）→ PRD 8 态 */
+    PENDING_PAY: 'pending', PENDING_ALLOC: 'paid',
+    PENDING_DELIVERY: 'fulfilling', DELIVERING: 'fulfilled',
+    COMPLETED: 'completed', REFUNDING: 'refunding', REFUNDED: 'refunded',
+    CANCELLED: 'closed', ALLOC_FAILED: 'refunding', FAILED: 'refunding'
+  };
+  /* 合法迁移图（PRD §2.1）：NEXT[当前态][动作] = 目标态；缺省即不可达 */
+  var NEXT = {
+    pending:    { pay: 'paid', cancel: 'closed' },
+    paid:       { fulfill: 'fulfilling', refund: 'refunding' },
+    fulfilling: { done: 'fulfilled' },
+    fulfilled:  { complete: 'completed', aftersale: 'refunding' },
+    completed:  { aftersale: 'refunding' },
+    refunding:  { refunded: 'refunded' },
+    refunded:   {},
+    closed:     {}
+  };
+  /* 正常流转路径 */
+  var PATH = ['pending', 'paid', 'fulfilling', 'fulfilled', 'completed'];
+  /* 终态集合 */
+  var TERMINAL = ['completed', 'refunded', 'closed'];
+  var OV_KEY = 'fuloma_order_v2';
+  var MALL_TYPES = ['mall'];      /* 「我的订单」仅商城单；0 USD 权益核销单走「使用管理」（BR-29） */
+  var PAGE_SIZE = 5;
 
-  /* ---------- i18n ---------- */
-  var L = {
+  /* ============================ 工具 ============================ */
+  function lang() { return FY.i18n.getCurrent(); }
+  function money(n) { return FY.tenant.money(Number(n) || 0); }
+  function esc(s) { return FY.utils.escapeHtml(s == null ? '' : s); }
+  function nowStr() { return FY.utils.formatDate(new Date(), 'YYYY-MM-DD HH:mm'); }
+  function fmt(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? String(iso) : FY.utils.formatDate(d, 'YYYY-MM-DD HH:mm');
+  }
+  function stLabel(s) { var m = F1[s]; return m ? (m[lang()] || m.zh) : (s || '—'); }
+  function stTone(s) { return (F1[s] || {}).tone || 'muted'; }
+  function isTerminal(s) { return TERMINAL.indexOf(s) >= 0; }
+
+  /* ============================ 数据层 ============================ */
+  function ovAll() { return FY.store.get(OV_KEY, {}) || {}; }
+  function ovSave(all) { FY.store.set(OV_KEY, all); }
+  function ovOf(id) { return ovAll()[id] || null; }
+  function rowOf(id) {
+    var list = baseRows();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function baseRows() {
+    try { return FY.db.myOrders(MALL_TYPES) || []; } catch (e) { return []; }
+  }
+  /* 站点商品副本优先，回落平台 SPU */
+  function productOf(pid) {
+    var sp = FY.db.siteProducts() || [];
+    for (var i = 0; i < sp.length; i++) if (sp[i].productId === pid) return sp[i];
+    var ps = (window.TDB && window.TDB.products) || [];
+    for (var j = 0; j < ps.length; j++) if (ps[j].id === pid) return ps[j];
+    return null;
+  }
+  function f1Status(row) {
+    if (!row) return 'pending';
+    var ov = ovOf(row.id);
+    if (ov && ov.status) return LEGACY[ov.status] || (F1[ov.status] ? ov.status : 'pending');
+    return LEGACY[row.status] || (F1[row.status] ? row.status : 'pending');
+  }
+  /* 时间线节点序列（PRD §2.1）：按实际路径推导 */
+  function nodesFor(s) {
+    var i = PATH.indexOf(s);
+    if (i >= 0) return PATH.slice(0, i + 1);
+    if (s === 'refunding') return PATH.concat(['refunding']);
+    if (s === 'refunded') {
+      /* 正常履约→售后→退款 或 paid→未履约退款 */
+      return ['pending', 'paid', 'fulfilling', 'fulfilled', 'completed', 'refunding', 'refunded'];
+    }
+    if (s === 'closed') return ['pending', 'closed'];
+    return PATH; /* fallback */
+  }
+  function timelineOf(row, status) {
+    var ov = ovOf(row.id);
+    if (ov && ov.timeline && ov.timeline.length) return ov.timeline;
+    var base = new Date(row.createdAt).getTime();
+    if (isNaN(base)) base = Date.now();
+    return nodesFor(status).map(function (s, i) {
+      return { status: s, time: FY.utils.formatDate(base + i * 7 * 60000, 'YYYY-MM-DD HH:mm'), desc: '' };
+    });
+  }
+  /* 视图对象：TDB 行 + 叠加层合并 */
+  function viewOf(row) {
+    var ov = ovOf(row.id) || {};
+    var status = f1Status(row);
+    var p = productOf(row.productId);
+    return {
+      id: row.id,
+      orderNo: row.id,
+      amount: Number(row.amount) || 0,
+      currency: row.currency || FY.tenant.currency() || 'USD',
+      createdAt: row.createdAt,
+      status: status,
+      terminal: isTerminal(status),
+      productId: row.productId,
+      productName: (p && p.name) || row.productId || '—',
+      productImage: (p && (p.image || p.cover)) || '',
+      spec: (p && (p.detail || p.category)) || '',
+      supplierId: (p && p.supplierId) || '',
+      supplierName: (p && p.supplierName) || '',
+      timeline: timelineOf(row, status),
+      archived: !!ov.archived,
+      afterSaleId: ov.afterSaleId || ''
+    };
+  }
+  function allViews() {
+    return baseRows().map(viewOf).filter(function (v) { return !v.archived; });
+  }
+  function archivedViews() {
+    return baseRows().map(viewOf).filter(function (v) { return v.archived; });
+  }
+
+  /* 状态迁移（写叠加层 + 追加时间线） */
+  function move(id, act) {
+    var row = rowOf(id);
+    if (!row) return { ok: false, msg: L('err_notfound') };
+    var from = f1Status(row);
+    var to = NEXT[from] && NEXT[from][act];
+    if (!to) return { ok: false, msg: L('err_transition') };
+    var all = ovAll();
+    var ov = all[id] || {};
+    if (!ov.timeline || !ov.timeline.length) ov.timeline = timelineOf(row, from);
+    ov.status = to;
+    ov.updatedAt = nowStr();
+    ov.timeline = ov.timeline.concat([{ status: to, time: nowStr(), desc: act }]);
+    all[id] = ov;
+    ovSave(all);
+    return { ok: true, msg: L('toast_' + to) || L('act_ok'), to: to };
+  }
+  function setArchived(id, flag) {
+    var all = ovAll();
+    var ov = all[id] || {};
+    ov.archived = !!flag;
+    all[id] = ov;
+    ovSave(all);
+  }
+  /* ============================ i18n ============================ */
+  var DICT = {
     zh: {
       title: '我的订单', sub: '全部订单状态、卡密与售后入口',
-      tab_all: '全部', tab_pending_payment: '待付款', tab_paid: '已支付/待领取', tab_delivered: '已发货',
-      tab_completed: '已完成', tab_cancelled: '已取消', tab_refund: '退款售后',
-      search_ph: '搜索订单号 / 商品名称', time_all: '全部时间', time_7: '近 7 天', time_30: '近 30 天', time_90: '近 90 天',
-      count: '共 {n} 笔订单', total: '合计',
+      tab_all: '全部', count: '共 {n} 笔订单',
+      search_ph: '搜索订单号 / 商品名称',
+      time_all: '全部时间', time_7: '近 7 天', time_30: '近 30 天', time_90: '近 90 天',
       empty_title: '暂无订单', empty_desc: '换个筛选条件，或去挑选心仪的商品', empty_btn: '去逛逛',
-      act_pay: '去支付', act_cancel: '取消订单', act_receive: '确认收货', act_contact: '联系客服',
-      act_rebuy: '再次购买', act_dispute: '申请售后', act_withdraw: '撤销争议', act_detail: '查看详情',
-      confirm_cancel_title: '取消订单', confirm_cancel: '确定取消订单 {no} 吗？取消后无法恢复。',
-      toast_cancelled: '订单已取消', toast_received: '已确认收货，订单完成', toast_withdrawn: '争议已撤销，订单恢复完成状态',
-      code_title: '电子卡密', code_copy: '复制全部', code_copy_one: '复制',
-     
+      archived_link: '已归档 {n} 笔 · 点击恢复', archived_restore: '恢复订单',
+      total: '合计', qty: '× {n}',
+      act_pay: '去支付', act_cancel: '取消订单', act_fulfill: '开始履约',
+      act_done: '履约成功', act_complete: '确认收货',
+      act_refund: '申请退款', act_refund_done: '退款完成', act_aftersale: '申请售后',
+      act_detail: '查看详情', act_rebuy: '再次购买', act_archive: '删除订单', act_restore: '恢复',
+      toast_paid: '支付成功，订单待履约',
+      toast_fulfilling: '已开始履约，等待上游供货',
+      toast_fulfilled: '履约成功，请确认收货',
+      toast_completed: '确认收货，订单已完成',
+      toast_refunding: '已提交，退款处理中',
+      toast_refunded: '退款已完成，订单关闭',
+      toast_closed: '订单已关闭',
+      toast_archived: '订单已删除（可恢复）', toast_restored: '订单已恢复',
+      act_ok: '操作成功', act_failed: '操作失败，请重试',
+      err_notfound: '未找到该订单', err_transition: '当前状态不支持该操作',
+      pay_title: '支付订单', pay_amount: '应付金额', pay_method: '支付方式',
+      pay_note: '仅支持 USD 国际支付', pay_confirm: '确认支付', pay_fail_sim: '模拟支付失败',
+      pay_success: '支付成功', pay_failed: '支付失败，请更换支付方式后重试',
+      confirm_cancel_title: '取消订单', confirm_cancel: '确定取消订单 {no} 吗？超时关闭后不可恢复。',
+      confirm_refund_title: '申请退款', confirm_refund: '确定为订单 {no} 申请退款吗？退款将在 1-3 个工作日内退回原支付渠道。',
+      confirm_archive_title: '删除订单', confirm_archive: '确定删除订单 {no} 吗？可在「已归档」中恢复。',
+      detail_title: '订单详情', detail_status: '订单状态', detail_amount: '订单金额',
+      detail_created: '创建时间', detail_product: '商品', detail_supplier: '供应商',
+      detail_timeline: '状态时间线', detail_no: '订单号', detail_currency: '币种',
+      err_title: '订单加载失败', err_desc: '请检查网络后重试', retry: '重试',
+      supplier_anon: '平台合作供应商'
     },
     en: {
-      title: 'My Orders', sub: 'Order status, e-PIN codes and after-sales',
-      tab_all: 'All', tab_pending_payment: 'Pending', tab_paid: 'Paid & Pending', tab_delivered: 'Delivered',
-      tab_completed: 'Completed', tab_cancelled: 'Cancelled', tab_refund: 'Refunds',
-      search_ph: 'Search order no. / product', time_all: 'All time', time_7: 'Last 7 days', time_30: 'Last 30 days', time_90: 'Last 90 days',
-      count: '{n} orders', total: 'Total',
+      title: 'My Orders', sub: 'All order statuses, e-PIN codes and after-sales',
+      tab_all: 'All', count: '{n} orders',
+      search_ph: 'Search order no. / product',
+      time_all: 'All time', time_7: 'Last 7 days', time_30: 'Last 30 days', time_90: 'Last 90 days',
       empty_title: 'No orders', empty_desc: 'Try other filters, or browse products', empty_btn: 'Browse',
-      act_pay: 'Pay Now', act_cancel: 'Cancel', act_receive: 'Confirm Receipt', act_contact: 'Contact Support',
-      act_rebuy: 'Buy Again', act_dispute: 'After-sales', act_withdraw: 'Withdraw Dispute', act_detail: 'Details',
-      confirm_cancel_title: 'Cancel Order', confirm_cancel: 'Cancel order {no}? This cannot be undone.',
-      toast_cancelled: 'Order cancelled', toast_received: 'Receipt confirmed, order completed', toast_withdrawn: 'Dispute withdrawn',
-      code_title: 'E-PIN Codes', code_copy: 'Copy All', code_copy_one: 'Copy',
-     
+      archived_link: '{n} archived · click to restore', archived_restore: 'Restore',
+      total: 'Total', qty: '× {n}',
+      act_pay: 'Pay Now', act_cancel: 'Cancel', act_fulfill: 'Start Fulfillment',
+      act_done: 'Fulfill OK', act_complete: 'Confirm Receipt',
+      act_refund: 'Request Refund', act_refund_done: 'Refund Done', act_aftersale: 'After-sales',
+      act_detail: 'Details', act_rebuy: 'Buy Again', act_archive: 'Delete', act_restore: 'Restore',
+      toast_paid: 'Paid — order pending fulfillment',
+      toast_fulfilling: 'Fulfillment started, awaiting supplier',
+      toast_fulfilled: 'Fulfilled — please confirm receipt',
+      toast_completed: 'Confirmed — order completed',
+      toast_refunding: 'Submitted — refund in progress',
+      toast_refunded: 'Refunded — order closed',
+      toast_closed: 'Order closed',
+      toast_archived: 'Order deleted (restorable)', toast_restored: 'Order restored',
+      act_ok: 'Done', act_failed: 'Action failed, please retry',
+      err_notfound: 'Order not found', err_transition: 'Not allowed in current status',
+      pay_title: 'Pay Order', pay_amount: 'Amount due', pay_method: 'Payment method',
+      pay_note: 'USD international payments only', pay_confirm: 'Confirm Payment', pay_fail_sim: 'Simulate payment failure',
+      pay_success: 'Payment succeeded', pay_failed: 'Payment failed, please try another method',
+      confirm_cancel_title: 'Cancel Order', confirm_cancel: 'Cancel order {no}? It will be closed and cannot be undone.',
+      confirm_refund_title: 'Request Refund', confirm_refund: 'Request a refund for order {no}? Refund returns to the original channel in 1-3 business days.',
+      confirm_archive_title: 'Delete Order', confirm_archive: 'Delete order {no}? You can restore it from Archived.',
+      detail_title: 'Order Detail', detail_status: 'Status', detail_amount: 'Amount',
+      detail_created: 'Created', detail_product: 'Product', detail_supplier: 'Supplier',
+      detail_timeline: 'Timeline', detail_no: 'Order No.', detail_currency: 'Currency',
+      err_title: 'Failed to load orders', err_desc: 'Please check your network and retry', retry: 'Retry',
+      supplier_anon: 'Platform partner supplier'
     },
     ja: {
-      title: '注文履歴', sub: '注文状態・E-PIN・アフターサービス',
-      tab_all: 'すべて', tab_pending_payment: '未払い', tab_paid: '支払済み・受取待ち', tab_delivered: '発送済み',
-      tab_completed: '完了', tab_cancelled: 'キャンセル', tab_refund: '返金・相談',
-      search_ph: '注文番号 / 商品名で検索', time_all: '期間指定なし', time_7: '直近 7 日', time_30: '直近 30 日', time_90: '直近 90 日',
-      count: '合計 {n} 件', total: '合計金額',
-      empty_title: '注文がありません', empty_desc: '条件を変えるか商品を見ましょう', empty_btn: '買い物へ',
-      act_pay: '支払う', act_cancel: 'キャンセル', act_receive: '受取確認', act_contact: 'サポート連絡',
-      act_rebuy: '再購入', act_dispute: '相談する', act_withdraw: '紛争取下げ', act_detail: '詳細',
-      confirm_cancel_title: '注文キャンセル', confirm_cancel: '注文 {no} をキャンセルしますか？戻せません。',
-      confirm_withdraw: '注文 {no} の紛争申請を取り下げますか？完了状態に戻ります。',
-      toast_cancelled: 'キャンセルしました', toast_received: '受取確認完了、注文完了', toast_withdrawn: '紛争を取り下げました',
-      code_title: 'E-PIN コード', code_copy: 'すべてコピー', code_copy_one: 'コピー',
-     
+      title: '注文履歴', sub: '注文ステータス・E-PIN・アフターサービス',
+      tab_all: 'すべて', count: '合計 {n} 件',
+      search_ph: '注文番号 / 商品名で検索',
+      time_all: '期間指定なし', time_7: '直近 7 日', time_30: '直近 30 日', time_90: '直近 90 日',
+      empty_title: '注文がありません', empty_desc: '条件を変えるか商品を見てみましょう', empty_btn: '買い物へ',
+      archived_link: 'アーカイブ {n} 件 · クリックで復元', archived_restore: '復元',
+      total: '合計', qty: '× {n}',
+      act_pay: '支払う', act_cancel: 'キャンセル', act_fulfill: '履行開始',
+      act_done: '履行成功', act_complete: '受取確認',
+      act_refund: '返金申請', act_refund_done: '返金完了', act_aftersale: 'アフター申請',
+      act_detail: '詳細', act_rebuy: '再購入', act_archive: '削除', act_restore: '復元',
+      toast_paid: '支払完了 — 履行待ちです',
+      toast_fulfilling: '履行開始 — サプライヤー待ち',
+      toast_fulfilled: '履行成功 — 受取確認をお願いします',
+      toast_completed: '受取確認 — 注文完了です',
+      toast_refunding: '申請受付 — 返金処理中です',
+      toast_refunded: '返金完了 — 注文はクローズしました',
+      toast_closed: '注文をクローズしました',
+      toast_archived: '注文を削除しました（復元可）', toast_restored: '注文を復元しました',
+      act_ok: '完了しました', act_failed: '失敗しました。再試行してください',
+      err_notfound: '注文が見つかりません', err_transition: '現在のステータスでは実行できません',
+      pay_title: 'お支払い', pay_amount: 'お支払い金額', pay_method: '支払方法',
+      pay_note: 'USD 国際決済のみ対応', pay_confirm: '支払う', pay_fail_sim: '支払失敗を模擬',
+      pay_success: '支払いが完了しました', pay_failed: '支払いに失敗しました。別の方法をお試しください',
+      confirm_cancel_title: '注文クローズ', confirm_cancel: '注文 {no} をクローズしますか？クローズ後は復元できません。',
+      confirm_refund_title: '返金申請', confirm_refund: '注文 {no} の返金を申請しますか？1〜3営業日で元の決済手段に返金されます。',
+      confirm_archive_title: '注文を削除', confirm_archive: '注文 {no} を削除しますか？アーカイブから復元できます。',
+      detail_title: '注文詳細', detail_status: 'ステータス', detail_amount: '金額',
+      detail_created: '作成日時', detail_product: '商品', detail_supplier: '仕入先',
+      detail_timeline: 'タイムライン', detail_no: '注文番号', detail_currency: '通貨',
+      err_title: '注文の読み込みに失敗しました', err_desc: 'ネットワークを確認して再試行してください', retry: '再試行',
+      supplier_anon: 'プラットフォーム提携仕入先'
     }
   };
-  function t(key, vars) {
-    var dict = L[FY.i18n.getCurrent()] || L.zh;
-    var s = dict[key] != null ? dict[key] : L.zh[key];
+  function L(key, vars) {
+    var d = DICT[lang()] || DICT.zh;
+    var s = (d && d[key] != null) ? d[key] : DICT.zh[key];
+    if (s == null) s = key;
     if (vars) Object.keys(vars).forEach(function (k) { s = s.replace('{' + k + '}', vars[k]); });
     return s;
   }
-  function money(v) { return FY.utils.formatMoney(v, '$'); }
 
-  /* ---------- 筛选 ---------- */
-  function filteredOrders() {
-    var tab = TABS.filter(function (x) { return x.key === curTab; })[0] || TABS[0];
+  /* ============================ 页面状态 ============================ */
+  var curTab = 'all';           /* all | F1 状态 key | archived */
+  var keyword = '';
+  var timeRange = 'all';
+  var curPage = 1;
+  var loadState = 'loading';
+
+  /* ============================ 筛选 ============================ */
+  function filtered() {
+    var src = curTab === 'archived' ? archivedViews() : allViews();
+    var kw = keyword.trim().toLowerCase();
     var now = Date.now();
-    return FY.orders.list().filter(function (o) {
-      if (tab.statuses && tab.statuses.indexOf(o.status) < 0) return false;
-      if (keyword) {
-        var hay = (o.orderNo + ' ' + o.items.map(function (i) { return i.name + ' ' + i.spec; }).join(' ')).toLowerCase();
-        if (hay.indexOf(keyword.toLowerCase()) < 0) return false;
+    return src.filter(function (v) {
+      if (curTab !== 'all' && curTab !== 'archived' && v.status !== curTab) return false;
+      if (kw) {
+        var hay = (String(v.orderNo) + ' ' + String(v.productName) + ' ' + String(v.spec)).toLowerCase();
+        if (hay.indexOf(kw) < 0) return false;
       }
       if (timeRange !== 'all') {
-        var days = Number(timeRange);
-        var created = new Date(o.createTime.replace(/-/g, '/')).getTime();
-        if (now - created > days * 86400000) return false;
+        var t = new Date(v.createdAt).getTime();
+        if (!isNaN(t) && now - t > Number(timeRange) * 86400000) return false;
       }
       return true;
+    }).sort(function (a, b) {
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
   }
-
-  /* ---------- 按状态生成操作按钮 ---------- */
-  function actionsHtml(order) {
-    var acts = [];
-    function btn(act, cls, label) {
-      return '<button type="button" class="fx-btn fx-btn--sm ' + cls + '" data-act="' + act + '" data-no="' + order.orderNo + '">' + label + '</button>';
-    }
-    switch (order.status) {
-      case 'pending_payment':
-        acts.push(btn('pay', 'fx-btn--primary', t('act_pay')));
-        acts.push(btn('cancel', 'fx-btn--danger', t('act_cancel')));
-        break;
-      case 'paid':
-        acts.push(btn('contact', 'fx-btn--tonal', t('act_contact')));
-        break;
-      case 'delivered':
-        acts.push(btn('receive', 'fx-btn--primary', t('act_receive')));
-        acts.push(btn('contact', 'fx-btn--tonal', t('act_contact')));
-        break;
-      case 'completed':
-        acts.push(btn('rebuy', 'fx-btn--tonal', t('act_rebuy')));
-        acts.push(btn('dispute', 'fx-btn--danger', t('act_dispute')));
-        break;
-      case 'dispute':
-        acts.push(btn('withdraw', 'fx-btn--danger', t('act_withdraw')));
-        break;
-      default: break;
-    }
-    return acts.join('');
-  }
-
-  /* ---------- 渲染：Tab ---------- */
+  /* ============================ 渲染：Tab ============================ */
   function renderTabs() {
-    var all = FY.orders.list();
-    document.getElementById('fyTabs').innerHTML = TABS.map(function (tab) {
-      var n = tab.statuses ? all.filter(function (o) { return tab.statuses.indexOf(o.status) >= 0; }).length : all.length;
-      return '<button type="button" class="fx-tab' + (curTab === tab.key ? ' is-active' : '') + '" data-tab="' + tab.key + '">' +
-        t('tab_' + tab.key) + '<span class="fx-tab__count">' + n + '</span></button>';
-    }).join('');
+    var all = allViews();
+    var html = '<button type="button" class="fx-tab' + (curTab === 'all' ? ' is-active' : '') + '" data-tab="all">' +
+      L('tab_all') + '<span class="fx-tab__count">' + all.length + '</span></button>';
+    Object.keys(F1).forEach(function (k) {
+      var n = all.filter(function (v) { return v.status === k; }).length;
+      html += '<button type="button" class="fx-tab' + (curTab === k ? ' is-active' : '') + '" data-tab="' + k + '">' +
+        esc(stLabel(k)) + '<span class="fx-tab__count">' + n + '</span></button>';
+    });
+    var archived = archivedViews();
+    if (archived.length) {
+      html += '<button type="button" class="fx-tab' + (curTab === 'archived' ? ' is-active' : '') + '" data-tab="archived">' +
+        esc(L('archived_restore')) + '<span class="fx-tab__count">' + archived.length + '</span></button>';
+    }
+    document.getElementById('fyTabs').innerHTML = html;
+    var link = document.getElementById('fyArchived');
+    if (archived.length) {
+      link.style.display = '';
+      link.innerHTML = '<i class="fa-solid fa-box-archive"></i>' + esc(L('archived_link', { n: archived.length }));
+    } else {
+      link.style.display = 'none';
+    }
   }
 
-  /* ---------- 渲染：订单卡片流 ---------- */
-  /* 缩略图路径归一：兼容完整路径（images/x.svg）与订单裸名（x） */
-  function thumbSrc(img) {
-    var name = img || 'prod-category-other';
-    if (/^images\//.test(name)) return name;
-    return 'images/' + encodeURIComponent(name.replace(/\.svg$/, '')) + '.svg';
+  /* ============================ 渲染：操作按钮（按 PRD 8 态） ============================ */
+  function btnHtml(act, cls, label, extra) {
+    return '<button type="button" class="fx-btn fx-btn--sm ' + cls + '" data-act="' + act + '"' + (extra || '') + '>' + label + '</button>';
   }
-  function itemRowHtml(it) {
-    return '<div class="fx-order-item">' +
-      '<img class="fx-order-item__img" src="' + thumbSrc(it.image) + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
-      '<div class="fx-order-item__info"><div class="fx-order-item__name">' + FY.utils.escapeHtml(it.name) + '</div>' +
-      '<div class="fx-order-item__spec">' + FY.utils.escapeHtml(it.spec || '') + '</div></div>' +
-      '<div class="fx-order-item__price">' + money(it.price * (it.qty || 1)) + '<div class="fx-order-item__qty">× ' + (it.qty || 1) + '</div></div></div>';
+  function actionsHtml(v, isArchived) {
+    var a = [];
+    if (v.status === 'pending') {
+      a.push(btnHtml('pay', 'fx-btn--primary', L('act_pay')));
+      a.push(btnHtml('cancel', 'fx-btn--danger', L('act_cancel')));
+    } else if (v.status === 'paid') {
+      a.push(btnHtml('fulfill', 'fx-btn--primary', L('act_fulfill')));
+      a.push(btnHtml('refund', 'fx-btn--danger', L('act_refund')));
+    } else if (v.status === 'fulfilling') {
+      a.push(btnHtml('done', 'fx-btn--primary', L('act_done')));
+    } else if (v.status === 'fulfilled') {
+      a.push(btnHtml('complete', 'fx-btn--primary', L('act_complete')));
+      a.push(btnHtml('aftersale', 'fx-btn--danger', L('act_aftersale')));
+      a.push(btnHtml('rebuy', 'fx-btn--ghost', L('act_rebuy')));
+    } else if (v.status === 'completed') {
+      a.push(btnHtml('aftersale', 'fx-btn--danger', L('act_aftersale')));
+      a.push(btnHtml('rebuy', 'fx-btn--ghost', L('act_rebuy')));
+    } else if (v.status === 'refunding') {
+      a.push(btnHtml('refundDone', 'fx-btn--primary', L('act_refund_done')));
+    }
+    /* 通用 */
+    a.push(btnHtml('detail', 'fx-btn--tonal', L('act_detail')));
+    if (isTerminal(v.status)) {
+      a.push(isArchived
+        ? btnHtml('restore', 'fx-btn--tonal', L('act_restore'))
+        : btnHtml('archive', 'fx-btn--ghost', L('act_archive')));
+    }
+    return a.join('');
+  }
+
+  /* ============================ 渲染：列表 ============================ */
+  function thumbHtml(v) {
+    if (v.productImage || v.productName) return '<img class="fx-order-item__img" src="' + esc(FY.img.src(v.productImage, v.productName, 'other')) + '" alt="" data-img-name="' + esc(v.productName) + '">';
+    return '<div class="fx-order-item__face" style="background:var(--surface-3)"><i class="fa-solid fa-box" style="color:var(--text-4)"></i></div>';
   }
   function renderList() {
-    var list = filteredOrders();
-    var el = document.getElementById('fyOrderList');
-    document.getElementById('fyCount').textContent = t('count', { n: list.length });
-    if (!list.length) {
-      el.innerHTML = '<div class="fx-empty"><div class="fx-empty__icon"><i class="fa-solid fa-inbox"></i></div>' +
-        '<div class="fx-empty__title">' + t('empty_title') + '</div><div class="fx-empty__desc">' + t('empty_desc') + '</div>' +
-        '<a class="fx-btn fx-btn--primary fx-btn--sm" href="products.html">' + t('empty_btn') + '</a></div>';
-      return;
-    }
-    el.innerHTML = list.map(function (o) {
-      return '<div class="fx-order-card">' +
-        '<div class="fx-order-card__head" data-detail="' + o.orderNo + '">' +
-        '  <span class="fx-order-card__no">' + o.orderNo + '</span>' +
-        '  <span class="fx-order-card__time">' + o.createTime + '</span>' +
-        '  <span class="fx-pill fx-pill--' + FY.orders.tone(o.status) + '">' + FY.orders.label(o.status) + '</span>' +
+    var list = filtered();
+    var total = list.length;
+    var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (curPage > totalPages) curPage = totalPages;
+    var start = (curPage - 1) * PAGE_SIZE;
+    var page = list.slice(start, start + PAGE_SIZE);
+
+    document.getElementById('fyCount').textContent = L('count', { n: total });
+    document.getElementById('fyEmpty').style.display = total ? 'none' : '';
+    document.getElementById('fyPagination').style.display = total ? '' : 'none';
+
+    document.getElementById('fyList').innerHTML = page.map(function (v) {
+      var isArchived = curTab === 'archived';
+      return '<div class="fx-order-card" data-id="' + esc(v.id) + '">' +
+        '<div class="fx-order-card__head">' +
+        '  <span class="fx-order-card__no">' + esc(v.orderNo) + '</span>' +
+        '  <span class="fx-order-card__time">' + esc(fmt(v.createdAt)) + '</span>' +
+        '  <span class="fx-pill fx-pill--' + stTone(v.status) + '">' +
+        '    <i class="fa-solid ' + (F1[v.status] || {}).icon + '" style="margin-right:5px"></i>' + esc(stLabel(v.status)) +
+        (isTerminal(v.status) ? ' <i class="fa-solid fa-lock" style="margin-left:4px;font-size:10px"></i>' : '') +
+        '  </span>' +
         '</div>' +
-        '<div class="fx-order-card__body" data-detail="' + o.orderNo + '">' + o.items.map(itemRowHtml).join('') + '</div>' +
+        '<div class="fx-order-card__body">' +
+        '  <div class="fx-order-item">' + thumbHtml(v) +
+        '    <div class="fx-order-item__info"><div class="fx-order-item__name">' + esc(v.productName) + '</div>' +
+        '      <div class="fx-order-item__spec">' + esc(v.spec || '') + '</div></div>' +
+        '    <div class="fx-order-item__price">' + money(v.amount) +
+        '      <div class="fx-order-item__qty">' + esc(L('qty', { n: 1 })) + ' · ' + esc(v.currency) + '</div></div>' +
+        '  </div>' +
+        '</div>' +
         '<div class="fx-order-card__foot">' +
-        '  <span class="fx-order-card__total">' + t('total') + ' <b>' + money(o.amount) + '</b>' +
-        (o.discount > 0 ? ' <em>−' + money(o.discount) + '</em>' : '') + '</span>' +
-        actionsHtml(o) +
+        '  <span class="fx-order-card__total">' + esc(L('total')) + ' <b>' + money(v.amount) + '</b></span>' +
+        actionsHtml(v, isArchived) +
         '</div></div>';
     }).join('');
+
+    renderPagination(total, totalPages);
+  }
+
+  function renderPagination(total, totalPages) {
+    var box = document.getElementById('fyPagination');
+    if (total <= PAGE_SIZE) { box.innerHTML = ''; return; }
+    var html = '<button type="button" class="fx-page-btn" data-page="' + (curPage - 1) + '"' + (curPage <= 1 ? ' disabled' : '') + '><i class="fa-solid fa-chevron-left"></i></button>';
+    var pages = [];
+    for (var p = 1; p <= totalPages; p++) {
+      if (p === 1 || p === totalPages || Math.abs(p - curPage) <= 1) pages.push(p);
+      else if (pages[pages.length - 1] !== '...') pages.push('...');
+    }
+    pages.forEach(function (p) {
+      if (p === '...') html += '<span class="fx-page-dots">…</span>';
+      else html += '<button type="button" class="fx-page-btn' + (p === curPage ? ' is-active' : '') + '" data-page="' + p + '">' + p + '</button>';
+    });
+    html += '<button type="button" class="fx-page-btn" data-page="' + (curPage + 1) + '"' + (curPage >= totalPages ? ' disabled' : '') + '><i class="fa-solid fa-chevron-right"></i></button>';
+    box.innerHTML = html;
+  }
+
+  function renderStatic() {
+    document.getElementById('fyTitle').textContent = L('title');
+    document.getElementById('fySub').textContent = L('sub');
+    document.getElementById('fySearch').placeholder = L('search_ph');
+    var sel = document.getElementById('fyTime');
+    var opts = { all: 'time_all', 7: 'time_7', 30: 'time_30', 90: 'time_90' };
+    Array.prototype.forEach.call(sel.options, function (o) { o.textContent = L(opts[o.value] || 'time_all'); });
+    document.getElementById('fyEmptyTitle').textContent = L('empty_title');
+    document.getElementById('fyEmptyDesc').textContent = L('empty_desc');
+    document.getElementById('fyEmptyBtn').textContent = L('empty_btn');
+    document.getElementById('fyErrorTitle').textContent = L('err_title');
+    document.getElementById('fyErrorDesc').textContent = L('err_desc');
+    document.getElementById('fyRetry').textContent = L('retry');
+    document.getElementById('fyDetailTitle').textContent = L('detail_title');
+    document.getElementById('fyPayTitle').textContent = L('pay_title');
   }
 
   function renderAll() {
+    renderStatic();
     renderTabs();
     renderList();
   }
-
-  /* ---------- 跳转详情（写 fulomax_view_order） ---------- */
-  function goDetail(orderNo) {
-    FY.store.set('fulomax_view_order', orderNo);
-    window.location.href = 'order-detail.html?no=' + encodeURIComponent(orderNo);
+  /* ============================ 按钮反馈：loading → 成功 / 失败 ============================ */
+  function runBtn(btn, task) {
+    if (!btn || btn.disabled) return;
+    var html = btn.innerHTML;
+    var w = btn.offsetWidth;
+    btn.style.minWidth = w + 'px';
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    setTimeout(function () {
+      var res = null;
+      try { res = task(); } catch (e) { res = { ok: false, msg: L('act_failed') }; }
+      btn.disabled = false;
+      btn.style.minWidth = '';
+      btn.innerHTML = html;
+      if (!res || res.ok === false) {
+        FY.toast.show((res && res.msg) || L('act_failed'), 'error');
+      } else {
+        FY.toast.show(res.msg || L('act_ok'), 'success');
+      }
+      renderAll();
+    }, 620);
   }
 
-  /* ---------- 操作分发 ---------- */
-  function handleAction(act, orderNo) {
-    var order = FY.orders.get(orderNo);
-    if (!order) return;
+  /* ============================ 详情弹窗 ============================ */
+  function openDetail(id) {
+    var row = rowOf(id);
+    if (!row) { FY.toast.show(L('err_notfound'), 'error'); return; }
+    var v = viewOf(row);
+    var cells =
+      cell(L('detail_no'), esc(v.orderNo), true) +
+      cell(L('detail_status'), '<span class="fx-pill fx-pill--' + stTone(v.status) + '">' + esc(stLabel(v.status)) + '</span>') +
+      cell(L('detail_product'), esc(v.productName)) +
+      cell(L('detail_amount'), '<b>' + money(v.amount) + '</b>') +
+      cell(L('detail_currency'), esc(v.currency)) +
+      cell(L('detail_created'), esc(fmt(v.createdAt)), true);
+    var tl = '<div style="font-size:13px;font-weight:700;color:var(--text-2);margin:18px 0 10px">' +
+      '<i class="fa-solid fa-timeline" style="color:var(--primary);margin-right:8px;font-size:12px"></i>' + esc(L('detail_timeline')) + '</div>' +
+      '<div class="pg-od__tl">' + v.timeline.map(function (n, i) {
+        return '<div class="pg-od__tl-item is-done"><div class="pg-od__tl-name">' + esc(stLabel(n.status)) + '</div>' +
+          '<div class="pg-od__tl-time">' + esc(n.time || '—') + '</div></div>';
+      }).join('') + '</div>';
+    document.getElementById('fyDetailBody').innerHTML =
+      '<div class="fx-info-grid">' + cells + '</div>' + tl +
+      '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">' +
+      '<a class="fx-btn fx-btn--tonal fx-btn--sm" href="order-detail.html?id=' + encodeURIComponent(v.id) + '">' + esc(L('act_detail')) + '</a>' +
+      '</div>';
+    FY.modal.open('fyDetailModal');
+  }
+  function cell(label, value, mono) {
+    return '<div class="fx-info-cell"><div class="fx-info-cell__label">' + label + '</div>' +
+      '<div class="fx-info-cell__value' + (mono ? ' is-mono' : '') + '">' + value + '</div></div>';
+  }
+
+  /* ============================ 支付弹窗（USD + 国际支付） ============================ */
+  var PAY_METHODS = [
+    { id: 'stripe', name: 'Stripe', icon: 'fa-brands fa-stripe-s' },
+    { id: 'paypal', name: 'PayPal', icon: 'fa-brands fa-paypal' },
+    { id: 'visa', name: 'Visa', icon: 'fa-brands fa-cc-visa' },
+    { id: 'mastercard', name: 'Mastercard', icon: 'fa-brands fa-cc-mastercard' }
+  ];
+  var payState = { id: '', method: 'stripe', fail: false };
+  function openPay(id) {
+    var row = rowOf(id);
+    if (!row) { FY.toast.show(L('err_notfound'), 'error'); return; }
+    var v = viewOf(row);
+    payState = { id: id, method: 'stripe', fail: false };
+    document.getElementById('fyPayBody').innerHTML =
+      '<div class="od-kv"><span>' + esc(L('detail_no')) + '</span><b>' + esc(v.orderNo) + '</b></div>' +
+      '<div class="od-kv"><span>' + esc(L('pay_amount')) + '</span><b style="color:var(--primary);font-size:18px">' + money(v.amount) + '</b></div>' +
+      '<div class="od-kv"><span>' + esc(L('detail_currency')) + '</span><b>' + esc(v.currency) + '</b></div>' +
+      '<div style="font-size:13px;font-weight:700;color:var(--text-2);margin:16px 0 10px">' + esc(L('pay_method')) + '</div>' +
+      '<div class="pg-od__pm" id="fyPayMethods">' + PAY_METHODS.map(function (m, i) {
+        return '<button type="button" data-pm="' + m.id + '" class="' + (i === 0 ? 'is-on' : '') + '"><i class="fa-brands ' + m.icon + '"></i>' + esc(m.name) + '</button>';
+      }).join('') + '</div>' +
+      '<div style="font-size:12px;color:var(--text-4);margin-top:10px"><i class="fa-solid fa-circle-info"></i> ' + esc(L('pay_note')) + '</div>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:var(--text-3);cursor:pointer">' +
+      '<input type="checkbox" id="fyPayFail"> ' + esc(L('pay_fail_sim')) + '</label>' +
+      '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">' +
+      '<button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" data-close>' + esc(FY.t('cancel')) + '</button>' +
+      '<button type="button" class="fx-btn fx-btn--primary fx-btn--sm" id="fyPayOk">' + esc(L('pay_confirm')) + '</button></div>';
+    FY.modal.open('fyPayModal');
+  }
+  function bindPayEvents() {
+    document.getElementById('fyPayBody').addEventListener('click', function (e) {
+      var pm = e.target.closest('[data-pm]');
+      if (pm) {
+        payState.method = pm.getAttribute('data-pm');
+        Array.prototype.forEach.call(this.querySelectorAll('[data-pm]'), function (b) { b.classList.remove('is-on'); });
+        pm.classList.add('is-on');
+        return;
+      }
+      if (e.target.closest('[data-close]')) { FY.modal.close('fyPayModal'); return; }
+      if (e.target.closest('#fyPayOk')) {
+        var btn = document.getElementById('fyPayOk');
+        var fail = document.getElementById('fyPayFail').checked;
+        runBtn(btn, function () {
+          if (fail) return { ok: false, msg: L('pay_failed') };
+          var r = move(payState.id, 'pay');
+          if (r.ok) { FY.modal.close('fyPayModal'); r.msg = L('pay_success'); }
+          return r;
+        });
+      }
+    });
+  }
+
+  /* ============================ 操作分发 ============================ */
+  function handleAction(act, id, btn) {
     switch (act) {
-      case 'pay':
-        FY.store.set('fulomax_pay_order', orderNo);
-        window.location.href = 'payment-processing.html';
-        break;
+      case 'pay': openPay(id); break;
       case 'cancel':
-        FY.confirm.show(t('confirm_cancel_title'), t('confirm_cancel', { no: orderNo }), function () {
-          FY.orders.cancel(orderNo);
-          FY.toast.show(t('toast_cancelled'), 'info');
-          renderAll();
+        FY.confirm.show(L('confirm_cancel_title'), L('confirm_cancel', { no: id }), function () {
+          runBtn(btn, function () { return move(id, 'cancel'); });
         });
         break;
-      case 'contact':
-        window.location.href = 'customer-service.html';
+      case 'refund':
+        FY.confirm.show(L('confirm_refund_title'), L('confirm_refund', { no: id }), function () {
+          runBtn(btn, function () { return move(id, 'refund'); });
+        });
         break;
-      case 'receive':
-        FY.orders.confirmReceive(orderNo);
-        FY.toast.show(t('toast_received'), 'success');
-        renderAll();
+      case 'fulfill': runBtn(btn, function () { return move(id, 'fulfill'); }); break;
+      case 'done': runBtn(btn, function () { return move(id, 'done'); }); break;
+      case 'complete': runBtn(btn, function () { return move(id, 'complete'); }); break;
+      case 'refundDone': runBtn(btn, function () { return move(id, 'refunded'); }); break;
+      case 'aftersale':
+        window.location.href = 'aftersale.html?order=' + encodeURIComponent(id);
         break;
       case 'rebuy':
-        goDetail(orderNo);
+        window.location.href = 'product-detail.html?id=' + encodeURIComponent((rowOf(id) || {}).productId || '');
         break;
-      case 'dispute':
-        /* 申请售后统一走 aftersale.html（选择订单/类型/原因/描述/凭证） */
-        window.location.href = 'aftersale.html?order=' + encodeURIComponent(orderNo);
-        break;
-      case 'withdraw':
-        FY.confirm.show(t('act_withdraw'), t('confirm_withdraw', { no: orderNo }), function () {
-          FY.orders.withdrawDispute(orderNo);
-          FY.toast.show(t('toast_withdrawn'), 'success');
-          renderAll();
+      case 'detail': openDetail(id); break;
+      case 'archive':
+        FY.confirm.show(L('confirm_archive_title'), L('confirm_archive', { no: id }), function () {
+          runBtn(btn, function () { setArchived(id, true); return { ok: true, msg: L('toast_archived') }; });
         });
+        break;
+      case 'restore':
+        runBtn(btn, function () { setArchived(id, false); return { ok: true, msg: L('toast_restored') }; });
         break;
       default: break;
     }
   }
 
-  /* ---------- 事件绑定 ---------- */
-  function bindEvents() {
-    /* Tab 切换 */
+  /* ============================ 加载态 ============================ */
+  function setLoadState(s) {
+    loadState = s;
+    document.getElementById('fySkeleton').style.display = s === 'loading' ? '' : 'none';
+    document.getElementById('fyError').style.display = s === 'error' ? '' : 'none';
+    document.getElementById('fyList').style.display = s === 'ready' ? '' : 'none';
+    if (s !== 'ready') document.getElementById('fyEmpty').style.display = 'none';
+    document.getElementById('fyPagination').style.display = s === 'ready' ? '' : 'none';
+  }
+  function loadData() {
+    setLoadState('loading');
+    setTimeout(function () {
+      try { renderAll(); setLoadState('ready'); }
+      catch (e) { setLoadState('error'); }
+    }, 300);
+  }
+
+  /* ============================ 事件绑定 ============================ */
+  function bind() {
+    document.getElementById('fyRetry').addEventListener('click', loadData);
     document.getElementById('fyTabs').addEventListener('click', function (e) {
-      var tab = e.target.closest('[data-tab]');
-      if (!tab) return;
-      curTab = tab.getAttribute('data-tab');
+      var t = e.target.closest('[data-tab]');
+      if (!t) return;
+      curTab = t.getAttribute('data-tab');
+      curPage = 1;
       renderTabs(); renderList();
     });
-    /* 搜索 / 时间筛选 */
-    var debounce = null;
+    var timer = null;
     document.getElementById('fySearch').addEventListener('input', function () {
-      clearTimeout(debounce);
       var v = this.value;
-      debounce = setTimeout(function () { keyword = v.trim(); renderList(); }, 250);
+      clearTimeout(timer);
+      timer = setTimeout(function () { keyword = v.trim(); curPage = 1; renderList(); }, 250);
     });
     document.getElementById('fyTime').addEventListener('change', function () {
-      timeRange = this.value; renderList();
+      timeRange = this.value; curPage = 1; renderList();
     });
-    /* 卡片点击 + 操作按钮（事件委托） */
-    document.getElementById('fyOrderList').addEventListener('click', function (e) {
-      var actBtn = e.target.closest('[data-act]');
-      if (actBtn) {
-        e.stopPropagation();
-        handleAction(actBtn.getAttribute('data-act'), actBtn.getAttribute('data-no'));
-        return;
-      }
-      var detail = e.target.closest('[data-detail]');
-      if (detail) goDetail(detail.getAttribute('data-detail'));
+    document.getElementById('fyArchived').addEventListener('click', function () {
+      curTab = 'archived'; curPage = 1; renderTabs(); renderList();
+    });
+    document.getElementById('fyPagination').addEventListener('click', function (e) {
+      var b = e.target.closest('.fx-page-btn');
+      if (!b || b.disabled) return;
+      var p = parseInt(b.getAttribute('data-page'), 10);
+      if (!isNaN(p) && p >= 1) { curPage = p; renderList(); }
+    });
+    document.getElementById('fyList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act]');
+      if (!b) return;
+      var card = e.target.closest('[data-id]');
+      handleAction(b.getAttribute('data-act'), card ? card.getAttribute('data-id') : '', b);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.fx-modal-overlay'), function (ov) {
+      ov.addEventListener('click', function (e) {
+        if (e.target === ov || e.target.closest('[data-close]')) FY.modal.close(ov.id);
+      });
+    });
+    bindPayEvents();
+    document.getElementById('fyDetailBody').addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]')) FY.modal.close('fyDetailModal');
+    });
+    /* 语言切换 / 站点切换 */
+    document.addEventListener('fy:langchange', function () { if (loadState === 'ready') renderAll(); });
+    document.addEventListener('fy:sitechange', function () {
+      if (loadState !== 'ready') return;
+      curPage = 1; renderAll();
     });
   }
 
-  /* ---------- 初始化 ---------- */
+  /* ============================ 初始化 ============================ */
   document.addEventListener('DOMContentLoaded', function () {
-    /* ?tab= 参数（profile 四宫格 / 超时跳转使用） */
+    if (!FY.auth.isLogin()) { location.href = 'login.html'; return; }
     var qtab = FY.utils.qs('tab');
-    if (qtab && TABS.some(function (x) { return x.key === qtab; })) curTab = qtab;
-    renderAll();
-    bindEvents();
+    if (qtab && (qtab === 'all' || qtab === 'archived' || F1[qtab])) curTab = qtab;
+    bind();
+    loadData();
   });
-  document.addEventListener('fy:langchange', renderAll);
 })();
 </script>
 </body>

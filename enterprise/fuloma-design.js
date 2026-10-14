@@ -23,8 +23,6 @@ var FuloMaTabs = {
     'mall-product-edit': 'mall-list',
     'supply-category': 'supply-category',
     'product-form': 'product-list',
-    'api-product-detail': 'product-list',
-    'api-product-edit': 'product-list',
     'mall-order-detail': 'mall-orders',
     'aftersale-order-detail': 'dispute-orders',
     'merchant-order-detail': 'merchant-orders',
@@ -212,6 +210,65 @@ document.addEventListener('click', function(e) {
     e.target.style.display = 'none';
   }
 });
+
+// ── Sidebar menu config ──
+var FULOMA_SIDEBAR_MENU = [
+  { group: '工作台', items: [
+    { key:'dashboard', href:'dashboard.html', label:'工作台', svg:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>' },
+  ]},
+  { group: '采购管理', items: [
+    { key:'purchase-center', href:'purchase-center.html', label:'采购中心', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 3h18v4H3zM3 10h18v11H3zM8 15h8" stroke="currentColor" stroke-width="1.8"/></svg>' },
+    { key:'purchase-order', href:'purchase-order.html', label:'采购订单', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>' },
+  ]},
+  { group: '客户管理', items: [
+    { key:'customers', href:'customers.html', label:'客户管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8"/></svg>' },
+  ]},
+  { group: '发放工具', items: [
+    { key:'balance-gift', href:'balance-gift.html', label:'余额发放', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M2 10h20" stroke="currentColor" stroke-width="1.8"/></svg>' },
+    { key:'product-distribution', href:'product-distribution.html', label:'商品发放', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' },
+    { key:'email-distribution', href:'email-distribution.html', label:'邮箱发放', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="4" width="20" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M2 6l10 7L22 6" stroke="currentColor" stroke-width="1.8"/></svg>' },
+    { key:'lottery-blindbox', href:'lottery-blindbox.html', label:'盲盒抽奖', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 11v10" stroke="currentColor" stroke-width="1.8"/></svg>' },
+    { key:'lottery-wheel', href:'lottery-wheel.html', label:'大转盘抽奖', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v9l6 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' },
+    { key:'lottery-egg', href:'lottery-egg.html', label:'砸金蛋抽奖', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2C8 6 6 10 6 14a6 6 0 0 0 12 0c0-4-2-8-6-12z" stroke="currentColor" stroke-width="1.8"/></svg>' },
+    { key:'lottery-grid', href:'lottery-grid.html', label:'九宫格抽奖', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>' },
+  ]},
+  { group: '财务管理', items: [
+    { key:'wallet-recharge', href:'wallet-recharge.html', label:'充值订单', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="1.8"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="1.8"/></svg>' },
+  ]},
+  { group: '通知管理', items: [
+    { key:'notification', href:'notification.html', label:'通知列表', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" stroke-width="1.8"/><path d="M13.7 21a2 2 0 0 1-3.4 0" stroke="currentColor" stroke-width="1.8"/></svg>' },
+  ]},
+  { group: '账号管理', items: [
+    { key:'profile', href:'profile.html', label:'企业信息', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/></svg>' },
+  ]},
+  { group: '权限管理', items: [
+    { key:'operators', href:'operators.html', label:'操作员管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M19 8v6M22 11h-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' },
+    { key:'roles', href:'roles.html', label:'角色管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' },
+  ]},
+];
+
+// ── Render sidebar into placeholder .sidebar elements ───────
+function fulomaRenderSidebar() {
+  var side = document.querySelector('.sidebar');
+  if (!side) return;
+  if (side.querySelector('nav.sidebar-menu')) return;
+  var page = document.body.getAttribute('data-page') || '';
+  var activeKey = document.body.getAttribute('data-parent-key')
+    || (window.FuloMaTabs && FuloMaTabs.PAGE_PARENT[page])
+    || side.getAttribute('data-active')
+    || page;
+  var html = '<div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 企业端</span></div><nav class="sidebar-menu">';
+  FULOMA_SIDEBAR_MENU.forEach(function(g) {
+    html += '<div class="menu-group-title">' + g.group + '</div>';
+    g.items.forEach(function(it) {
+      var cls = (it.key === activeKey) ? 'menu-item active' : 'menu-item';
+      html += '<a class="' + cls + '" data-nav-key="' + it.key + '" href="' + it.href + '">' + it.svg + it.label + '</a>';
+    });
+  });
+  html += '</nav>';
+  side.innerHTML = html;
+}
+fulomaRenderSidebar();
 
 // ── Sidebar menu: open tab on click ─────────────────────────
 (function() {
@@ -1005,4 +1062,179 @@ FuloMaTableScroll = {
   }
   // SPA tab 切换复用同一 header 时再次执行
   document.addEventListener('fuloma:tabs:rendered', initLangToggle);
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// FuloMaEnt — 企业端多租户上下文层（2026-10-11 W4 企业端）
+// 与商户端 FuloMaTenant、消费端 FY.tenant 同构：
+//   企业端 = 某个企业账号，归属于某个商户（BR-25）；企业只看到「所属商户」的站点与商品。
+//   站点切换只列「所属商户」的站点（BR-15）；企业采购价由 enterprisePriceRules 决定（BR-67，留空回退站点售价）。
+// 数据来源：window.TDB（enterprises/merchants/sites/enterprisePriceRules/...）
+// ═══════════════════════════════════════════════════════════════
+var FuloMaEnt = {
+  ENT_KEY: 'fuloma:ent-enterprise',
+  SITE_KEY: 'fuloma:tenant-site',
+  _ss: function (k, d) { try { var v = sessionStorage.getItem(k); return (v === null || v === undefined) ? d : v; } catch (e) { return d; } },
+  _ls: function (k, d) { try { var v = localStorage.getItem(k); return (v === null || v === undefined) ? d : v; } catch (e) { return d; } },
+  TDB: function () { return window.TDB || {}; },
+
+  /* 当前企业 ID：sessionStorage 覆盖 → 本地记忆 → 首个企业 */
+  enterpriseId: function () {
+    var s = this._ss('mockEnterpriseId', '') || this._ls(this.ENT_KEY, '');
+    if (s) return s;
+    var list = this.TDB().enterprises || [];
+    return list.length ? list[0].id : 'e001';
+  },
+  enterprise: function () {
+    var id = this.enterpriseId(), list = this.TDB().enterprises || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  },
+  enterpriseName: function () { var e = this.enterprise(); return e ? e.name : 'FuloMax 企业'; },
+  /* 所属商户（企业归属，BR-25） */
+  merchantId: function () { var e = this.enterprise(); return e ? e.merchantId : null; },
+  merchant: function () {
+    var mid = this.merchantId(), list = this.TDB().merchants || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === mid) return list[i];
+    return null;
+  },
+  merchantName: function () { var m = this.merchant(); return m ? m.name : '—'; },
+  /* 所属商户下全部站点 */
+  sites: function () {
+    var mid = this.merchantId(), list = this.TDB().sites || [];
+    return list.filter(function (s) { return s.merchantId === mid; });
+  },
+  defaultSiteId: function () {
+    var list = this.sites();
+    if (!list.length) return '';
+    for (var i = 0; i < list.length; i++) if (list[i].status === 'active') return list[i].id;
+    return list[0].id;
+  },
+  siteId: function () {
+    var cand = this._ls(this.SITE_KEY, '') || this._ss('mockSiteId', '');
+    if (cand) {
+      var list = this.sites();
+      for (var i = 0; i < list.length; i++) if (list[i].id === cand) return cand;
+      if (!window.TDB) return cand;
+    }
+    return this.defaultSiteId();
+  },
+  currentSite: function () {
+    var id = this.siteId(), list = this.sites();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  },
+  siteName: function () { var s = this.currentSite(); return s ? s.name : '—'; },
+  currency: function () { var s = this.currentSite(); return s ? s.currency : 'USD'; },
+  symbol: function () {
+    var c = this.currency();
+    return c === 'USD' ? '$' : c === 'EUR' ? '€' : c === 'GBP' ? '£'
+      : c === 'HKD' ? 'HK$' : c === 'JPY' ? '¥' : c === 'KRW' ? '₩' : '$';
+  },
+  money: function (n) {
+    var amt = Number(n) || 0, parts = amt.toFixed(2).split('.');
+    var ip = parts[0], sign = '';
+    if (ip.charAt(0) === '-') { sign = '-'; ip = ip.slice(1); }
+    var out = '';
+    for (var i = 0; i < ip.length; i++) { if (i > 0 && (ip.length - i) % 3 === 0) out += ','; out += ip.charAt(i); }
+    return sign + this.symbol() + out + '.' + parts[1];
+  },
+  /* 企业状态：封禁/停用需拦截登录（BR-57） */
+  isBlocked: function () { var e = this.enterprise(); return !!e && e.status && e.status !== 'active'; },
+  blockReason: function () { var e = this.enterprise(); return e ? (e.blockReason || '企业账号已被停用，请联系所属商户') : '企业账号不可用'; },
+  /* 企业采购价：命中 enterprisePriceRules 则用之，否则回退站点售价（BR-67） */
+  priceFor: function (productId) {
+    var e = this.enterpriseId(), sid = this.siteId();
+    var rules = (this.TDB().enterprisePriceRules) || [];
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i].enterpriseId === e && rules[i].siteId === sid && rules[i].productId === productId
+        && rules[i].price !== null && rules[i].price !== undefined && rules[i].price !== '') {
+        return { price: rules[i].price, isCustom: true };
+      }
+    }
+    var sps = (this.TDB().siteProducts) || [];
+    for (var j = 0; j < sps.length; j++) {
+      if (sps[j].productId === productId && sps[j].siteId === sid) return { price: sps[j].sitePrice, isCustom: false };
+    }
+    return { price: null, isCustom: false };
+  },
+  /* 站点级 + 企业级过滤 */
+  scoped: function (rows) {
+    if (!Array.isArray(rows)) return [];
+    var sid = this.siteId(), eid = this.enterpriseId();
+    return rows.filter(function (r) {
+      return (!r.siteId || r.siteId === sid) && (!r.enterpriseId || r.enterpriseId === eid);
+    });
+  },
+  scopeSeed: function (rows) { return this.scoped(rows); },
+  /* 站点商品（本站点） */
+  siteProducts: function () {
+    var sid = this.siteId();
+    return ((this.TDB().siteProducts) || []).filter(function (p) { return p.siteId === sid; });
+  },
+  /* 企业站点钱包（BR-68） */
+  wallet: function () {
+    var eid = this.enterpriseId(), sid = this.siteId();
+    var list = (this.TDB().enterpriseWallet) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].enterpriseId === eid && list[i].siteId === sid) return list[i];
+    return null;
+  },
+  balance: function () { var w = this.wallet(); return w ? w.balance : 0; },
+  /* 发放活动（本站点 + 本企业） */
+  benefitGrants: function () {
+    var eid = this.enterpriseId(), sid = this.siteId();
+    return ((this.TDB().benefitGrants) || []).filter(function (g) {
+      return g.siteId === sid && (!g.enterpriseId || g.enterpriseId === eid);
+    });
+  },
+  /* 企业采购单 */
+  purchaseOrders: function () {
+    var eid = this.enterpriseId();
+    return ((this.TDB().enterprisePurchaseOrders) || []).filter(function (o) { return o.enterpriseId === eid; });
+  },
+  /* 切换站点 */
+  setSite: function (id) {
+    try { localStorage.setItem(this.SITE_KEY, id || ''); } catch (e) { /* ignore */ }
+    this.sync();
+    if (window.showToast) showToast('已切换至站点：' + this.siteName(), 'success');
+    document.dispatchEvent(new CustomEvent('fuloma:sitechange', { detail: { siteId: id } }));
+  },
+  /* 回写 sessionStorage，使 TDBH 一致 */
+  sync: function () {
+    try {
+      sessionStorage.setItem('mockEnterpriseId', this.enterpriseId());
+      if (this.merchantId()) sessionStorage.setItem('mockMerchantId', this.merchantId());
+      var sid = this.siteId();
+      if (sid) sessionStorage.setItem('mockSiteId', sid); else sessionStorage.removeItem('mockSiteId');
+    } catch (e) { /* ignore */ }
+  },
+  /* 页头挂载：用户下拉企业名替换为 TDB 企业名 */
+  mountHeader: function () {
+    var entNameEl = document.querySelector('.admin-header__right .dropdown [data-dropdown-trigger] span');
+    if (entNameEl) entNameEl.textContent = this.enterpriseName();
+  },
+  /* 封禁拦截：整页覆盖遮罩 */
+  guardBlocked: function () {
+    if (!this.isBlocked()) return false;
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    ov.innerHTML = '<div style="background:#fff;border-radius:12px;padding:32px 40px;max-width:420px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.2);">'
+      + '<div style="font-size:36px;">🔒</div>'
+      + '<h3 style="margin:12px 0 8px;font-size:18px;color:#1f2937;">企业账号不可用</h3>'
+      + '<p style="margin:0 0 20px;font-size:14px;color:#6b7280;line-height:1.6;">' + this.blockReason() + '</p>'
+      + '<a href="login.html" style="display:inline-block;padding:8px 20px;border-radius:8px;background:#0068e0;color:#fff;text-decoration:none;font-size:14px;">返回登录</a></div>';
+    document.body.appendChild(ov);
+    return true;
+  }
+};
+
+(function initFuloMaEnt() {
+  function boot() {
+    FuloMaEnt.sync();
+    FuloMaEnt.mountHeader();
+    FuloMaEnt.guardBlocked();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  document.addEventListener('fuloma:tabs:rendered', function () { FuloMaEnt.mountHeader(); });
 })();

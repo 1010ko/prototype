@@ -20,11 +20,9 @@ var FuloMaTabs = {
   PAGE_PARENT: {
     'supplier-detail': 'suppliers',
     'supplier-form': 'suppliers',
-    'mall-product-edit': 'mall-list',
+    'mall-product-edit': 'products',
     'supply-category': 'supply-category',
     'product-form': 'product-list',
-    'api-product-detail': 'product-list',
-    'api-product-edit': 'product-list',
     'mall-order-detail': 'mall-orders',
     'aftersale-order-detail': 'dispute-orders',
     'merchant-order-detail': 'merchant-orders',
@@ -213,21 +211,495 @@ document.addEventListener('click', function(e) {
   }
 });
 
-// ── Sidebar menu: open tab on click ─────────────────────────
-(function() {
-  var currentPage = document.body.getAttribute('data-page') || '';
-  // Detail/form/edit pages highlight their parent list menu:
-  // priority: body[data-parent-key] → PAGE_PARENT map → data-page itself
-  var activeMenuKey = document.body.getAttribute('data-parent-key')
-    || FuloMaTabs.PAGE_PARENT[currentPage]
-    || currentPage;
+// ── Sidebar menu config（多租户双模式：API 预付 / 商城周期，2026-10 W0）──
+// 两种模式独立账号分开登录，模式创建后锁定，不做模式切换器。
+// 以下页面在后续波次交付，菜单先占位但点击给建设中反馈，不产生死链：
+var FULOMA_PENDING_PAGES = {};
 
-  // Activate current menu item
-  document.querySelectorAll('.menu-item[data-nav-key]').forEach(function(item) {
-    if (item.getAttribute('data-nav-key') === activeMenuKey) {
-      item.classList.add('active');
+var _ICON = {
+  dashboard: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>',
+  authProducts: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7"/><path d="M9 12.5l2 2 4-4"/></svg>',
+  products: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  mallTpl: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+  siteMall: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/></svg>',
+  homepage: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V21H3z"/><path d="M9 21V12h6v9"/></svg>',
+  pageConfig: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>',
+  decoration: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><circle cx="6" cy="6" r="2"/></svg>',
+  orders: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
+  verify: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  afterSale: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  dispute: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>',
+  distribution: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>',
+  enterprise: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V5l7-3v19M14 21V9l5 2v10"/><path d="M8 8h.01M8 12h.01M8 16h.01"/></svg>',
+  userMgmt: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>',
+  guest: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21v-2a4 4 0 0 1 4-4H5a4 4 0 0 1-4 4v2"/><circle cx="4" cy="7" r="3"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  member: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82M4.6 15a1.65 1.65 0 0 1-.33 1.82"/></svg>',
+  level: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6z"/></svg>',
+  tags: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
+  coupon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H4v4a2 2 0 0 1 0 4v4h16v-4a2 2 0 0 1 0-4z"/></svg>',
+  invite: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 8 22 8 12"/><rect x="5" y="3" width="13" height="5"/><line x1="14" y1="12" x2="14" y2="18"/></svg>',
+  mallDist: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>',
+  agentList: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  agentLevel: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>',
+  agentReview: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 11l2 2 4-4"/></svg>',
+  agentOrders: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 11h8M8 15h5"/></svg>',
+  commission: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="M16.71 13.88l.7.71-2.82 2.82"/></svg>',
+  ads: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l14-7v16L3 13z"/><path d="M3 19h18"/></svg>',
+  overview: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
+  business: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
+  service: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>',
+  tg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+  acctOverview: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="1.8"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="1.8"/></svg>',
+  reconciliation: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M8 4v4M16 4v4" stroke="currentColor" stroke-width="1.8"/></svg>',
+  fund: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/><path d="M16 12h5"/><circle cx="16" cy="12" r="1" fill="currentColor" stroke="none"/></svg>',
+  payment: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>',
+  accountInfo: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/></svg>',
+  opLog: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/></svg>',
+  bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+  help: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+  mallList: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M3 7v1a4 4 0 0 0 8 0V7"/><path d="M13 7v1a4 4 0 0 0 8 0V7"/><path d="M5 21V9h14v12"/><path d="M9 14h2v2H9z"/><path d="M13 14h2v2h-2z"/></svg>',
+  // ── 系统管理 · 系统配置（2026-10-13 新增）──
+  settings: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+};
+
+// ═══════════════════════════════════════════════════════════════
+// 商户端统一菜单 FULOMA_MENU（API / 商城双模式共用，按 menus[] 权限码过滤）
+// 使用 menus[] 权限码（localStorage）控制可见项
+// modes: ['api'] = 仅 API 模式, ['mall'] = 仅商城模式, 不设 = 双模式共用
+// ═══════════════════════════════════════════════════════════════
+var FULOMA_MENU = [
+  // ── 工作台（mall=工作台 / api=经营总览，同页双口径）──
+  { group: '工作台', items: [
+    { key: 'dashboard', href: 'dashboard.html', label: '工作台', svg: _ICON.dashboard, modes: ['mall'] },
+    { key: 'dashboard-api', href: 'dashboard.html', label: '经营总览', svg: _ICON.dashboard, modes: ['api'] }
+  ]},
+  // ── 商品管理 ──
+  { group: '商品管理', items: [
+    { key: 'products', href: 'products.html', label: '商品管理', svg: _ICON.products, modes: ['mall'] },
+    { key: 'auth-products', href: 'auth-products.html', label: '授权商品', svg: _ICON.authProducts, modes: ['api'] }
+  ]},
+  // ── 商城管理 ──
+  { group: '商城管理', items: [
+    { key: 'mall-list', href: 'mall-list.html', label: '商城列表', svg: _ICON.mallList, modes: ['mall'] },
+    { key: 'mall-templates', href: 'mall-templates.html', label: '商城模版', svg: _ICON.mallList, modes: ['mall'] },
+    { key: 'site-mall', href: 'site-mall.html', label: '站点管理', svg: _ICON.mallList, modes: ['mall'] }
+  ]},
+  // ── 企业管理 ──
+  { group: '企业管理', items: [
+    { key: 'enterprise-customers', href: 'enterprise-customers.html', label: '企业列表', svg: _ICON.enterprise, modes: ['mall'] },
+    { key: 'enterprise-product-auth', href: 'enterprise-product-auth.html', label: '商品采购授权', svg: _ICON.authProducts, modes: ['mall'] },
+    { key: 'enterprise-purchase-orders', href: 'enterprise-purchase-orders.html', label: '企业采购订单', svg: _ICON.orders, modes: ['mall'] },
+    { key: 'enterprise-verify-orders', href: 'enterprise-verify-orders.html', label: '核销订单', svg: _ICON.verify, modes: ['mall'] },
+    { key: 'enterprise-recharge', href: 'enterprise-recharge.html', label: '充值管理', svg: _ICON.fund, modes: ['mall'] },
+    { key: 'customer-management', href: 'customer-management.html', label: '客户管理', svg: _ICON.enterprise, modes: ['mall'] }
+  ]},
+  // ── 订单中心 ──
+  { group: '订单中心', items: [
+    { key: 'mall-orders', href: 'mall-orders.html', label: '商城订单', svg: _ICON.orders, modes: ['mall'] },
+    { key: 'mall-recharge-orders', href: 'mall-recharge-orders.html', label: '充值订单', svg: _ICON.fund, modes: ['mall'] },
+    { key: 'after-sales-review', href: 'after-sales-review.html', label: '售后审核', svg: _ICON.afterSale, modes: ['mall'] },
+    { key: 'distribution-orders', href: 'distribution-orders.html', label: '分销订单', svg: _ICON.distribution, modes: ['mall'] },
+    { key: 'api-orders', href: 'api-orders.html', label: '订单列表', svg: _ICON.orders, modes: ['api'] }
+  ]},
+  // ── 用户中心 ──
+  { group: '用户中心', items: [
+    { key: 'user-management', href: 'user-management.html', label: '用户管理', svg: _ICON.userMgmt, modes: ['mall'] },
+    { key: 'guest-management', href: 'guest-management.html', label: '游客管理', svg: _ICON.guest, modes: ['mall'] },
+    { key: 'member-management', href: 'member-management.html', label: '会员管理', svg: _ICON.member, modes: ['mall'] },
+    { key: 'user-tags', href: 'user-tags.html', label: '用户标签', svg: _ICON.tags, modes: ['mall'] }
+  ]},
+  // ── 投放管理 ──
+  { group: '投放管理', items: [
+    { key: 'ads-channels', href: 'ads-channels.html', label: '渠道接入', svg: _ICON.ads, modes: ['mall'] },
+    { key: 'ads-links', href: 'ads-links.html', label: '投放链接', svg: _ICON.ads, modes: ['mall'] },
+    { key: 'ads-conversion', href: 'ads-conversion.html', label: '投放概览', svg: _ICON.ads, modes: ['mall'] }
+  ]},
+  // ── 数据中心 ──
+  { group: '数据中心', items: [
+    { key: 'website-overview', href: 'website-overview.html', label: '站点统计', svg: _ICON.overview, modes: ['mall'] },
+    { key: 'digital-report', href: 'digital-report.html', label: '经营报表', svg: _ICON.overview, modes: ['mall'] }
+  ]},
+  // ── 营销中心 ──
+  { group: '营销中心', items: [
+    { key: 'mall-promotion', href: 'mall-promotion.html', label: '优惠券', svg: _ICON.coupon, modes: ['mall'] },
+    { key: 'mall-invite', href: 'mall-invite.html', label: '邀请有礼', svg: _ICON.invite, modes: ['mall'] },
+    { key: 'mall-distribution', href: 'mall-distribution.html', label: '分销活动', svg: _ICON.mallDist, modes: ['mall'] }
+  ]},
+  // ── 代理管理 ──
+  { group: '代理管理', items: [
+    { key: 'agent-list', href: 'agent-list.html', label: '代理列表', svg: _ICON.agentList, modes: ['mall'] },
+    { key: 'agent-level', href: 'agent-level.html', label: '代理配置', svg: _ICON.agentLevel, modes: ['mall'] },
+    { key: 'agent-review', href: 'agent-review.html', label: '代理审核', svg: _ICON.agentReview, modes: ['mall'] },
+    { key: 'agent-orders', href: 'agent-orders.html', label: '代理订单', svg: _ICON.agentOrders, modes: ['mall'] },
+    { key: 'agent-commission', href: 'agent-commission.html', label: '代理佣金结算', svg: _ICON.commission, modes: ['mall'] }
+  ]},
+  // ── 商务合作 ──
+  { group: '商务合作', items: [
+    { key: 'business-list', href: 'business-list.html', label: '商务列表', svg: _ICON.business, modes: ['mall'] }
+  ]},
+  // ── 帮助中心 ──
+  { group: '帮助中心', items: [
+    { key: 'help-center', href: 'help-center.html', label: '文章列表', svg: _ICON.help, modes: ['mall'] }
+  ]},
+  // ── TG BOT ──
+  { group: 'TG BOT', items: [
+    { key: 'tg-bot-list', href: 'tg-bot-list.html', label: 'TG BOT列表', svg: _ICON.tg, modes: ['mall'] }
+  ]},
+  // ── 账号管理 ──
+  { group: '账号管理', items: [
+    { key: 'account-overview', href: 'account-overview.html', label: '账户总览', svg: _ICON.acctOverview },
+    { key: 'account-info', href: 'account-info.html', label: '账号信息', svg: _ICON.accountInfo }
+  ]},
+  // ── 财务管理 ──
+  { group: '财务管理', items: [
+    { key: 'reconciliation', href: 'reconciliation.html', label: '结算账单明细', svg: _ICON.reconciliation, modes: ['mall'] },
+    { key: 'fund-account', href: 'fund-account.html', label: '资金账户', svg: _ICON.fund }
+  ]},
+  // ── 系统管理 ──
+  { group: '系统管理', items: [
+    { key: 'customer-service', href: 'customer-service.html', label: '客服配置', svg: _ICON.service, modes: ['mall'] },
+    { key: 'payment-settings', href: 'payment-settings.html', label: '支付配置', svg: _ICON.payment, modes: ['mall'] },
+    // 2026-10-13 新增：商户级阈值与时限的集中配置（API / 商城双模式共用）
+    { key: 'system-config', href: 'system-config.html', label: '系统配置', svg: _ICON.settings }
+  ]},
+  // ── 权限管理 ──
+  { group: '权限管理', items: [
+    { key: 'roles', href: 'roles.html', label: '角色管理', svg: _ICON.userMgmt },
+    { key: 'operators', href: 'operators.html', label: '操作员列表', svg: _ICON.accountInfo },
+    { key: 'operation-log', href: 'operation-log.html', label: '操作日志', svg: _ICON.opLog }
+  ]}
+];
+
+// ── 经营模式解析（api / mall；仅用于菜单权限码默认模板） ──
+function fulomaMerchantMode() {
+  try {
+    var v = localStorage.getItem('fuloma:merchant-mode');
+    return v === 'api' ? 'api' : 'mall';
+  } catch (e) { return 'mall'; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   多租户上下文 FuloMaTenant（商户端统一口径，2026-10-10 W2）
+   ── 为什么要有这一层 ──
+   此前各页自造 localStorage key（fuloma:current-site-id / fuloma:tenant-site /
+   fuloma:current-site 等），口径不一致且无法与数据底座 tenant-db.js 对齐。
+   所有商城级页面统一走本模块解析「当前商户 + 当前商城（站点）」，再由站点维度过滤数据。
+
+   ── 口径（对应「多租户改造-原型修改计划-商户端」§0 三条铁律第 3 条）──
+   · 经营模式：登录账号决定，localStorage('fuloma:merchant-mode') = 'api' | 'mall'，无运行时切换器
+   · 商户 ID  ：api → m001 / mall → m002（可由 sessionStorage('mockMerchantId') 覆盖）
+   · 站点 ID  ：localStorage('fuloma:current-site') → sessionStorage('mockSiteId')
+                → 当前商户首个「启用」站点；取值后会校验站点是否仍属于当前商户
+   · 商城级数据一律按 siteId 过滤；API 级数据只按 merchantId 过滤，无站点维度
+   ══════════════════════════════════════════════════════════════════════ */
+var FuloMaTenant = (function () {
+  var KEY = {
+    merchant: 'fuloma:current-merchant-id',
+    site: 'fuloma:current-site',
+    siteName: 'fuloma:current-site-name'
+  };
+  function _ls(k, d) { try { var v = localStorage.getItem(k); return (v === null || v === undefined) ? d : v; } catch (e) { return d; } }
+  function _ss(k, d) { try { var v = sessionStorage.getItem(k); return (v === null || v === undefined) ? d : v; } catch (e) { return d; } }
+
+  /* 经营模式：'api' = API 预付钱包 | 'mall' = 商城账期结算 */
+  function mode() { return fulomaMerchantMode(); }
+  function isMall() { return mode() === 'mall'; }
+  function isApi() { return mode() === 'api'; }
+
+  /* 当前商户 ID */
+  function merchantId() {
+    var s = _ss('mockMerchantId', '');
+    if (s) { _ls(KEY.merchant, s); return s; }
+    var l = _ls(KEY.merchant, '');
+    if (l) return l;
+    return mode() === 'api' ? 'm001' : 'm002';
+  }
+
+  /* 当前商户对象（需已加载 data/tenant-db.js） */
+  function merchant() {
+    var mid = merchantId();
+    var list = (window.TDB && window.TDB.merchants) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === mid) return list[i];
+    return null;
+  }
+
+  /* 当前商户的全部商城站点 */
+  function sites() {
+    var mid = merchantId();
+    var all = (window.TDB && window.TDB.sites) || [];
+    return all.filter(function (s) { return s.merchantId === mid; });
+  }
+
+  /* 默认站点：当前商户首个 active 站点 */
+  function defaultSiteId() {
+    var list = sites();
+    if (!list.length) return '';
+    for (var i = 0; i < list.length; i++) if (list[i].status === 'active') return list[i].id;
+    return list[0].id;
+  }
+
+  /* 当前站点 ID（带归属校验，避免切换商户后残留旧站点） */
+  function siteId() {
+    var candidate = _ls(KEY.site, '') || _ss('mockSiteId', '');
+    if (candidate) {
+      var list = sites();
+      for (var i = 0; i < list.length; i++) if (list[i].id === candidate) return candidate;
+      /* TDB 未加载时不校验，避免误判 */
+      if (!window.TDB) return candidate;
     }
+    return defaultSiteId();
+  }
+
+  /* 当前站点对象 / 名称 / 币种 */
+  function currentSite() {
+    var id = siteId(), list = sites();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function siteName() {
+    var n = _ls(KEY.siteName, '');
+    if (n) { var cur = currentSite(); if (cur && cur.name === n) return n; }
+    var s = currentSite();
+    return s ? s.name : '未创建商城';
+  }
+  function currency() {
+    var s = currentSite();
+    return s ? s.currency : 'USD';
+  }
+
+  /* 切换当前商城（商城列表「选择」动作使用） */
+  function setSite(id, name) {
+    try {
+      localStorage.setItem(KEY.site, id || '');
+      if (name) localStorage.setItem(KEY.siteName, name); else localStorage.removeItem(KEY.siteName);
+      sessionStorage.setItem('mockSiteId', id || '');
+    } catch (e) {}
+    sync();
+  }
+
+  /* 把解析结果回写 sessionStorage，使 tdb-helpers.js（TDBH.merchantId/siteId）生效
+     依赖 tenant-db.js 的页面须在该脚本之后调用一次 */
+  function sync() {
+    try {
+      sessionStorage.setItem('mockMerchantId', merchantId());
+      var sid = siteId();
+      if (sid) sessionStorage.setItem('mockSiteId', sid); else sessionStorage.removeItem('mockSiteId');
+    } catch (e) {}
+  }
+
+  /* ── 商城专属页模式守卫 ──
+     返回 true = 放行；false = 已渲染「当前账号不支持」占位。
+     注意：按 Q3/Q4 决策，页内不得出现模式切换器，引导回到登录页换账号。 */
+  function guardMall(pageLabel) {
+    if (isMall()) return true;
+    var mc = document.querySelector('.main-content');
+    if (!mc) return false;
+    mc.innerHTML = ''
+      + '<div style="text-align:center;padding:80px 40px;">'
+      + '<div style="font-size:56px;margin-bottom:16px;">🔒</div>'
+      + '<h2 style="margin-bottom:8px;">当前账号无此模块权限</h2>'
+      + '<p style="color:var(--text-secondary);margin-bottom:24px;">「' + (pageLabel || '该页面') + '」仅「商城结算」模式的商户可用，'
+      + '当前登录账号为「API 预付」模式（模式在创建商户时确定，不做切换）。</p>'
+      + '<a class="btn btn-primary" href="login.html">返回登录，换用商城模式账号</a>'
+      + '</div>';
+    return false;
+  }
+
+  /* ── API 专属页模式守卫（与 guardMall 对称，2026-10-12）──
+     返回 true = 放行；false = 已渲染「当前账号不支持」占位。 */
+  function guardApi(pageLabel) {
+    if (isApi()) return true;
+    var mc = document.querySelector('.main-content');
+    if (!mc) return false;
+    mc.innerHTML = ''
+      + '<div style="text-align:center;padding:80px 40px;">'
+      + '<div style="font-size:56px;margin-bottom:16px;">🔒</div>'
+      + '<h2 style="margin-bottom:8px;">当前账号无此模块权限</h2>'
+      + '<p style="color:var(--text-secondary);margin-bottom:24px;">「' + (pageLabel || '该页面') + '」仅「API 预付」模式的商户可用，'
+      + '当前登录账号为「商城结算」模式（模式在创建商户时确定，不做切换）。</p>'
+      + '<a class="btn btn-primary" href="login.html">返回登录，换用 API 模式账号</a>'
+      + '</div>';
+    return false;
+  }
+
+  /* ── 商城级 mock 数据挂载站点维度并按当前商城过滤 ──
+     用法：var rows = FuloMaTenant.scopeSeed([...原始行...]);
+     行为：缺失 siteId 的行按当前商户站点列表轮询补齐；随后只返回当前商城的数据。
+           无站点上下文（未创建商城 / TDB 未加载）时原样返回，不裁剪。 */
+  function scopeSeed(rows) {
+    if (!Array.isArray(rows) || !rows.length) return rows;
+    var list = sites(), sid = siteId();
+    if (!list.length || !sid) return rows;
+    rows.forEach(function (r, i) {
+      if (!r.siteId) {
+        var s = list[i % list.length];
+        r.siteId = s.id;
+        if (!r.siteName) r.siteName = s.name;
+      }
+    });
+    return rows.filter(function (r) { return !r.siteId || r.siteId === sid; });
+  }
+
+  /* ── 站点标签 HTML（面包屑 / 筛选栏复用）── */
+  function siteTagHtml() {
+    if (isApi()) return '';
+    var s = currentSite();
+    if (!s) return '<span class="tag tag--warning" style="margin-left:8px;font-size:11px;">⚠️ 尚未创建商城</span>';
+    return '<span class="tag tag--info" style="margin-left:8px;font-size:11px;">🏪 ' + s.name + '（' + s.currency + '）</span>';
+  }
+
+  /* ── 向面包屑注入当前商城标签：容器元素 id 默认 mallNameTag ── */
+  function mountSiteTag(elId) {
+    var el = document.getElementById(elId || 'mallNameTag');
+    if (el) el.innerHTML = siteTagHtml();
+  }
+
+  return {
+    KEY: KEY,
+    mode: mode, isMall: isMall, isApi: isApi,
+    merchantId: merchantId, merchant: merchant,
+    sites: sites, defaultSiteId: defaultSiteId,
+    siteId: siteId, currentSite: currentSite, siteName: siteName, currency: currency,
+    setSite: setSite, sync: sync,
+    guardMall: guardMall, guardApi: guardApi, scopeSeed: scopeSeed,
+    siteTagHtml: siteTagHtml, mountSiteTag: mountSiteTag
+  };
+})();
+
+/* 兼容旧引用（各页早期写法）：统一走 FuloMaTenant */
+function fulomaCurrentSiteId() { return FuloMaTenant.siteId(); }
+function fulomaCurrentSiteName() { return FuloMaTenant.siteName(); }
+function fulomaCurrentMerchantId() { return FuloMaTenant.merchantId(); }
+
+// ── 侧栏样式（自包含注入，不改 CSS 文件） ──
+(function fulomaInjectSidebarChromeStyle() {
+  if (document.getElementById('fulomaSidebarChromeStyle')) return;
+  var css = ''
+    + '.menu-item.is-pending{opacity:.75;}';
+  var st = document.createElement('style');
+  st.id = 'fulomaSidebarChromeStyle';
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+// ── 菜单结构版本：新增 / 删除菜单项时必须 +1 ──
+// 旧登录会话的权限码快照（localStorage）不含新菜单 key，会被过滤导致新菜单不显示；
+// 版本不一致时自动补齐新增项，避免必须重新登录才能看到新菜单。
+var FULOMA_MENU_REV = 4;
+
+// ── 模式默认权限码全集（登录写入、无权限码数据时兜底）──
+function fulomaDefaultCodes(mode) {
+  var codes = [];
+  FULOMA_MENU.forEach(function (g) {
+    g.items.forEach(function (it) {
+      if (!it.modes || it.modes.indexOf(mode) !== -1) codes.push(it.key);
+    });
   });
+  return codes;
+}
+
+/* 统一读取登录态（mode + codes），并做菜单结构升级自愈 */
+function fulomaReadMenuCtx() {
+  var mode = fulomaMerchantMode();
+  var codes = null, stored = null;
+  try {
+    var parsed = JSON.parse(localStorage.getItem('fuloma:merchant-menus') || 'null');
+    if (Array.isArray(parsed)) codes = parsed;
+    else if (parsed && Array.isArray(parsed.codes)) {
+      codes = parsed.codes; stored = parsed;
+      if (parsed.mode === 'api' || parsed.mode === 'mall') mode = parsed.mode;
+    }
+  } catch (e) {}
+  var defaults = fulomaDefaultCodes(mode);
+  if (!codes || !codes.length) {
+    codes = defaults;
+  } else {
+    /* 快照版本号缺失（早期登录 / roles.html 旧写法）或与当前菜单结构不一致时，
+       自动补齐新增菜单 key，避免新页面（如核销订单）在侧边栏被权限码过滤掉 */
+    var rev = (stored && typeof stored.menuRev === 'number') ? stored.menuRev : -1;
+    if (rev !== FULOMA_MENU_REV) {
+      codes = codes.slice();
+      defaults.forEach(function (k) { if (codes.indexOf(k) === -1) codes.push(k); });
+      try {
+        localStorage.setItem('fuloma:merchant-menus', JSON.stringify({ mode: mode, codes: codes, menuRev: FULOMA_MENU_REV }));
+      } catch (e) {}
+    }
+  }
+  return { mode: mode, codes: codes };
+}
+
+/* ── 权限码上下文 FuloMaAuth（2026-10-12）
+   localStorage['fuloma:merchant-menus'] = {mode:'mall'|'api', codes:[菜单 key...]}
+   无该 key 时按当前模式回落默认全集。 */
+var FuloMaAuth = {
+  KEY: 'fuloma:merchant-menus',
+  context: function () {
+    return fulomaReadMenuCtx();
+  },
+  defaultCodes: fulomaDefaultCodes,
+  can: function (key) {
+    return this.context().codes.indexOf(key) !== -1;
+  },
+  save: function (mode, codes) {
+    try {
+      localStorage.setItem(this.KEY, JSON.stringify({ mode: mode, codes: codes, menuRev: FULOMA_MENU_REV }));
+      localStorage.setItem('fuloma:merchant-mode', mode);
+    } catch (e) {}
+  }
+};
+
+// ── Render sidebar into placeholder .sidebar elements ───────
+function fulomaRenderSidebar() {
+  var side = document.querySelector('.sidebar');
+  if (!side) return;
+  if (side.querySelector('nav.sidebar-menu')) return;
+  var page = document.body.getAttribute('data-page') || '';
+  var activeKey = document.body.getAttribute('data-parent-key')
+    || (window.FuloMaTabs && FuloMaTabs.PAGE_PARENT[page])
+    || side.getAttribute('data-active')
+    || page;
+
+  // 读取登录态（mode + codes），菜单结构升级时自动补齐新增项
+  var ctx = fulomaReadMenuCtx();
+  var mode = ctx.mode;
+  var menus = ctx.codes;
+
+  var html = '<div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 商户端</span></div>';
+
+  html += '<nav class="sidebar-menu">';
+  FULOMA_MENU.forEach(function (g) {
+    var visibleItems = [];
+    g.items.forEach(function (it) {
+      var allowed = menus.indexOf(it.key) !== -1;
+      if (!allowed) return;
+      if (it.modes && it.modes.indexOf(mode) === -1) return;
+      visibleItems.push(it);
+    });
+    if (!visibleItems.length) return;
+    html += '<div class="menu-group-title">' + g.group + '</div>';
+    visibleItems.forEach(function (it) {
+      var pending = !!FULOMA_PENDING_PAGES[it.href];
+      var cls = (it.key === activeKey ? 'menu-item active' : 'menu-item') + (pending ? ' is-pending' : '');
+      html += '<a class="' + cls + '" data-nav-key="' + it.key + '" href="' + it.href + '">' + it.svg + it.label + '</a>';
+    });
+  });
+  html += '</nav>';
+  side.innerHTML = html;
+}
+fulomaRenderSidebar();
+
+// 待交付页面菜单点击：给明确反馈，不产生死链/404
+document.addEventListener('click', function (e) {
+  var item = e.target.closest('.menu-item.is-pending');
+  if (!item) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  var name = FULOMA_PENDING_PAGES[item.getAttribute('href')] || '该页面';
+  FuloMaToast.info('「' + name + '」将在后续迭代中开放，当前为双模式改造 W0 地基版本');
+});
+
+// ── Sidebar menu: open tab on click (collapse/intercept) ─────
+(function() {
 
   // ── Group collapse/expand ──
   document.querySelectorAll('.menu-group-title').forEach(function(title) {
@@ -428,6 +900,46 @@ document.addEventListener('click', function(e) {
   document.querySelectorAll('.dropdown--open').forEach(function(d) {
     d.classList.remove('dropdown--open');
   });
+});
+
+// ── 顶部「消息通知」下拉（商户端统一实现，样式见 fuloma-design.css）──
+function syncNotifyBadge(dropdown) {
+  if (!dropdown) return;
+  var badge = dropdown.querySelector('.admin-header__icon-btn .badge');
+  if (!badge) return;
+  var unread = dropdown.querySelectorAll('.notify-item[data-notify]:not(.is-read)').length;
+  badge.textContent = unread;
+  badge.style.display = unread ? '' : 'none';
+}
+document.addEventListener('click', function(e) {
+  // 全部已读
+  var readAll = e.target.closest('[data-notify-read-all]');
+  if (readAll) {
+    e.stopPropagation();
+    var d1 = readAll.closest('.dropdown');
+    if (d1) {
+      d1.querySelectorAll('.notify-item[data-notify]').forEach(function(el) { el.classList.add('is-read'); });
+      syncNotifyBadge(d1);
+    }
+    FuloMaToast.success('全部通知已标记为已读');
+    return;
+  }
+  // 查看全部通知
+  var more = e.target.closest('[data-notify-more]');
+  if (more) {
+    e.stopPropagation();
+    location.href = 'notification.html';
+    return;
+  }
+  // 单条通知标记已读
+  var notify = e.target.closest('.notify-item[data-notify]');
+  if (notify) {
+    e.stopPropagation();
+    notify.classList.add('is-read');
+    syncNotifyBadge(notify.closest('.dropdown'));
+    var textEl = notify.querySelector('.notify-item__text');
+    FuloMaToast.success('已标记已读：' + (textEl ? textEl.textContent : ''));
+  }
 });
 
 // ── Switch / Toggle ─────────────────────────────────────────
@@ -761,7 +1273,7 @@ document.addEventListener('click', function(e) {
     if (link.attributes[i].name.indexOf('data-') === 0) return;
   }
   e.preventDefault();
-  FuloMaToast.info('演示环境：「' + (link.textContent.trim() || '该操作') + '」为示意交互');
+  FuloMaToast.info('「' + (link.textContent.trim() || '该操作') + '」为示意交互');
 });
 
 // ── Table Scroll Helper ─────────────────────────────────────
@@ -904,10 +1416,10 @@ FuloMaTableScroll = {
       }
       if (hasError) { FuloMaToast.error('请检查表单'); return; }
 
-      // 模拟提交（演示环境固定原密码 admin123）
+      // 模拟提交（固定原密码 admin123）
       if (oldPwd !== 'admin123' && oldPwd !== '123456') {
         oldEl.classList.add('is-error');
-        oldEl.closest('.form-item').querySelector('.form-item__error').textContent = '原密码不正确（演示密码：admin123）';
+        oldEl.closest('.form-item').querySelector('.form-item__error').textContent = '原密码不正确（默认密码：admin123）';
         FuloMaToast.error('原密码不正确');
         return;
       }
@@ -1005,4 +1517,225 @@ FuloMaTableScroll = {
   }
   // SPA tab 切换复用同一 header 时再次执行
   document.addEventListener('fuloma:tabs:rendered', initLangToggle);
+})();
+
+/* ── 页内整合 Tab（多页面整合为单页多 Tab，2026-10-06）────────────
+   用法：FuloMaMergeTabs.mount([
+     { label:'当前页' },                                    // 第 1 项 = 当前页原生内容
+     { label:'其它页', src:'<页面>.html' }                   // 其余项以嵌入方式加载
+   ])
+   说明：被嵌入的源页检测到自身处于 iframe 时，自动添加 html.fuloma-embedded
+        并隐藏侧边栏、面包屑与归档提示条，使视觉上等同于页内 Tab。
+        2026-10-12：争议处置已并入售后审核页内原生 Tab，不再使用 iframe 整合。 */
+var FuloMaMergeTabs = (function () {
+  function mount(cfg) {
+    if (!cfg || !cfg.length) return;
+    var mc = document.querySelector('.main-content');
+    if (!mc || document.getElementById('flMergeTabs')) return;
+    var bar = document.createElement('div');
+    bar.id = 'flMergeTabs';
+    bar.style.cssText = 'display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid #f0f0f0';
+    var frame = document.createElement('iframe');
+    frame.id = 'flMergeFrame';
+    frame.title = '整合面板';
+    frame.style.cssText = 'display:none;width:100%;min-height:1600px;border:0;background:#fff';
+    /* 原生内容 = .main-content 子元素中除「页头」以外的部分（切 Tab 时保留面包屑栏） */
+    var nodes = Array.prototype.filter.call(mc.children, function (n) {
+      return !n.classList.contains('admin-header');
+    });
+    var btns = [];
+    cfg.forEach(function (c, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = c.label;
+      b.style.cssText = 'padding:8px 18px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;color:#666;cursor:pointer';
+      b.addEventListener('click', function () { show(i); });
+      bar.appendChild(b);
+      btns.push(b);
+    });
+    /* Tab 栏插入到面包屑栏（admin-header）之后，与全站导航范式一致 */
+    var hd = mc.querySelector('.admin-header');
+    if (hd) { hd.insertAdjacentElement('afterend', bar); } else { mc.insertBefore(bar, mc.firstChild); }
+    mc.appendChild(frame);
+    function show(idx) {
+      btns.forEach(function (b, i) {
+        var on = i === idx;
+        b.style.color = on ? '#1677ff' : '#666';
+        b.style.borderBottomColor = on ? '#1677ff' : 'transparent';
+        b.style.fontWeight = on ? '600' : '400';
+      });
+      if (idx === 0) {
+        nodes.forEach(function (n) { n.style.display = ''; });
+        frame.style.display = 'none';
+        return;
+      }
+      nodes.forEach(function (n) { n.style.display = 'none'; });
+      frame.style.display = 'block';
+      var src = cfg[idx].src;
+      if (frame.getAttribute('data-src') !== src) {
+        frame.setAttribute('data-src', src);
+        frame.src = src;
+      }
+    }
+    frame.addEventListener('load', function () {
+      try {
+        var d = frame.contentDocument;
+        if (d && d.body) frame.style.height = (d.body.scrollHeight + 80) + 'px';
+      } catch (e) { /* 受限环境保留 min-height */ }
+    });
+    show(0);
+  }
+  return { mount: mount };
+})();
+
+/* ── 表格空态兜底（2026-10-06）────────────────────────────────
+   作用：为未自带空态的列表页统一补齐「空态」，满足「四态齐备」要求。
+   规则：当 table.fl-table 的 tbody 为空（无行，或仅有一个 colspan 占位行）
+        且该行内未包含 .empty-state 时，在表格容器内插入通用空态并隐藏表格；
+        页面自身已实现空态（行内含 .empty-state）时不干预。
+   文案：取 document.title 的首段，生成「暂无 XX 数据」。 */
+/* ── 全局增强开关（2026-10-07）────────────────────────────────
+   「自动空态」「加载骨架屏」属于全站增强，默认关闭，以免影响原型原本的观感与交互。
+   需要测试四态时再开启，两种方式：
+     ① 页面：<html data-fl-enhance="empty,load">（或 data-fl-enhance="all"）
+     ② URL：任意页面后加 ?flEnhance=1
+   目的：把「我的改造」与「原型原有状态」解耦，便于定位问题归属。 */
+function flEnhanceEnabled(name) {
+  var attr = document.documentElement.getAttribute('data-fl-enhance') || '';
+  if (/(^|[, ])all([, ]|$)/.test(attr)) return true;
+  if (new RegExp('(^|[, ])' + name + '([, ]|$)').test(attr)) return true;
+  try { return /[?&]flEnhance=1/.test(location.search); } catch (e) { return false; }
+}
+
+var FuloMaAutoEmpty = (function () {
+  function pageLabel() {
+    var t = (document.title || '').split('-')[0].split('·')[0].split('|')[0].trim();
+    return t || '数据';
+  }
+  function scan() {
+    var tables = document.querySelectorAll('table.fl-table');
+    Array.prototype.forEach.call(tables, function (tb) {
+      var body = tb.querySelector('tbody');
+      if (!body) return;
+      var wrap = tb.closest('.table-wrap') || tb.parentNode;
+      if (!wrap) return;
+      var rows = body.querySelectorAll('tr');
+      var onlyPlaceholder = rows.length === 0 || (rows.length === 1 && rows[0].querySelector('td[colspan]'));
+      var hasOwnEmpty = rows.length === 1 && !!rows[0].querySelector('.empty-state');
+      var box = wrap.querySelector('.fl-auto-empty');
+      if (onlyPlaceholder && !hasOwnEmpty) {
+        if (!box) {
+          box = document.createElement('div');
+          box.className = 'fl-auto-empty';
+          box.style.cssText = 'padding:48px 16px;text-align:center;color:var(--text-tertiary);font-size:13px;line-height:22px';
+          box.innerHTML = '<div style="font-size:26px;line-height:1;margin-bottom:10px;opacity:.45">▢</div><div>暂无' + pageLabel() + '数据</div><div style="margin-top:6px;font-size:12px">可调整筛选条件后重试</div>';
+          wrap.appendChild(box);
+        }
+        tb.style.display = 'none';
+        box.style.display = '';
+      } else {
+        tb.style.display = '';
+        if (box) box.style.display = 'none';
+      }
+    });
+  }
+  var pending = false;
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+    raf(function () { pending = false; scan(); });
+  }
+  function start() {
+    if (!flEnhanceEnabled('empty')) return;
+    scan();
+    try {
+      new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    } catch (e) { /* 不支持时仅执行首屏扫描 */ }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+  return { scan: scan };
+})();
+
+/* ── 加载态（骨架屏，2026-10-06）────────────────────────────────
+   作用：补齐「四态」中的加载态。默认对全部页面的 .main-content 自动挂载一次
+        骨架屏，首屏完成后淡出，指针事件穿透（不阻塞交互）。
+   关闭：在 <html> 上加 data-no-loading 属性即可；指定高度可传 opts。 */
+var FuloMaLoad = (function () {
+  var STYLE_ID = 'flLoadingStyle';
+  function ensureStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    var st = document.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = '@keyframes flShimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}';
+    document.head.appendChild(st);
+  }
+  function mount(host, opts) {
+    opts = opts || {};
+    if (typeof host === 'string') host = document.querySelector(host);
+    if (!host || host.querySelector('.fl-loading-layer')) return;
+    ensureStyle();
+    var rows = opts.rows || 6;
+    var h = opts.height || 20;
+    var layer = document.createElement('div');
+    layer.className = 'fl-loading-layer';
+    layer.setAttribute('aria-busy', 'true');
+    layer.style.cssText = 'position:absolute;inset:0;background:var(--bg-container,#fff);z-index:9;padding:18px;box-sizing:border-box;pointer-events:none';
+    var bars = '';
+    for (var i = 0; i < rows; i++) {
+      bars += '<div style="height:' + h + 'px;margin-bottom:12px;border-radius:4px;width:' + (100 - (i % 3) * 12) + '%;background:linear-gradient(90deg,#f2f3f5 25%,#e9ebee 37%,#f2f3f5 63%);background-size:400% 100%;animation:flShimmer 1.2s ease-in-out infinite"></div>';
+    }
+    layer.innerHTML = bars;
+    if (window.getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.appendChild(layer);
+    setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 1500);
+    var done = function () {
+      layer.style.transition = 'opacity .18s';
+      layer.style.opacity = '0';
+      setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 220);
+    };
+    if (document.readyState === 'complete') setTimeout(done, 260);
+    else window.addEventListener('load', function () { setTimeout(done, 200); });
+  }
+  function auto() {
+    if (document.documentElement.hasAttribute('data-no-loading')) return;
+    mount('.main-content', { rows: 6, height: 20 });
+  }
+  if (flEnhanceEnabled('load')) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', auto); else auto();
+  }
+  return { mount: mount, auto: auto };
+})();
+
+/* ── 顶部说明条归位（2026-10-06）────────────────────────────────
+   页面顶部用于标注「已整合 / 已归档 / 已归属」的说明条原为 position:sticky，
+   会遮挡 position:fixed 的侧边栏顶部，并影响首屏布局。此处在渲染后将其移动到
+   页面末尾并改为低调的静态说明样式，彻底消除布局副作用（内容不变）。 */
+(function reflowNoteBar() {
+  function run() {
+    /* 只识别本轮加的「整合 / 归档 / 归属」说明条，按文案特征精确匹配，
+       避免误伤业务中同样是 body 直接子级且 position:sticky 的功能条（工具栏、筛选栏等）。 */
+    var bar = null;
+    Array.prototype.forEach.call(document.querySelectorAll('body > div[style*="position:sticky"]'), function (el) {
+      if (bar) return;
+      var t = (el.textContent || '').replace(/\s+/g, '');
+      if (/已并入|待并入|本页整合|本页新增|本页归属|本页暂无对应|仅作归档参考/.test(t)) bar = el;
+    });
+    if (!bar) return;
+    bar.style.position = 'static';
+    bar.style.top = 'auto';
+    bar.style.zIndex = 'auto';
+    bar.style.marginTop = '16px';
+    bar.style.background = 'transparent';
+    bar.style.borderTop = '1px solid var(--border-color-secondary, #eee)';
+    bar.style.borderBottom = 'none';
+    bar.style.fontSize = '12px';
+    bar.style.color = 'var(--text-tertiary, #8c8c8c)';
+    document.body.appendChild(bar);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();

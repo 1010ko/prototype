@@ -23,8 +23,6 @@ var FuloMaTabs = {
     'mall-product-edit': 'mall-list',
     'supply-category': 'supply-category',
     'product-form': 'product-list',
-    'api-product-detail': 'product-list',
-    'api-product-edit': 'product-list',
     'mall-order-detail': 'mall-orders',
     'aftersale-order-detail': 'dispute-orders',
     'merchant-order-detail': 'merchant-orders',
@@ -428,6 +426,46 @@ document.addEventListener('click', function(e) {
   document.querySelectorAll('.dropdown--open').forEach(function(d) {
     d.classList.remove('dropdown--open');
   });
+});
+
+// ── 顶部「消息通知」下拉（商户端统一实现，样式见 fuloma-design.css）──
+function syncNotifyBadge(dropdown) {
+  if (!dropdown) return;
+  var badge = dropdown.querySelector('.admin-header__icon-btn .badge');
+  if (!badge) return;
+  var unread = dropdown.querySelectorAll('.notify-item[data-notify]:not(.is-read)').length;
+  badge.textContent = unread;
+  badge.style.display = unread ? '' : 'none';
+}
+document.addEventListener('click', function(e) {
+  // 全部已读
+  var readAll = e.target.closest('[data-notify-read-all]');
+  if (readAll) {
+    e.stopPropagation();
+    var d1 = readAll.closest('.dropdown');
+    if (d1) {
+      d1.querySelectorAll('.notify-item[data-notify]').forEach(function(el) { el.classList.add('is-read'); });
+      syncNotifyBadge(d1);
+    }
+    FuloMaToast.success('全部通知已标记为已读');
+    return;
+  }
+  // 查看全部通知
+  var more = e.target.closest('[data-notify-more]');
+  if (more) {
+    e.stopPropagation();
+    FuloMaToast.info('已打开全部通知列表');
+    return;
+  }
+  // 单条通知标记已读
+  var notify = e.target.closest('.notify-item[data-notify]');
+  if (notify) {
+    e.stopPropagation();
+    notify.classList.add('is-read');
+    syncNotifyBadge(notify.closest('.dropdown'));
+    var textEl = notify.querySelector('.notify-item__text');
+    FuloMaToast.success('已标记已读：' + (textEl ? textEl.textContent : ''));
+  }
 });
 
 // ── Switch / Toggle ─────────────────────────────────────────

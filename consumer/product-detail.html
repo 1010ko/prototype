@@ -9,8 +9,9 @@
   <script src="region-catalog.js?v=2"></script>
   <script src="product-business-loop.js?v=2"></script>
   <script src="platform-products.js?v=2"></script>
-  <script src="common.js?v=2"></script>
-  <link rel="stylesheet" href="consumer.css?v=2">
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
 
   <style>
     /* ===== page: product-detail 页面级微调 ===== */
@@ -28,6 +29,21 @@
     .fx-desc-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
     .fx-desc-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--text-3); line-height: 1.6; }
     .fx-desc-list li i { color: var(--primary); font-size: 11px; margin-top: 5px; }
+    /* ===== 供应商展示区块（W0/D-6：real 实名店铺 / anonymous 平台卖家） ===== */
+    .fx-supplier { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px;
+      background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); }
+    .fx-supplier__avatar { width: 38px; height: 38px; flex: none; border-radius: 10px; display: grid; place-items: center;
+      background: rgba(93, 90, 248, 0.14); color: var(--primary); font-size: 15px; }
+    .fx-supplier__info { flex: 1; min-width: 0; cursor: pointer; }
+    .fx-supplier__name { font-size: 13.5px; font-weight: 600; color: var(--text-1);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fx-supplier__meta { font-size: 11.5px; color: var(--text-4); margin-top: 3px; }
+    .fx-supplier__arrow { color: var(--text-4); font-size: 11px; }
+    /* 相关推荐分页器 */
+    .fx-hscroll-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; font-size: 12.5px; color: var(--text-4); }
+    .fx-hscroll-pager button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--surface-2); color: var(--text-3); display: grid; place-items: center; cursor: pointer; }
+    .fx-hscroll-pager button:disabled { opacity: .4; cursor: not-allowed; }
   </style>
 </head>
 <body data-page="product-detail">
@@ -67,9 +83,11 @@
           <div class="fx-buy__price" id="buyPrice"></div>
         </div>
         <div class="fx-buy__region" id="buyRegion"></div>
-        <div class="fx-buy__stock" id="buyStock"></div>
         <!-- 平台端商品管理字段（对标 admin/product-list.html） -->
         <div class="fx-buy__platform" id="platformMeta"></div>
+
+        <!-- ===== 供应商展示区块（可点击进店铺） ===== -->
+        <div class="fx-supplier" id="supplierBox" style="display:none"></div>
 
         <div class="fx-sku">
           <div class="fx-sku__label" data-i18n="dtl_spec"></div>
@@ -92,12 +110,6 @@
           <button type="button" class="fx-btn fx-btn--primary fx-btn--grow" id="buyNowBtn" data-i18n="dtl_buy"></button>
           <button type="button" class="fx-fav-btn" id="favBtn" aria-label="favorite"></button>
         </div>
-
-        <!-- 服务保障（立即购买下方） -->
-        <div class="fx-panel fx-buy__guarantee">
-          <div class="fx-panel__title"><i class="fa-solid fa-shield-halved"></i><span data-i18n="dtl_guarantee"></span></div>
-          <div class="fx-guarantees" id="guaranteeList"></div>
-        </div>
       </div>
     </div>
 
@@ -112,9 +124,26 @@
         <div class="fx-hscroll" id="relatedScroll"></div>
         <button type="button" class="fx-hscroll__nav fx-hscroll__nav--next" data-scroll="1" aria-label="next"><i class="fa-solid fa-chevron-right"></i></button>
       </div>
+      <!-- 相关推荐分页器 -->
+      <div class="fx-hscroll-pager" id="relatedPager"></div>
     </section>
 
   </main>
+
+  <!-- ===== 供应商店铺弹窗 ===== -->
+  <div class="fx-modal-overlay" id="supplierModal" style="display:none">
+    <div class="fx-modal" role="dialog" aria-modal="true" style="max-width:420px">
+      <div class="fx-modal__head">
+        <div class="fx-modal__title" data-i18n="dtl_supplier_title"></div>
+        <button type="button" class="fx-modal__close" data-close aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="fx-modal__body" id="supplierModalBody"></div>
+      <div class="fx-modal__foot">
+        <button type="button" class="fx-btn fx-btn--ghost" data-close><span data-i18n="cancel"></span></button>
+        <button type="button" class="fx-btn fx-btn--primary" id="supplierModalEnter"><span data-i18n="dtl_supplier_enter"></span></button>
+      </div>
+    </div>
+  </div>
 
   <script>
     /* ===== 页面词条 ===== */
@@ -122,51 +151,60 @@
       var PAGE_DICT = {
         zh: {
           dtl_spec: '选择规格', dtl_qty_hint: '数量范围 1–99', dtl_total: '合计',
+          dtl_closed: '本站点已闭店，暂不可下单',
           dtl_buy: '立即购买', dtl_fav_add: '收藏商品', dtl_fav_done: '已收藏',
-          dtl_stock_in: '有货 · 库存 {n} 件', dtl_stock_low: '库存紧张 · 仅剩 {n} 件', dtl_stock_out: '已售罄',
+          dtl_unavailable: '该规格暂不可购买',
           dtl_region_price: '当前地区定价', dtl_desc: '商品介绍', dtl_delivery: '虚拟商品 · 支付成功后卡密即时发送至账户邮箱',
-          dtl_pl_spu: '商品编号', dtl_pl_stock: '平台库存', dtl_pl_region: '地区/币种', dtl_pl_status: '上架状态', dtl_pl_on: '已上架', dtl_pl_off: '已下架', dtl_pl_i18n: '支持语言',
-          dtl_guarantee: '服务保障', gt1: '官方直供', gt1d: '正规渠道授权货源，100% 有效',
-          gt2: '秒级发货', gt2d: '支付完成后系统自动交付，无需等待',
-          gt3: '售后保障', gt3d: '订单异常可发起争议，7×24 小时客服跟进',
+          dtl_pl_spu: '商品编号', dtl_pl_region: '地区/币种', dtl_pl_status: '上架状态', dtl_pl_on: '已上架', dtl_pl_off: '已下架', dtl_pl_i18n: '支持语言',
           dtl_related: '相关推荐', dtl_notfound: '商品不存在或已下架',
           dtl_desc_game: '热门游戏虚拟货币直充，覆盖多个游戏档位。购买后按页面提示完成充值，即时到账。',
           dtl_desc_giftcard: '品牌官方数字礼品卡，可用于对应平台商店消费，支持多面额选择。',
           dtl_desc_epin: '电子卡密（E-PIN），支付成功后即时发送兑换码，按平台说明兑换即可。',
           dtl_desc_topup: '账户余额直充服务，填写账户信息后由系统自动充值到账。',
-          dtl_feat1: '即时交付，无需等待人工处理', dtl_feat2: '多档位可选，按需购买', dtl_feat3: '订单全程可查，支持售后争议'
+          dtl_feat1: '即时交付，无需等待人工处理', dtl_feat2: '多档位可选，按需购买', dtl_feat3: '订单全程可查，支持售后争议',
+          dtl_supplier_title: '供应商', dtl_supplier_real: '品牌供应商 · 官方授权',
+          dtl_supplier_anon: '平台卖家 · 由商城统一履约', dtl_supplier_enter: '进店逛逛',
+          dtl_supplier_code: '供应商编码', dtl_supplier_rating: '服务评分', dtl_supplier_desc: '供应商简介',
+          dtl_fav_removed: '已取消收藏', dtl_related_empty: '暂无相关推荐', dtl_related_empty_desc: '该站点暂未上架同品类商品',
+          dtl_submitting: '提交中…'
         },
         en: {
           dtl_spec: 'Select Spec', dtl_qty_hint: 'Quantity 1–99', dtl_total: 'Total',
+          dtl_closed: 'This site is closed, ordering is unavailable',
           dtl_buy: 'Buy Now', dtl_fav_add: 'Add to Favorites', dtl_fav_done: 'Favorited',
-          dtl_stock_in: 'In stock · {n} available', dtl_stock_low: 'Low stock · only {n} left', dtl_stock_out: 'Sold out',
+          dtl_unavailable: 'This spec is unavailable',
           dtl_region_price: 'Priced for current region', dtl_desc: 'Description', dtl_delivery: 'Digital goods · code sent to your email instantly after payment',
-          dtl_pl_spu: 'SKU', dtl_pl_stock: 'Platform Stock', dtl_pl_region: 'Region/Currency', dtl_pl_status: 'Listing', dtl_pl_on: 'Published', dtl_pl_off: 'Unpublished', dtl_pl_i18n: 'Languages',
-          dtl_guarantee: 'Service Guarantee', gt1: 'Official Supply', gt1d: 'Authorized channel, 100% valid codes',
-          gt2: 'Instant Delivery', gt2d: 'Automatically delivered right after payment',
-          gt3: 'After-sales Support', gt3d: 'Open a dispute if anything is wrong, 24/7 support',
+          dtl_pl_spu: 'SKU', dtl_pl_region: 'Region/Currency', dtl_pl_status: 'Listing', dtl_pl_on: 'Published', dtl_pl_off: 'Unpublished', dtl_pl_i18n: 'Languages',
           dtl_related: 'You May Also Like', dtl_notfound: 'Product not found or off shelf',
           dtl_desc_game: 'Direct top-up for popular in-game currency, covering multiple tiers. Credited instantly after purchase.',
           dtl_desc_giftcard: 'Official digital gift card, spendable on the platform store, available in multiple values.',
           dtl_desc_epin: 'E-PIN digital code, delivered instantly after payment, redeem following platform instructions.',
           dtl_desc_topup: 'Direct account balance top-up service, automatically credited to your account.',
-          dtl_feat1: 'Instant delivery, no manual processing', dtl_feat2: 'Multiple tiers, buy what you need', dtl_feat3: 'Full order tracking with dispute support'
+          dtl_feat1: 'Instant delivery, no manual processing', dtl_feat2: 'Multiple tiers, buy what you need', dtl_feat3: 'Full order tracking with dispute support',
+          dtl_supplier_title: 'Supplier', dtl_supplier_real: 'Brand supplier · officially authorized',
+          dtl_supplier_anon: 'Marketplace seller · fulfilled by the store', dtl_supplier_enter: 'Visit store',
+          dtl_supplier_code: 'Supplier code', dtl_supplier_rating: 'Service rating', dtl_supplier_desc: 'About supplier',
+          dtl_fav_removed: 'Removed from favorites', dtl_related_empty: 'No recommendations yet', dtl_related_empty_desc: 'No similar items listed on this site',
+          dtl_submitting: 'Submitting…'
         },
         ja: {
           dtl_spec: '仕様を選択', dtl_qty_hint: '数量 1〜99', dtl_total: '合計',
+          dtl_closed: 'この店舗は閉店中のため注文できません',
           dtl_buy: '今すぐ購入', dtl_fav_add: 'お気に入り', dtl_fav_done: 'お気に入り済み',
-          dtl_stock_in: '在庫あり · {n} 点', dtl_stock_low: '在庫わずか · 残り {n} 点', dtl_stock_out: '売り切れ',
+          dtl_unavailable: 'この仕様は現在購入できません',
           dtl_region_price: '現在の地域の価格', dtl_desc: '商品説明', dtl_delivery: 'デジタル商品 · 支払完了後すぐにコードをメール送信',
-          dtl_pl_spu: '商品番号', dtl_pl_stock: '在庫数', dtl_pl_region: '地域/通貨', dtl_pl_status: '公開状況', dtl_pl_on: '公開中', dtl_pl_off: '非公開', dtl_pl_i18n: '対応言語',
-          dtl_guarantee: 'サービス保証', gt1: '公式供給', gt1d: '正規ルート、100% 有効なコード',
-          gt2: '即時配信', gt2d: '支払後システムが自動で交付',
-          gt3: 'アフター保証', gt3d: '異常時は異議申立て可、24/7 サポート',
+          dtl_pl_spu: '商品番号', dtl_pl_region: '地域/通貨', dtl_pl_status: '公開状況', dtl_pl_on: '公開中', dtl_pl_off: '非公開', dtl_pl_i18n: '対応言語',
           dtl_related: '関連商品', dtl_notfound: '商品が存在しないか販売終了',
           dtl_desc_game: '人気ゲーム通貨のダイレクトチャージ。複数ランクに対応し、購入後すぐに着金。',
           dtl_desc_giftcard: '公式デジタルギフトカード。対応プラットフォームのストアで利用可能、複数額面。',
           dtl_desc_epin: 'E-PIN デジタルコード。支払完了後すぐに交換コードを送信、手順に従って交換。',
           dtl_desc_topup: 'アカウント残高ダイレクトチャージ。入力後システムが自動で着金処理。',
-          dtl_feat1: '即時交付、人手処理不要', dtl_feat2: '複数ランクから選択可能', dtl_feat3: '注文履歴確認・異議申立て対応'
+          dtl_feat1: '即時交付、人手処理不要', dtl_feat2: '複数ランクから選択可能', dtl_feat3: '注文履歴確認・異議申立て対応',
+          dtl_supplier_title: 'サプライヤー', dtl_supplier_real: 'ブランドサプライヤー · 正規認可',
+          dtl_supplier_anon: 'マーケットプレイス出品者 · ストアが一括 fulfil', dtl_supplier_enter: 'ストアを見る',
+          dtl_supplier_code: 'サプライヤーコード', dtl_supplier_rating: 'サービス評価', dtl_supplier_desc: 'サプライヤー紹介',
+          dtl_fav_removed: 'お気に入りを解除しました', dtl_related_empty: '関連商品はまだありません', dtl_related_empty_desc: 'この店舗に同カテゴリの商品は未掲載です',
+          dtl_submitting: '送信中…'
         }
       };
       ['zh', 'en', 'ja'].forEach(function (l) { Object.assign(FY.i18n.dict[l], PAGE_DICT[l]); });
@@ -174,17 +212,44 @@
 
     /* ===== 数据解析 =====
      * 1. findRegionProduct(id)  → 地区目录条目（含所属地区/板块），商品身份与图
-     * 2. getConsumerProducts()  → 按 brand 匹配 SPU，取其 skus[] 作为规格档位（价格/库存）
+     * 2. getConsumerProducts()  → 按 brand 匹配 SPU，取其 skus[] 作为规格档位（价格/档位）
      * 3. 未命中地区目录时回退 pCode 直接匹配 SPU（兼容旧链接 ?id=P001）
      */
     var product = null;   /* { id,name,brand,img,face,grad,faceColor,section,region } */
-    var skus = [];        /* [{spec,price,stock}] */
+    var skus = [];        /* [{spec,price,status}] */
     var skuIdx = 0;
     var qty = 1;
     var galleryIdx = 0;
 
+    /* 站点级商品查找（多租户数据源，优先） */
+    function findSiteProduct(id) {
+      var list = [];
+      try { if (FY.db && typeof FY.db.siteProducts === 'function') list = FY.db.siteProducts() || []; }
+      catch (e) { list = []; }
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].id) === String(id)) return list[i];
+      }
+      return null;
+    }
+
     function resolveProduct(id) {
       var products = getConsumerProducts();
+      /* 优先站点级商品（多租户）：FY.db.siteProducts() */
+      var spp = id ? findSiteProduct(id) : null;
+      if (spp) {
+        var spOff = spp.status === 'off' || spp.platformOff === true;
+        return {
+          item: {
+            id: spp.id, name: spp.name, brand: spp.brand || '', desc: spp.detail || '',
+            image: spp.image || '', section: spp.section || 'site',
+            productId: spp.productId || '',
+            supplierId: spp.supplierId || '', supplierName: spp.supplierName || '',
+            regionCode: String((FY.tenant && FY.tenant.region) ? FY.tenant.region() : '').toUpperCase(),
+            siteOff: spOff
+          },
+          skus: [{ spec: spp.name, price: parseFloat(spp.sitePrice) || 0, status: spOff ? 'off' : 'on' }]
+        };
+      }
       /* 优先：平台端商城运营 › 商品管理 的主数据（?spu=SPU001 / ?id=SPU001 / SKU 均支持） */
       if (id && typeof findPlatformProduct === 'function') {
         var pp = findPlatformProduct(id) || findPlatformProduct(FY.utils.qs('spu'));
@@ -196,13 +261,13 @@
               section: pp.category, regionCode: String(pp.region || '').toUpperCase(),
               /* 平台端字段（详情页对标展示） */
               platform: {
-                spuCode: pp.sku, cost: pp.cost, price: pp.price, stock: pp.stock,
+                spuCode: pp.sku, cost: pp.cost, price: pp.price,
                 currency: pp.currency, status: pp.status, i18n: (pp.i18n || []).join(' / '),
                 template: pp.template
               }
             },
             skus: (pp.skus || []).map(function (s) {
-              return { spec: s.spec, price: Number(s.price), stock: Number(s.stock), skuCode: s.sku, status: s.status };
+              return { spec: s.spec, price: Number(s.price), skuCode: s.sku, status: s.status };
             })
           };
         }
@@ -216,18 +281,18 @@
             if (products[i].brand === p.brand) { spu = products[i]; break; }
           }
           var rp = parseFloat(p.price) || 0;
-          var list = [{ spec: p.desc || p.name, price: rp, stock: 99 }];
+          var list = [{ spec: p.desc || p.name, price: rp, status: 'on' }];
           if (spu) {
             /* 规格文本命中商品名（如 "MLBB 500+65 Diamonds" 含 "500+65 Diamonds"）→ 采用完整 SKU 档位，
                并按地区目录标价对锚定档位缩放，保证详情价与列表卡片价一致；否则仅用目录条目单档 */
             var anchor = -1;
-            var spuSkus = spu.skus.map(function (s) { return { spec: s.spec, price: Number(s.price), stock: Number(s.stock) }; });
+            var spuSkus = spu.skus.map(function (s) { return { spec: s.spec, price: Number(s.price), status: s.status || 'on' }; });
             for (var k = 0; k < spuSkus.length; k++) {
               if (spuSkus[k].spec && p.name.indexOf(spuSkus[k].spec) >= 0) { anchor = k; break; }
             }
             if (anchor >= 0 && rp > 0 && spuSkus[anchor].price > 0) {
               var factor = rp / spuSkus[anchor].price;
-              list = spuSkus.map(function (s) { return { spec: s.spec, price: Math.round(s.price * factor * 100) / 100, stock: s.stock }; });
+              list = spuSkus.map(function (s) { return { spec: s.spec, price: Math.round(s.price * factor * 100) / 100, status: s.status }; });
             }
           }
           return {
@@ -248,7 +313,7 @@
               img: 'prod-category-' + byCode.category, face: '', grad: '', faceColor: '#fff',
               image: 'prod-category-' + byCode.category, section: byCode.category
             },
-            skus: byCode.skus.map(function (s) { return { spec: s.spec, price: Number(s.price), stock: Number(s.stock) }; })
+            skus: byCode.skus.map(function (s) { return { spec: s.spec, price: Number(s.price), status: s.status || 'on' }; })
           };
         }
       }
@@ -259,8 +324,84 @@
       return resolveProduct(first.id);
     }
 
+    /* ===== 供应商解析（W0/D-6 展示策略）
+     * displayStrategy: real      → 实名展示供应商店铺名，可进店
+     *                  anonymous → 一律展示为「Marketplace Seller / 平台卖家」（大渠道 G2A/Kinguin 模式）
+     * 供应商来源优先级：站点商品副本 supplierId → 平台 SPU supplierId
+     */
+    var currentSupplier = null;
+    function resolveSupplier(item) {
+      var sid = item.supplierId || '', sname = item.supplierName || '';
+      if (!sid) {
+        var sps = (window.TDB && window.TDB.siteProducts) || [];
+        for (var i = 0; i < sps.length; i++) {
+          if (sps[i].id === item.id || (item.productId && sps[i].productId === item.productId)) {
+            sid = sps[i].supplierId || ''; sname = sps[i].supplierName || ''; break;
+          }
+        }
+      }
+      if (!sid) {
+        var ps = (window.TDB && window.TDB.products) || [];
+        for (var j = 0; j < ps.length; j++) {
+          if (item.productId && ps[j].id === item.productId) { sid = ps[j].supplierId || ''; sname = ps[j].supplierName || ''; break; }
+        }
+      }
+      if (!sid) return null;
+      var sup = (FY.db && typeof FY.db.supplier === 'function') ? FY.db.supplier(sid) : null;
+      var real = sup ? sup.displayStrategy !== 'anonymous' : true;
+      return {
+        id: sid,
+        name: real ? ((sup && sup.name) || sname || 'Marketplace Seller') : 'Marketplace Seller',
+        real: real,
+        code: (sup && sup.code) || '',
+        rating: (sup && sup.rating) || 0,
+        desc: (sup && sup.description) || ''
+      };
+    }
+
+    function renderSupplier() {
+      var box = document.getElementById('supplierBox');
+      if (!box) return;
+      currentSupplier = product ? resolveSupplier(product.item) : null;
+      if (!currentSupplier) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      var s = currentSupplier;
+      box.style.display = 'flex';
+      box.innerHTML =
+        '<span class="fx-supplier__avatar"><i class="fa-solid fa-store"></i></span>' +
+        '<div class="fx-supplier__info" data-supplier-open>' +
+        '  <div class="fx-supplier__name">' + FY.utils.escapeHtml(s.name) + '</div>' +
+        '  <div class="fx-supplier__meta">' + FY.utils.escapeHtml(s.real ? FY.t('dtl_supplier_real') : FY.t('dtl_supplier_anon')) +
+        (s.rating ? ' · ★ ' + s.rating : '') + '</div>' +
+        '</div>' +
+        '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" data-supplier-enter>' +
+        FY.t('dtl_supplier_enter') + '<i class="fa-solid fa-chevron-right fx-supplier__arrow"></i></button>';
+    }
+
+    /* 供应商店铺弹窗：展示供应商档案，可「进店逛逛」→ 独立供应商店铺页 supplier-shop.html */
+    function openSupplierModal() {
+      var s = currentSupplier;
+      if (!s) return;
+      var rows = [
+        [FY.t('dtl_supplier_title'), FY.utils.escapeHtml(s.name)],
+        [FY.t('dtl_supplier_desc'), FY.utils.escapeHtml(s.desc || (s.real ? FY.t('dtl_supplier_real') : FY.t('dtl_supplier_anon')))]
+      ];
+      if (s.code) rows.push([FY.t('dtl_supplier_code'), '<span class="fx-num">' + FY.utils.escapeHtml(s.code) + '</span>']);
+      if (s.rating) rows.push([FY.t('dtl_supplier_rating'), '<b class="fx-num">★ ' + s.rating + '</b>']);
+      document.getElementById('supplierModalBody').innerHTML =
+        '<div class="fx-info-grid">' + rows.map(function (r) {
+          return '<div class="fx-info-cell"><div class="fx-info-cell__label">' + r[0] + '</div>' +
+            '<div class="fx-info-cell__value">' + r[1] + '</div></div>';
+        }).join('') + '</div>';
+      FY.modal.open('supplierModal');
+    }
+    function gotoSupplierStore() {
+      if (!currentSupplier) return;
+      FY.modal.close('supplierModal');
+      window.location.href = 'supplier-shop.html?id=' + encodeURIComponent(currentSupplier.id);
+    }
+
     /* ===== 渲染 ===== */
-    function money(v) { return FY.utils.formatMoney(v, '$'); }
+    function money(v) { return FY.utils.formatMoney(v); }
 
     function faceStyle(item) {
       return 'background:' + (item.grad || 'var(--surface-2)') + ';color:' + (item.faceColor || '#fff');
@@ -270,9 +411,11 @@
       var item = product.item;
       var main = document.getElementById('galleryMain');
       var thumbs = document.getElementById('galleryThumbs');
-      /* 商品图：按商品名称 stable 生成封面（FY.img.cover），同商品永远同图 */
-      var cover = FY.img.cover(item.name, item.category || item.section || 'other', { price: product.skus && product.skus[0] ? product.skus[0].price : (item.platform ? item.platform.price : '') });
-      var inner = '<img src="' + cover + '" alt="">';
+      /* 商品图统一走 FY.img.src：本地素材 / 外链 / 按名称生成封面，同商品永远同图 */
+      var cover = FY.img.src(item.image || item.img, item.name,
+        item.category || item.section || 'other',
+        product.skus && product.skus[0] ? product.skus[0].price : (item.platform ? item.platform.price : ''));
+      var inner = '<img src="' + cover + '" alt="" data-img-name="' + FY.utils.escapeHtml(item.name) + '">';
       main.innerHTML = inner;
       thumbs.innerHTML = [0, 1, 2, 3].map(function (i) {
         return '<button type="button" class="fx-gallery__thumb' + (i === galleryIdx ? ' is-active' : '') + '" data-thumb="' + i + '">' + inner + '</button>';
@@ -289,26 +432,13 @@
       document.getElementById('buyRegion').innerHTML =
         '<i class="fa-solid fa-location-dot"></i>' + FY.t('dtl_region_price') + ' · ' + region.flag + ' ' + region.code;
 
-      var stockEl = document.getElementById('buyStock');
-      if (!sku || sku.stock <= 0) {
-        stockEl.textContent = FY.t('dtl_stock_out');
-        stockEl.classList.remove('is-low');
-      } else if (sku.stock < 50) {
-        stockEl.textContent = FY.t('dtl_stock_low').replace('{n}', sku.stock);
-        stockEl.classList.add('is-low');
-      } else {
-        stockEl.textContent = FY.t('dtl_stock_in').replace('{n}', sku.stock);
-        stockEl.classList.remove('is-low');
-      }
-
-      /* 平台端商品管理字段（对标 admin › 商品管理） */
+      /* 平台端商品管理字段（对标 admin › 商品管理）；档位字段已按需求下线 */
       var metaEl = document.getElementById('platformMeta');
       if (metaEl) {
         var pf = item.platform;
         if (pf) {
           var rows = [
             ['dtl_pl_spu', pf.spuCode],
-            ['dtl_pl_stock', pf.stock],
             ['dtl_pl_region', (item.regionCode || '') + ' · ' + pf.currency],
             ['dtl_pl_status', pf.status === 'on' ? FY.t('dtl_pl_on') : FY.t('dtl_pl_off')],
             ['dtl_pl_i18n', pf.i18n]
@@ -323,8 +453,9 @@
       }
 
       document.getElementById('skuGrid').innerHTML = skus.map(function (s, i) {
-        var cls = 'fx-sku-item' + (i === skuIdx ? ' is-active' : '') + (s.stock <= 0 ? ' is-disabled' : '');
-        return '<button type="button" class="' + cls + '" data-sku="' + i + '"' + (s.stock <= 0 ? ' disabled' : '') + '>' +
+        var offSku = s.status === 'off';
+        var cls = 'fx-sku-item' + (i === skuIdx ? ' is-active' : '') + (offSku ? ' is-disabled' : '');
+        return '<button type="button" class="' + cls + '" data-sku="' + i + '"' + (offSku ? ' disabled' : '') + '>' +
           '<div class="fx-sku-item__spec">' + FY.utils.escapeHtml(s.spec || item.name) + '</div>' +
           '<div class="fx-sku-item__price">' + money(s.price) + '</div></button>';
       }).join('');
@@ -338,6 +469,15 @@
       favBtn.innerHTML = '<i class="fa-' + (favOn ? 'solid' : 'regular') + ' fa-heart"></i>';
       favBtn.classList.toggle('is-on', favOn);
       favBtn.title = FY.t(favOn ? 'dtl_fav_done' : 'dtl_fav_add');
+
+      /* 多租户可用性：站点闭店 或 商品已下架（status==='off' / platformOff）→ 立即购买不可用 */
+      var closed = (FY.tenant && FY.tenant.isClosed) ? FY.tenant.isClosed() : false;
+      var itemOff = item.siteOff === true || (item.platform && item.platform.status === 'off');
+      var buyBtn = document.getElementById('buyNowBtn');
+      if (buyBtn) {
+        buyBtn.disabled = !!(closed || itemOff || !sku);
+        buyBtn.textContent = closed ? FY.t('dtl_closed') : (itemOff ? FY.t('dtl_pl_off') : FY.t('dtl_buy'));
+      }
     }
 
     function renderInfo() {
@@ -348,25 +488,56 @@
       document.getElementById('descList').innerHTML = ['dtl_feat1', 'dtl_feat2', 'dtl_feat3'].map(function (k) {
         return '<li><i class="fa-solid fa-check"></i><span>' + FY.t(k) + '</span></li>';
       }).join('');
-      document.getElementById('guaranteeList').innerHTML =
-        [['gt1', 'gt1d', 'fa-certificate'], ['gt2', 'gt2d', 'fa-truck-fast'], ['gt3', 'gt3d', 'fa-headset']].map(function (g) {
-          return '<div class="fx-guarantee"><i class="fa-solid ' + g[2] + '"></i><div><b>' + FY.t(g[0]) + '</b><span>' + FY.t(g[1]) + '</span></div></div>';
-        }).join('');
     }
 
+    var relatedPool = [];   /* 相关推荐全量池（按页切片渲染） */
+    var relPage = 1;
+    var REL_PAGE_SIZE = 5;
+
     function renderRelated() {
-      var catalog = REGION_CATALOGS[getCurrentRegion()] || REGION_CATALOGS[DEFAULT_REGION];
-      var pool = (catalog[product.item.section] || []).filter(function (it) { return it.id !== product.item.id; });
-      if (pool.length < 4) {
-        REGION_SECTION_KEYS.forEach(function (k) {
-          (catalog[k] || []).forEach(function (it) {
-            if (it.id !== product.item.id && pool.indexOf(it) < 0) pool.push(it);
-          });
+      /* 优先站点级商品（本站点范围内）；否则回退地区目录同板块 + 补齐 */
+      var sp = [];
+      try { if (FY.db && typeof FY.db.siteProducts === 'function') sp = FY.db.siteProducts() || []; } catch (e) { sp = []; }
+      if (sp.length) {
+        relatedPool = sp.filter(function (p) { return String(p.id) !== String(product.item.id); }).map(function (p) {
+          return { id: p.id, name: p.name, brand: p.brand || '', price: parseFloat(p.sitePrice) || 0, image: p.image || '' };
         });
+      } else {
+        var catalog = REGION_CATALOGS[getCurrentRegion()] || REGION_CATALOGS[DEFAULT_REGION];
+        var pool = (catalog[product.item.section] || []).filter(function (it) { return it.id !== product.item.id; });
+        if (pool.length < 4) {
+          REGION_SECTION_KEYS.forEach(function (k) {
+            (catalog[k] || []).forEach(function (it) {
+              if (it.id !== product.item.id && pool.indexOf(it) < 0) pool.push(it);
+            });
+          });
+        }
+        relatedPool = pool;
       }
-      document.getElementById('relatedScroll').innerHTML = pool.slice(0, 10).map(function (item) {
-        var media = item.img
-          ? '<img src="images/' + FY.utils.escapeHtml(item.img) + '.svg" alt="" loading="lazy">'
+      var totalPages = Math.max(1, Math.ceil(relatedPool.length / REL_PAGE_SIZE));
+      if (relPage > totalPages) relPage = totalPages;
+      if (relPage < 1) relPage = 1;
+      renderRelatedPage();
+    }
+
+    function renderRelatedPage() {
+      var scroller = document.getElementById('relatedScroll');
+      var pager = document.getElementById('relatedPager');
+      if (!relatedPool.length) {
+        /* 空态：本站点无同品类商品 */
+        scroller.innerHTML = '<div class="fx-empty fx-empty--grid">' +
+          '<div class="fx-empty__icon"><i class="fa-solid fa-box-open"></i></div>' +
+          '<div class="fx-empty__title">' + FY.t('dtl_related_empty') + '</div>' +
+          '<div class="fx-empty__desc">' + FY.t('dtl_related_empty_desc') + '</div>' +
+          '<a class="fx-btn fx-btn--primary fx-btn--sm" href="products.html">' + FY.t('nav_products') + '</a></div>';
+        pager.innerHTML = '';
+        return;
+      }
+      var totalPages = Math.max(1, Math.ceil(relatedPool.length / REL_PAGE_SIZE));
+      var pageItems = relatedPool.slice((relPage - 1) * REL_PAGE_SIZE, relPage * REL_PAGE_SIZE);
+      scroller.innerHTML = pageItems.map(function (item) {
+        var media = (item.image || item.img || item.face)
+          ? '<img src="' + FY.img.src(item.image || item.img, item.name, item.section || 'other', item.price) + '" alt="" loading="lazy" data-img-name="' + FY.utils.escapeHtml(item.name) + '">'
           : '<div class="fx-card__face" style="' + faceStyle(item) + '">' + FY.utils.escapeHtml(item.face || '') + '</div>';
         return '<div class="fx-card fx-card--product" data-product-id="' + FY.utils.escapeHtml(item.id) + '">' +
           '<div class="fx-card__media">' + media + '</div>' +
@@ -376,6 +547,11 @@
           '  <div class="fx-card__price">' + money(parseFloat(item.price) || 0) + '</div>' +
           '</div></div>';
       }).join('');
+      /* 分页器：上一页 / 页码 / 下一页 */
+      pager.innerHTML =
+        '<button type="button" data-rel-page="prev"' + (relPage <= 1 ? ' disabled' : '') + ' aria-label="prev"><i class="fa-solid fa-chevron-left"></i></button>' +
+        '<span class="fx-num">' + relPage + ' / ' + totalPages + '</span>' +
+        '<button type="button" data-rel-page="next"' + (relPage >= totalPages ? ' disabled' : '') + ' aria-label="next"><i class="fa-solid fa-chevron-right"></i></button>';
     }
 
     function renderAll() {
@@ -383,6 +559,7 @@
       document.getElementById('crumbName').textContent = product.item.name;
       renderGallery();
       renderBuy();
+      renderSupplier();
       renderInfo();
       renderRelated();
       FY.i18n.apply();
@@ -397,19 +574,38 @@
       }
       product = res;
       skus = res.skus;
-      /* 默认选中与商品名匹配的档位（如 "MLBB 500+65 Diamonds" → "500+65 Diamonds"），否则首个有货档位 */
+      /* 纪录浏览足迹（去重 + 上限由 FY.history 控制） */
+      if (FY.history && res.id) FY.history.add(res.id);
+      /* 默认选中与商品名匹配的档位（如 "MLBB 500+65 Diamonds" → "500+65 Diamonds"），否则首个可售档位 */
       skuIdx = 0;
       for (var i = 0; i < skus.length; i++) {
         if (skus[i].spec && product.item.name.indexOf(skus[i].spec) >= 0) { skuIdx = i; break; }
       }
-      if (skus[skuIdx].stock <= 0) {
-        for (var j = 0; j < skus.length; j++) if (skus[j].stock > 0) { skuIdx = j; break; }
+      if (skus[skuIdx].status === 'off') {
+        for (var j = 0; j < skus.length; j++) if (skus[j].status !== 'off') { skuIdx = j; break; }
       }
       renderAll();
     }
 
     /* ===== 交互 ===== */
     document.addEventListener('click', function (e) {
+      /* 供应商：进店 / 档案弹窗 */
+      if (e.target.closest('[data-supplier-enter]')) { gotoSupplierStore(); return; }
+      if (e.target.closest('[data-supplier-open]')) { openSupplierModal(); return; }
+      if (e.target.closest('#supplierModalEnter')) { gotoSupplierStore(); return; }
+      if (e.target.closest('#supplierModal')) {
+        if (e.target === e.target.closest('#supplierModal') || e.target.closest('[data-close]')) FY.modal.close('supplierModal');
+        return;
+      }
+      /* 相关推荐分页 */
+      var relBtn = e.target.closest('[data-rel-page]');
+      if (relBtn && !relBtn.disabled) {
+        var act = relBtn.getAttribute('data-rel-page');
+        var tp = Math.max(1, Math.ceil(relatedPool.length / REL_PAGE_SIZE));
+        relPage = act === 'prev' ? Math.max(1, relPage - 1) : Math.min(tp, relPage + 1);
+        renderRelatedPage();
+        return;
+      }
       /* 缩略图切换 */
       var thumb = e.target.closest('[data-thumb]');
       if (thumb) {
@@ -432,37 +628,37 @@
         renderBuy();
         return;
       }
-      /* 收藏（仅详情页入口） */
+      /* 收藏（CRUD 模拟；FY.favorite.toggle 自带成功/取消 toast 反馈） */
       if (e.target.closest('#favBtn')) {
         FY.favorite.toggle(product.item.id);
         renderBuy();
         return;
       }
-      /* 立即购买：写 fulomax_checkout → 确认订单；未登录先 toast 再跳登录 */
+      /* 立即购买：写 fulomax_checkout → 确认订单（按钮 loading → 成功跳转 / 失败回弹） */
       if (e.target.closest('#buyNowBtn')) {
+        var buyBtn = document.getElementById('buyNowBtn');
+        if (buyBtn.disabled) return;
+        /* 闭店 / 下架拦截（按钮已禁用，此处兜底防程序化触发） */
+        if (FY.tenant && FY.tenant.isClosed && FY.tenant.isClosed()) { FY.toast.show(FY.t('dtl_closed'), 'warning'); return; }
+        var offItem = product.item;
+        if (offItem.siteOff === true || (offItem.platform && offItem.platform.status === 'off')) { FY.toast.show(FY.t('dtl_pl_off'), 'warning'); return; }
         var sku = skus[skuIdx];
-        if (!sku || sku.stock <= 0) { FY.toast.show(FY.t('dtl_stock_out'), 'warning'); return; }
-        if (!FY.auth.require()) return;
-        var item = product.item;
-        var image = 'images/' + (item.img || 'prod-category-other') + '.svg';
-        var spec = sku.spec || item.name;
-        /* 平铺契约字段 + items[] 兼容数组（旧 order-confirm.html 读取 items） */
-        FY.store.set('fulomax_checkout', {
-          productId: item.id,
-          name: item.name,
-          spec: spec,
-          price: sku.price,
-          qty: qty,
-          image: image,
-          items: [{
-            id: item.id, productId: item.id, name: item.name, spec: spec,
-            price: sku.price, qty: qty, quantity: qty, image: image,
-            currency: 'USD', subtotal: sku.price * qty
-          }],
-          totalAmount: sku.price * qty,
-          totalQuantity: qty
-        });
-        window.location.href = 'order-confirm.html';
+        if (!sku || sku.status === 'off') { FY.toast.show(FY.t('dtl_unavailable'), 'warning'); return; }
+        if (FY.tenant && FY.tenant.guardConsumer && !FY.tenant.guardConsumer()) return;
+        /* loading */
+        var label = buyBtn.textContent;
+        buyBtn.disabled = true;
+        buyBtn.innerHTML = '<span class="fx-spinner"></span>' + FY.t('dtl_submitting');
+        setTimeout(function () {
+          /* 失败兜底：站点不可下单 → 恢复按钮 */
+          if (FY.tenant.isClosed() || FY.tenant.isBanned()) {
+            buyBtn.disabled = false;
+            buyBtn.textContent = label;
+            FY.toast.show(FY.t('dtl_closed'), 'error');
+            return;
+          }
+          writeCheckoutAndGo(sku);
+        }, 500);
         return;
       }
       /* 横滑条箭头 */
@@ -480,6 +676,30 @@
       }
     });
 
+    /* 写结算数据并跳转确认订单页 */
+    function writeCheckoutAndGo(sku) {
+      var item = product.item;
+      var image = 'images/' + (item.img || 'prod-category-other') + '.svg';
+      var spec = sku.spec || item.name;
+      /* 平铺契约字段 + items[] 兼容数组（order-confirm.html 读取 items） */
+      FY.store.set('fulomax_checkout', {
+        productId: item.id,
+        name: item.name,
+        spec: spec,
+        price: sku.price,
+        qty: qty,
+        image: image,
+        items: [{
+          id: item.id, productId: item.id, name: item.name, spec: spec,
+          price: sku.price, qty: qty, quantity: qty, image: image,
+          currency: 'USD', subtotal: sku.price * qty
+        }],
+        totalAmount: sku.price * qty,
+        totalQuantity: qty
+      });
+      window.location.href = 'order-confirm.html';
+    }
+
     /* 数量直输校验 1–99 */
     document.getElementById('qtyVal').addEventListener('change', function (e) {
       var v = parseInt(e.target.value, 10);
@@ -487,12 +707,26 @@
       renderBuy();
     });
 
-    /* ===== 启动 ===== */
-    document.addEventListener('DOMContentLoaded', loadFromURL);
+    /* ===== 启动：页面守卫（登录 + 站点可用 + 未封禁） ===== */
+    document.addEventListener('DOMContentLoaded', function () {
+      if (!FY.tenant.guardConsumer()) return;
+      loadFromURL();
+    });
     /* 语言切换 → 重渲染 */
     document.addEventListener('fy:langchange', function () { if (product) renderAll(); });
-    /* 地区切换 → 相关推荐与地区标注重取目录 */
-    document.addEventListener('fy:regionchange', function () { if (product) renderAll(); });
+    /* 站点切换 → 商品池 / 供应商 / 相关推荐随站点刷新（不展示站点名称） */
+    document.addEventListener('fuloma:site-change', function () {
+      if (!product) return;
+      relPage = 1;
+      var res = resolveProduct(FY.utils.qs('id'));
+      if (res) { product = res; skus = res.skus; skuIdx = 0; }
+      renderAll();
+    });
+    document.addEventListener('fy:sitechange', function () {
+      if (!product) return;
+      relPage = 1;
+      renderAll();
+    });
   </script>
 </body>
 </html>

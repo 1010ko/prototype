@@ -31,10 +31,10 @@
 // 各地区默认货币（对应 platform-front 的地区 defaultCurrency，币种由地区推导，非商品自带多币种价格表）
 var REGION_CURRENCY = {
     HK: { code: 'HKD', symbol: 'HK$' },
-    CN: { code: 'CNY', symbol: '¥' },
+    CN: { code: 'USD', symbol: 'HK$' },
     TW: { code: 'TWD', symbol: 'NT$' },
     MO: { code: 'MOP', symbol: 'MOP$' },
-    JP: { code: 'JPY', symbol: '¥' },
+    JP: { code: 'JPY', symbol: 'HK$' },
     KR: { code: 'KRW', symbol: '₩' },
     ID: { code: 'IDR', symbol: 'Rp' },
     MY: { code: 'MYR', symbol: 'RM' },

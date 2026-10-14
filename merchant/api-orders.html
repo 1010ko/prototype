@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>订单列表 - FuloMa商户端</title>
+<link rel="stylesheet" href="fuloma-design.css?v=20261015">
+<style>
+  /* ── 工具栏 ── */
+  .api-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; }
+  .api-toolbar__left { display: flex; align-items: center; gap: 12px; }
+  .api-toolbar__right { display: flex; align-items: center; gap: 8px; }
+
+  /* ── 筛选栏 ── */
+  .api-filter-bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--neutral-1); border-radius: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .api-filter-bar__label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+  .api-filter-bar .fl-select { width: 130px; }
+  .api-filter-bar .fl-input { width: 160px; }
+
+  /* ── 状态标签 ── */
+  .api-status--frozen { background: #fff7e6; color: #d46b08; border-color: #ffd591; }
+  .api-status--deducted { background: #e6f7ff; color: #1890ff; border-color: #91d5ff; }
+  .api-status--fulfilled { background: #f6ffed; color: #389e0d; border-color: #b7eb8f; }
+  .api-status--failed { background: #fff2f0; color: #cf1322; border-color: #ffa39e; }
+
+  /* ── 展开行 ── */
+  .expandable-row { display: none; background: var(--neutral-1); }
+  .expandable-row--open { display: table-row; }
+  .expandable-row td { padding: 16px 24px; }
+  .expand-detail { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 24px; font-size: 13px; }
+  .expand-detail__item { display: flex; flex-direction: column; gap: 2px; }
+  .expand-detail__label { font-size: 12px; color: var(--text-tertiary); }
+  .expand-detail__value { color: var(--text-primary); }
+
+  /* ── 汇总卡片 ── */
+  .api-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .api-summary__card { background: #fff; border: 1px solid var(--border-color-secondary); border-radius: 8px; padding: 16px; }
+  .api-summary__label { font-size: 12px; color: var(--text-tertiary); margin-bottom: 6px; }
+  .api-summary__value { font-size: 22px; font-weight: 600; color: var(--text-primary); }
+  .api-summary__unit { font-size: 13px; font-weight: 400; color: var(--text-secondary); margin-left: 2px; }
+
+  @media (max-width: 768px) {
+    .api-summary { grid-template-columns: repeat(2, 1fr); }
+    .expand-detail { grid-template-columns: 1fr; }
+    .api-filter-bar { flex-direction: column; align-items: stretch; }
+    .api-filter-bar .fl-select, .api-filter-bar .fl-input { width: 100%; }
+  }
+</style>
+</head>
+<body data-page="api-orders">
+<div class="layout">
+  <aside class="sidebar" data-active="api-orders"></aside>
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">订单中心（API 模式）</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">订单列表</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" id="globalSearch" type="text" placeholder="搜索订单号/调用单号…">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">5 笔待支付订单即将超时，请及时处理</div><div class="notify-item__time">10 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-06 结算账单待出账</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">账户余额已低于预警阈值 HK$5,000</div><div class="notify-item__time">3 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <a class="dropdown__item" style="justify-content:center;color:var(--primary-color);" href="notification.html" data-notify-more>查看全部通知</a>
+          </div>
+        </div>
+        <div class="admin-header__icon-btn" id="helpBtn" title="帮助中心">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">极</div>
+            <span style="font-size:14px;color:var(--text-secondary);">极速游戏充值</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="account-info.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="account-overview.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1.5" y="2.5" width="11" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 6h11" stroke="currentColor" stroke-width="1.3"/></svg>账户总览</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+    </div>
+    <div class="admin-content">
+
+      <!-- ── 汇总卡片 ── -->
+      <div class="api-summary" id="apiSummary">
+        <div class="api-summary__card">
+          <div class="api-summary__label">订单总数</div>
+          <div class="api-summary__value" id="summaryTotal">0</div>
+        </div>
+        <div class="api-summary__card">
+          <div class="api-summary__label">冻结中</div>
+          <div class="api-summary__value" style="color:#d46b08;" id="summaryFrozen">0</div>
+        </div>
+        <div class="api-summary__card">
+          <div class="api-summary__label">已扣款</div>
+          <div class="api-summary__value" style="color:#1890ff;" id="summaryDeducted">0</div>
+        </div>
+        <div class="api-summary__card">
+          <div class="api-summary__label">累计消耗</div>
+          <div class="api-summary__value" id="summaryConsumed"><span class="api-summary__unit">—</span></div>
+        </div>
+      </div>
+
+      <!-- ── 筛选栏 ── -->
+      <div class="api-filter-bar" id="filterBar">
+        <span class="api-filter-bar__label">订单状态</span>
+        <select class="fl-select" id="filterStatus">
+          <option value="">全部状态</option>
+          <option value="frozen">冻结中</option>
+          <option value="deducted">已扣款</option>
+          <option value="fulfilled">已发货</option>
+        </select>
+        <span class="api-filter-bar__label">创建时间</span>
+        <input type="date" class="fl-input" id="filterDateFrom" style="width:145px;">
+        <span style="color:var(--text-tertiary);">—</span>
+        <input type="date" class="fl-input" id="filterDateTo" style="width:145px;">
+        <button class="btn" id="btnResetFilter">重置</button>
+      </div>
+
+      <!-- ── 工具栏 ── -->
+      <div class="api-toolbar">
+        <div class="api-toolbar__left">
+          <h2 class="card__title" style="margin:0;">订单列表</h2>
+          <span class="tag tag--default" id="orderCount">共 0 笔订单</span>
+        </div>
+        <div class="api-toolbar__right">
+          <span style="font-size:12px;color:var(--text-tertiary);">数据按当前 API 商户过滤</span>
+        </div>
+      </div>
+
+      <!-- ── 订单表格 ── -->
+      <div class="card" id="orderTableCard">
+        <div class="table-wrap">
+          <table class="fl-table" id="orderTable">
+            <thead>
+              <tr>
+                <th style="width:160px;">订单编号</th>
+                <th style="width:180px;">商品</th>
+                <th style="width:110px;">金额</th>
+                <th style="width:90px;">状态</th>
+                <th style="width:190px;">调用单号</th>
+                <th style="width:150px;">创建时间</th>
+                <th style="width:100px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="orderTableBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     订单详情抽屉
+     ═══════════════════════════════════════════════════════════════ -->
+<div class="drawer-backdrop" id="orderDetailDrawer" style="display:none;">
+  <div class="drawer" style="width:520px;">
+    <div class="drawer__header">
+      <span id="drawerTitle">订单详情</span>
+      <span class="drawer__close" id="drawerClose">×</span>
+    </div>
+    <div class="drawer__body" id="drawerBody">
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  // ── 确保使用 API 商户(m001 = RapidGame Recharge) ──
+  try { sessionStorage.setItem('mockMerchantId', 'm001'); } catch(e) {}
+
+  // -- Supplemental Mock API orders (TDB has only 2 fulfilled, supplement to demo all states) --
+  (function() {
+    var existingIds = (window.TDB.orders || []).map(function(o) { return o.id; });
+    var mockOrders = [
+      { id: 'o_api_001', type: 'merchant-api', merchantId: 'm001', siteId: null, productId: 'p001', userId: 'u005', amount: 5.50, currency: 'USD', status: 'frozen',    createdAt: '2026-10-10T06:00:00Z' },
+      { id: 'o_api_002', type: 'merchant-api', merchantId: 'm001', siteId: null, productId: 'p002', userId: 'u005', amount: 1.05, currency: 'USD', status: 'deducted',  createdAt: '2026-10-09T15:00:00Z' },
+      { id: 'o_api_003', type: 'merchant-api', merchantId: 'm001', siteId: null, productId: 'p005', userId: 'u005', amount: 10.12, currency: 'USD', status: 'fulfilled', createdAt: '2026-10-07T09:00:00Z' }
+    ];
+    mockOrders.forEach(function(o) {
+      if (existingIds.indexOf(o.id) === -1) {
+        window.TDB.orders.push(o);
+      }
+    });
+  })();
+
+  // -- Product ID to Name Mapping --
+  var PRODUCT_MAP = {};
+  (function() {
+    var products = (window.TDB && window.TDB.products) || [];
+    products.forEach(function(p) { PRODUCT_MAP[p.id] = p.name; });
+  })();
+
+  // -- Status Config --
+  var STATUS_CONFIG = {
+    'frozen':    { label: '冻结中', css: 'api-status--frozen',    desc: '订单已创建，余额已冻结，待商户调用扣款接口' },
+    'deducted':  { label: '已扣款', css: 'api-status--deducted',  desc: '冻结余额已扣款，等待发货' },
+    'fulfilled': { label: '已发货', css: 'api-status--fulfilled', desc: '商品已成功发货，订单完成' },
+    'failed':    { label: '失败',   css: 'api-status--failed',    desc: '发货失败，冻结金额已退回' }
+  };
+
+  // ── Tab 注册 ──
+  FuloMaTabs.register('api-orders', '订单列表', '订单中心（API 模式）', 'api-orders.html');
+  FuloMaTabs.openTab('api-orders');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'api-orders');
+
+  // ── 获取 API 订单 ──
+  function getApiOrders() {
+    var mid = TDBH.merchantId();
+    var orders = (window.TDB && window.TDB.orders) || [];
+    return orders.filter(function(o) { return o.type === 'merchant-api' && o.merchantId === mid; });
+  }
+
+  // ── 生成调用单号 ──
+  function getApiCallId(order) {
+    // Mock 调用单号：API-{merchantId}-{timestamp}
+    return 'API-' + (order.merchantId || '').toUpperCase() + '-' + order.id.replace('o', 'CALL').replace('api_', 'CALL');
+  }
+
+  // ── 格式化日期 ──
+  function formatDate(isoStr) {
+    if (!isoStr) return '—';
+    var d = new Date(isoStr);
+    var pad = function(n) { return n < 10 ? '0' + n : String(n); };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  // ── 渲染订单列表 ──
+  function renderOrderList() {
+    var allOrders = getApiOrders();
+    var filterStatus = document.getElementById('filterStatus').value;
+    var filterDateFrom = document.getElementById('filterDateFrom').value;
+    var filterDateTo = document.getElementById('filterDateTo').value;
+    var searchKeyword = (document.getElementById('globalSearch').value || '').trim().toLowerCase();
+
+    // 筛选
+    var orders = allOrders.filter(function(o) {
+      if (filterStatus && o.status !== filterStatus) return false;
+      if (filterDateFrom) {
+        var orderDate = (o.createdAt || '').substring(0, 10);
+        if (orderDate < filterDateFrom) return false;
+      }
+      if (filterDateTo) {
+        var orderDate2 = (o.createdAt || '').substring(0, 10);
+        if (orderDate2 > filterDateTo) return false;
+      }
+      if (searchKeyword) {
+        var callId = getApiCallId(o).toLowerCase();
+        if (o.id.toLowerCase().indexOf(searchKeyword) === -1 && callId.indexOf(searchKeyword) === -1) return false;
+      }
+      return true;
+    });
+
+    // 按创建时间倒序
+    orders.sort(function(a, b) {
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
+
+    // 更新计数
+    document.getElementById('orderCount').textContent = '共 ' + orders.length + ' 笔订单' + (filterStatus || filterDateFrom || searchKeyword ? '（已筛选）' : '');
+
+    // 更新汇总
+    var totalCount = allOrders.length;
+    var frozenCount = allOrders.filter(function(o) { return o.status === 'frozen'; }).length;
+    var deductedCount = allOrders.filter(function(o) { return o.status === 'deducted'; }).length;
+    var totalConsumed = allOrders.reduce(function(sum, o) {
+      return sum + ((o.status === 'deducted' || o.status === 'fulfilled') ? (o.amount || 0) : 0);
+    }, 0);
+
+    document.getElementById('summaryTotal').textContent = totalCount;
+    document.getElementById('summaryFrozen').textContent = frozenCount;
+    document.getElementById('summaryDeducted').textContent = deductedCount;
+    document.getElementById('summaryConsumed').innerHTML = TDBH.money(totalConsumed, 'USD') + '<span class="api-summary__unit">USD</span>';
+
+    // 渲染表格
+    var tbody = document.getElementById('orderTableBody');
+
+    if (orders.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7"><div style="text-align:center;padding:60px 20px;"><div style="font-size:48px;margin-bottom:16px;opacity:.3;">📦</div><div style="font-size:14px;color:var(--text-tertiary);margin-bottom:8px;">暂无订单</div><div style="font-size:12px;color:var(--text-quaternary);">通过 API 接口创建的采购订单将在此显示</div></div></td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = orders.map(function(order) {
+      var sc = STATUS_CONFIG[order.status] || { label: order.status, css: '', desc: '' };
+      var productName = PRODUCT_MAP[order.productId] || order.productId || '—';
+      var callId = getApiCallId(order);
+
+      return '<tr>' +
+        '<td><code style="font-size:12px;">' + order.id + '</code></td>' +
+        '<td>' + productName + '</td>' +
+        '<td><strong>' + TDBH.money(order.amount, order.currency) + '</strong> <span style="font-size:12px;color:var(--text-tertiary);">' + (order.currency || '') + '</span></td>' +
+        '<td><span class="tag ' + sc.css + '">' + sc.label + '</span></td>' +
+        '<td><code style="font-size:11px;">' + callId + '</code></td>' +
+        '<td><span style="font-size:12px;color:var(--text-secondary);">' + formatDate(order.createdAt) + '</span></td>' +
+        '<td><a class="action-link" href="javascript:void(0)" onclick="openOrderDetail(\'' + order.id + '\')">详情</a></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  // ── 打开订单详情抽屉 ──
+  function openOrderDetail(orderId) {
+    var allOrders = getApiOrders();
+    var order = allOrders.find(function(o) { return o.id === orderId; });
+    if (!order) return;
+
+    var sc = STATUS_CONFIG[order.status] || { label: order.status, css: '', desc: '' };
+    var productName = PRODUCT_MAP[order.productId] || order.productId || '—';
+    var callId = getApiCallId(order);
+
+    // 获取商品详情
+    var product = (window.TDB && window.TDB.products || []).find(function(p) { return p.id === order.productId; });
+    var supplyPrice = product ? TDBH.money(product.supplyPrice, order.currency) : '—';
+
+    var html = '<div class="form-item">' +
+      '<label class="form-item__label">订单编号</label>' +
+      '<div style="font-size:14px;padding:8px 0;"><code>' + order.id + '</code></div></div>' +
+
+      '<div class="form-item">' +
+      '<label class="form-item__label">订单状态</label>' +
+      '<div style="padding:8px 0;"><span class="tag ' + sc.css + '" style="font-size:13px;">' + sc.label + '</span>' +
+      '<span style="font-size:12px;color:var(--text-tertiary);margin-left:8px;">' + sc.desc + '</span></div></div>' +
+
+      '<div class="form-item">' +
+      '<label class="form-item__label">商品</label>' +
+      '<div style="font-size:14px;padding:8px 0;">' + productName + '</div></div>' +
+
+      '<div class="form-item">' +
+      '<label class="form-item__label">采购单价（API 供货价）</label>' +
+      '<div style="font-size:14px;padding:8px 0;"><strong>' + supplyPrice + '</strong> <span style="font-size:12px;color:var(--text-tertiary);">' + (order.currency || '') + '</span></div></div>' +
+
+      '<div class="form-item">' +
+      '<label class="form-item__label">实付金额</label>' +
+      '<div style="font-size:16px;font-weight:600;padding:8px 0;color:var(--primary-color);">' + TDBH.money(order.amount, order.currency) + ' <span style="font-size:13px;font-weight:400;">' + (order.currency || '') + '</span></div></div>' +
+
+      '<div class="form-item">' +
+      '<label class="form-item__label">调用单号</label>' +
+      '<div style="padding:8px 0;"><code style="font-size:12px;">' + callId + '</code></div></div>' +
+
+      '<div class="form-item">' +
+      '<label class="form-item__label">创建时间</label>' +
+      '<div style="font-size:13px;padding:8px 0;">' + formatDate(order.createdAt) + '</div></div>';
+
+    if (order.status === 'frozen') {
+      html += '<div style="margin-top:16px;padding:12px;background:#fff7e6;border-radius:8px;font-size:12px;color:#d46b08;">' +
+        '💡 提示：当前订单处于<strong>冻结中</strong>状态，余额已冻结但尚未扣款。请通过 API 调用扣款接口完成扣款后，系统将自动发货。' +
+        '</div>';
+    }
+
+    document.getElementById('drawerTitle').textContent = '订单详情 · ' + order.id;
+    document.getElementById('drawerBody').innerHTML = html;
+    document.getElementById('orderDetailDrawer').style.display = 'block';
+  }
+
+  document.getElementById('drawerClose').addEventListener('click', function() {
+    document.getElementById('orderDetailDrawer').style.display = 'none';
+  });
+
+  document.getElementById('orderDetailDrawer').addEventListener('click', function(e) {
+    if (e.target === this) {
+      this.style.display = 'none';
+    }
+  });
+
+  // ── 筛选事件 ──
+  document.getElementById('filterStatus').addEventListener('change', renderOrderList);
+  document.getElementById('filterDateFrom').addEventListener('change', renderOrderList);
+  document.getElementById('filterDateTo').addEventListener('change', renderOrderList);
+
+  document.getElementById('btnResetFilter').addEventListener('click', function() {
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterDateFrom').value = '';
+    document.getElementById('filterDateTo').value = '';
+    document.getElementById('globalSearch').value = '';
+    renderOrderList();
+  });
+
+  // ── 搜索 ──
+  document.getElementById('globalSearch').addEventListener('input', function() {
+    renderOrderList();
+  });
+
+  document.getElementById('helpBtn').addEventListener('click', function() {
+    window.location.href = 'help-center.html';
+  });
+
+  // ── 首屏渲染 ──
+  renderOrderList();
+</script>
+</body>
+</html>

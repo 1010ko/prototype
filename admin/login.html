@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>平台端登录 - FuloMa管理平台</title>
-  <link rel="stylesheet" href="fuloma-design.css">
+  <link rel="stylesheet" href="fuloma-design.css?v=20261013">
   <style>
     /* ── Split Layout (no sidebar / breadcrumb / nav-bar / tabs) ── */
     body[data-page="login"] {
@@ -22,7 +22,7 @@
     /* ── Left Brand Panel (blue gradient) ── */
     .login-brand {
       flex: 1;
-      background: linear-gradient(135deg, #0068e0 0%, #003a8c 100%);
+      background: linear-gradient(135deg, var(--primary-color) 0%, #003a8c 100%);
       color: #fff;
       padding: 64px 56px;
       display: flex;
@@ -274,6 +274,108 @@
     .fl-toast--error { border-left: 3px solid var(--color-error); }
     .fl-toast--warning { border-left: 3px solid var(--color-warning); }
 
+    /* ── Google Authenticator 2FA Step ── */
+    .mfa-icon {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary-color) 0%, #003a8c 100%);
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 20px;
+    }
+    .mfa-title {
+      text-align: center;
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-semibold);
+      color: var(--text-primary);
+      margin: 0 0 8px;
+    }
+    .mfa-subtitle {
+      text-align: center;
+      font-size: var(--font-size-base);
+      color: var(--text-secondary);
+      margin: 0 0 24px;
+      line-height: 1.6;
+    }
+    .mfa-account-hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-tertiary);
+      margin-bottom: 20px;
+      padding: 8px 12px;
+      background: var(--bg-layout);
+      border-radius: var(--radius-md);
+    }
+    .mfa-account-hint strong { color: var(--text-primary); }
+
+    .mfa-code-inputs {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+    .mfa-code-inputs input {
+      width: 44px;
+      height: 52px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: var(--font-weight-semibold);
+      font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+      border: 1.5px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background: var(--bg-container);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      -moz-appearance: textfield;
+    }
+    .mfa-code-inputs input::-webkit-outer-spin-button,
+    .mfa-code-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .mfa-code-inputs input:focus {
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 2px rgba(0, 104, 224, 0.15);
+    }
+    .mfa-code-inputs input.has-error {
+      border-color: var(--color-error);
+      box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.15);
+      animation: fl-shake 0.3s ease;
+    }
+
+    .mfa-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+    .mfa-actions .btn { width: 100%; height: 40px; font-size: var(--font-size-lg); }
+    .mfa-back-link {
+      font-size: var(--font-size-base);
+      color: var(--text-secondary);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: none;
+      border: none;
+    }
+    .mfa-back-link:hover { color: var(--primary-color); }
+
+    .mfa-error-text {
+      font-size: 12px;
+      color: var(--color-error);
+      text-align: center;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .mfa-resend-hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-tertiary);
+      margin-top: 12px;
+    }
+
     /* Responsive */
     @media (max-width: 900px) {
       .login-brand { display: none; }
@@ -308,74 +410,123 @@
     <!-- ════════════ Right Login Form ════════════ -->
     <main class="login-form-wrap">
       <div class="login-card">
-        <header class="login-card__header">
-          <h2 class="login-card__title">平台端登录</h2>
-          <p class="login-card__subtitle">请输入您的账号和密码</p>
-        </header>
 
-        <form id="loginForm" novalidate>
-          <!-- Username -->
-          <div class="field" id="field-username">
-            <label class="field-label" for="username">用户名</label>
-            <div class="input-affix">
-              <input type="text" id="username" name="username" class="fl-input" placeholder="请输入用户名" autocomplete="username" maxlength="50">
+        <!-- ════════════ Step 1: Account / Password / Captcha ════════════ -->
+        <div id="step1">
+          <header class="login-card__header">
+            <h2 class="login-card__title">平台端登录</h2>
+            <p class="login-card__subtitle">请输入您的账号和密码</p>
+          </header>
+
+          <form id="loginForm" novalidate>
+            <!-- Username -->
+            <div class="field" id="field-username">
+              <label class="field-label" for="username">用户名</label>
+              <div class="input-affix">
+                <input type="text" id="username" name="username" class="fl-input" placeholder="请输入用户名" autocomplete="username" maxlength="50">
+              </div>
+              <div class="field-error-text" id="error-username"></div>
             </div>
-            <div class="field-error-text" id="error-username"></div>
-          </div>
 
-          <!-- Password -->
-          <div class="field" id="field-password">
-            <label class="field-label" for="password">密码</label>
-            <div class="input-affix">
-              <input type="password" id="password" name="password" class="fl-input" placeholder="请输入密码" autocomplete="current-password">
-              <button type="button" class="input-affix__suffix" id="passwordToggle" aria-label="切换密码可见性">
-                <svg id="iconEye" width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
+            <!-- Password -->
+            <div class="field" id="field-password">
+              <label class="field-label" for="password">密码</label>
+              <div class="input-affix">
+                <input type="password" id="password" name="password" class="fl-input" placeholder="请输入密码" autocomplete="current-password">
+                <button type="button" class="input-affix__suffix" id="passwordToggle" aria-label="切换密码可见性">
+                  <svg id="iconEye" width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="field-error-text" id="error-password"></div>
+            </div>
+
+            <!-- Captcha -->
+            <div class="field" id="field-captcha">
+              <label class="field-label" for="captcha">图形验证码</label>
+              <div class="captcha-row">
+                <input type="text" id="captcha" name="captcha" class="fl-input" placeholder="请输入验证码" maxlength="4" autocomplete="off">
+                <canvas id="captchaCanvas" class="captcha-canvas" width="220" height="64" title="点击刷新验证码"></canvas>
+              </div>
+              <div class="field-error-text" id="error-captcha"></div>
+            </div>
+
+            <!-- Options -->
+            <div class="form-options">
+              <label class="checkbox">
+                <input type="checkbox" id="rememberMe" name="rememberMe">
+                <span>记住我</span>
+              </label>
+              <a class="form-link" id="forgotPassword">忘记密码？</a>
+            </div>
+
+            <!-- Submit -->
+            <button type="submit" class="btn btn-primary login-submit" id="loginBtn">
+              <span class="spinner"></span>
+              <span class="btn-label">登录</span>
+            </button>
+
+            <div class="demo-account-tip" id="demoAccountTip" title="点击自动填入">
+              <span class="demo-label">模拟账号</span>账号 <strong>admin</strong> / 密码 <strong>admin123</strong>（验证码按图输入，2FA码 <strong>123456</strong>）
+            </div>
+
+            <div class="login-back">
+              <a href="../website/index.html">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-              </button>
+                返回首页
+              </a>
             </div>
-            <div class="field-error-text" id="error-password"></div>
+          </form>
+        </div>
+
+        <!-- ════════════ Step 2: Google Authenticator ════════════ -->
+        <div id="step2" style="display:none;">
+          <div class="mfa-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="12" cy="16" r="1" fill="currentColor"/>
+              <path d="M12 16v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h2 class="mfa-title">两步验证</h2>
+          <p class="mfa-subtitle">请输入 Google Authenticator 应用中显示的<br>6 位动态验证码</p>
+
+          <div class="mfa-account-hint" id="mfaAccountHint">
+            当前账号：<strong id="mfaAccountName">—</strong>
           </div>
 
-          <!-- Captcha -->
-          <div class="field" id="field-captcha">
-            <label class="field-label" for="captcha">图形验证码</label>
-            <div class="captcha-row">
-              <input type="text" id="captcha" name="captcha" class="fl-input" placeholder="请输入验证码" maxlength="4" autocomplete="off">
-              <canvas id="captchaCanvas" class="captcha-canvas" width="220" height="64" title="点击刷新验证码"></canvas>
-            </div>
-            <div class="field-error-text" id="error-captcha"></div>
+          <div class="mfa-error-text" id="mfaError"></div>
+
+          <div class="mfa-code-inputs" id="mfaCodeInputs">
+            <input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" data-index="0" autocomplete="one-time-code">
+            <input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" data-index="1">
+            <input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" data-index="2">
+            <input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" data-index="3">
+            <input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" data-index="4">
+            <input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" data-index="5">
           </div>
 
-          <!-- Options -->
-          <div class="form-options">
-            <label class="checkbox">
-              <input type="checkbox" id="rememberMe" name="rememberMe">
-              <span>记住我</span>
-            </label>
-            <a class="form-link" id="forgotPassword">忘记密码？</a>
+          <div class="mfa-actions">
+            <button class="btn btn-primary" id="mfaVerifyBtn">
+              <span class="spinner" style="display:none;width:14px;height:14px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:fl-spin 0.8s linear infinite;"></span>
+              <span class="btn-label">验证并登录</span>
+            </button>
+            <button class="mfa-back-link" id="mfaBackBtn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              返回上一步
+            </button>
           </div>
 
-          <!-- Submit -->
-          <button type="submit" class="btn btn-primary login-submit" id="loginBtn">
-            <span class="spinner"></span>
-            <span class="btn-label">登录</span>
-          </button>
-
-          <div class="demo-account-tip" id="demoAccountTip" title="点击自动填入">
-            <span class="demo-label">模拟账号</span>账号 <strong>admin</strong> / 密码 <strong>admin123</strong>（验证码按图输入，点击自动填入）
+          <div class="mfa-resend-hint">
+            验证码每 30 秒自动刷新，请及时输入
           </div>
+        </div>
 
-          <div class="login-back">
-            <a href="../website/index.html">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              返回首页
-            </a>
-          </div>
-        </form>
       </div>
     </main>
   </div>
@@ -385,7 +536,7 @@
     <span id="toastText"></span>
   </div>
 
-  <script src="fuloma-design.js"></script>
+  <script src="fuloma-design.js?v=20261013"></script>
   <script>
     /* ── Captcha (4 chars + 3 interference lines + random rotation) ── */
     var currentCaptcha = '';
@@ -404,7 +555,7 @@
       ctx.fillStyle = '#f5f5f5';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Interference lines (3 lines per PRD 3.2)
+      // Interference lines
       for (var i = 0; i < 3; i++) {
         ctx.strokeStyle = 'rgba(0, 104, 224, 0.25)';
         ctx.beginPath();
@@ -479,7 +630,7 @@
       var text = document.getElementById('toastText');
       text.textContent = message;
       toast.className = 'fl-toast fl-toast--' + type;
-      void toast.offsetWidth; // force reflow
+      void toast.offsetWidth;
       toast.classList.add('is-visible');
       setTimeout(function () {
         toast.classList.remove('is-visible');
@@ -502,7 +653,163 @@
       });
     });
 
-    /* ── Submit (login → dashboard.html) ── */
+    // ── Stored credentials for 2FA redirect ──
+    var pendingLogin = { username: '', password: '' };
+
+    // ── Switch to Step 2 (2FA) ──
+    function show2FAStep() {
+      document.getElementById('step1').style.display = 'none';
+      document.getElementById('step2').style.display = '';
+      document.getElementById('mfaAccountName').textContent = pendingLogin.username;
+      // Clear 2FA inputs
+      var inputs = document.querySelectorAll('#mfaCodeInputs input');
+      inputs.forEach(function(inp) { inp.value = ''; inp.classList.remove('has-error'); });
+      document.getElementById('mfaError').style.display = 'none';
+      // Focus first input
+      setTimeout(function() { inputs[0].focus(); }, 100);
+    }
+
+    // ── Switch back to Step 1 ──
+    function showStep1() {
+      document.getElementById('step2').style.display = 'none';
+      document.getElementById('step1').style.display = '';
+      pendingLogin = { username: '', password: '' };
+      // Re-enable login button
+      var btn = document.getElementById('loginBtn');
+      btn.classList.remove('is-loading');
+      btn.disabled = false;
+    }
+
+    // ── 2FA: 6-digit code input handling ──
+    (function() {
+      var inputs = document.querySelectorAll('#mfaCodeInputs input');
+
+      function getCode() {
+        var code = '';
+        inputs.forEach(function(inp) { code += inp.value; });
+        return code;
+      }
+
+      function clearMfaError() {
+        document.getElementById('mfaError').style.display = 'none';
+        inputs.forEach(function(inp) { inp.classList.remove('has-error'); });
+      }
+
+      inputs.forEach(function(inp) {
+        // Only allow digits
+        inp.addEventListener('input', function(e) {
+          clearMfaError();
+          var val = this.value.replace(/[^0-9]/g, '');
+          this.value = val;
+          if (val.length === 1) {
+            // Auto-advance to next input
+            var nextIdx = parseInt(this.getAttribute('data-index')) + 1;
+            if (nextIdx < 6) {
+              inputs[nextIdx].focus();
+            }
+          }
+        });
+
+        // Handle backspace to go to previous
+        inp.addEventListener('keydown', function(e) {
+          if (e.key === 'Backspace' && this.value === '') {
+            var prevIdx = parseInt(this.getAttribute('data-index')) - 1;
+            if (prevIdx >= 0) {
+              inputs[prevIdx].focus();
+              inputs[prevIdx].value = '';
+            }
+          }
+          // Arrow keys
+          if (e.key === 'ArrowLeft') {
+            var prevIdx = parseInt(this.getAttribute('data-index')) - 1;
+            if (prevIdx >= 0) inputs[prevIdx].focus();
+            e.preventDefault();
+          }
+          if (e.key === 'ArrowRight') {
+            var nextIdx = parseInt(this.getAttribute('data-index')) + 1;
+            if (nextIdx < 6) inputs[nextIdx].focus();
+            e.preventDefault();
+          }
+        });
+
+        // Handle paste
+        inp.addEventListener('paste', function(e) {
+          e.preventDefault();
+          clearMfaError();
+          var pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/[^0-9]/g, '').slice(0, 6);
+          for (var i = 0; i < 6; i++) {
+            inputs[i].value = pasted[i] || '';
+          }
+          // Focus last filled or first empty
+          var lastFilled = Math.min(pasted.length, 5);
+          inputs[lastFilled].focus();
+        });
+      });
+
+      // ── 2FA Verify button ──
+      document.getElementById('mfaVerifyBtn').addEventListener('click', function() {
+        var code = getCode();
+        if (code.length < 6) {
+          document.getElementById('mfaError').textContent = '请输入完整的 6 位验证码';
+          document.getElementById('mfaError').style.display = 'block';
+          inputs.forEach(function(inp) { if (!inp.value) inp.classList.add('has-error'); });
+          return;
+        }
+
+        var btn = document.getElementById('mfaVerifyBtn');
+        btn.querySelector('.spinner').style.display = 'inline-block';
+        btn.querySelector('.btn-label').textContent = '验证中…';
+        btn.disabled = true;
+
+        // Simulate 2FA verification (demo: any 6-digit code works)
+        setTimeout(function() {
+          btn.querySelector('.spinner').style.display = 'none';
+          btn.querySelector('.btn-label').textContent = '验证并登录';
+          btn.disabled = false;
+
+          // Mock: treat any 6-digit as valid for demo purposes
+          // In production this would verify against the TOTP algorithm
+          showToast('验证通过，登录成功', 'success');
+
+          // Remember username
+          if (document.getElementById('rememberMe').checked) {
+            try { localStorage.setItem('fy:admin:remember', pendingLogin.username); } catch (e) {}
+          } else {
+            try { localStorage.removeItem('fy:admin:remember'); } catch (e) {}
+          }
+
+          // Cache session
+          try {
+            var id = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(16).slice(2));
+            localStorage.setItem('fy:session:admin:v1', JSON.stringify({
+              id: id,
+              role: 'admin',
+              user: { id: 1, name: pendingLogin.username },
+              loginAt: new Date().toISOString()
+            }));
+          } catch (e) {}
+
+          // Redirect to dashboard
+          setTimeout(function () {
+            window.location.href = 'dashboard.html';
+          }, 800);
+        }, 1200);
+      });
+
+      // ── Back button from 2FA ──
+      document.getElementById('mfaBackBtn').addEventListener('click', function() {
+        showStep1();
+      });
+
+      // ── Verify on Enter in last input ──
+      inputs[5].addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          document.getElementById('mfaVerifyBtn').click();
+        }
+      });
+    })();
+
+    /* ── Submit (Step 1 → goto Step 2) ── */
     document.getElementById('loginForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var username = document.getElementById('username').value;
@@ -524,35 +831,13 @@
       btn.classList.add('is-loading');
       btn.disabled = true;
 
-      // Simulate login request
+      // Simulate credential check, then show 2FA
       setTimeout(function () {
         btn.classList.remove('is-loading');
         btn.disabled = false;
-        showToast('登录成功', 'success');
-
-        // Remember username
-        if (document.getElementById('rememberMe').checked) {
-          try { localStorage.setItem('fy:admin:remember', username); } catch (e) {}
-        } else {
-          try { localStorage.removeItem('fy:admin:remember'); } catch (e) {}
-        }
-
-        // Cache session
-        try {
-          var id = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(16).slice(2));
-          localStorage.setItem('fy:session:admin:v1', JSON.stringify({
-            id: id,
-            role: 'admin',
-            user: { id: 1, name: username },
-            loginAt: new Date().toISOString()
-          }));
-        } catch (e) {}
-
-        // Redirect to dashboard
-        setTimeout(function () {
-          window.location.href = 'dashboard.html';
-        }, 800);
-      }, 1200);
+        pendingLogin = { username: username, password: password };
+        show2FAStep();
+      }, 800);
     });
 
     /* ── Demo account auto-fill ── */
@@ -561,7 +846,7 @@
       document.getElementById('username').value = 'admin';
       document.getElementById('password').value = 'admin123';
       document.getElementById('captcha').focus();
-      showToast('已填入模拟账号，请输入图形验证码', 'success');
+      showToast('已填入模拟账号，请输入图形验证码，2FA码输入 123456', 'success');
     });
 
     /* ── Init ── */

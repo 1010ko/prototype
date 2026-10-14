@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>FuloMax - 使用管理</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="consumer.css?v=5">
+  <style>
+    /* 状态筛选 chips 与工具条换行 */
+    .fx-toolbar { flex-wrap: wrap; }
+    /* 权益核销单卡片 */
+    .fx-ent-item { display: flex; align-items: center; gap: 12px; }
+    .fx-ent-item__icon {
+      width: 42px; height: 42px; flex: none; border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--surface-3); color: var(--primary); font-size: 16px;
+    }
+    .fx-ent-item__info { flex: 1; min-width: 0; }
+    .fx-ent-item__name { font-size: 14px; font-weight: 600; color: var(--text-1); }
+    .fx-ent-item__spec { font-size: 12px; color: var(--text-4); margin-top: 3px; }
+    .fx-ent-item__amt { font-size: 14px; font-weight: 700; color: var(--text-1); white-space: nowrap; }
+    .fx-order-card__foot { flex-wrap: wrap; gap: 10px; }
+    /* 使用中：品牌色 pill（与 5 态配色区分） */
+    .fx-pill--inuse { color: var(--primary); background: rgba(93, 90, 248, 0.14); }
+  </style>
+</head>
+<body data-page="use-management">
+
+<main class="fx-main">
+
+  <!-- ========== 页头 ========== -->
+  <div style="margin-bottom:4px">
+    <h1 class="fx-page-title" data-i18n-zh="使用管理" data-i18n-en="Redemption Center" data-i18n-ja="利用管理"></h1>
+    <p class="fx-page-sub" data-i18n-zh="企业发放的 0 USD 权益核销单，按状态跟踪领取与使用进度" data-i18n-en="Track your granted zero-cost entitlements by status" data-i18n-ja="付与された無料特典の受取・利用状況を管理"></p>
+  </div>
+
+  <!-- ========== 状态筛选 ========== -->
+  <div class="fx-toolbar" style="margin-top:16px">
+    <div class="fx-chips" id="uxFilter"></div>
+    <div class="fx-toolbar__spacer"></div>
+    <span style="font-size:12.5px;color:var(--text-4)" id="uxCount"></span>
+  </div>
+
+  <!-- ========== 核销单列表 ========== -->
+  <div id="uxList" style="margin-top:16px"></div>
+
+</main>
+
+<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="common.js?v=9"></script>
+<script>
+/* ============================================================
+ * 使用管理 / 核销中心
+ * 数据源：FY.db.myEntitlements()（本人 + 本站点权益核销单）
+ * 5 态：待领取 / 已领取 / 使用中 / 已完成 / 失败
+ * 仅站点级展示；点击卡片进入 entitlement-detail.html?id=
+ * ============================================================ */
+(function () {
+  'use strict';
+
+  /* 5 态与配色（状态文案直接取实体中文值，不自造） */
+  var STATES = ['待领取', '已领取', '使用中', '已完成', '失败'];
+  var TONE = { '待领取': 'warning', '已领取': 'muted', '使用中': 'inuse', '已完成': 'success', '失败': 'danger' };
+
+  var curFilter = 'all';
+
+  /* ---------- 工具 ---------- */
+  function fmtTime(iso) {
+    if (!iso) return '';
+    return String(iso).replace('T', ' ').replace('Z', '').slice(0, 16);
+  }
+  function productName(e) {
+    if (!e) return '—';
+    if (e.type === 'balance') return '储值余额权益';
+    var sp = FY.db.siteProducts().filter(function (p) { return p.productId === e.productId; })[0];
+    if (sp) return sp.name;
+    var p = ((window.TDB && window.TDB.products) || []).filter(function (x) { return x.id === e.productId; })[0];
+    return p ? p.name : '商品权益';
+  }
+  function grantTitle(e) {
+    if (!e || !e.grantId) return '';
+    var g = FY.db.benefits().filter(function (x) { return x.id === e.grantId; })[0];
+    return g ? g.title : '';
+  }
+  /* 权益金额：goods 恒为 0（0 元权益）；balance 为储值额 */
+  function amountText(e) {
+    if (!e) return '';
+    if (e.type === 'balance') return FY.tenant.money(e.amount);
+    return e.amount === 0 ? '0 元权益' : FY.tenant.money(e.amount);
+  }
+
+  function listAll() { return FY.db.myEntitlements() || []; }
+
+  /* ---------- 渲染：状态筛选 ---------- */
+  function renderFilter() {
+    var all = listAll();
+    var keys = ['all'].concat(STATES);
+    document.getElementById('uxFilter').innerHTML = keys.map(function (k) {
+      var n = k === 'all' ? all.length : all.filter(function (e) { return e.status === k; }).length;
+      var label = k === 'all' ? '全部' : k;
+      return '<button type="button" class="fx-chip' + (curFilter === k ? ' is-active' : '') +
+        '" data-filter="' + k + '">' + label +
+        ' <span style="opacity:.55">' + n + '</span></button>';
+    }).join('');
+  }
+
+  /* ---------- 渲染：核销单列表 ---------- */
+  function renderList() {
+    var all = listAll();
+    var list = all.filter(function (e) { return curFilter === 'all' || e.status === curFilter; });
+    var box = document.getElementById('uxList');
+    document.getElementById('uxCount').textContent = '共 ' + list.length + ' 张核销单';
+
+    if (!all.length) {
+      box.innerHTML = '<div class="fx-empty">' +
+        '<div class="fx-empty__icon"><i class="fa-solid fa-ticket"></i></div>' +
+        '<div class="fx-empty__title">暂无权益核销单</div>' +
+        '<div class="fx-empty__desc">企业发放福利后，你的 0 元权益会出现在这里；请确认已登录本站点账号</div>' +
+        '<a class="fx-btn fx-btn--primary fx-btn--sm" href="login.html">去登录</a></div>';
+      return;
+    }
+    if (!list.length) {
+      box.innerHTML = '<div class="fx-empty">' +
+        '<div class="fx-empty__icon"><i class="fa-solid fa-filter-circle-xmark"></i></div>' +
+        '<div class="fx-empty__title">该状态下暂无核销单</div>' +
+        '<div class="fx-empty__desc">切换其他状态查看你的权益</div></div>';
+      return;
+    }
+
+    box.innerHTML = list.map(function (e) {
+      var g = grantTitle(e);
+      var sub = (e.type === 'balance' ? '储值余额权益' : '商品权益') +
+        (e.grantId ? ' · 发放活动 ' + FY.utils.escapeHtml(g || e.grantId) : '');
+      return '<div class="fx-order-card" data-id="' + e.id + '">' +
+        '<div class="fx-order-card__head">' +
+        '  <span class="fx-order-card__no">核销单 ' + e.id + '</span>' +
+        '  <span class="fx-order-card__time">' + (fmtTime(e.claimedAt) || fmtTime(e.completedAt) || '待领取') + '</span>' +
+        '  <span class="fx-pill fx-pill--' + (TONE[e.status] || 'muted') + '">' + e.status + '</span>' +
+        '</div>' +
+        '<div class="fx-order-card__body">' +
+        '  <div class="fx-ent-item">' +
+        '    <span class="fx-ent-item__icon"><i class="fa-solid fa-gift"></i></span>' +
+        '    <div class="fx-ent-item__info">' +
+        '      <div class="fx-ent-item__name">' + FY.utils.escapeHtml(productName(e)) + '</div>' +
+        '      <div class="fx-ent-item__spec">' + sub + '</div>' +
+        '    </div>' +
+        '    <span class="fx-ent-item__amt">' + amountText(e) + '</span>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="fx-order-card__foot">' +
+        '  <span class="fx-order-card__total">权益金额 <b>' + amountText(e) + '</b></span>' +
+        '  <button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" data-detail="' + e.id + '">查看详情</button>' +
+        '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* ---------- 事件 ---------- */
+  function bind() {
+    document.getElementById('uxFilter').addEventListener('click', function (ev) {
+      var c = ev.target.closest('[data-filter]');
+      if (!c) return;
+      curFilter = c.getAttribute('data-filter');
+      renderFilter(); renderList();
+    });
+    document.getElementById('uxList').addEventListener('click', function (ev) {
+      var d = ev.target.closest('[data-detail]') || ev.target.closest('[data-id]');
+      if (!d) return;
+      var id = d.getAttribute('data-detail') || d.getAttribute('data-id');
+      window.location.href = 'entitlement-detail.html?id=' + encodeURIComponent(id);
+    });
+  }
+
+  function renderAll() { renderFilter(); renderList(); }
+
+  /* ---------- 启动 ---------- */
+  document.addEventListener('DOMContentLoaded', function () {
+    /* 外壳由 common.js 在 DOMContentLoaded 自动 boot；此处兜底避免重复绑定 */
+    if (!document.body.classList.contains('fx-shell')) FY.shell.boot();
+    renderAll();
+    bind();
+  });
+  document.addEventListener('fy:langchange', renderAll);
+  document.addEventListener('fuloma:site-change', function () { if (typeof renderAll === 'function') renderAll(); });
+  document.addEventListener('fy:sitechange', renderAll);
+})();
+</script>
+</body>
+</html>

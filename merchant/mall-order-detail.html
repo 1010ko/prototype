@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>商城订单详情 - FuloMa商户端</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261015">
+  <style>
+    .od-body { padding:24px; flex:1; min-width:0; }
+    .od-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:16px; align-items:start; }
+    .od-grid > .card { margin-bottom:0; }
+    .od-notfound { text-align:center; padding:60px 40px; }
+    .od-notfound__icon { font-size:48px; margin-bottom:16px; }
+    .od-notfound h3 { margin:0 0 8px; }
+    .detail-head { display:flex; justify-content:space-between; align-items:flex-start; gap:24px; flex-wrap:wrap; background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px 24px; margin-bottom:16px; }
+    .detail-head__no { font-size:20px; font-weight:600; font-family:monospace; color:var(--text-primary); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .detail-head__meta { margin-top:10px; display:flex; flex-wrap:wrap; gap:6px 24px; font-size:13px; color:var(--text-secondary); }
+    .detail-head__meta b { color:var(--text-primary); font-weight:500; }
+    .detail-head__right { display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
+    .detail-head__amount-label { font-size:12px; color:var(--text-tertiary); margin-right:8px; }
+    .detail-head__amount-value { font-size:24px; font-weight:600; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+    .detail-head__actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .section-title { font-size:14px; font-weight:600; color:var(--text-primary); margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border-color-secondary); display:flex; align-items:center; gap:8px; }
+    .section-title::before { content:''; display:inline-block; width:3px; height:14px; background:var(--primary-color); border-radius:2px; }
+    .info-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px 24px; }
+    .info-grid--3 { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+    .info-item { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .info-item__label { font-size:12px; color:var(--text-tertiary); }
+    .info-item__value { font-size:14px; color:var(--text-primary); word-break:break-all; }
+    .amount-summary { display:flex; justify-content:flex-end; padding-top:12px; }
+    .amount-summary__box { width:280px; }
+    .amount-row { display:flex; justify-content:space-between; padding:6px 0; font-size:14px; }
+    .amount-row--total { font-size:16px; font-weight:600; border-top:1px solid var(--border-color-secondary); margin-top:6px; padding-top:10px; }
+    .fulfill-hint { font-size:12px; line-height:1.7; color:var(--text-secondary); background:var(--primary-color-light); border:1px solid var(--border-color-split); border-radius:var(--radius-base, 6px); padding:10px 14px; margin-bottom:16px; }
+    .fulfill-hint b { color:var(--text-primary); font-weight:var(--font-weight-medium); }
+    .num-right { text-align:right; }
+    .num-center { text-align:center; }
+    .num-mono { font-variant-numeric:tabular-nums; }
+    .timeline { position:relative; padding-left:8px; }
+    .timeline-item { display:flex; gap:12px; padding:8px 0; position:relative; }
+    .timeline-item:not(:last-child)::after { content:''; position:absolute; left:11px; top:32px; bottom:-4px; width:2px; background:var(--border-color-split); }
+    .timeline-item__dot { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:12px; font-weight:600; z-index:1; }
+    .timeline-item--done .timeline-item__dot { background:var(--color-success); color:#fff; }
+    .timeline-item--done:not(:last-child)::after { background:var(--color-success); }
+    .timeline-item--active .timeline-item__dot { background:var(--primary-color); color:#fff; box-shadow:0 0 0 4px var(--primary-color-light); }
+    .timeline-item--pending .timeline-item__dot { background:var(--fill-color-secondary); color:var(--text-quaternary); border:2px solid var(--border-color-split); }
+    .timeline-item__body { flex:1; }
+    .timeline-item__title { font-size:14px; font-weight:500; color:var(--text-primary); }
+    .timeline-item__time { font-size:12px; color:var(--text-quaternary); margin-top:2px; }
+    .timeline-item--pending .timeline-item__title { color:var(--text-quaternary); }
+    .footer-bar { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:16px 24px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    .footer-bar__right { display:flex; gap:8px; flex-wrap:wrap; }
+    .table-scroll { overflow-x:auto; }
+    .table-scroll .fl-table { min-width:520px; }
+    @media (max-width: 1100px) { .od-grid { grid-template-columns:1fr; } }
+    @media (max-width: 900px) { .info-grid { grid-template-columns:1fr 1fr; } .detail-head__right { align-items:flex-start; } }
+    @media (max-width: 768px) { .od-body { padding:16px; } .info-grid { grid-template-columns:1fr; } .detail-head { padding:16px; } .amount-summary__box { width:100%; } }
+  </style>
+</head>
+<body data-page="mall-order-detail" data-parent-key="mall-orders">
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar" data-active="mall-order-detail"></aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb"><span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span><span class="breadcrumb__separator">/</span><span class="breadcrumb__item"><a class="breadcrumb__link" href="mall-orders.html">订单中心</a></span><span class="breadcrumb__separator">/</span><span class="breadcrumb__item"><span class="breadcrumb__link">订单详情</span></span></div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">5 笔待支付订单即将超时，请及时处理</div><div class="notify-item__time">10 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-06 结算账单待出账</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">账户余额已低于预警阈值 HK$5,000</div><div class="notify-item__time">3 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <div class="dropdown__item" style="justify-content:center;color:var(--primary-color);" data-notify-more>查看全部通知</div>
+          </div>
+        </div>
+        <div class="dropdown"><div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;"><div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div><span style="font-size:14px;color:var(--text-secondary);">张经理</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="dropdown__menu"><a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a><div class="dropdown__divider"></div><a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a></div></div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+    </div>
+
+    <div class="od-body">
+
+      <!-- 订单不存在 / 跨商户越权时的降级态 -->
+      <div class="card od-notfound" id="orderNotFound" style="display:none;">
+        <div class="od-notfound__icon">📋</div>
+        <h3>订单不存在或不在当前商户名下</h3>
+        <p style="color:var(--text-secondary);margin-bottom:24px;">订单号 <b id="notFoundOrderNo">—</b> 可能已被删除，或属于其他商户 / 商城</p>
+        <a class="btn btn-primary" href="mall-orders.html">返回订单列表</a>
+      </div>
+
+      <div id="detailBody">
+
+        <!-- 订单页头：订单号 / 状态 / 所属商城 / 实付金额 / 主操作 -->
+        <div class="detail-head">
+          <div style="min-width:0;">
+            <div class="detail-head__no">
+              <span id="orderNoText">—</span>
+              <span class="tag tag--info" id="tagOrderStatus">—</span>
+            </div>
+            <div class="detail-head__meta" id="headMeta"></div>
+          </div>
+          <div class="detail-head__right">
+            <div>
+              <span class="detail-head__amount-label">实付金额</span>
+              <span class="detail-head__amount-value" id="headAmount">—</span>
+            </div>
+            <div class="detail-head__actions" id="headerActions"></div>
+          </div>
+        </div>
+
+        <!-- 商品明细 + 金额汇总 -->
+        <div class="card" style="margin-bottom:16px;">
+          <h4 class="section-title">商品明细</h4>
+          <div class="table-scroll">
+            <table class="fl-table fl-table-bordered" style="min-width:720px;">
+              <thead>
+                <tr>
+                  <th>商品名称</th>
+                  <th style="width:140px;">商品编号</th>
+                  <th style="width:130px;text-align:right;">单价</th>
+                  <th style="width:88px;text-align:center;">数量</th>
+                  <th style="width:130px;text-align:right;">小计</th>
+                </tr>
+              </thead>
+              <tbody id="productRows"></tbody>
+            </table>
+          </div>
+          <div class="amount-summary">
+            <div class="amount-summary__box" id="amountSummary"></div>
+          </div>
+        </div>
+
+        <!-- 支付信息 + 买家信息 -->
+        <div class="od-grid">
+          <div class="card">
+            <h4 class="section-title">支付信息</h4>
+            <div class="info-grid" id="payGrid"></div>
+          </div>
+          <div class="card">
+            <h4 class="section-title">买家信息</h4>
+            <div class="info-grid" id="buyerGrid"></div>
+          </div>
+        </div>
+
+        <!-- 履约进度：平台分配订单 + 供应商履约 -->
+        <div class="card" style="margin-bottom:16px;">
+          <h4 class="section-title">履约进度（平台执行）</h4>
+          <div class="fulfill-hint">
+            订单进入履约后，由<b>平台按供应商库存与配额统一分配</b>，并由<b>供应商执行发货/发码</b>；此处仅供商户查看进度，不提供发货与核销操作。
+          </div>
+          <div class="info-grid info-grid--3" id="fulfillGrid"></div>
+        </div>
+
+        <!-- 退款信息（仅退款中 / 已退款展示） -->
+        <div class="card" style="margin-bottom:16px;display:none;" id="refundCard">
+          <h4 class="section-title">退款信息</h4>
+          <div class="info-grid info-grid--3" id="refundGrid"></div>
+        </div>
+
+        <!-- 订单时间线 + 操作日志 -->
+        <div class="od-grid">
+          <div class="card">
+            <h4 class="section-title">订单时间线</h4>
+            <div class="timeline" id="orderTimeline"></div>
+          </div>
+          <div class="card">
+            <h4 class="section-title">操作日志</h4>
+            <div class="table-scroll">
+              <table class="fl-table">
+                <thead>
+                  <tr><th style="width:150px;">时间</th><th style="width:110px;">操作人</th><th>内容</th></tr>
+                </thead>
+                <tbody id="logRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部操作栏 -->
+        <div class="footer-bar">
+          <button class="btn" id="btnBack">返回列表</button>
+          <div class="footer-bar__right">
+            <button class="btn" id="btnRemark">添加备注</button>
+            <button class="btn" id="btnPrint">打印订单</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  // ── 多租户上下文（SOP：先 sync 再取上下文） ──
+  FuloMaTenant.sync();
+  var MERCHANT_ID = FuloMaTenant.merchantId();
+  var SITE_ID     = FuloMaTenant.siteId();
+  var CUR_SYM     = FuloMaTenant.currency();
+
+  try { fulomaRenderSidebar(); } catch(e) {}
+
+  FuloMaTabs.register('mall-order-detail', '商城订单详情', '商城运营', 'mall-order-detail.html');
+  FuloMaTabs.openTab('mall-order-detail');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'mall-order-detail');
+
+  /* -- Mall-only page guard: API prepaid accounts lack this module -- */
+  if (FuloMaTenant.guardMall('商城订单详情')) {
+
+  // ── 当前商户的全部商城站点（支持从「全部商城」列表跨站点进入详情）──
+  var MY_SITES = FuloMaTenant.sites();
+  var SITE_IDS = {};
+  MY_SITES.forEach(function(s) { SITE_IDS[s.id] = true; });
+
+  // ── 关联查询 ──
+  function findIn(list, key, val) {
+    var arr = (window.TDB && window.TDB[list]) || [];
+    for (var i = 0; i < arr.length; i++) { if (arr[i][key] === val) return arr[i]; }
+    return null;
+  }
+  function productOf(pid) { return findIn('products', 'id', pid); }
+  function buyerOf(uid) { return findIn('users', 'id', uid); }
+  function siteOf(sid) {
+    var s = findIn('sites', 'id', sid);
+    return s;
+  }
+  function unitPriceOf(pid, merchantId) {
+    var auths = (window.TDB && window.TDB.productAuths) || [];
+    for (var i = 0; i < auths.length; i++) {
+      if (auths[i].productId === pid && (!merchantId || auths[i].merchantId === merchantId)) return auths[i].retailPrice;
+    }
+    var p = productOf(pid);
+    return p ? p.retailPrice : 0;
+  }
+
+  // ── 订单 8 态（与列表页 mall-orders 保持同一口径）──
+  var ORDER_STATUS_MAP = {
+    pending:    { label:'待支付', tag:'tag--warning' },
+    paid:       { label:'待履约', tag:'tag--info' },
+    fulfilling: { label:'履约中', tag:'tag--info' },
+    fulfilled:  { label:'已发货', tag:'tag--success' },
+    completed:  { label:'已完成', tag:'tag--success' },
+    refunding:  { label:'退款中', tag:'tag--warning' },
+    refunded:   { label:'已退款', tag:'tag--default' },
+    closed:     { label:'已关闭', tag:'tag--default' }
+  };
+  // 商户侧只看「是否进入平台履约」，不展示平台内部分配的子状态
+  var FULFILL_MAP = {
+    pending:    { label:'未开始',   tag:'tag--default' },
+    paid:       { label:'待提交',   tag:'tag--warning' },
+    fulfilling: { label:'平台分配中', tag:'tag--info' },
+    fulfilled:  { label:'供应商已发货', tag:'tag--info' },
+    completed:  { label:'履约完成', tag:'tag--success' },
+    refunding:  { label:'已转退款', tag:'tag--warning' },
+    refunded:   { label:'已转退款', tag:'tag--default' },
+    closed:     { label:'未履约',   tag:'tag--default' }
+  };
+  var AFTER_PAY = { fulfilling:1, fulfilled:1, completed:1, refunding:1, refunded:1 };
+
+  // ── 工具 ──
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function money(n, c) { return window.TDBH ? TDBH.money(Number(n) || 0, c || CUR_SYM) : (c || CUR_SYM) + ' ' + (Number(n) || 0).toFixed(2); }
+  function dt(iso) { return (window.TDBH && TDBH.fx) ? TDBH.fx.datetime(iso) : String(iso || ''); }
+  function infoItem(label, value) { return '<div class="info-item"><span class="info-item__label">' + esc(label) + '</span><span class="info-item__value">' + value + '</span></div>'; }
+  function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+  function hashNum(s) { s = String(s || ''); var n = 0; for (var i = 0; i < s.length; i++) { n += s.charCodeAt(i) * (i + 1); } return n; }
+  // 时间偏移：同一订单始终得到相同结果（原型无后端时序数据，按订单号确定性推导）
+  function shift(iso, h, m) {
+    try { var d = new Date(iso); d.setHours(d.getHours() + h, d.getMinutes() + m); return dt(d.toISOString()); } catch (e) { return ''; }
+  }
+  var PAY_METHODS = ['Stripe', 'PayPal', 'Visa', 'Mastercard'];
+  function payMethodOf(o) { return o.payMethod || PAY_METHODS[hashNum(o.id) % PAY_METHODS.length]; }
+  function payRefOf(o) { return 'PAY' + (hashNum(o.id) % 900000 + 100000); }
+  function fulfillNoOf(o) { return o.status && AFTER_PAY[o.status] ? ('FUL' + (hashNum(o.id) % 900000 + 100000)) : '—'; }
+
+  // ── 数据源：TDB.orders（type='mall' + 当前商户站点集合）──
+  function buildOrders() {
+    var all = (window.TDB && window.TDB.orders) || [];
+    var rows = [];
+    for (var i = 0; i < all.length; i++) {
+      var o = all[i];
+      if (o.type !== 'mall') continue;
+      if (MERCHANT_ID && o.merchantId !== MERCHANT_ID) continue;
+      if (o.siteId && !SITE_IDS[o.siteId]) continue;
+      var u = buyerOf(o.userId);
+      var p = productOf(o.productId);
+      var up = unitPriceOf(o.productId, o.merchantId);
+      var qty = 1;
+      if (up > 0 && o.amount > 0) { qty = Math.max(1, Math.round((o.amount / up) * 100) / 100); }
+      rows.push({
+        id: o.id,
+        userId: o.userId || '',
+        buyer: u ? u.name : (o.userId || '—'),
+        productId: o.productId || '',
+        product: p ? p.name : (o.productId || '—'),
+        supplier: p ? (p.supplierName || '—') : '—',
+        qty: qty,
+        unitPrice: up,
+        amount: o.amount,
+        currency: o.currency || CUR_SYM,
+        status: o.status,
+        createdAt: o.createdAt,
+        siteId: o.siteId || SITE_ID
+      });
+    }
+    return rows;
+  }
+  var ORDERS = buildOrders();
+  FuloMaStore.init('mallOrders', ORDERS);
+
+  // ── URL 参数 → 订单 ──
+  function getParam(name) {
+    var m = location.search.match(new RegExp('[?&]' + name + '=([^&]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  var orderId = getParam('id') || getParam('orderNo') || (ORDERS.length ? ORDERS[0].id : '');
+  var orderData = null;
+  for (var oi = 0; oi < ORDERS.length; oi++) { if (ORDERS[oi].id === orderId) { orderData = ORDERS[oi]; break; } }
+
+  // ── 订单不存在 / 不属于当前商户时的降级（整块替换，避免残留半渲染的详情区）──
+  var detailBody = document.getElementById('detailBody');
+  var notFoundEl = document.getElementById('orderNotFound');
+  if (!orderData) {
+    detailBody.style.display = 'none';
+    notFoundEl.style.display = 'block';
+    document.getElementById('notFoundOrderNo').textContent = orderId || '—';
+  }
+
+  // ── 渲染：页头 ──
+  function renderHead() {
+    var os = ORDER_STATUS_MAP[orderData.status] || { label: orderData.status, tag: 'tag--default' };
+    document.getElementById('orderNoText').textContent = orderData.id;
+    var st = document.getElementById('tagOrderStatus');
+    st.className = 'tag ' + os.tag;
+    st.textContent = os.label;
+    document.getElementById('headAmount').textContent = money(orderData.amount, orderData.currency);
+
+    var s = siteOf(orderData.siteId);
+    var paidAt = (orderData.status !== 'pending' && orderData.status !== 'closed') ? shift(orderData.createdAt, 0, 2) : '';
+    var completeAt = completedAtOf(orderData);
+    document.getElementById('headMeta').innerHTML =
+      '<span>所属商城：<b>' + esc(s ? s.name : '—') + '</b>' + (s && s.domain ? '（' + esc(s.domain) + '）' : '') + '</span>'
+      + '<span>下单时间：<b>' + esc(dt(orderData.createdAt)) + '</b></span>'
+      + '<span>支付时间：<b>' + esc(paidAt || '—') + '</b></span>'
+      + '<span>完成时间：<b>' + esc(completeAt || '—') + '</b></span>';
+    var rk = latestRemark();
+    if (rk) {
+      document.getElementById('headMeta').innerHTML += '<span>商户备注：<b>' + esc(rk.text) + '</b>（' + esc(rk.time) + '）</span>';
+    }
+  }
+  function completedAtOf(o) {
+    if (o.completeTime) return o.completeTime;
+    if (!AFTER_PAY[o.status]) return '';
+    if (o.status === 'refunding') return '';
+    return shift(o.createdAt, 1 + hashNum(o.id) % 5, 5 + hashNum(o.id) % 40);
+  }
+
+  // ── 渲染：商品明细 + 金额汇总 ──
+  function renderProduct() {
+    var unit = orderData.unitPrice && orderData.unitPrice > 0 ? orderData.unitPrice : orderData.amount;
+    var qty = orderData.qty || 1;
+    var subtotal = round2(Number(unit) * Number(qty));
+    // 单价×数量与实付金额存在尾差时，用「优惠 / 补差」行兜平，保证小计 + 调整 = 实付
+    var diff = round2(Number(orderData.amount) - subtotal);
+    document.getElementById('productRows').innerHTML =
+      '<tr>'
+      + '<td>' + esc(orderData.product) + '</td>'
+      + '<td style="font-family:monospace;">' + esc(orderData.productId) + '</td>'
+      + '<td class="num-right num-mono">' + esc(money(unit, orderData.currency)) + '</td>'
+      + '<td class="num-center num-mono">' + esc(String(qty)) + '</td>'
+      + '<td class="num-right num-mono" style="font-weight:600;">' + esc(money(subtotal, orderData.currency)) + '</td>'
+      + '</tr>';
+    var rows = '<div class="amount-row"><span>商品总额</span><span>' + esc(money(subtotal, orderData.currency)) + '</span></div>';
+    if (diff !== 0) {
+      rows += '<div class="amount-row"><span>' + (diff < 0 ? '优惠 / 抵扣' : '运费 / 补差') + '</span><span>'
+        + (diff < 0 ? '-' : '+') + esc(money(Math.abs(diff), orderData.currency)) + '</span></div>';
+    }
+    rows += '<div class="amount-row amount-row--total"><span>实付金额</span><span>' + esc(money(orderData.amount, orderData.currency)) + '</span></div>';
+    document.getElementById('amountSummary').innerHTML = rows;
+  }
+
+  // ── 渲染：支付信息（去掉与金额汇总重复的「支付金额 / 手续费」）──
+  function renderPay() {
+    var paid = orderData.status !== 'pending' && orderData.status !== 'closed';
+    document.getElementById('payGrid').innerHTML =
+      infoItem('支付方式', esc(paid ? payMethodOf(orderData) : '—'))
+      + infoItem('支付流水号', paid ? '<span style="font-family:monospace;font-size:13px;">' + esc(payRefOf(orderData)) + '</span>' : '—')
+      + infoItem('支付时间', esc(paid ? shift(orderData.createdAt, 0, 2) : '—'))
+      + infoItem('结算币种', esc(orderData.currency));
+  }
+
+  // ── 渲染：买家信息（去掉与页头重复的「所属站点」）──
+  function renderBuyer() {
+    var u = buyerOf(orderData.userId);
+    var statusText = '—';
+    if (u) { statusText = u.status === 'active' ? '正常' : (u.status === 'banned' ? '已封禁' : u.status); }
+    document.getElementById('buyerGrid').innerHTML =
+      infoItem('买家账号', esc(orderData.userId || '—'))
+      + infoItem('买家名称', esc(u ? u.name : (orderData.buyer || '—')))
+      + infoItem('联系邮箱', esc(u && u.email ? u.email : '—'))
+      + infoItem('账号状态', esc(statusText));
+  }
+
+  // ── 渲染：履约进度（平台分配 + 供应商履约，商户只读）──
+  function renderFulfill() {
+    var fs = FULFILL_MAP[orderData.status] || { label: '—', tag: 'tag--default' };
+    var started = AFTER_PAY[orderData.status];
+    var shipAt = (orderData.status === 'fulfilled' || orderData.status === 'completed' || orderData.status === 'refunded') ? completedAtOf(orderData) : '';
+    document.getElementById('fulfillGrid').innerHTML =
+      infoItem('履约状态', '<span class="tag ' + esc(fs.tag) + '">' + esc(fs.label) + '</span>')
+      + infoItem('履约单号', '<span style="font-family:monospace;font-size:13px;">' + esc(fulfillNoOf(orderData)) + '</span>')
+      + infoItem('平台分配供应商', esc(started ? orderData.supplier : '—'))
+      + infoItem('提交履约时间', esc(started ? shift(orderData.createdAt, 0, 6) : '—'))
+      + infoItem('供应商发货时间', esc(shipAt || '—'))
+      + infoItem('履约完成时间', esc((orderData.status === 'completed' || orderData.status === 'refunded') ? completedAtOf(orderData) : '—'));
+  }
+
+  // ── 渲染：退款信息（仅退款态，去掉「退款方式=原路退回」这类恒等字段）──
+  function renderRefund() {
+    var card = document.getElementById('refundCard');
+    if (orderData.status !== 'refunding' && orderData.status !== 'refunded') { card.style.display = 'none'; return; }
+    card.style.display = '';
+    document.getElementById('refundGrid').innerHTML =
+      infoItem('退款状态', orderData.status === 'refunded' ? '已退款' : '退款处理中（平台审核）')
+      + infoItem('退款金额', esc(money(orderData.amount, orderData.currency)))
+      + infoItem('退款发起时间', esc(shift(orderData.createdAt, 2, 0)))
+      + infoItem('到账时间', esc(orderData.status === 'refunded' ? completedAtOf(orderData) : '预计 3-5 个工作日'));
+  }
+
+  // ── 渲染：单一主时间线（原「交易主线 / 履约主线」双卡合并去重）──
+  function renderTimeline() {
+    var st = orderData.status;
+    var done = { fulfilled:1, completed:1, refunded:1 };
+    var steps = [
+      { t: '买家下单', done: true, time: dt(orderData.createdAt) },
+      { t: '支付成功', done: st !== 'pending', time: st !== 'pending' ? shift(orderData.createdAt, 0, 2) : '' },
+      { t: '商户提交履约', done: AFTER_PAY[st] === 1, time: AFTER_PAY[st] ? shift(orderData.createdAt, 0, 6) : '' },
+      { t: '平台分配供应商', done: AFTER_PAY[st] === 1, time: AFTER_PAY[st] ? shift(orderData.createdAt, 0, 8) : '' },
+      { t: '供应商发货 / 发码', done: done[st] === 1, time: (done[st] ? completedAtOf(orderData) : '') },
+      { t: (st === 'refunded' ? '退款完成' : '订单完成'), done: (st === 'completed' || st === 'refunded'), time: (st === 'completed' || st === 'refunded') ? completedAtOf(orderData) : '' }
+    ];
+    if (st === 'closed') { steps = [{ t: '买家下单', done: true, time: dt(orderData.createdAt) }, { t: '订单关闭（未支付）', done: true, time: shift(orderData.createdAt, 1, 0) }]; }
+    if (st === 'refunding') { steps[5] = { t: '退款处理中', done: false, time: '' }; }
+    document.getElementById('orderTimeline').innerHTML = steps.map(function(s) {
+      var cls = s.done ? 'timeline-item--done' : 'timeline-item--pending';
+      return '<div class="timeline-item ' + cls + '"><div class="timeline-item__dot">' + (s.done ? '✓' : '') + '</div>'
+        + '<div class="timeline-item__body"><div class="timeline-item__title">' + esc(s.t) + '</div>'
+        + (s.time ? '<div class="timeline-item__time">' + esc(s.time) + '</div>' : '') + '</div></div>';
+    }).join('');
+  }
+
+  // ── 渲染：操作日志（时间线同源事件，最新在上）──
+  function renderLogs() {
+    var st = orderData.status;
+    var logs = [{ time: dt(orderData.createdAt), actor: orderData.buyer, text: '提交订单' }];
+    if (st !== 'pending' && st !== 'closed') { logs.push({ time: shift(orderData.createdAt, 0, 2), actor: '支付系统', text: '支付成功 · ' + payMethodOf(orderData) + ' · ' + payRefOf(orderData) }); }
+    if (AFTER_PAY[st]) { logs.push({ time: shift(orderData.createdAt, 0, 6), actor: '商户 · 张经理', text: '提交履约至平台队列' }); }
+    if (AFTER_PAY[st]) { logs.push({ time: shift(orderData.createdAt, 0, 8), actor: '平台', text: '已分配订单至供应商 ' + orderData.supplier }); }
+    if (st === 'fulfilled' || st === 'completed' || st === 'refunded') { logs.push({ time: completedAtOf(orderData), actor: '供应商 · ' + orderData.supplier, text: '发货 / 发码完成' }); }
+    if (st === 'completed') { logs.push({ time: completedAtOf(orderData), actor: '系统', text: '订单完成' }); }
+    if (st === 'closed') { logs.push({ time: shift(orderData.createdAt, 1, 0), actor: '商户 · 张经理', text: '取消订单' }); }
+    if (st === 'refunding' || st === 'refunded') { logs.push({ time: shift(orderData.createdAt, 2, 0), actor: '平台', text: orderData.status === 'refunded' ? '退款完成（原路退回）' : '退款审核处理中' }); }
+    logs.reverse();
+    document.getElementById('logRows').innerHTML = logs.map(function(l) {
+      return '<tr><td style="font-size:12px;color:var(--text-tertiary);">' + esc(l.time) + '</td>'
+        + '<td style="font-size:13px;">' + esc(l.actor) + '</td>'
+        + '<td style="font-size:13px;color:var(--text-secondary);">' + esc(l.text) + '</td></tr>';
+    }).join('');
+  }
+
+  // ── 渲染：状态跟随的主操作（与列表页口径一致：详情 / 取消订单 / 开始履约）──
+  function renderActions() {
+    var box = document.getElementById('headerActions');
+    var st = orderData.status;
+    if (st === 'pending' || st === 'paid') {
+      var html = '<button class="btn" id="btnCancel">取消订单</button>';
+      if (st === 'paid') { html = '<button class="btn btn-primary" id="btnStartFulfill">开始履约</button>' + html; }
+      box.innerHTML = html;
+      bindMainActions();
+    } else if (st === 'closed') {
+      box.innerHTML = '<span style="font-size:13px;color:var(--text-tertiary);">订单已关闭，无可用操作</span>';
+    } else {
+      box.innerHTML = '<span style="font-size:13px;color:var(--text-tertiary);">履约由平台执行，如需干预请联系平台</span>';
+    }
+  }
+
+  function bindMainActions() {
+    var btnCancel = document.getElementById('btnCancel');
+    if (btnCancel) { btnCancel.addEventListener('click', openCancelModal); }
+    var btnStart = document.getElementById('btnStartFulfill');
+    if (btnStart) {
+      btnStart.addEventListener('click', function() {
+        FuloMaConfirm.show({
+          title: '开始履约',
+          content: '确认将订单 ' + orderData.id + ' 提交至平台履约队列？提交后由平台分配供应商执行发货 / 发码。',
+          okText: '提交履约',
+          onOk: function() {
+            orderData.status = 'fulfilling';
+            try { FuloMaStore.update('mallOrders', orderData.id, { status: 'fulfilling' }); } catch (e) {}
+            renderAll();
+            FuloMaToast.success('订单已提交平台履约队列 · 等待分配供应商');
+          }
+        });
+      });
+    }
+  }
+
+  // ── 取消订单弹窗 ──
+  function openCancelModal() {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.display = 'flex';
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML =
+      '<div class="modal__header"><span>取消订单</span><span class="drawer__close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;color:var(--text-tertiary);">×</span></div>'
+      + '<div class="modal__body">'
+      + '<div class="form-item" style="margin-bottom:16px;"><label class="form-item__label form-item__label--required">取消原因</label>'
+      + '<select class="fl-select" id="cancelReason" style="width:100%;"><option value="">请选择取消原因</option>'
+      + '<option value="user_cancel">用户主动取消</option><option value="pay_timeout">支付超时</option>'
+      + '<option value="duplicate">重复订单</option><option value="risk_block">风控拦截</option></select>'
+      + '<div class="form-item__error" id="cancelReasonErr"></div></div>'
+      + '<div class="form-item" style="margin-bottom:0;"><label class="form-item__label">备注</label>'
+      + '<textarea class="fl-textarea" id="cancelRemark" placeholder="内部备注信息（选填）" style="width:100%;min-height:80px;resize:vertical;"></textarea></div>'
+      + '</div>'
+      + '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-danger" data-modal-save>确认取消</button></div>';
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    function close() { backdrop.remove(); }
+    modal.querySelector('[data-modal-close]').addEventListener('click', close);
+    backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
+    modal.querySelector('[data-modal-save]').addEventListener('click', function() {
+      var reason = document.getElementById('cancelReason').value;
+      var errEl = document.getElementById('cancelReasonErr');
+      if (!reason) { errEl.textContent = '请选择取消原因'; return; }
+      errEl.textContent = '';
+      orderData.status = 'closed';
+      orderData.cancelReason = reason;
+      try { FuloMaStore.update('mallOrders', orderData.id, { status: 'closed', cancelReason: reason }); } catch (e) {}
+      close();
+      renderAll();
+      FuloMaToast.warning('订单 ' + orderData.id + ' 已取消');
+    });
+  }
+
+  // ── 添加备注（写入 FuloMaStore，页头展示最新一条）──
+  var REMARK_KEY = 'mallOrderRemarks';
+  FuloMaStore.init(REMARK_KEY, FuloMaStore.list(REMARK_KEY).length ? FuloMaStore.list(REMARK_KEY) : []);
+  function latestRemark() {
+    var all = FuloMaStore.list(REMARK_KEY);
+    for (var i = 0; i < all.length; i++) { if (all[i].orderId === orderData.id) return all[i]; }
+    return null;
+  }
+  function openRemarkModal() {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.display = 'flex';
+    var old = latestRemark();
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML =
+      '<div class="modal__header"><span>添加备注</span><span class="drawer__close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;color:var(--text-tertiary);">×</span></div>'
+      + '<div class="modal__body"><div class="form-item" style="margin-bottom:0;"><label class="form-item__label form-item__label--required">备注内容</label>'
+      + '<textarea class="fl-textarea" id="remarkInput" placeholder="请输入订单备注…" style="width:100%;min-height:96px;resize:vertical;">' + esc(old ? old.text : '') + '</textarea>'
+      + '<div class="form-item__error" id="remarkErr"></div></div></div>'
+      + '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-primary" data-modal-save>保存</button></div>';
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    function close() { backdrop.remove(); }
+    modal.querySelector('[data-modal-close]').addEventListener('click', close);
+    backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
+    modal.querySelector('[data-modal-save]').addEventListener('click', function() {
+      var val = document.getElementById('remarkInput').value.trim();
+      var errEl = document.getElementById('remarkErr');
+      if (!val) { errEl.textContent = '请输入备注内容'; return; }
+      errEl.textContent = '';
+      var now = new Date();
+      var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+      var timeStr = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+      var item = { id: 'rk-' + orderData.id, orderId: orderData.id, text: val, time: timeStr };
+      try { if (latestRemark()) { FuloMaStore.update(REMARK_KEY, item.id, item); } else { FuloMaStore.add(REMARK_KEY, item); } } catch (e) {}
+      close();
+      renderHead();
+      FuloMaToast.success('备注已保存');
+    });
+  }
+
+  // ── 静态按钮 ──
+  document.getElementById('btnBack').addEventListener('click', function() { window.location.href = 'mall-orders.html'; });
+  document.getElementById('btnPrint').addEventListener('click', function() { FuloMaToast.info('正在准备打印…'); });
+  document.getElementById('btnRemark').addEventListener('click', openRemarkModal);
+
+  // ── 统一渲染 ──
+  function renderAll() {
+    if (!orderData) return;
+    renderHead();
+    renderProduct();
+    renderPay();
+    renderBuyer();
+    renderFulfill();
+    renderRefund();
+    renderTimeline();
+    renderLogs();
+    renderActions();
+  }
+  renderAll();
+
+  } /* ── end: FuloMaTenant.guardMall('商城订单详情') ── */
+
+</script>
+</body>
+</html>

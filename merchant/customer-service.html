@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>客服配置 - FuloMa商户端</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261015">
+<style>
+    /* ===== page: customer-service 客服配置 · 页面私有组件（共享规范见 fuloma-design.css） ===== */
+    .cs-page { padding:24px; flex:1; }
+    /* FAQ 分类卡 */
+    .cs-group { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); margin-bottom:12px; overflow:hidden; }
+    .cs-group__head { display:flex; align-items:center; gap:12px; padding:14px 20px; cursor:pointer; transition:background .15s; }
+    .cs-group__head:hover { background:var(--fill-color-quaternary); }
+    .cs-group__icon { width:34px; height:34px; border-radius:8px; background:var(--primary-color-light); color:var(--primary-color); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .cs-group__title { font-size:14px; font-weight:var(--font-weight-semibold); color:var(--text-primary); }
+    .cs-group__count { font-size:12px; color:var(--text-tertiary); }
+    .cs-group__arrow { color:var(--text-quaternary); transition:transform .2s; }
+    .cs-group.is-open .cs-group__arrow { transform:rotate(180deg); }
+    .cs-group__body { display:none; padding:14px 20px 18px; border-top:1px solid var(--border-color-split); }
+    .cs-group.is-open .cs-group__body { display:block; }
+    /* 配置卡（联系渠道 / 在线客服设置） */
+    .cs-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; margin-bottom:14px; }
+    .cs-card__head { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+    .cs-card__name { font-size:14px; font-weight:var(--font-weight-semibold); color:var(--text-primary); }
+    .cs-card__desc { font-size:12px; color:var(--text-tertiary); margin-top:2px; }
+    .cs-icon { width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .cs-icon--email { background:var(--primary-color-light); color:var(--primary-color); }
+    .cs-icon--x { background:var(--fill-color-quaternary); color:var(--text-primary); }
+    .cs-icon--tg { background:rgba(0,136,204,.1); color:#0088cc; }
+    .cs-icon--fb { background:rgba(24,119,242,.1); color:#1877f2; }
+    /* 快捷问题行 */
+    .cs-quick { display:grid; grid-template-columns:28px 1fr 1fr 1fr 32px; gap:8px; align-items:center; margin-bottom:8px; }
+    .cs-quick__num { font-size:12px; color:var(--text-quaternary); text-align:center; font-weight:var(--font-weight-semibold); }
+    .cs-quick__del { background:none; border:none; color:var(--text-quaternary); cursor:pointer; font-size:14px; padding:4px; line-height:1; }
+    .cs-quick__del:hover { color:var(--color-error); }
+    .cs-quick-add { width:100%; padding:9px; border:1px dashed var(--border-color); border-radius:var(--radius-md); background:none; color:var(--text-tertiary); font-size:12px; cursor:pointer; transition:all .2s; }
+    .cs-quick-add:hover { border-color:var(--primary-color); color:var(--primary-color); }
+    /* 三语切换小页签 */
+    .cs-lang { display:flex; gap:4px; margin-bottom:10px; }
+    .cs-lang__tab { padding:3px 10px; font-size:12px; border-radius:4px; cursor:pointer; color:var(--text-tertiary); border:1px solid transparent; transition:all .15s; }
+    .cs-lang__tab.is-active { color:var(--primary-color); border-color:var(--primary-color); background:var(--primary-color-light); }
+    .cs-time { width:92px; }
+    .cs-muted { font-size:12px; color:var(--text-tertiary); }
+    .cs-hint { display:flex; align-items:flex-start; gap:8px; padding:10px 14px; border:1px dashed var(--primary-color); background:var(--primary-color-light); border-radius:var(--radius-md); font-size:12px; color:var(--text-secondary); }
+    .cs-sort { width:56px; text-align:center; }
+    .cs-ellipsis { max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    /* 查看抽屉只读行 */
+    .cs-view-row { display:flex; gap:12px; padding:9px 0; border-bottom:1px dashed var(--border-color-split); font-size:13px; }
+    .cs-view-row:last-child { border-bottom:none; }
+    .cs-view-row__label { width:110px; flex:0 0 110px; color:var(--text-tertiary); }
+    .cs-view-row__value { flex:1; color:var(--text-primary); word-break:break-all; }
+    .cs-view-sec { font-size:13px; font-weight:700; color:var(--text-primary); margin:18px 0 10px; padding-bottom:8px; border-bottom:1px solid var(--border-color-secondary); }
+    .cs-view-sec:first-child { margin-top:0; }
+    @media (max-width:1200px){ .cs-quick { grid-template-columns:28px 1fr 32px; } .cs-quick .cs-quick__en,.cs-quick .cs-quick__ja { display:none; } }
+  </style>
+</head>
+<body data-page="customer-service">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar" data-active="customer-service"></aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb"><span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span><span class="breadcrumb__separator">/</span><span class="breadcrumb__item"><a class="breadcrumb__link" href="customer-service.html">系统管理</a></span><span class="breadcrumb__separator">/</span><span class="breadcrumb__item"><span class="breadcrumb__link">客服配置</span></span></div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">5 笔待支付订单即将超时，请及时处理</div><div class="notify-item__time">10 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-06 结算账单待出账</div><div class="notify-item__time">2 小时前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">账户余额已低于预警阈值 HK$5,000</div><div class="notify-item__time">3 小时前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <div class="dropdown__item" style="justify-content:center;color:var(--primary-color);" data-notify-more>查看全部通知</div>
+          </div>
+        </div>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="#"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Nav Bar: card tabs (closable, dynamic via FuloMaTabs) -->
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;">
+        <!-- Tabs rendered dynamically by FuloMaTabs.renderTabs() -->
+      </div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="cs-page">
+      <!-- ===== Page Header ===== -->
+      <div class="toolbar">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:var(--text-primary);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+            客服配置
+          </div>
+          <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;">管理客服配置模板，启用中的模板配置将下发消费端即时生效</div>
+        </div>
+        <div class="toolbar-spacer"></div>
+        <button class="btn btn-primary" onclick="openConfigDrawer()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          新增客服配置
+        </button>
+      </div>
+
+      <!-- ===== 统计卡 ===== -->
+      <div class="kpi-grid" id="statRow"></div>
+
+      <!-- ===== 列表 ===== -->
+      <div class="card">
+        <div class="toolbar">
+          <input class="fl-input" id="listSearch" style="width:220px;" placeholder="搜索编码 / 模版名称" oninput="renderList()">
+          <select class="fl-select" id="listStatusFilter" style="width:140px;" onchange="renderList()">
+            <option value="">全部状态</option>
+            <option value="enabled">启用</option>
+            <option value="disabled">禁用</option>
+          </select>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="fl-table">
+            <thead>
+              <tr>
+                <th>编码</th>
+                <th>模版名称</th>
+                <th>创建时间</th>
+                <th>状态</th>
+                <th style="text-align:right;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <span class="page-size" id="pagerInfo"></span>
+          <div class="pagination" id="pager"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 配置抽屉（新增/修改） ════════════ -->
+<div class="drawer-backdrop" id="cfgDrawerBackdrop" style="display:none;z-index:1000;" onclick="if(event.target===this) closeConfigDrawer()"></div>
+<div class="drawer" id="cfgDrawer" style="display:none;z-index:1001;width:880px;max-width:96vw;">
+  <div class="drawer__header">
+    <span id="cfgDrawerTitle">新增客服配置</span>
+    <span class="drawer__close" onclick="closeConfigDrawer()">×</span>
+  </div>
+  <div class="drawer__body">
+    <div class="form-item" style="margin-bottom:18px;">
+      <label class="form-item__label form-item__label--required">模版名称</label>
+      <input class="fl-input" id="tplName" placeholder="如：默认客服配置" style="max-width:360px;">
+      <div class="form-item__help">同一时刻仅一个模板可启用，启用模板的配置将同步下发消费端</div>
+    </div>
+    <div class="tabs-card" style="margin-bottom:14px;">
+      <div class="tab-item active" data-tab="faq" onclick="switchTab('faq')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        FAQ 配置
+      </div>
+      <div class="tab-item" data-tab="channels" onclick="switchTab('channels')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6"/><path d="M16 3.13a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81"/></svg>
+        联系渠道配置
+      </div>
+      <div class="tab-item" data-tab="chat" onclick="switchTab('chat')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        在线客服配置
+      </div>
+    </div>
+    <div id="tab-faq"></div>
+    <div id="tab-channels" style="display:none;"></div>
+    <div id="tab-chat" style="display:none;"></div>
+  </div>
+  <div class="drawer__footer">
+    <button class="btn" onclick="closeConfigDrawer()">取消</button>
+    <button class="btn btn-primary" onclick="saveTemplate()">保存</button>
+  </div>
+</div>
+
+<!-- ════════════ FAQ 新增/编辑抽屉（分类/条目） ════════════ -->
+<div class="drawer-backdrop" id="faqDrawerBackdrop" style="display:none;z-index:1002;"></div>
+<div class="drawer" id="faqDrawer" style="display:none;z-index:1003;">
+  <div class="drawer__header">
+    <span id="faqDrawerTitle">新增</span>
+    <span class="drawer__close" onclick="closeFaqDrawer()">×</span>
+  </div>
+  <div class="drawer__body" id="faqDrawerBody"></div>
+  <div class="drawer__footer">
+    <button class="btn" onclick="closeFaqDrawer()">取消</button>
+    <button class="btn btn-primary" onclick="confirmFaqDrawer()">确定</button>
+  </div>
+</div>
+
+<!-- ════════════ 查看抽屉（只读） ════════════ -->
+<div class="drawer-backdrop" id="viewDrawerBackdrop" style="display:none;z-index:1000;" onclick="if(event.target===this) closeViewDrawer()"></div>
+<div class="drawer" id="viewDrawer" style="display:none;z-index:1001;width:760px;max-width:96vw;">
+  <div class="drawer__header">
+    <span id="viewDrawerTitle">查看客服配置</span>
+    <span class="drawer__close" onclick="closeViewDrawer()">×</span>
+  </div>
+  <div class="drawer__body" id="viewBody"></div>
+  <div class="drawer__footer">
+    <button class="btn" onclick="closeViewDrawer()">关闭</button>
+  </div>
+</div>
+
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+FuloMaTabs.register('customer-service', '客服配置', '系统管理', 'customer-service.html');
+FuloMaTabs.openTab('customer-service');
+FuloMaTabs.renderTabs('.nav-bar__tabs', 'customer-service');
+
+/* ═══════ Constants & State ═══════ */
+var STORE_KEY='fy_cs_templates', CFG_KEY='fy_cs_cfg', PAGE_SIZE=8;
+var templates=[], editingTemplate=null, cfg=null, currentPage=1, currentTab='faq';
+var faqMode=null, faqParentId=null, faqEditId=null;
+
+/* ═══════ Icon Mapping (FA class → inline SVG path) ═══════ */
+var ICON_SVG={
+'fa-bag-shopping':'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z M3 6h18 M16 10a4 4 0 0 1-8 0',
+'fa-credit-card':'M1 4h22v16H1z M1 10h22',
+'fa-key':'M21 2l-2 2-2-2-2 2-2-2-2 2-2-2L7 8a5 5 0 1 0 6 6l8-8z',
+'fa-user':'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+'fa-shield-halved':'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M12 2v20',
+'fa-truck':'M1 3h15v13H1z M16 8h4l3 3v5h-7z M5.5 18m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0 M18.5 18m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
+'fa-circle-info':'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20z M12 16v-4 M12 8h.01',
+'fa-headset':'M3 18v-6a9 9 0 0 1 18 0v6 M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z',
+'fa-envelope':'M1 4h22v16H1z M1 4l11 8L23 4',
+'fa-comments':'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+'fa-globe':'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20z M2 12h20 M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20',
+'fa-gear':'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
+};
+function iconSvg(c){var d=ICON_SVG[c]||ICON_SVG['fa-circle-info'];return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>';}
+
+/* ═══════ Social Channel Meta ═══════ */
+var SOCIAL_META={
+x:{label:{zh:'X (Twitter)',en:'X (Twitter)',ja:'X (Twitter)'},desc:{zh:'关注获取最新动态',en:'Follow for updates',ja:'最新情報はこちら'},icon:'M18.244 2.25h3.308l-7.227 8.261 8.502 11.24h-6.66l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25h6.83l4.713 6.231 5.447-6.231z'},
+telegram:{label:{zh:'Telegram',en:'Telegram',ja:'Telegram'},desc:{zh:'加入频道获取资讯',en:'Join our channel',ja:'チャンネルに参加'},icon:'M21.5 4.5L2.5 12l6 2 2 6 4-4 6 4 1-12z'},
+facebook:{label:{zh:'Facebook',en:'Facebook',ja:'Facebook'},desc:{zh:'关注我们的主页',en:'Follow our page',ja:'ページをフォロー'},icon:'M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z'}
+};
+function socialSvg(t){var m=SOCIAL_META[t];if(!m)return'';return '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="'+m.icon+'"/></svg>';}
+
+/* ═══════ Lang tabs (zh/en/ja) ═══════ */
+var LANGS=['zh','en','ja'], LANG_LABELS={zh:'中',en:'En',ja:'日'};
+function langTabs(prefix,lang){var s='';LANGS.forEach(function(l){s+='<button class="cs-lang-tab'+(l===lang?' active':'')+'" onclick="'+prefix+'Lang=\''+l+'\';'+prefix+'LangRender()">'+LANG_LABELS[l]+'</button>';});return s;}
+
+/* ═══════ Default Config ═══════ */
+var DEFAULT_CFG={
+version:'1.0',
+faqGroups:[
+{id:'g1',icon:'fa-bag-shopping',title:{zh:'订单问题',en:'Orders',ja:'注文'},sort:0,enabled:true,items:[
+{id:'i1',sort:0,enabled:true,q:{zh:'如何查看订单状态?',en:'How to check order status?',ja:'注文状況の確認方法は?'},a:{zh:'请进入"我的订单"页面查看订单详情和物流信息。',en:'Go to "My Orders" page to view order details and logistics.',ja:'「マイオーダー」ページで注文詳細と配送情報をご確認ください。'}},
+{id:'i2',sort:1,enabled:true,q:{zh:'订单多久会发货?',en:'How soon will my order ship?',ja:'注文はいつ発送されますか?'},a:{zh:'正常订单将在支付后24小时内发货。',en:'Orders are shipped within 24 hours after payment.',ja:'ご注文は決済後24時間以内に発送されます。'}}
+]},
+{id:'g2',icon:'fa-credit-card',title:{zh:'支付问题',en:'Payment',ja:'支払い'},sort:1,enabled:true,items:[
+{id:'i3',sort:0,enabled:true,q:{zh:'支持哪些支付方式?',en:'What payment methods are supported?',ja:'対応している決済方法は?'},a:{zh:'我们支持PayPal、Stripe、银行卡等多种支付方式。',en:'We support PayPal, Stripe, bank cards, etc.',ja:'PayPal、Stripe、銀行カードなどに対応しています。'}}
+]},
+{id:'g3',icon:'fa-user',title:{zh:'账户问题',en:'Account',ja:'アカウント'},sort:2,enabled:true,items:[
+{id:'i4',sort:0,enabled:true,q:{zh:'忘记密码怎么办?',en:'What if I forget my password?',ja:'パスワードを忘れた場合は?'},a:{zh:'请在登录页面点击"忘记密码"通过手机号重置。',en:'Click "Forgot Password" on login page to reset via phone.',ja:'ログイン画面で「パスワードを忘れた」からリセットしてください。'}}
+]}
+],
+contacts:{
+email:{enabled:true,address:'support@fuloma.com',label:{zh:'邮件咨询',en:'Email Support',ja:'メール相談'}},
+social:[
+{type:'x',enabled:true,url:'https://x.com/fuloma',label:{zh:'X (Twitter)',en:'X (Twitter)',ja:'X (Twitter)'},desc:{zh:'关注获取最新动态',en:'Follow for updates',ja:'最新情報はこちら'}},
+{type:'telegram',enabled:true,url:'https://t.me/fuloma',label:{zh:'Telegram',en:'Telegram',ja:'Telegram'},desc:{zh:'加入频道获取资讯',en:'Join our channel',ja:'チャンネルに参加'}},
+{type:'facebook',enabled:false,url:'',label:{zh:'Facebook',en:'Facebook',ja:'Facebook'},desc:{zh:'关注我们的主页',en:'Follow our page',ja:'ページをフォロー'}}
+]
+},
+chat:{
+workStart:'09:00',workEnd:'18:00',botEnabled:true,
+welcome:{zh:'您好，欢迎联系客服！',en:'Hello, welcome to customer service!',ja:'こんにちは、カスタマーサポートへようこそ！'},
+offline:{zh:'当前为非工作时间，请留言，我们会尽快回复。',en:'We are currently offline. Please leave a message.',ja:'只今営業時間外です。メッセージを残してください。'},
+quickQuestions:[
+{zh:'如何充值?',en:'How to recharge?',ja:'チャージ方法は?'},
+{zh:'订单何时发货?',en:'When will my order ship?',ja:'注文はいつ発送されますか?'},
+{zh:'如何申请退款?',en:'How to request a refund?',ja:'返金申請方法は?'}
+]
+}
+};
+
+/* ═══════ HTML esc ═══════ */
+function esc(s){if(s===null||s===undefined)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+/* ═══════ Data Layer ═══════ */
+function loadTemplates(){
+var raw=localStorage.getItem(STORE_KEY);
+if(raw){templates=JSON.parse(raw);}
+else{migrateOldConfig();}
+}
+function migrateOldConfig(){
+var old=localStorage.getItem(CFG_KEY);
+if(old){
+try{
+var c=JSON.parse(old);
+templates=[{id:'cs_t1',code:'CS-001',name:'默认客服配置',status:'enabled',createdAt:now(),config:c}];
+persistTemplates();
+}catch(e){templates=[];}
+}else{templates=[];}
+}
+function now(){var d=new Date();var p=function(n){return n<10?'0'+n:n};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
+function genCode(){var n=0;templates.forEach(function(t){var m=t.code.match(/CS-(\d+)/);if(m){var v=parseInt(m[1],10);if(v>n)n=v;}});return 'CS-'+('00'+(n+1)).slice(-3);}
+function persistTemplates(){localStorage.setItem(STORE_KEY,JSON.stringify(templates));}
+function syncToConsumer(){
+var en=templates.filter(function(t){return t.status==='enabled';})[0];
+if(en){localStorage.setItem(CFG_KEY,JSON.stringify(en.config));}
+else{localStorage.removeItem(CFG_KEY);}
+}
+function uid(prefix){return prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+/*END_DATA*/
+/* ═══════ List Rendering ═══════ */
+function statusBadge(s){
+  if(s==='enabled')return '<span class="tag tag--success">启用</span>';
+  return '<span class="tag tag--default">禁用</span>';
+}
+function statCard(label,val,color){
+  return '<div class="kpi-card"><div class="kpi-card__label">'+label+'</div><div class="kpi-card__value" style="color:'+color+';">'+val+'</div></div>';
+}
+function renderStatRow(){
+  var total=templates.length, en=templates.filter(function(t){return t.status==='enabled';}).length, dis=total-en;
+  document.getElementById('statRow').innerHTML=
+    statCard('模板总数',total,'var(--primary-color)')+
+    statCard('启用中',en,'#34D399')+
+    statCard('禁用数',dis,'var(--text-tertiary)');
+}
+function getFilteredList(){
+  var q=(document.getElementById('listSearch').value||'').trim().toLowerCase();
+  var st=document.getElementById('listStatusFilter').value;
+  return templates.filter(function(t){
+    if(q&&t.code.toLowerCase().indexOf(q)<0&&t.name.toLowerCase().indexOf(q)<0)return false;
+    if(st&&t.status!==st)return false;
+    return true;
+  });
+}
+function renderList(){
+  var list=getFilteredList();
+  var total=list.length;
+  var pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  if(currentPage>pages)currentPage=pages;
+  var start=(currentPage-1)*PAGE_SIZE, slice=list.slice(start,start+PAGE_SIZE);
+  var body=document.getElementById('tableBody');
+  if(slice.length===0){
+    body.innerHTML='<tr><td colspan="5"><div class="empty-state"><div class="empty-state__icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div><div class="empty-state__text">暂无客服配置模板</div></div></td></tr>';
+  }else{
+    body.innerHTML=slice.map(function(t){
+      var ops='<div class="table-actions">'+
+        '<a class="action-link" onclick="openViewDrawer(\''+t.id+'\')">查看</a>'+
+        '<a class="action-link" onclick="openConfigDrawer(\''+t.id+'\')">修改</a>';
+      if(t.status==='enabled'){
+        ops+='<a class="action-link" onclick="toggleStatus(\''+t.id+'\')">禁用</a>';
+      }else{
+        ops+='<a class="action-link" onclick="toggleStatus(\''+t.id+'\')">启用</a>';
+      }
+      ops+='<a class="action-link action-link-danger" onclick="deleteTemplate(\''+t.id+'\')">删除</a></div>';
+      return '<tr>'+
+        '<td><div class="fl-table__name"><span>'+esc(t.code)+'</span></div></td>'+
+        '<td>'+esc(t.name)+'</td>'+
+        '<td class="cs-muted">'+esc(t.createdAt)+'</td>'+
+        '<td>'+statusBadge(t.status)+'</td>'+
+        '<td style="text-align:right;">'+ops+'</td>'+
+      '</tr>';
+    }).join('');
+  }
+  document.getElementById('pagerInfo').textContent='共 '+total+' 条，第 '+currentPage+'/'+pages+' 页';
+  renderPager(pages);
+}
+function renderPager(pages){
+  var p=document.getElementById('pager');
+  if(pages<=1){p.innerHTML='';return;}
+  var s='';
+  s+='<button class="page-item'+(currentPage<=1?' disabled':'')+'" onclick="goPage('+(currentPage-1)+')">‹</button>';
+  for(var i=1;i<=pages;i++){
+    s+='<button class="page-item'+(i===currentPage?' active':'')+'" onclick="goPage('+i+')">'+i+'</button>';
+  }
+  s+='<button class="page-item'+(currentPage>=pages?' disabled':'')+'" onclick="goPage('+(currentPage+1)+')">›</button>';
+  p.innerHTML=s;
+}
+window.goPage=function(n){
+  var list=getFilteredList();
+  var pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
+  if(n<1||n>pages)return;
+  currentPage=n;
+  renderList();
+};
+/*END_LIST*/
+var faqDrawerLang='zh',chanCurLang='zh',chatCurLang='zh';
+var faqMode=null,faqParentId=null,faqEditIdx=-1,faqTemp=null;
+
+function switchTab(tab){
+  currentTab=tab;
+  document.querySelectorAll('.tab-item').forEach(function(t){t.classList.toggle('active',t.getAttribute('data-tab')===tab);});
+  document.getElementById('tab-faq').style.display=tab==='faq'?'':'none';
+  document.getElementById('tab-channels').style.display=tab==='channels'?'':'none';
+  document.getElementById('tab-chat').style.display=tab==='chat'?'':'none';
+  if(tab==='faq')renderFaqTab();
+  if(tab==='channels')renderChannelsTab();
+  if(tab==='chat')renderChatTab();
+}
+
+function langBar(cur,prefix,fn){
+  return '<div class="cs-lang">'+LANGS.map(function(l){return '<button class="cs-lang__tab'+(l===cur?' active':'')+'" onclick="'+prefix+'=\''+l+'\';'+fn+'()">'+LANG_LABELS[l]+'</button>';}).join('')+'</div>';
+}
+
+function renderFaqTab(){
+  var h='';
+  if(!cfg.faqGroups||cfg.faqGroups.length===0){
+    h+='<div class="empty-state"><div class="empty-state__icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div class="empty-state__text">暂无 FAQ 分类</div></div>';
+  }else{
+    cfg.faqGroups.forEach(function(g,idx){
+      h+='<div class="cs-group is-open" id="faqG-'+idx+'">';
+      h+='<div class="cs-group__head" onclick="document.getElementById(\'faqG-'+idx+'\').classList.toggle(\'is-open\')">';
+      h+='<div class="cs-group__icon">'+iconSvg(g.icon)+'</div>';
+      h+='<div style="flex:1"><div class="cs-group__title">'+esc(g.title.zh||g.title.en||g.title.ja)+'</div></div>';
+      h+='<div class="cs-group__count">'+g.items.length+' 条</div>';
+      h+='<div class="cs-group__arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></div>';
+      h+='</div><div class="cs-group__body">';
+      if(g.items.length===0){
+        h+='<div class="cs-muted" style="padding:8px 0">暂无条目</div>';
+      }else{
+        g.items.forEach(function(it,i){
+          h+='<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px dashed var(--border-color-split);">';
+          h+='<div style="flex:1"><div style="font-weight:600;font-size:13px;margin-bottom:4px">Q: '+esc(it.q.zh||it.q.en||it.q.ja)+'</div>';
+          h+='<div class="cs-muted">A: '+esc(it.a.zh||it.a.en||it.a.ja)+'</div></div>';
+          h+='<div class="table-actions"><a class="action-link" onclick="openItemDrawer(\''+g.id+'\','+i+')">编辑</a>';
+          h+='<a class="action-link action-link-danger" onclick="askDel(\'item\',\''+g.id+'\','+i+')">删除</a></div>';
+          h+='</div>';
+        });
+      }
+      h+='<button class="cs-quick-add" onclick="openItemDrawer(\''+g.id+'\')">+ 新增条目</button>';
+      h+='</div></div>';
+    });
+  }
+  h+='<div style="margin-top:16px"><button class="btn" onclick="openGroupDrawer()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> 新增分类</button></div>';
+  document.getElementById('tab-faq').innerHTML=h;
+}
+function renderChannelsTab(){
+  var L=chanCurLang,h='';
+  h+=langBar(L,'chanCurLang','renderChannelsTab');
+  var e=cfg.contacts.email;
+  h+='<div class="cs-card"><div class="cs-card__head">';
+  h+='<div class="cs-icon cs-icon--email">'+iconSvg('fa-envelope')+'</div>';
+  h+='<div style="flex:1"><div class="cs-card__name">邮件咨询</div><div class="cs-card__desc">用户可通过邮箱联系客服</div></div>';
+  h+='<div class="switch'+(e.enabled?' switch--checked':'')+'" onclick="cfg.contacts.email.enabled=!cfg.contacts.email.enabled;renderChannelsTab()"><div class="switch__thumb"></div></div>';
+  h+='</div>';
+  h+='<div class="form-item"><label class="form-item__label">渠道名称</label><input class="fl-input" value="'+esc(e.label[L]||'')+'" oninput="cfg.contacts.email.label.'+L+'=this.value"></div>';
+  h+='<div class="form-item"><label class="form-item__label">邮箱地址</label><input class="fl-input" value="'+esc(e.address||'')+'" oninput="cfg.contacts.email.address=this.value"></div>';
+  h+='</div>';
+  cfg.contacts.social.forEach(function(s,idx){
+    var m=SOCIAL_META[s.type]||{};
+    h+='<div class="cs-card"><div class="cs-card__head">';
+    h+='<div class="cs-icon cs-icon--'+(s.type==='x'?'x':s.type==='telegram'?'tg':'fb')+'">'+socialSvg(s.type)+'</div>';
+    h+='<div style="flex:1"><div class="cs-card__name">'+esc(s.label[L]||s.label.zh||m.label&&m.label.zh||s.type)+'</div></div>';
+    h+='<div class="switch'+(s.enabled?' switch--checked':'')+'" onclick="cfg.contacts.social['+idx+'].enabled=!cfg.contacts.social['+idx+'].enabled;renderChannelsTab()"><div class="switch__thumb"></div></div>';
+    h+='</div>';
+    h+='<div class="form-item"><label class="form-item__label">渠道名称</label><input class="fl-input" value="'+esc(s.label[L]||'')+'" oninput="cfg.contacts.social['+idx+'].label.'+L+'=this.value"></div>';
+    h+='<div class="form-item"><label class="form-item__label">展示文案</label><input class="fl-input" value="'+esc(s.desc[L]||'')+'" oninput="cfg.contacts.social['+idx+'].desc.'+L+'=this.value"></div>';
+    h+='<div class="form-item"><label class="form-item__label">链接地址</label><input class="fl-input" value="'+esc(s.url||'')+'" oninput="cfg.contacts.social['+idx+'].url=this.value"></div>';
+    h+='<div style="text-align:right"><button class="action-link action-link-danger" onclick="delSocial('+idx+')">删除渠道</button></div>';
+    h+='</div>';
+  });
+  var used=cfg.contacts.social.map(function(s){return s.type;});
+  var avail=Object.keys(SOCIAL_META).filter(function(t){return used.indexOf(t)<0;});
+  if(avail.length>0)h+='<button class="cs-quick-add" onclick="addSocial()">+ 新增社交渠道</button>';
+  document.getElementById('tab-channels').innerHTML=h;
+}
+
+function renderChatTab(){
+  var L=chatCurLang,h='';
+  h+=langBar(L,'chatCurLang','renderChatTab');
+  var c=cfg.chat;
+  h+='<div class="cs-card"><div class="cs-card__head"><div class="cs-card__name">工作时间</div></div>';
+  h+='<div style="display:flex;gap:12px;align-items:center"><input class="fl-input cs-time" type="time" value="'+esc(c.workStart)+'" oninput="cfg.chat.workStart=this.value">';
+  h+='<span class="cs-muted">至</span>';
+  h+='<input class="fl-input cs-time" type="time" value="'+esc(c.workEnd)+'" oninput="cfg.chat.workEnd=this.value"></div></div>';
+  h+='<div class="cs-card"><div class="cs-card__head"><div style="flex:1"><div class="cs-card__name">智能客服机器人</div><div class="cs-card__desc">启用后用户进入客服时自动回复欢迎语</div></div>';
+  h+='<div class="switch'+(c.botEnabled?' switch--checked':'')+'" onclick="cfg.chat.botEnabled=!cfg.chat.botEnabled;renderChatTab()"><div class="switch__thumb"></div></div></div></div>';
+  h+='<div class="cs-card"><div class="cs-card__head"><div class="cs-card__name">欢迎语</div></div>';
+  h+='<textarea class="fl-input" rows="2" oninput="cfg.chat.welcome.'+L+'=this.value">'+esc(c.welcome[L]||'')+'</textarea></div>';
+  h+='<div class="cs-card"><div class="cs-card__head"><div class="cs-card__name">离线提示</div></div>';
+  h+='<textarea class="fl-input" rows="2" oninput="cfg.chat.offline.'+L+'=this.value">'+esc(c.offline[L]||'')+'</textarea></div>';
+  h+='<div class="cs-card"><div class="cs-card__head"><div class="cs-card__name">快捷问题</div><div class="cs-muted">最多 6 条</div></div>';
+  c.quickQuestions.forEach(function(q,idx){
+    h+='<div class="cs-quick"><div class="cs-quick__num">'+(idx+1)+'</div>';
+    h+='<input class="fl-input" placeholder="中文" value="'+esc(q.zh||'')+'" oninput="cfg.chat.quickQuestions['+idx+'].zh=this.value">';
+    h+='<input class="fl-input" placeholder="En" value="'+esc(q.en||'')+'" oninput="cfg.chat.quickQuestions['+idx+'].en=this.value">';
+    h+='<input class="fl-input" placeholder="日" value="'+esc(q.ja||'')+'" oninput="cfg.chat.quickQuestions['+idx+'].ja=this.value">';
+    h+='<button class="cs-quick__del" onclick="delQuick('+idx+')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>';
+    h+='</div>';
+  });
+  if(c.quickQuestions.length<6)h+='<button class="cs-quick-add" onclick="addQuick()">+ 新增快捷问题</button>';
+  h+='</div>';
+  document.getElementById('tab-chat').innerHTML=h;
+}
+function openGroupDrawer(editIdx){
+  faqMode='group';faqEditIdx=(editIdx===undefined?-1:editIdx);faqParentId=null;faqDrawerLang='zh';
+  if(faqEditIdx>=0){faqTemp=JSON.parse(JSON.stringify(cfg.faqGroups[faqEditIdx]));}
+  else{faqTemp={icon:'fa-circle-info',title:{zh:'',en:'',ja:''},sort:cfg.faqGroups.length,enabled:true,items:[]};}
+  document.getElementById('faqDrawerTitle').textContent=faqEditIdx>=0?'编辑FAQ分类':'新增FAQ分类';
+  document.getElementById('faqDrawerBackdrop').style.display='block';
+  document.getElementById('faqDrawer').style.display='flex';
+  renderFaqDrawer();
+}
+function openItemDrawer(groupId,itemIdx){
+  faqMode='item';faqParentId=groupId;faqEditIdx=(itemIdx===undefined?-1:itemIdx);faqDrawerLang='zh';
+  var g=cfg.faqGroups.filter(function(x){return x.id===groupId;})[0];
+  if(!g)return;
+  if(faqEditIdx>=0){faqTemp=JSON.parse(JSON.stringify(g.items[faqEditIdx]));}
+  else{faqTemp={id:uid('i'),sort:g.items.length,enabled:true,q:{zh:'',en:'',ja:''},a:{zh:'',en:'',ja:''}};}
+  document.getElementById('faqDrawerTitle').textContent=faqEditIdx>=0?'编辑FAQ条目':'新增FAQ条目';
+  document.getElementById('faqDrawerBackdrop').style.display='block';
+  document.getElementById('faqDrawer').style.display='flex';
+  renderFaqDrawer();
+}
+function renderFaqDrawer(){
+  var L=faqDrawerLang,h='';
+  h+=langBar(L,'faqDrawerLang','renderFaqDrawer');
+  if(faqMode==='group'){
+    h+='<div class="form-item"><label class="form-item__label">图标</label><select class="fl-select" onchange="faqTemp.icon=this.value">';
+    Object.keys(ICON_SVG).forEach(function(k){h+='<option value="'+k+'"'+(faqTemp.icon===k?' selected':'')+'>'+k.replace('fa-','')+'</option>';});
+    h+='</select><div style="margin-top:8px">'+iconSvg(faqTemp.icon)+'</div></div>';
+    h+='<div class="form-item"><label class="form-item__label form-item__label--required">分类名称</label><input class="fl-input" value="'+esc(faqTemp.title[L]||'')+'" oninput="faqTemp.title.'+L+'=this.value"></div>';
+    h+='<div class="form-item"><label class="form-item__label">排序</label><input class="fl-input cs-sort" type="number" value="'+faqTemp.sort+'" oninput="faqTemp.sort=parseInt(this.value)||0"></div>';
+    h+='<div class="form-item"><label class="form-item__label">启用</label><div class="switch'+(faqTemp.enabled?' switch--checked':'')+'" onclick="faqTemp.enabled=!faqTemp.enabled;this.classList.toggle(\'switch--checked\')"><div class="switch__thumb"></div></div></div>';
+  }else{
+    h+='<div class="form-item"><label class="form-item__label form-item__label--required">问题</label><textarea class="fl-input" rows="2" oninput="faqTemp.q.'+L+'=this.value">'+esc(faqTemp.q[L]||'')+'</textarea></div>';
+    h+='<div class="form-item"><label class="form-item__label form-item__label--required">回答</label><textarea class="fl-input" rows="3" oninput="faqTemp.a.'+L+'=this.value">'+esc(faqTemp.a[L]||'')+'</textarea></div>';
+    h+='<div class="form-item"><label class="form-item__label">排序</label><input class="fl-input cs-sort" type="number" value="'+faqTemp.sort+'" oninput="faqTemp.sort=parseInt(this.value)||0"></div>';
+    h+='<div class="form-item"><label class="form-item__label">启用</label><div class="switch'+(faqTemp.enabled?' switch--checked':'')+'" onclick="faqTemp.enabled=!faqTemp.enabled;this.classList.toggle(\'switch--checked\')"><div class="switch__thumb"></div></div></div>';
+  }
+  document.getElementById('faqDrawerBody').innerHTML=h;
+}
+function closeFaqDrawer(){
+  document.getElementById('faqDrawerBackdrop').style.display='none';
+  document.getElementById('faqDrawer').style.display='none';
+  faqTemp=null;faqMode=null;
+}
+function confirmFaqDrawer(){
+  if(!faqTemp)return;
+  if(faqMode==='group'){
+    if(!faqTemp.title.zh&&!faqTemp.title.en&&!faqTemp.title.ja){FuloMaToast.warning('请输入分类名称');return;}
+    if(cfg.faqGroups.length>=10){FuloMaToast.warning('最多 10 个分类');return;}
+    if(faqEditIdx>=0){cfg.faqGroups[faqEditIdx]=JSON.parse(JSON.stringify(faqTemp));}
+    else{faqTemp.id=uid('g');cfg.faqGroups.push(JSON.parse(JSON.stringify(faqTemp)));}
+  }else{
+    if(!faqTemp.q.zh&&!faqTemp.q.en&&!faqTemp.q.ja){FuloMaToast.warning('请输入问题');return;}
+    var g=cfg.faqGroups.filter(function(x){return x.id===faqParentId;})[0];
+    if(!g)return;
+    if(g.items.length>=20){FuloMaToast.warning('每类最多 20 条');return;}
+    if(faqEditIdx>=0){g.items[faqEditIdx]=JSON.parse(JSON.stringify(faqTemp));}
+    else{g.items.push(JSON.parse(JSON.stringify(faqTemp)));}
+  }
+  closeFaqDrawer();renderFaqTab();
+}
+function askDel(type,groupId,itemIdx){
+  if(type==='item'){
+    FuloMaConfirm.show({title:'删除条目',content:'确定删除该 FAQ 条目？',okText:'删除',danger:true,onOk:function(){
+      var g=cfg.faqGroups.filter(function(x){return x.id===groupId;})[0];
+      if(g){g.items.splice(itemIdx,1);renderFaqTab();}
+    }});
+  }else{
+    FuloMaConfirm.show({title:'删除分类',content:'删除分类将同时删除其下所有条目，确定？',okText:'删除',danger:true,onOk:function(){
+      cfg.faqGroups=cfg.faqGroups.filter(function(x){return x.id!==groupId;});
+      renderFaqTab();
+    }});
+  }
+}
+function addSocial(){
+  var used=cfg.contacts.social.map(function(s){return s.type;});
+  var avail=Object.keys(SOCIAL_META).filter(function(t){return used.indexOf(t)<0;});
+  if(avail.length===0){FuloMaToast.warning('所有渠道已添加');return;}
+  var t=avail[0],m=SOCIAL_META[t];
+  cfg.contacts.social.push({type:t,enabled:true,url:'',label:JSON.parse(JSON.stringify(m.label)),desc:JSON.parse(JSON.stringify(m.desc))});
+  renderChannelsTab();
+}
+function delSocial(idx){
+  cfg.contacts.social.splice(idx,1);
+  renderChannelsTab();
+}
+function addQuick(){
+  if(cfg.chat.quickQuestions.length>=6){FuloMaToast.warning('最多 6 条');return;}
+  cfg.chat.quickQuestions.push({zh:'',en:'',ja:''});
+  renderChatTab();
+}
+function delQuick(idx){
+  cfg.chat.quickQuestions.splice(idx,1);
+  renderChatTab();
+}
+/*END_EDITORS*/
+/* ═══════ Drawer Operations ═══════ */
+function openConfigDrawer(id){
+  var isNew=!id;
+  if(isNew){
+    editingTemplate={id:uid('cs_t'),code:genCode(),name:'',status:'disabled',createdAt:now(),config:JSON.parse(JSON.stringify(DEFAULT_CFG))};
+  }else{
+    editingTemplate=templates.filter(function(t){return t.id===id;})[0];
+    if(!editingTemplate)return;
+    editingTemplate=JSON.parse(JSON.stringify(editingTemplate));
+  }
+  cfg=editingTemplate.config;
+  document.getElementById('cfgDrawerTitle').textContent=isNew?'新增客服配置':'修改客服配置';
+  document.getElementById('tplName').value=editingTemplate.name||'';
+  document.getElementById('cfgDrawerBackdrop').style.display='block';
+  document.getElementById('cfgDrawer').style.display='flex';
+  currentTab='faq';
+  document.querySelectorAll('.tab-item').forEach(function(t){t.classList.toggle('active',t.getAttribute('data-tab')==='faq');});
+  document.getElementById('tab-faq').style.display='';
+  document.getElementById('tab-channels').style.display='none';
+  document.getElementById('tab-chat').style.display='none';
+  chanCurLang='zh';chatCurLang='zh';
+  renderFaqTab();
+}
+function closeConfigDrawer(){
+  document.getElementById('cfgDrawerBackdrop').style.display='none';
+  document.getElementById('cfgDrawer').style.display='none';
+  editingTemplate=null;cfg=null;
+}
+function saveTemplate(){
+  var name=(document.getElementById('tplName').value||'').trim();
+  if(!name){FuloMaToast.warning('请输入模版名称');return;}
+  if(!cfg.faqGroups)cfg.faqGroups=[];
+  if(cfg.faqGroups.length>10){FuloMaToast.warning('FAQ 分类不能超过 10 个');return;}
+  for(var i=0;i<cfg.faqGroups.length;i++){
+    if(cfg.faqGroups[i].items.length>20){FuloMaToast.warning('分类 ['+cfg.faqGroups[i].title.zh+'] 条目超过 20');return;}
+  }
+  if(cfg.chat.quickQuestions.length>6){FuloMaToast.warning('快捷问题不能超过 6 条');return;}
+  editingTemplate.name=name;
+  editingTemplate.config=cfg;
+  var existIdx=templates.findIndex(function(t){return t.id===editingTemplate.id;});
+  if(existIdx>=0){templates[existIdx]=editingTemplate;}
+  else{templates.push(editingTemplate);}
+  persistTemplates();
+  syncToConsumer();
+  closeConfigDrawer();
+  renderList();renderStatRow();
+  FuloMaToast.success('保存成功');
+}
+function toggleStatus(id){
+  var t=templates.filter(function(x){return x.id===id;})[0];
+  if(!t)return;
+  if(t.status==='enabled'){
+    t.status='disabled';
+  }else{
+    templates.forEach(function(x){x.status='disabled';});
+    t.status='enabled';
+  }
+  persistTemplates();syncToConsumer();renderList();renderStatRow();
+}
+function deleteTemplate(id){
+  var t=templates.filter(function(x){return x.id===id;})[0];
+  if(!t)return;
+  FuloMaConfirm.show({title:'删除客服配置',content:'确定删除「'+t.name+'」？此操作不可恢复。',okText:'删除',danger:true,onOk:function(){
+    templates=templates.filter(function(x){return x.id!==id;});
+    persistTemplates();syncToConsumer();renderList();renderStatRow();
+    FuloMaToast.success('删除成功');
+  }});
+}
+function openViewDrawer(id){
+  var t=templates.filter(function(x){return x.id===id;})[0];
+  if(!t)return;
+  document.getElementById('viewDrawerTitle').textContent='查看：'+t.name;
+  document.getElementById('viewBody').innerHTML=renderViewBody(t);
+  document.getElementById('viewDrawerBackdrop').style.display='block';
+  document.getElementById('viewDrawer').style.display='flex';
+}
+function closeViewDrawer(){
+  document.getElementById('viewDrawerBackdrop').style.display='none';
+  document.getElementById('viewDrawer').style.display='none';
+}
+function renderViewBody(t){
+  var c=t.config,h='';
+  h+='<div class="cs-view-row"><div class="cs-view-row__label">编码</div><div class="cs-view-row__value">'+esc(t.code)+'</div></div>';
+  h+='<div class="cs-view-row"><div class="cs-view-row__label">模版名称</div><div class="cs-view-row__value">'+esc(t.name)+'</div></div>';
+  h+='<div class="cs-view-row"><div class="cs-view-row__label">状态</div><div class="cs-view-row__value">'+statusBadge(t.status)+'</div></div>';
+  h+='<div class="cs-view-row"><div class="cs-view-row__label">创建时间</div><div class="cs-view-row__value">'+esc(t.createdAt)+'</div></div>';
+  if(c.faqGroups&&c.faqGroups.length){
+    h+='<div class="cs-view-sec">FAQ 配置</div>';
+    c.faqGroups.forEach(function(g){
+      h+='<div class="cs-view-row"><div class="cs-view-row__label">'+iconSvg(g.icon)+' '+esc(g.title.zh)+'</div><div class="cs-view-row__value">';
+      g.items.forEach(function(it,i){
+        h+='<div style="margin-bottom:6px"><b>Q:</b> '+esc(it.q.zh)+'<br><b>A:</b> '+esc(it.a.zh)+'</div>';
+      });
+      h+='</div></div>';
+    });
+  }
+  if(c.contacts){
+    h+='<div class="cs-view-sec">联系渠道</div>';
+    var e=c.contacts.email;
+    h+='<div class="cs-view-row"><div class="cs-view-row__label">'+(e.enabled?'启用':'禁用')+' 邮件</div><div class="cs-view-row__value">'+esc(e.address)+'</div></div>';
+    c.contacts.social.forEach(function(s){
+      h+='<div class="cs-view-row"><div class="cs-view-row__label">'+(s.enabled?'启用':'禁用')+' '+esc(s.label.zh)+'</div><div class="cs-view-row__value">'+esc(s.url)+'</div></div>';
+    });
+  }
+  if(c.chat){
+    h+='<div class="cs-view-sec">在线客服</div>';
+    h+='<div class="cs-view-row"><div class="cs-view-row__label">工作时间</div><div class="cs-view-row__value">'+esc(c.chat.workStart)+' ~ '+esc(c.chat.workEnd)+'</div></div>';
+    h+='<div class="cs-view-row"><div class="cs-view-row__label">机器人</div><div class="cs-view-row__value">'+(c.chat.botEnabled?'启用':'禁用')+'</div></div>';
+    h+='<div class="cs-view-row"><div class="cs-view-row__label">欢迎语</div><div class="cs-view-row__value">'+esc(c.chat.welcome.zh)+'</div></div>';
+    h+='<div class="cs-view-row"><div class="cs-view-row__label">离线提示</div><div class="cs-view-row__value">'+esc(c.chat.offline.zh)+'</div></div>';
+    if(c.chat.quickQuestions.length){
+      h+='<div class="cs-view-row"><div class="cs-view-row__label">快捷问题</div><div class="cs-view-row__value">'+c.chat.quickQuestions.map(function(q){return esc(q.zh);}).join('；')+'</div></div>';
+    }
+  }
+  return h;
+}
+/*END_OPS*/
+/* ═══════ Init ═══════ */
+loadTemplates();
+renderList();
+renderStatRow();
+/*END_INIT*/
+</script>
+</body>
+</html>

@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>FuloMax - 佣金管理</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+  <script src="common.js?v=9"></script>
+  <link rel="stylesheet" href="consumer.css?v=4">
+  <style>
+    /* ===== page: agent-commission 佣金管理 ===== */
+    .cc-hero { position:relative; overflow:hidden; background:linear-gradient(135deg, rgba(255,215,0,0.10), rgba(255,215,0,0.02)); border:1px solid rgba(255,215,0,0.22); }
+    .cc-hero__glow { position:absolute; inset:-30% -10% auto -10%; height:220px; background:radial-gradient(ellipse 50% 70% at 50% 30%, rgba(255,215,0,0.16), transparent 70%); pointer-events:none; }
+    .cc-hero__head { position:relative; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--text-3); }
+    .cc-hero__head i { color:var(--primary); }
+    .cc-hero__balance { position:relative; display:flex; align-items:baseline; gap:10px; margin-top:10px; }
+    .cc-hero__amount { font-size:38px; font-weight:800; color:var(--primary); font-variant-numeric:tabular-nums; line-height:1; }
+    .cc-hero__unit { font-size:15px; font-weight:600; color:var(--text-3); }
+    .cc-hero__row { position:relative; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:18px; }
+    .cc-hero__item { background:var(--surface-2); border:1px solid var(--line); border-radius:var(--r-md); padding:12px; }
+    .cc-hero__item-label { font-size:11.5px; color:var(--text-4); }
+    .cc-hero__item-val { font-size:16px; font-weight:700; color:var(--text-1); margin-top:5px; font-variant-numeric:tabular-nums; }
+    .cc-hero__item-val--gold { color:var(--primary); }
+    @media (max-width:640px) { .cc-hero__row { grid-template-columns:repeat(3,1fr); } }
+
+    .cc-notice { display:flex; gap:10px; align-items:flex-start; background:var(--surface-2); border:1px solid var(--line); border-left:3px solid var(--primary); border-radius:var(--r-md); padding:14px 16px; font-size:13px; color:var(--text-2); line-height:1.7; }
+    .cc-notice i { color:var(--primary); margin-top:2px; flex-shrink:0; }
+
+    .cc-filter { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+    .cc-status-tabs { display:flex; gap:6px; flex-wrap:wrap; }
+    .cc-status-tab { font-size:12.5px; color:var(--text-3); padding:6px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); cursor:pointer; transition:all 0.18s var(--ease); }
+    .cc-status-tab:hover { color:var(--text-1); border-color:var(--primary); }
+    .cc-status-tab.is-active { color:#1a1400; background:var(--primary); border-color:var(--primary); font-weight:700; }
+
+    .cc-pager { display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:16px; }
+    .cc-pager__btn { min-width:34px; height:34px; padding:0 12px; border-radius:8px; border:1px solid var(--line); background:var(--surface-2); color:var(--text-2); font-size:13px; cursor:pointer; transition:all 0.18s var(--ease); }
+    .cc-pager__btn:hover:not(:disabled) { border-color:var(--primary); color:var(--primary); }
+    .cc-pager__btn:disabled { opacity:0.4; cursor:not-allowed; }
+    .cc-pager__info { font-size:12.5px; color:var(--text-4); font-variant-numeric:tabular-nums; }
+    .cc-listnum { font-size:12px; color:var(--text-4); }
+    .cc-hero__actions { position:relative; display:flex; justify-content:flex-end; margin-top:18px; }
+    .cc-hero__actions .fx-btn:disabled { opacity:.45; cursor:not-allowed; }
+  </style>
+</head>
+<body data-page="agent-commission">
+
+<main class="fx-main">
+
+  <!-- ========== 佣金总览 ========== -->
+  <section class="fx-section-card cc-hero">
+    <div class="cc-hero__glow" aria-hidden="true"></div>
+    <div class="cc-hero__head"><i class="fa-solid fa-sack-dollar"></i><span data-i18n-zh="佣金总览（本站点）" data-i18n-en="Commission Overview (this site)" data-i18n-ja="コミッション概要（本サイト）"></span></div>
+    <div class="cc-hero__balance">
+      <span class="cc-hero__amount" id="ccTotal">—</span>
+      <span class="cc-hero__unit" id="ccUnit"></span>
+    </div>
+    <div class="cc-hero__row">
+      <div class="cc-hero__item">
+        <div class="cc-hero__item-label" data-i18n-zh="直推佣金" data-i18n-en="Direct Commission" data-i18n-ja="直接コミッション"></div>
+        <div class="cc-hero__item-val cc-hero__item-val--gold" id="ccDirect">—</div>
+      </div>
+      <div class="cc-hero__item">
+        <div class="cc-hero__item-label" data-i18n-zh="间接佣金" data-i18n-en="Indirect Commission" data-i18n-ja="間接コミッション"></div>
+        <div class="cc-hero__item-val" id="ccIndirect">—</div>
+      </div>
+      <div class="cc-hero__item">
+        <div class="cc-hero__item-label" data-i18n-zh="发展奖励" data-i18n-en="Referral Bonus" data-i18n-ja="開発報酬"></div>
+        <div class="cc-hero__item-val" id="ccReferral">—</div>
+      </div>
+      <div class="cc-hero__item">
+        <div class="cc-hero__item-label" data-i18n-zh="佣金笔数" data-i18n-en="Records" data-i18n-ja="件数"></div>
+        <div class="cc-hero__item-val" id="ccCount">0</div>
+      </div>
+    </div>
+    <div class="cc-hero__actions">
+      <button type="button" class="fx-btn fx-btn--primary" id="ccWithdrawBtn" disabled>
+        <i class="fa-solid fa-arrow-up-from-bracket"></i><span data-i18n-zh="佣金提现" data-i18n-en="Withdraw" data-i18n-ja="出金"></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ========== 结算说明 ========== -->
+  <section class="fx-section-card">
+    <div class="cc-notice">
+      <i class="fa-solid fa-circle-info"></i>
+      <span data-i18n-zh="佣金由商户线下支付，不走平台结算，无固定结算周期。" data-i18n-en="Commission is paid offline by the merchant, not settled through the platform — no fixed settlement cycle." data-i18n-ja="コミッションは加盟店がオフラインで支払います。プラットフォーム精算は行わず、固定の精算サイクルはありません。"></span>
+    </div>
+  </section>
+
+  <!-- ========== 佣金流水 ========== -->
+  <section class="fx-section-card">
+    <div class="fx-section-card__head">
+      <div class="fx-section-card__title"><i class="fa-solid fa-list-ul"></i><span data-i18n-zh="佣金流水" data-i18n-en="Commission Records" data-i18n-ja="コミッション履歴"></span></div>
+      <span class="cc-listnum" id="ccListNum"></span>
+    </div>
+
+    <div class="cc-filter">
+      <div class="cc-status-tabs" id="ccStatusTabs">
+        <button type="button" class="cc-status-tab is-active" data-status="all" data-i18n-zh="全部状态" data-i18n-en="All Status" data-i18n-ja="すべて"></button>
+        <button type="button" class="cc-status-tab" data-status="pending" data-i18n-zh="待结算" data-i18n-en="Pending" data-i18n-ja="精算待ち"></button>
+        <button type="button" class="cc-status-tab" data-status="settled" data-i18n-zh="已结算" data-i18n-en="Settled" data-i18n-ja="精算済み"></button>
+        <button type="button" class="cc-status-tab" data-status="withdrawn" data-i18n-zh="已提现" data-i18n-en="Withdrawn" data-i18n-ja="出金済み"></button>
+        <button type="button" class="cc-status-tab" data-status="cancelled" data-i18n-zh="已取消" data-i18n-en="Cancelled" data-i18n-ja="取消"></button>
+      </div>
+    </div>
+    <div class="cc-filter" style="margin-bottom:12px;">
+      <div class="cc-status-tabs" id="ccTypeTabs">
+        <button type="button" class="cc-status-tab is-active" data-type="all" data-i18n-zh="全部类型" data-i18n-en="All Types" data-i18n-ja="全種別"></button>
+        <button type="button" class="cc-status-tab" data-type="direct" data-i18n-zh="直推佣金" data-i18n-en="Direct" data-i18n-ja="直接"></button>
+        <button type="button" class="cc-status-tab" data-type="indirect" data-i18n-zh="间接佣金" data-i18n-en="Indirect" data-i18n-ja="間接"></button>
+        <button type="button" class="cc-status-tab" data-type="referral" data-i18n-zh="发展奖励" data-i18n-en="Referral" data-i18n-ja="開発報酬"></button>
+      </div>
+    </div>
+
+    <div id="ccTableBox"></div>
+
+    <div class="cc-pager">
+      <button type="button" class="cc-pager__btn" id="ccPrev"><i class="fa-solid fa-chevron-left"></i></button>
+      <span class="cc-pager__info" id="ccPageInfo"></span>
+      <button type="button" class="cc-pager__btn" id="ccNext"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+  </section>
+
+</main>
+
+<!-- ========== 佣金提现弹窗 ========== -->
+<div class="fx-modal-overlay" id="ccWithdrawModal" style="display:none;">
+  <div class="fx-modal" role="dialog" aria-modal="true">
+    <div class="fx-modal__head">
+      <div class="fx-modal__title" data-i18n-zh="佣金提现" data-i18n-en="Withdraw Commission" data-i18n-ja="コミッション出金"></div>
+      <button type="button" class="fx-modal__close" data-close aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="fx-modal__body">
+      <div class="fx-field__label" data-i18n-zh="可提现佣金（已结算）" data-i18n-en="Withdrawable (settled)" data-i18n-ja="出金可能（精算済み）"></div>
+      <div style="font-size:30px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums;margin:4px 0 14px;" id="ccWithdrawAmount">—</div>
+      <div class="cc-notice" style="border-left-color:var(--primary);">
+        <i class="fa-solid fa-circle-info"></i>
+        <span data-i18n-zh="系统将一次性提取全部「已结算」佣金至站点储值钱包余额，到账后可消费或提现至银行卡。" data-i18n-en="All 'settled' commission will be credited to your stored-value wallet balance in one go; once received it can be spent or withdrawn to a card." data-i18n-ja="「精算済み」コミッションをすべて一括でサイトのプリペイド残高に入金します。入金後は利用またはカードへ出金可能です。"></span>
+      </div>
+    </div>
+    <div class="fx-modal__foot">
+      <button type="button" class="fx-btn fx-btn--ghost" data-close data-i18n="cancel"></button>
+      <button type="button" class="fx-btn fx-btn--primary" id="ccWithdrawConfirm" data-i18n-zh="确认提现" data-i18n-en="Confirm Withdraw" data-i18n-ja="出金を確定"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 页面词典 ---------- */
+  var PAGE = {
+    zh: {
+      no: '佣金单号', order: '关联订单', type: '佣金类型', amount: '佣金', status: '状态', pay: '支付方式',
+      tp_direct: '直推佣金', tp_indirect: '间接佣金', tp_referral: '发展奖励',
+      st_pending: '待结算', st_settled: '已结算(可提现)', st_withdrawn: '已提现', st_cancelled: '已取消',
+      pay_offline: '商户线下打款', pay_wallet: '余额提现',
+      filtered: '已筛选：{n} 条', no_data: '暂无匹配的佣金流水',
+      total_label: '佣金合计', direct_label: '直推佣金', indirect_label: '间接佣金',       ref_label: '发展奖励',
+    withdraw_avail: '可提现佣金（已结算）：{a}', withdraw_none: '暂无已结算的可提现佣金', withdraw_ok: '佣金提现成功，已入账 {a}'
+    },
+    en: {
+      no: 'Commission No', order: 'Related Order', type: 'Type', amount: 'Commission', status: 'Status', pay: 'Payment',
+      tp_direct: 'Direct', tp_indirect: 'Indirect', tp_referral: 'Referral Bonus',
+      st_pending: 'Pending', st_settled: 'Settled', st_withdrawn: 'Withdrawn', st_cancelled: 'Cancelled',
+      pay_offline: 'Merchant Offline', pay_wallet: 'Wallet Withdraw',
+      filtered: 'Filtered: {n} records', no_data: 'No matching commission records',
+      total_label: 'Total', direct_label: 'Direct', indirect_label: 'Indirect',       ref_label: 'Referral',
+    withdraw_avail: 'Withdrawable (settled): {a}', withdraw_none: 'No settled commission to withdraw', withdraw_ok: 'Withdrawn to wallet: {a}'
+    },
+    ja: {
+      no: 'コミッション番号', order: '関連注文', type: '種別', amount: 'コミッション', status: 'ステータス', pay: '支払方法',
+      tp_direct: '直接', tp_indirect: '間接', tp_referral: '開発報酬',
+      st_pending: '精算待ち', st_settled: '精算済み', st_withdrawn: '出金済み', st_cancelled: '取消',
+      pay_offline: '加盟店オフライン', pay_wallet: 'ウォレット出金',
+      filtered: 'フィルター済み：{n} 件', no_data: '該当するコミッション履歴はありません',
+      total_label: '合計', direct_label: '直接', indirect_label: '間接', ref_label: '開発報酬',
+      withdraw_avail: '出金可能（精算済み）：{a}', withdraw_none: '精算済みの出金可能コミッションはありません', withdraw_ok: 'ウォレットに出金しました：{a}'
+    }
+  };
+  function L(key, sub) {
+    var l = FY.i18n.getCurrent();
+    var s = (PAGE[l] && PAGE[l][key]) || PAGE.zh[key] || key;
+    if (sub) { for (var k in sub) s = s.split('{' + k + '}').join(sub[k]); }
+    return s;
+  }
+
+  /* ---------- 数据层：站点级 FY.db.agentCommissions() ---------- */
+  /* 字段：id/siteId/agentId/agentOrderId/accountId/type(direct|indirect|referral)/amount/currency/status(pending|settled|withdrawn|cancelled)/payMethod(offline|wallet) */
+  var ST_STATUS = {
+    pending:   { cls: 'fx-badge--warning', key: 'st_pending' },
+    settled:   { cls: 'fx-badge--info',    key: 'st_settled' },
+    withdrawn: { cls: 'fx-badge--success', key: 'st_withdrawn' },
+    cancelled: { cls: 'fx-badge--muted',   key: 'st_cancelled' }
+  };
+  var TYPE_LABEL_MAP = { direct: 'tp_direct', indirect: 'tp_indirect', referral: 'tp_referral' };
+  function money(n) { return FY.tenant.money(Number(n) || 0); }
+  function commissions() { try { return (FY.db.agentCommissions() || []).slice(); } catch (e) { return []; } }
+  function payLabel(m) { return m === 'offline' ? L('pay_offline') : (m ? L('pay_platform') : '—'); }
+
+  /* ---------- 提现：已结算佣金 → 站点储值钱包余额 ---------- */
+  function withdrawableList() {
+    var acc = FY.tenant.account(), sid = FY.tenant.siteId();
+    return commissions().filter(function (c) {
+      return c.status === 'settled' && (!acc || c.accountId === acc.id) && c.siteId === sid;
+    });
+  }
+  function renderWithdrawBtn() {
+    var sum = withdrawableList().reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
+    var btn = document.getElementById('ccWithdrawBtn');
+    if (btn) btn.disabled = sum <= 0;
+  }
+  function openWithdraw() {
+    var list = withdrawableList();
+    var sum = list.reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
+    if (sum <= 0) { FY.toast.show(L('withdraw_none'), 'warning'); return; }
+    document.getElementById('ccWithdrawAmount').textContent = money(sum);
+    FY.modal.open('ccWithdrawModal');
+  }
+  function doWithdraw() {
+    var list = withdrawableList();
+    var sum = list.reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
+    if (sum <= 0) { FY.toast.show(L('withdraw_none'), 'warning'); FY.modal.close('ccWithdrawModal'); return; }
+    var ids = list.map(function (c) { return c.id; });
+    /* 标记佣金为已提现（直接改写 TDB 持久化） */
+    (window.TDB.agentCommissions || []).forEach(function (c) { if (ids.indexOf(c.id) >= 0) c.status = 'withdrawn'; });
+    /* 入账至当前站点储值钱包余额（与余额页充值同口径改写 TDB.balances） */
+    var acc = FY.tenant.account(), sid = FY.tenant.siteId();
+    var recs = (window.TDB && window.TDB.balances) || [];
+    for (var i = 0; i < recs.length; i++) {
+      if (acc && recs[i].accountId === acc.id && recs[i].siteId === sid) {
+        recs[i].balance = Number(recs[i].balance || 0) + sum; break;
+      }
+    }
+    FY.wallet.addTxn({ type: 'commission', title: '佣金提现入账', amount: sum, status: 'success', orderNo: '' });
+    var top = document.getElementById('fxTopbarBalance');
+    if (top) top.textContent = FY.tenant.money(FY.db.myBalance());
+    FY.modal.close('ccWithdrawModal');
+    FY.toast.show(L('withdraw_ok', { a: money(sum) }), 'success');
+    renderBalance(); renderTable(); renderWithdrawBtn();
+  }
+
+  /* ---------- 渲染：总览（三类佣金：直推/间接/发展奖励） ---------- */
+  function renderBalance() {
+    var list = commissions();
+    var direct = 0, indirect = 0, referral = 0;
+    list.forEach(function (c) {
+      var amt = Number(c.amount) || 0;
+      if (c.type === 'direct') direct += amt;
+      else if (c.type === 'indirect') indirect += amt;
+      else referral += amt;
+    });
+    document.getElementById('ccTotal').textContent = money(direct + indirect + referral);
+    document.getElementById('ccUnit').textContent = FY.tenant.currency();
+    document.getElementById('ccDirect').textContent = money(direct);
+    document.getElementById('ccIndirect').textContent = money(indirect);
+    document.getElementById('ccReferral').textContent = money(referral);
+    document.getElementById('ccCount').textContent = list.length;
+  }
+
+  /* ---------- 流水列表：筛选态（四状态 + 三类型） ---------- */
+  var PAGE_SIZE = 8;
+  var state = { status: 'all', type: 'all', page: 1 };
+
+  function filtered() {
+    return commissions().filter(function (c) {
+      if (state.status !== 'all' && c.status !== state.status) return false;
+      if (state.type !== 'all' && c.type !== state.type) return false;
+      return true;
+    });
+  }
+
+  function renderTable() {
+    var list = filtered();
+    var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (state.page > pages) state.page = pages;
+    var start = (state.page - 1) * PAGE_SIZE;
+    var slice = list.slice(start, start + PAGE_SIZE);
+
+    var box = document.getElementById('ccTableBox');
+    document.getElementById('ccListNum').textContent = L('filtered', { n: list.length });
+
+    if (!slice.length) {
+      box.innerHTML = '<div class="fx-empty"><div class="fx-empty__icon"><i class="fa-solid fa-receipt"></i></div>' +
+        '<div class="fx-empty__title">' + L('no_data') + '</div></div>';
+      document.getElementById('ccPrev').disabled = true;
+      document.getElementById('ccNext').disabled = true;
+      document.getElementById('ccPageInfo').textContent = '0 / 0';
+      return;
+    }
+
+    var rows = slice.map(function (c) {
+      var tz = ST_STATUS[c.status] || { cls: 'fx-badge--muted', key: 'st_pending' };
+      var tpKey = TYPE_LABEL_MAP[c.type] || 'tp_direct';
+      return '<tr>' +
+        '<td style="font-family:ui-monospace,monospace">' + FY.utils.escapeHtml(String(c.id || '—')) + '</td>' +
+        '<td style="font-family:ui-monospace,monospace">' + FY.utils.escapeHtml(String(c.agentOrderId || '—')) + '</td>' +
+        '<td><span class="fx-badge fx-badge--gold">' + L(tpKey) + '</span></td>' +
+        '<td style="color:var(--primary);font-variant-numeric:tabular-nums;font-weight:700">+' + money(c.amount) + '</td>' +
+        '<td><span class="fx-badge fx-badge--muted">' + payLabel(c.payMethod) + '</span></td>' +
+        '<td><span class="fx-badge ' + tz.cls + '">' + L(tz.key) + '</span></td>' +
+        '</tr>';
+    }).join('');
+
+    box.innerHTML =
+      '<table class="fx-table"><thead><tr>' +
+      '<th>' + L('no') + '</th><th>' + L('order') + '</th>' +
+      '<th>' + L('type') + '</th><th>' + L('amount') + '</th><th>' + L('pay') + '</th><th>' + L('status') + '</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table>';
+
+    document.getElementById('ccPrev').disabled = state.page <= 1;
+    document.getElementById('ccNext').disabled = state.page >= pages;
+    document.getElementById('ccPageInfo').textContent = state.page + ' / ' + pages;
+  }
+
+  /* ---------- 筛选/分页绑定 ---------- */
+  function bindTableEvents() {
+    document.getElementById('ccStatusTabs').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-status]');
+      if (!btn) return;
+      if (btn.getAttribute('data-status') === state.status) return;
+      state.status = btn.getAttribute('data-status');
+      state.page = 1;
+      setActiveFilters();
+      renderTable();
+    });
+    document.getElementById('ccTypeTabs').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-type]');
+      if (!btn) return;
+      if (btn.getAttribute('data-type') === state.type) return;
+      state.type = btn.getAttribute('data-type');
+      state.page = 1;
+      setActiveFilters();
+      renderTable();
+    });
+    document.getElementById('ccPrev').addEventListener('click', function () { if (state.page > 1) { state.page--; renderTable(); } });
+    document.getElementById('ccNext').addEventListener('click', function () {
+      var pages = Math.max(1, Math.ceil(filtered().length / PAGE_SIZE));
+      if (state.page < pages) { state.page++; renderTable(); }
+    });
+    /* 佣金提现 */
+    document.getElementById('ccWithdrawBtn').addEventListener('click', openWithdraw);
+    document.getElementById('ccWithdrawConfirm').addEventListener('click', doWithdraw);
+    document.getElementById('ccWithdrawModal').addEventListener('click', function (e) {
+      if (e.target === this || e.target.closest('[data-close]')) FY.modal.close('ccWithdrawModal');
+    });
+  }
+  function setActiveFilters() {
+    document.querySelectorAll('#ccStatusTabs [data-status]').forEach(function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-status') === state.status);
+    });
+    document.querySelectorAll('#ccTypeTabs [data-type]').forEach(function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-type') === state.type);
+    });
+  }
+
+  function renderSiteBar() {
+    var el = document.getElementById('ccSiteBar');
+  }
+
+  function renderAll() {
+    renderSiteBar();
+    renderBalance();
+    setActiveFilters();
+    renderTable();
+    renderWithdrawBtn();
+    FY.i18n.apply();
+  }
+
+  /* ---------- 引导 ---------- */
+  function boot() {
+    if (!FY.tenant.guardConsumer()) return;
+    renderAll();
+    bindTableEvents();
+    document.addEventListener('fy:langchange', function () { renderAll(); });
+    document.addEventListener('fuloma:site-change', function () { renderAll(); });
+    document.addEventListener('fy:sitechange', function () { renderAll(); });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

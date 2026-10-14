@@ -3,12 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>商品列表 - FuloMa商户端</title>
-<link rel="stylesheet" href="fuloma-design.css">
+<title>商品管理 - FuloMa商户端</title>
+<link rel="stylesheet" href="fuloma-design.css?v=20261015">
 <style>
+  /* ── 统计卡 ── */
   .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
-  .stat-card { padding: 16px 20px; cursor: default; transition: box-shadow 0.2s; }
-  .stat-card:hover { box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
+  .stat-card { padding: 16px 20px; cursor: pointer; transition: box-shadow .2s, border-color .2s, background .2s; border: 1px solid var(--border-color-secondary); text-align: left; }
+  .stat-card:hover { box-shadow: 0 6px 16px rgba(0,0,0,.08); }
+  .stat-card--active { border-color: var(--primary-color); background: var(--primary-color-light, #e6f4ff); }
   .stat-card__header { display: flex; justify-content: space-between; align-items: flex-start; }
   .stat-card__label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
   .stat-card__value { font-size: 24px; font-weight: 600; color: var(--text-primary); }
@@ -20,41 +22,77 @@
   .stat-card__footer { font-size: 12px; color: var(--text-tertiary); margin-top: 8px; }
   .red-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--color-error); margin-left: 6px; vertical-align: middle; }
 
+  /* ── 筛选栏（无字段标签，重置/查询与输入框同排） ── */
   .filter-card { margin-bottom: 16px; }
-  .filter-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
-  .filter-row:last-child { margin-bottom: 0; }
-  .filter-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+  .filter-row .form-item { flex: 0 0 200px; width: 200px; max-width: 100%; margin: 0; }
+  .filter-row .fl-input, .filter-row .fl-select { width: 100%; }
+  .filter-actions { display: flex; gap: 8px; }
 
-  .op-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .op-bar__left { font-size: 13px; color: var(--text-secondary); }
-  .op-bar__right { display: flex; gap: 8px; }
-  .op-bar__right .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
-
-  .table-wrap { background: var(--bg-container); border: 1px solid var(--border-color-secondary); border-radius: 8px; overflow: visible; }
+  /* ── 表格 ── */
+  .table-wrap { background: var(--bg-container); border: 1px solid var(--border-color-secondary); border-radius: 8px; overflow-x: auto; }
   .table-wrap .fl-table { margin: 0; }
+  #productTbody > tr:not(.sku-row) > td { padding-top: 14px; padding-bottom: 14px; }
   .product-cell { display: flex; align-items: center; gap: 10px; }
-  .product-thumb { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; background: var(--neutral-3); flex-shrink: 0; }
-  .product-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .product-name { font-size: 13px; color: var(--text-primary); font-weight: 500; }
   .product-type { font-size: 11px; }
-  .stock-low { color: var(--color-error); font-weight: 500; }
-  .id-copy { font-family: monospace; cursor: pointer; color: var(--text-secondary); }
-  .id-copy:hover { color: var(--primary-color); }
-  .table-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .action-link--disabled { color: var(--text-quaternary); cursor: not-allowed; text-decoration: none; }
+  .site-filter-note { font-size: 12px; color: var(--text-tertiary); padding: 4px 10px; background: var(--neutral-2); border-radius: 4px; margin-left: 12px; display: inline-flex; align-items: center; gap: 4px; }
 
-  .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 16px; }
-  .pagination .page-item { min-width: 32px; height: 32px; border: 1px solid var(--border-color); background: var(--bg-container); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; padding: 0 8px; }
+  /* ── 对齐平台端 product-list / product-form 的局部样式（不改共享设计系统）── */
+  .product-cell > div:not(.product-cell__img) { min-width: 0; }
+  .product-cell__img { width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0; background: var(--neutral-3); display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); }
+  .product-cell__name { font-weight: 500; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .product-cell__code { font-size: 12px; color: var(--text-tertiary); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell-nowrap { white-space: nowrap; }
+  .price-cell .price-main { font-weight: 500; }
+  .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .col-expand { width: 40px; text-align: center; }
+  .spu-toggle-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-container); color: var(--text-tertiary); cursor: pointer; font-size: 13px; font-weight: 500; transition: all .2s; }
+  .spu-toggle-btn:hover { border-color: var(--primary-color); color: var(--primary-color); background: var(--primary-color-light); }
+  .spu-toggle-btn.expanded { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+  .spu-toggle-btn.no-sku { border: none; background: none; cursor: default; color: var(--text-quaternary); }
+  .sku-row { background: var(--neutral-3); }
+  .sku-row td { font-size: 12px; color: var(--text-secondary); padding: 8px 12px; border-bottom: 1px solid var(--border-color-split); }
+  .sku-row .sku-indent { padding-left: 24px; }
+  .sku-row .sku-label { display: inline-block; padding: 2px 8px; background: var(--primary-color-light); color: var(--primary-color); border-radius: var(--radius-sm); font-size: 11px; font-weight: 500; margin-right: 6px; }
+  .i18n-indicator { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; }
+  .i18n-indicator__flag { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1; background: var(--primary-color-light); color: var(--primary-color); }
+  .i18n-indicator__count { font-size: 11px; color: var(--text-tertiary); margin-left: 4px; }
+  .sku-table-wrap { border: 1px solid var(--border-color-secondary); border-radius: var(--radius-md); overflow-x: auto; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+  .help-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: var(--neutral-3); color: var(--text-tertiary); font-size: 10px; cursor: help; vertical-align: middle; }
+
+  /* ── 商品图片 / 商品详情图展示（编辑 & 详情弹窗共用）── */
+  .img-gallery { display: flex; flex-wrap: wrap; gap: 12px; }
+  .img-thumb { width: 104px; cursor: pointer; transition: transform .15s; }
+  .img-thumb:hover { transform: translateY(-2px); }
+  .img-thumb__ph { height: 78px; border-radius: 6px; border: 1px solid var(--border-color-secondary); display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.92); }
+  .img-thumb--detail .img-thumb__ph { height: 104px; }
+  .img-thumb:hover .img-thumb__ph { box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+  .img-thumb__name { font-size: 12px; color: var(--text-primary); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .img-thumb__meta { font-size: 11px; color: var(--text-tertiary); }
+  .img-preview__ph { width: 100%; height: 240px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.92); }
+  .pager-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-top: 1px solid var(--border-color-split); flex-wrap: wrap; gap: 12px; }
+  .pager-bar__right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  /* ── 分页 ── */
+  .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 16px; flex-wrap: wrap; }
+  .pagination .page-item { min-width: 32px; height: 32px; border: 1px solid var(--border-color); background: var(--bg-container); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; padding: 0 8px; }
   .pagination .page-item.active { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
-  .pagination .page-item:hover:not(.active):not(.disabled) { border-color: var(--primary-color); color: var(--primary-color); }
-  .pagination .page-item.disabled { color: var(--text-quaternary); cursor: not-allowed; }
+  .pagination .page-item:hover:not(.active):not([disabled]) { border-color: var(--primary-color); color: var(--primary-color); }
+  .pagination .page-item[disabled] { color: var(--text-quaternary); cursor: not-allowed; }
   .pagination .page-total { font-size: 13px; color: var(--text-secondary); margin-right: 12px; }
 
+  /* ── 空态 ── */
   .empty-state { text-align: center; padding: 60px 20px; color: var(--text-tertiary); }
-  .empty-state__icon { width: 64px; height: 64px; margin: 0 auto 16px; opacity: 0.4; }
+  .empty-state__icon { width: 64px; height: 64px; margin: 0 auto 16px; opacity: .4; }
   .empty-state__text { font-size: 14px; }
 
-  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1000; }
-  .modal { background: var(--bg-container); border-radius: 8px; width: 480px; max-width: 92vw; max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
+  /* ── 弹窗 ── */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 1000; }
+  .modal { background: var(--bg-container); border-radius: 8px; width: 480px; max-width: 92vw; max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 16px rgba(0,0,0,.08); }
+  /* 详情 / 编辑弹窗：内容含 SKU 表格，需加宽 */
+  .modal--lg { width: 920px; }
   .modal__header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border-color-secondary); }
   .modal__title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
   .modal__close { font-size: 20px; color: var(--text-tertiary); cursor: pointer; line-height: 1; }
@@ -62,52 +100,52 @@
   .modal__footer { padding: 12px 20px; border-top: 1px solid var(--border-color-secondary); display: flex; justify-content: flex-end; gap: 8px; }
 
   .form-item { margin-bottom: 16px; }
-  .form-item__label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
-  .form-item__label.required::after { content: ' *'; color: var(--color-error); }
+  .fl-label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+  .fl-label.required::after { content: ' *'; color: var(--color-error); }
   .form-item__error { font-size: 12px; color: var(--color-error); margin-top: 4px; min-height: 16px; }
   .form-item__help { font-size: 12px; color: var(--text-tertiary); margin-top: 4px; }
 
-  .test-result { background: var(--neutral-3); border-radius: 4px; padding: 12px; font-family: monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow-y: auto; margin-top: 8px; }
-  .test-result--success { background: var(--color-success-bg); color: var(--color-success); }
-  .test-result--error { background: var(--color-error-bg); color: var(--color-error); }
+  /* ── 详情/编辑弹窗：信息区 ── */
+  .info-section { background: var(--neutral-3); border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; }
+  .info-section--edit { background: var(--neutral-4); border: 1px solid var(--border-color-secondary); }
+  .info-section__title { font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .info-section__badge { font-size: 10px; padding: 1px 6px; border-radius: 3px; background: var(--neutral-4); color: var(--text-tertiary); }
+  .detail-header { display: flex; align-items: flex-start; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color-secondary); margin-bottom: 16px; }
+  .detail-header__icon { width: 64px; height: 64px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.85); }
+  .detail-header__name { font-size: 18px; font-weight: 600; color: var(--text-primary); margin: 0 0 4px; }
+  .detail-header__sub { font-size: 12px; color: var(--text-tertiary); }
+  .detail-header__tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; font-size: 13px; }
+  .info-grid .fl-label { margin-bottom: 2px; font-size: 12px; }
+  .info-item__code { font-family: 'SF Mono','Menlo','Monaco',monospace; font-size: 12px; background: var(--neutral-4); padding: 2px 6px; border-radius: 3px; display: inline-block; }
+  .edit-header { display: flex; align-items: flex-start; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color-secondary); margin-bottom: 16px; }
+  .edit-header__icon { width: 52px; height: 52px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.85); }
+  .edit-header__name { font-size: 17px; font-weight: 600; color: var(--text-primary); }
+  .edit-header__code { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
+  .edit-header__tags { margin-top: 6px; }
+  .help-tip { margin-top: 8px; font-size: 12px; color: var(--text-tertiary); display: flex; align-items: flex-start; gap: 4px; }
+  .help-tip__icon { color: var(--primary-color); flex-shrink: 0; }
 
-  @media (max-width: 1200px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } .filter-row { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 768px) { .stat-grid { grid-template-columns: 1fr; } .filter-row { grid-template-columns: 1fr; } .table-wrap { overflow-x: auto; } }
+  @media (max-width: 1200px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 768px) {
+    .stat-grid { grid-template-columns: 1fr; }
+    .filter-row .form-item { flex: 1 1 100%; width: 100%; }
+    .filter-actions { flex: 1 1 100%; }
+    .filter-actions .btn { flex: 1; }
+  }
 </style>
 </head>
 <body data-page="products">
 <div class="layout">
-  <aside class="sidebar">
-    <div class="sidebar-logo"><div class="sidebar-logo-icon">F</div><span class="sidebar-logo-text">FuloMa 商户端</span></div>
-    <nav class="sidebar-menu">
-      <a class="menu-item" data-nav-key="dashboard" href="dashboard.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>工作台</a>
-      <div class="menu-group-title">商品管理</div>
-      <a class="menu-item active" data-nav-key="products" href="products.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>商品列表</a>
-      <div class="menu-group-title">订单管理</div>
-      <a class="menu-item" data-nav-key="orders" href="orders.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>订单列表</a>
-      <div class="menu-group-title">账号管理</div>
-      <a class="menu-item" data-nav-key="account-overview" href="account-overview.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="1.8"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="1.8"/></svg>账户总览</a>
-      <a class="menu-item" data-nav-key="account-info" href="account-info.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/></svg>账号信息</a>
-      <div class="menu-group-title">财务管理</div>
-      <a class="menu-item" data-nav-key="reconciliation" href="reconciliation.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M8 4v4M16 4v4" stroke="currentColor" stroke-width="1.8"/></svg>对账单</a>
-      <div class="menu-group-title">权限管理</div>
-      <a class="menu-item" data-nav-key="roles" href="roles.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>角色管理</a>
-      <a class="menu-item" data-nav-key="operators" href="operators.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M19 8v6M22 11h-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>操作员列表</a>
-      <a class="menu-item" data-nav-key="operation-log" href="operation-log.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/></svg>操作日志</a>
-    </nav>
-  </aside>
+  <aside class="sidebar" id="sidebar" data-active="products"></aside>
+
   <div class="main-content">
     <header class="admin-header">
-      <div class="breadcrumb">
-        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
-        <span class="breadcrumb__separator">/</span>
-        <span class="breadcrumb__item"><a class="breadcrumb__link">商品管理</a></span>
-        <span class="breadcrumb__separator">/</span>
-        <span class="breadcrumb__item">商品列表</span>
-      </div>
+      <div class="breadcrumb"><span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span><span class="breadcrumb__separator">/</span><span class="breadcrumb__item"><a class="breadcrumb__link" href="products.html">商品管理</a></span></div>
       <div class="admin-header__right">
-        <input class="admin-header__search" type="text" placeholder="搜索商品、订单…">
-        <div class="admin-header__icon-btn" title="刷新" onclick="location.reload()"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 10a8 8 0 0 1 13.66-5.66L17 6M17 3v3h-3M18 10a8 8 0 0 1-13.66 5.66L3 14M3 17v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <input class="admin-header__search" id="headerSearch" type="text" placeholder="搜索商品、SPU、SKU…">
+        <div class="admin-header__icon-btn" title="消息通知" onclick="FuloMaToast.info('消息通知：暂无新消息')"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg></div>
+        <div class="admin-header__icon-btn" title="刷新" onclick="refreshList()"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 10a8 8 0 0 1 13.66-5.66L17 6M17 3v3h-3M18 10a8 8 0 0 1-13.66 5.66L3 14M3 17v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div class="dropdown">
           <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
             <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">盛</div>
@@ -122,547 +160,971 @@
         </div>
       </div>
     </header>
+
     <div class="nav-bar">
       <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
       <div class="nav-bar__actions">
-        <div class="nav-bar__action nav-bar__action--refresh" title="刷新"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
       </div>
     </div>
+
     <div class="admin-content">
-      <div class="stat-grid">
-        <div class="card stat-card">
+      <div class="stat-grid" id="statGrid">
+        <div class="card stat-card" data-stat="all" role="button" tabindex="0">
           <div class="stat-card__header">
-            <div><div class="stat-card__label">商品总数</div><div class="stat-card__value" id="statTotal">0</div></div>
-            <div class="stat-card__icon icon-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
+            <div><div class="stat-card__label">全部商品</div><div class="stat-card__value" id="statAll">0</div></div>
+            <div class="stat-card__icon icon-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4zM4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
           </div>
-          <div class="stat-card__footer">含上架+下架</div>
+          <div class="stat-card__footer">点击查看全部商品</div>
         </div>
-        <div class="card stat-card">
+        <div class="card stat-card" data-stat="上架中" role="button" tabindex="0">
           <div class="stat-card__header">
-            <div><div class="stat-card__label">已上架</div><div class="stat-card__value" id="statOn">0</div></div>
-            <div class="stat-card__icon icon-green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div><div class="stat-card__label">在售</div><div class="stat-card__value" id="statOn">0</div></div>
+            <div class="stat-card__icon icon-green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           </div>
-          <div class="stat-card__footer">可销售商品</div>
+          <div class="stat-card__footer">点击筛出在售商品</div>
         </div>
-        <div class="card stat-card">
+        <div class="card stat-card" data-stat="已下架" role="button" tabindex="0">
           <div class="stat-card__header">
             <div><div class="stat-card__label">已下架</div><div class="stat-card__value" id="statOff">0</div></div>
-            <div class="stat-card__icon icon-gray"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="2"/></svg></div>
+            <div class="stat-card__icon icon-gray"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
           </div>
-          <div class="stat-card__footer">暂停销售</div>
+          <div class="stat-card__footer">点击筛出已下架商品</div>
         </div>
-        <div class="card stat-card">
+        <div class="card stat-card" data-stat="平台已同步下架" role="button" tabindex="0">
           <div class="stat-card__header">
-            <div><div class="stat-card__label">库存预警<span class="red-dot" id="warnDot" style="display:none;"></span></div><div class="stat-card__value" id="statWarn">0</div></div>
-            <div class="stat-card__icon icon-red"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 9v4M12 17v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
+            <div><div class="stat-card__label">平台已同步下架</div><div class="stat-card__value" id="statLocked">0</div></div>
+            <div class="stat-card__icon icon-red"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l9 16H3l9-16z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4M12 16v.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
           </div>
-          <div class="stat-card__footer">低于阈值商品</div>
+          <div class="stat-card__footer">本站停售且商户不可自行恢复</div>
         </div>
       </div>
 
-      <div class="card filter-card">
-        <div class="filter-row">
-          <div class="form-item" style="margin:0;">
-            <label class="form-item__label">商品名称/ID</label>
-            <input class="fl-input" id="fName" placeholder="输入商品名称或ID" maxlength="50">
-          </div>
-          <div class="form-item" style="margin:0;">
-            <label class="form-item__label">商品分类</label>
-            <select class="fl-select" id="fCategory" style="width:100%;">
-              <option value="">全部</option>
-              <option value="直充">直充</option>
-              <option value="电子卡密">电子卡密</option>
-              <option value="礼品卡">礼品卡</option>
-              <option value="游戏货币">游戏货币</option>
-            </select>
-          </div>
-          <div class="form-item" style="margin:0;">
-            <label class="form-item__label">商品状态</label>
-            <select class="fl-select" id="fStatus" style="width:100%;">
-              <option value="">全部</option>
-              <option value="上架中">上架中</option>
-              <option value="已下架">已下架</option>
-            </select>
-          </div>
-          <div class="form-item" style="margin:0;">
-            <label class="form-item__label">价格区间（元）</label>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <input class="fl-input" id="fMinPrice" type="number" placeholder="最低" style="flex:1;">
-              <span style="color:var(--text-tertiary);">—</span>
-              <input class="fl-input" id="fMaxPrice" type="number" placeholder="最高" style="flex:1;">
-            </div>
-          </div>
-        </div>
-        <div class="filter-actions">
-          <button class="btn" onclick="resetFilter()">重置</button>
-          <button class="btn btn-primary" onclick="applyFilter()">查询</button>
-        </div>
-      </div>
-
-      <div class="op-bar">
-        <div class="op-bar__left">共 <span id="totalRecords">0</span> 条记录</div>
-        <div class="op-bar__right">
-          <button class="btn" id="btnBatchOn" onclick="batchToggle('上架')" disabled>批量上架</button>
-          <button class="btn" id="btnBatchOff" onclick="batchToggle('下架')" disabled>批量下架</button>
-          <button class="btn" onclick="exportList()">导出</button>
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="fName" placeholder="搜索商品名称 / SPU / SKU" maxlength="50">
+          <select class="fl-select" id="fCategory">
+            <option value="">全部商品分类</option>
+            <option value="直充">直充</option>
+            <option value="电子卡密">电子卡密</option>
+            <option value="礼品卡">礼品卡</option>
+            <option value="游戏货币">游戏货币</option>
+          </select>
+          <select class="fl-select" id="fRegion">
+            <option value="">全部国家/地区</option>
+            <option value="Southeast Asia">Southeast Asia（东南亚）</option>
+            <option value="North America">North America（北美）</option>
+          </select>
+          <select class="fl-select" id="fStatus">
+            <option value="">全部商品状态</option>
+            <option value="上架中">在售</option>
+            <option value="已下架">已下架</option>
+            <option value="平台已同步下架">平台已同步下架</option>
+          </select>
+          <button class="btn btn-primary" id="btnQuery" type="button">查询</button>
+          <button class="btn" id="btnReset" type="button">重置</button>
         </div>
       </div>
 
       <div class="table-wrap">
-        <div class="table-scroll">
-        <table class="fl-table">
+        <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
+          <button class="btn" id="btnBatchOn" type="button" disabled>批量上架</button>
+          <button class="btn" id="btnBatchOff" type="button" disabled>批量下架</button>
+          <button class="btn" id="btnBatchUsePlatform" type="button" disabled>一键沿用平台价</button>
+          <span id="selectedHint" style="font-size:13px;color:var(--text-secondary);"></span>
+          <span class="site-filter-note" id="siteFilterNote"></span>
+          <div style="flex:1;"></div>
+          <button class="btn" id="btnExport" type="button">导出</button>
+        </div>
+        <table class="fl-table fl-table--sticky-actions" id="productTable">
           <thead>
             <tr>
-              <th style="width:50px;"><input type="checkbox" class="select-all"></th>
-              <th style="width:120px;">商品ID</th>
+              <th><input type="checkbox" class="select-all" id="selectAll" title="全选"></th>
+              <th style="width:40px;text-align:center;"></th>
               <th>商品信息</th>
-              <th style="width:110px;">分类</th>
+              <th style="width:110px;">国家/地区</th>
+              <th style="width:100px;">商品分类</th>
+              <th style="width:120px;">商城售价</th>
               <th style="width:100px;">供货价</th>
-              <th style="width:110px;">建议零售价</th>
-              <th style="width:130px;">库存</th>
-              <th style="width:80px;">销量</th>
-              <th style="width:90px;">状态</th>
-              <th style="width:200px;">操作</th>
+              <th style="width:130px;">建议零售价</th>
+              <th style="width:120px;">状态</th>
+              <th style="width:230px;">操作</th>
             </tr>
           </thead>
           <tbody id="productTbody"></tbody>
         </table>
-        </div>
         <div class="empty-state" id="emptyState" style="display:none;">
           <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="40" rx="4" stroke="currentColor" stroke-width="2"/><path d="M10 26h44M22 14V8M42 14V8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <div class="empty-state__text">暂无商品数据</div>
+          <div class="empty-state__text">未找到匹配的商品，请调整筛选条件</div>
+          <button class="btn" type="button" id="btnEmptyReset" style="margin-top:16px;">重置筛选</button>
+        </div>
+        <div class="pager-bar">
+          <div style="font-size:13px;color:var(--text-secondary);" id="pageInfo">共 0 条记录</div>
+          <div class="pager-bar__right">
+            <select class="fl-select" id="fPageSize" style="width:104px;">
+              <option value="10">10 条/页</option>
+              <option value="15" selected>15 条/页</option>
+              <option value="30">30 条/页</option>
+              <option value="50">50 条/页</option>
+            </select>
+            <div class="pagination" id="pagerList" style="padding:0;"></div>
+          </div>
         </div>
       </div>
-
-      <div class="pagination">
-        <span class="page-total">共 <span id="pageTotal">0</span> 条</span>
-        <button class="page-item" onclick="changePage(-1)">‹</button>
-        <button class="page-item active" id="pageBtn1" onclick="goToPage(1)">1</button>
-        <button class="page-item" id="pageBtn2" onclick="goToPage(2)" style="display:none;">2</button>
-        <button class="page-item" id="pageBtn3" onclick="goToPage(3)" style="display:none;">3</button>
-        <button class="page-item" onclick="changePage(1)">›</button>
-        <select class="fl-select" id="pageSize" style="margin-left:12px;" onchange="changePageSize()">
-          <option value="15">15条/页</option>
-          <option value="30">30条/页</option>
-          <option value="50">50条/页</option>
-        </select>
-      </div>
     </div>
   </div>
 </div>
 
-<!-- API对接测试弹窗 -->
-<div class="modal-backdrop" id="testModal">
+
+<div class="modal-backdrop" id="priceModal">
   <div class="modal">
     <div class="modal__header">
-      <span class="modal__title">API对接测试</span>
-      <span class="modal__close" data-modal-close>×</span>
+      <span class="modal__title">设置本站售价</span>
+      <span class="modal__close" data-close="priceModal">×</span>
     </div>
     <div class="modal__body">
       <div class="form-item">
-        <label class="form-item__label">测试商品</label>
-        <div style="padding:8px 12px;background:var(--neutral-3);border-radius:4px;font-size:13px;" id="testProductName">—</div>
+        <label class="fl-label">商品</label>
+        <div id="priceProductName" style="font-size:13px;color:var(--text-primary);"></div>
       </div>
       <div class="form-item">
-        <label class="form-item__label required">下单账号</label>
-        <input class="fl-input" id="testAccount" placeholder="输入测试账号（手机号/邮箱）" data-rule="required|min:2|max:50">
+        <label class="fl-label">供货价（只读）</label>
+        <div id="priceSupply" style="font-size:13px;color:var(--text-primary);"></div>
+      </div>
+      <div class="form-item">
+        <label class="fl-label">平台建议零售价</label>
+        <div id="pricePlatformRetail" style="font-size:13px;color:var(--text-primary);"></div>
+      </div>
+      <div class="form-item">
+        <label class="fl-label required">本站售价</label>
+        <input class="fl-input" id="priceSale" type="number" step="0.01" min="0" placeholder="不得低于供货价" data-rule="required|number">
+        <div class="form-item__help">BR-21：本站售价不得低于供货价；BR-24：售价仅在商品有效期内生效</div>
         <div class="form-item__error"></div>
       </div>
       <div class="form-item">
-        <label class="form-item__label required">测试数量</label>
-        <input class="fl-input" id="testQty" type="number" value="1" min="1" max="10" data-rule="required|number">
-        <div class="form-item__error"></div>
-        <div class="form-item__help">测试数量范围 1-10，超出可能产生真实扣费</div>
-      </div>
-      <div class="form-item">
-        <label class="form-item__label">测试结果</label>
-        <div class="test-result" id="testResult" style="display:none;"></div>
+        <label class="fl-label">有效期</label>
+        <div id="priceValid" style="font-size:13px;color:var(--text-primary);"></div>
       </div>
     </div>
     <div class="modal__footer">
-      <button class="btn" data-modal-close>关闭</button>
-      <button class="btn btn-primary" id="testSubmitBtn" onclick="runTest()">执行测试</button>
+      <button class="btn" type="button" id="priceUsePlatformBtn">沿用平台价</button>
+      <button class="btn" type="button" data-close="priceModal">取消</button>
+      <button class="btn btn-primary" id="priceSaveBtn" type="button">保存</button>
     </div>
   </div>
 </div>
 
-<!-- 库存预警设置弹窗 -->
-<div class="modal-backdrop" id="stockModal">
+<!-- 商品详情弹窗 -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span class="modal__title">商品详情</span>
+      <span class="modal__close" data-close="detailModal">×</span>
+    </div>
+    <div class="modal__body" id="detailBody"></div>
+    <div class="modal__footer" id="detailFooter"></div>
+  </div>
+</div>
+
+<!-- 编辑商品弹窗：仅商城售价可编辑，其余只读 -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span class="modal__title" id="editTitle">编辑商品</span>
+      <span class="modal__close" data-close="editModal">×</span>
+    </div>
+    <div class="modal__body" id="editBody"></div>
+    <div class="modal__footer">
+      <button class="btn" type="button" data-close="editModal">取消</button>
+      <button class="btn btn-primary" id="editSaveBtn" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 商品图片 / 详情图 放大预览弹窗 -->
+<div class="modal-backdrop" id="imgPreviewModal">
   <div class="modal">
     <div class="modal__header">
-      <span class="modal__title">库存预警设置</span>
-      <span class="modal__close" data-modal-close>×</span>
+      <span class="modal__title" id="imgPreviewTitle">图片预览</span>
+      <span class="modal__close" data-close="imgPreviewModal">×</span>
     </div>
-    <div class="modal__body">
-      <div class="form-item">
-        <label class="form-item__label">商品名称</label>
-        <div style="padding:8px 12px;background:var(--neutral-3);border-radius:4px;font-size:13px;" id="stockProductName">—</div>
-      </div>
-      <div class="form-item">
-        <label class="form-item__label">当前库存</label>
-        <div style="padding:8px 12px;background:var(--neutral-3);border-radius:4px;font-size:13px;" id="stockCurrent">0</div>
-      </div>
-      <div class="form-item">
-        <label class="form-item__label required">预警阈值</label>
-        <input class="fl-input" id="stockThreshold" type="number" value="0" min="0" max="999999" data-rule="required|number">
-        <div class="form-item__error"></div>
-        <div class="form-item__help">库存低于此值时触发预警提醒</div>
-      </div>
-    </div>
+    <div class="modal__body" id="imgPreviewBody"></div>
     <div class="modal__footer">
-      <button class="btn" data-modal-close>取消</button>
-      <button class="btn btn-primary" onclick="saveStockAlert()">确认</button>
+      <button class="btn" type="button" data-close="imgPreviewModal">关闭</button>
     </div>
   </div>
 </div>
 
-<script src="fuloma-design.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
 <script>
-  FuloMaTabs.register('products', '商品列表', '商品管理', 'products.html');
+  // ── 侧栏渲染 ──
+  fulomaRenderSidebar();
+
+  FuloMaTabs.register('products', '商品管理', '商品管理', 'products.html');
   FuloMaTabs.openTab('products');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'products');
 
-  // 种子数据
-  var SEED_PRODUCTS = [
-    { id: 'P10086', sku: 'RG-GM-MLBB-13', name: 'Mobile Legends Bang Bang 13+1 Diamonds', category: '游戏货币', type: '直充', supplyPrice: 1.18, retailPrice: 1.35, stock: 5800, alertThreshold: 500, sales: 1280, status: '上架中', currency: 'MYR' },
-    { id: 'P10087', sku: 'RG-GM-MLBB-50', name: 'Mobile Legends Bang Bang 50+5 Diamonds', category: '游戏货币', type: '直充', supplyPrice: 4.63, retailPrice: 5.30, stock: 320, alertThreshold: 500, sales: 860, status: '上架中', currency: 'MYR' },
-    { id: 'P10088', sku: 'RG-GM-MARVEL-4', name: 'MARVEL Duel 4 Stardust', category: '游戏货币', type: '直充', supplyPrice: 2.83, retailPrice: 3.20, stock: 12000, alertThreshold: 1000, sales: 542, status: '上架中', currency: 'MYR' },
-    { id: 'P10089', sku: 'RG-GM-FREEFIRE-100', name: 'Free Fire 100 + 10 Diamonds', category: '游戏货币', type: '直充', supplyPrice: 1.05, retailPrice: 1.20, stock: 86, alertThreshold: 100, sales: 320, status: '上架中', currency: 'USD' },
-    { id: 'P10090', sku: 'RG-GM-FREEFIRE-530', name: 'Free Fire 530 + 53 Diamonds', category: '游戏货币', type: '直充', supplyPrice: 5.20, retailPrice: 5.90, stock: 0, alertThreshold: 50, sales: 198, status: '已下架', currency: 'USD' },
-    { id: 'P10091', sku: 'RG-DTU-RZGPIN-MY-5', name: 'Razer Gold Direct Top-Up PIN (MY) 5', category: '直充', type: '直充', supplyPrice: 5.00, retailPrice: 5.50, stock: 4500, alertThreshold: 200, sales: 412, status: '上架中', currency: 'MYR' },
-    { id: 'P10092', sku: 'RG-DTU-RZGPIN-MY-10', name: 'Razer Gold Direct Top-Up PIN (MY) 10', category: '直充', type: '直充', supplyPrice: 10.00, retailPrice: 11.00, stock: 280, alertThreshold: 300, sales: 156, status: '上架中', currency: 'MYR' },
-    { id: 'P10093', sku: 'RG-DTU-RZGPIN-MY-50', name: 'Razer Gold Direct Top-Up PIN (MY) 50', category: '直充', type: '直充', supplyPrice: 50.00, retailPrice: 55.00, stock: 680, alertThreshold: 100, sales: 89, status: '上架中', currency: 'MYR' },
-    { id: 'P10094', sku: 'RG-DTU-RZGPIN-USD-10', name: 'Razer Gold Direct Top-Up PIN (USD) 10', category: '直充', type: '直充', supplyPrice: 10.00, retailPrice: 11.00, stock: 45, alertThreshold: 200, sales: 678, status: '上架中', currency: 'USD' },
-    { id: 'P10095', sku: 'RG-GFT-APPLE-US-10', name: 'Apple Card USD 10 (US)', category: '礼品卡', type: '兑换码', supplyPrice: 10.00, retailPrice: 11.50, stock: 1500, alertThreshold: 500, sales: 234, status: '已下架', currency: 'USD' },
-    { id: 'P10096', sku: 'RG-GFT-APPLE-US-50', name: 'Apple Card USD 50 (US)', category: '礼品卡', type: '兑换码', supplyPrice: 50.00, retailPrice: 57.00, stock: 8900, alertThreshold: 1000, sales: 412, status: '上架中', currency: 'USD' },
-    { id: 'P10097', sku: 'RG-GFT-GOOGLE-US-10', name: 'Google Play Gift Code 10 USD', category: '礼品卡', type: '兑换码', supplyPrice: 10.00, retailPrice: 11.50, stock: 0, alertThreshold: 100, sales: 56, status: '已下架', currency: 'USD' },
-    { id: 'P10098', sku: 'RG-GFT-BNET-SG-5', name: 'Battle.net Card USD 5 (SGD 5)', category: '礼品卡', type: '兑换码', supplyPrice: 5.00, retailPrice: 5.80, stock: 2400, alertThreshold: 500, sales: 980, status: '上架中', currency: 'SGD' },
-    { id: 'P10099', sku: 'RG-GFT-NINTENDO-US-10', name: 'Nintendo eShop USD 10', category: '礼品卡', type: '兑换码', supplyPrice: 10.12, retailPrice: 11.50, stock: 320, alertThreshold: 500, sales: 287, status: '上架中', currency: 'USD' },
-    { id: 'P10100', sku: 'RG-EP-DISCORD-MON', name: 'Discord Nitro Monthly', category: '电子卡密', type: '卡密', supplyPrice: 9.99, retailPrice: 11.50, stock: 120, alertThreshold: 50, sales: 45, status: '上架中', currency: 'USD' },
-    { id: 'P10101', sku: 'RG-EP-NORDVPN-1M', name: 'NordVPN Standard 1-Month', category: '电子卡密', type: '卡密', supplyPrice: 12.99, retailPrice: 14.90, stock: 0, alertThreshold: 30, sales: 23, status: '已下架', currency: 'USD' },
-    { id: 'P10102', sku: 'RG-EP-TINDER-GOLD-1M', name: 'Tinder Gold 1 Month', category: '电子卡密', type: '卡密', supplyPrice: 37.00, retailPrice: 42.00, stock: 320, alertThreshold: 100, sales: 67, status: '上架中', currency: 'AUD' }
-  ];
+  /* ── 多租户上下文（W2 统一口径，禁止自造 localStorage key） ── */
+  FuloMaTenant.sync();
+  var MODE        = FuloMaTenant.mode();
+  var MERCHANT_ID = FuloMaTenant.merchantId();
+  var SITE_ID     = FuloMaTenant.siteId();
+  var SITE_NAME   = FuloMaTenant.siteName();
+  var SITE_CUR    = FuloMaTenant.currency();
+  var currentSiteId = SITE_ID;   /* 供 getFiltered()/renderStats() 的 siteId 过滤使用 */
+  var currentSiteName = SITE_NAME;
+  var LOCK_TIP = '该商品已被平台下架，商户不可自行恢复，存量订单售后照常';
 
+  /* ── 商城专属页守卫：非商城模式渲染无权限占位，后续逻辑不执行 ── */
+  if (FuloMaTenant.guardMall('商品管理')) {
+
+  // ── 数据来源：TDB.siteProducts（平台授权下放的商城商品站点副本） ──
+  var TDB_PRODUCTS  = (window.TDB && window.TDB.products) || [];
+  var TDB_SITEPRODS = (window.TDB && window.TDB.siteProducts) || [];
+  var TDB_SITES     = (window.TDB && window.TDB.sites) || [];
+  var TDB_ORDERS    = (window.TDB && window.TDB.orders) || [];
+  function tdbProductOf(pid) { for (var i = 0; i < TDB_PRODUCTS.length; i++) { if (TDB_PRODUCTS[i].id === pid) return TDB_PRODUCTS[i]; } return null; }
+  function tdbSiteOf(sid) { for (var i = 0; i < TDB_SITES.length; i++) { if (TDB_SITES[i].id === sid) return TDB_SITES[i]; } return null; }
+  function mallSalesOf(pid, sid) { var n = 0; for (var i = 0; i < TDB_ORDERS.length; i++) { var o = TDB_ORDERS[i]; if (o.type === 'mall' && o.productId === pid && o.siteId === sid) n++; } return n; }
+  var TYPE_BY_CATEGORY = { '直充':'直充', '礼品卡':'礼品卡', '游戏货币':'直充', '电子卡密':'卡密' };
+  /* 多语言基础信息（只读）：平台 SPU 已登记的中/英双语，编辑页用于展示 */
+  var ML_ZH = {
+    p001: { name: 'MLBB 50+5 钻石', desc: 'Mobile Legends Bang Bang 50+5 钻石直充，即时到账' },
+    p002: { name: 'Free Fire 100+10 钻石', desc: 'Free Fire 100+10 钻石，全区服通用' },
+    p003: { name: 'Razer Gold 10 美元直充', desc: 'Razer Gold 10 美元直充 PIN，支持全球区域' },
+    p005: { name: 'Nintendo eShop 10 美元', desc: 'Nintendo eShop 10 美元充值卡，美国区' },
+    p006: { name: 'Discord Nitro 月度订阅', desc: 'Discord Nitro 月度订阅，激活码即时发放' },
+    p007: { name: 'Google Play 10 美元礼品卡', desc: 'Google Play 10 美元礼品卡，美国区' }
+  };
+  /* 商品图片 / 商品详情图（平台 SPU 下发，商户侧只读展示；原型用占位图模拟真实图片资源） */
+  var IMG_PALETTE = {
+    '直充':     ['linear-gradient(135deg,#1677ff,#69b1ff)', 'linear-gradient(135deg,#13c2c2,#5cdbd3)'],
+    '电子卡密': ['linear-gradient(135deg,#722ed1,#b37feb)', 'linear-gradient(135deg,#2f54eb,#85a5ff)'],
+    '礼品卡':   ['linear-gradient(135deg,#fa8c16,#ffc53d)', 'linear-gradient(135deg,#eb2f96,#ff85c0)'],
+    '游戏货币': ['linear-gradient(135deg,#52c41a,#95de64)', 'linear-gradient(135deg,#08979c,#5cdbd3)']
+  };
+  var IMG_ICON_SVG = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  var IMG_ICON_SVG_LG = '<svg width="56" height="56" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.4"/><circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.4"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  function buildImages(sp, base) {
+    var pid = sp.productId || 'product';
+    var cat = base.category || '直充';
+    var pal = IMG_PALETTE[cat] || IMG_PALETTE['直充'];
+    var mainCount = (cat === '礼品卡' || cat === '电子卡密') ? 3 : 2;
+    var main = [], detail = [];
+    for (var i = 0; i < mainCount; i++) {
+      main.push({ name: pid + '-main-' + (i + 1) + '.png', label: i === 0 ? '主图' : '副图 ' + i, size: '800×800', bg: pal[i % pal.length] });
+    }
+    for (var j = 0; j < 3; j++) {
+      detail.push({ name: pid + '-detail-' + (j + 1) + '.png', label: '详情图 ' + (j + 1), size: '750×1000', bg: pal[(j + 1) % pal.length] });
+    }
+    return { main: main, detail: detail };
+  }
+  /* 由站点副本 + 平台 SPU 派生 1~3 个 SKU 规格（原型模拟多面额） */
+  function buildSpecs(sp, base) {
+    var name = sp.name || base.name || '标准规格';
+    var supply = Number(sp.supplyPrice) || 0;
+    var mall = Number(sp.sitePrice) || 0;
+    var retail = base.retailPrice != null ? Number(base.retailPrice) : mall;
+    var validTo = base.validTo || '2027-12-31';
+    var variants = [
+      { suffix: '',   spec: name,                 k: 1 },
+      { suffix: '-L', spec: name + '（大额面额）', k: 2.5 },
+      { suffix: '-S', spec: name + '（小额面额）', k: 0.5 }
+    ];
+    var count = (base.category === '礼品卡' || base.category === '电子卡密') ? 3 : 1;
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var v = variants[i];
+      out.push({
+        skuCode: sp.productId + v.suffix,
+        specName: v.spec,
+        mallPrice: +(mall * v.k).toFixed(2),
+        supplyPrice: +(supply * v.k).toFixed(2),
+        retailPrice: +(retail * v.k).toFixed(2),
+        validTo: validTo
+      });
+    }
+    return out;
+  }
+  /* 平台授权下放商品（BR-19/20/22）：TDB.siteProducts 站点副本 × 当前商户；
+     品类/平台建议零售价经 productId 关联 TDB.products，销量按当前站点 mall 订单计数 */
+  var SEED_PRODUCTS = TDB_SITEPRODS.filter(function(sp) { return sp.merchantId === MERCHANT_ID; }).map(function(sp) {
+    var base = tdbProductOf(sp.productId) || {};
+    var site = tdbSiteOf(sp.siteId) || {};
+    var specs = buildSpecs(sp, base);
+    var zh = ML_ZH[sp.productId] || { name: base.name || sp.name, desc: base.description || '' };
+    var en = { name: base.name || sp.name, desc: base.description || '' };
+    return {
+      id: sp.id,                      /* 站点副本 ID（唯一，供行操作定位） */
+      productId: sp.productId,        /* 平台 SPU，编辑页跳转用 */
+      sku: sp.productId,
+      name: sp.name || base.name || sp.productId,
+      category: base.category || '直充',
+      type: TYPE_BY_CATEGORY[base.category] || '卡密',
+      region: site.region || '—',
+      currency: site.currency || SITE_CUR,
+      supplyPrice: sp.supplyPrice,
+      retailPrice: sp.sitePrice,      /* 商城售价（列表主规格列，取首规格） */
+      platformRetailPrice: base.retailPrice != null ? base.retailPrice : sp.sitePrice,
+      sales: mallSalesOf(sp.productId, sp.siteId),
+      status: sp.status === 'on' ? '上架中' : '已下架',
+      siteId: sp.siteId,
+      platformDelist: !!sp.platformOff,
+      supplierName: sp.supplierName || base.supplierName || '—',
+      validTo: base.validTo || '—',
+      mlInfo: { 'zh-CN': zh, 'en-US': en },
+      specs: specs,
+      images: buildImages(sp, base)
+    };
+  });
   FuloMaStore.init('products', SEED_PRODUCTS);
 
-  var filterState = { name: '', category: '', status: '', minPrice: '', maxPrice: '' };
-  var pagination = { page: 1, pageSize: 15 };
-
-  function getTypeTag(type) {
-    var map = { '直充': 'tag--info', '卡密': 'tag--primary', '兑换码': 'tag--success' };
-    return '<span class="tag ' + (map[type] || 'tag--default') + '">' + type + '</span>';
+  // ── 工具 ──
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+  var MONEY_SYMBOL = { MYR:'RM', USD:'$', SGD:'S$', AUD:'A$'};
+  function formatMoney(v, cur) {
+    var sym = MONEY_SYMBOL[cur] || '$';
+    return sym + Number(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  /* 商品图占位：对齐平台端 product-list 的 product-cell__img */
+  function thumbHtml() {
+    return '<div class="product-cell__img"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="6" y="2" width="12" height="20" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M10 18h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>';
+  }
+  /* 状态点 + 文案：对齐平台端 STATUS_META（商户端仅 在售 / 已下架 两态） */
+  var STATUS_META = {
+    '上架中': { label: '在售',   color: 'var(--color-success)' },
+    '已下架': { label: '已下架', color: 'var(--text-tertiary)' }
+  };
+  function statusMeta(s) { return STATUS_META[s] || { label: s || '—', color: 'var(--text-tertiary)' }; }
+  var I18N_FLAGS = { 'zh-CN': '🇨🇳', 'en-US': '🇺🇸', 'zh-TW': '🇹🇼', 'ja-JP': '🇯🇵' };
+  function renderI18nIndicator(ml) {
+    if (!ml) return '';
+    var codes = Object.keys(ml);
+    if (!codes.length) return '';
+    var flags = codes.map(function(c) {
+      return '<span class="i18n-indicator__flag" title="' + c + '">' + (I18N_FLAGS[c] || '?') + '</span>';
+    }).join('');
+    return '<div class="i18n-indicator">' + flags + '<span class="i18n-indicator__count">' + codes.length + ' 种语言</span></div>';
+  }
+  /* ── 商品图片 / 商品详情图（编辑 & 详情弹窗共用，点击缩略图放大预览） ── */
+  function imgThumbRow(p, type, list) {
+    if (!list || !list.length) return '<div class="form-item__help">暂无图片</div>';
+    return '<div class="img-gallery">' + list.map(function(im, i) {
+      return '<div class="img-thumb' + (type === 'detail' ? ' img-thumb--detail' : '') + '" data-img-preview="1"'
+        + ' data-pid="' + escapeHtml(p.id) + '" data-type="' + type + '" data-idx="' + i + '" title="点击放大预览">'
+        + '<div class="img-thumb__ph" style="background:' + im.bg + ';">' + IMG_ICON_SVG + '</div>'
+        + '<div class="img-thumb__name" title="' + escapeHtml(im.name) + '">' + escapeHtml(im.name) + '</div>'
+        + '<div class="img-thumb__meta">' + escapeHtml(im.label) + ' · ' + im.size + '</div>'
+        + '</div>';
+    }).join('') + '</div>';
+  }
+  function renderImageSection(p, readonly) {
+    var imgs = p.images || { main: [], detail: [] };
+    var mainImgs = imgs.main || [], detailImgs = imgs.detail || [];
+    return '<div class="card" style="margin-bottom:16px;">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">'
+        + '<h3 class="section-title" style="margin:0;">商品图片'
+        + (readonly ? ' <span class="tag tag--default" style="font-size:11px;vertical-align:middle;">平台下发 · 只读</span>' : '')
+        + '</h3>'
+        + '<span style="font-size:12px;color:var(--text-tertiary);">共 ' + (mainImgs.length + detailImgs.length) + ' 张，点击缩略图可放大预览</span>'
+      + '</div>'
+      + '<div style="margin-top:14px;">'
+        + '<div class="fl-label">商品主图（' + mainImgs.length + '，建议 800×800）</div>'
+        + imgThumbRow(p, 'main', mainImgs)
+      + '</div>'
+      + '<div style="margin-top:14px;">'
+        + '<div class="fl-label">商品详情图（' + detailImgs.length + '，建议 750×1000）</div>'
+        + imgThumbRow(p, 'detail', detailImgs)
+      + '</div>'
+      + (readonly ? '<div class="form-item__help">图片与详情图随平台 SPU 下发，商户侧不可修改；如需更换请联系平台运营</div>' : '')
+      + '</div>';
+  }
+  function openImagePreview(p, type, idx) {
+    var im = ((p.images || {})[type] || [])[idx];
+    if (!im) return;
+    document.getElementById('imgPreviewBody').innerHTML =
+        '<div class="img-preview__ph" style="background:' + im.bg + ';">' + IMG_ICON_SVG_LG + '</div>'
+      + '<div class="form-grid" style="margin-top:16px;font-size:13px;">'
+        + '<div><div class="fl-label">文件名</div><div style="font-family:monospace;word-break:break-all;">' + escapeHtml(im.name) + '</div></div>'
+        + '<div><div class="fl-label">建议尺寸</div><div>' + im.size + '</div></div>'
+        + '<div><div class="fl-label">图片类型</div><div>' + escapeHtml(im.label) + '</div></div>'
+        + '<div><div class="fl-label">所属商品</div><div>' + escapeHtml(p.name) + '（' + escapeHtml(p.productId) + '）</div></div>'
+      + '</div>';
+    document.getElementById('imgPreviewModal').style.display = 'flex';
   }
 
-  function getStatusTag(status) {
-    if (status === '上架中') return '<span class="tag tag--success">上架中</span>';
-    return '<span class="tag tag--default">已下架</span>';
+  function typeTag(type) {
+    var cls = type === '直充' ? 'tag--primary' : (type === '卡密' ? 'tag--info' : 'tag--warning');
+    return '<span class="tag ' + cls + ' product-type">' + escapeHtml(type) + '</span>';
+  }
+  function statusTag(status) {
+    return status === '上架中'
+      ? '<span class="tag tag--success">上架中</span>'
+      : '<span class="tag tag--default">已下架</span>';
   }
 
-  function formatMoney(v, cur) { var sym = ({MYR:'RM',USD:'$',SGD:'S$',AUD:'A$',CNY:'¥'})[cur] || '¥'; return sym + Number(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // ── 状态 ──
+  var state = { page:1, pageSize:15, kw:'', category:'', region:'', status:'' };
+  var expanded = {};
 
   function getFiltered() {
     return FuloMaStore.list('products').filter(function(p) {
-      if (filterState.name) {
-        var kw = filterState.name.toLowerCase();
-        if (p.id.toLowerCase().indexOf(kw) === -1 && p.name.toLowerCase().indexOf(kw) === -1) return false;
+      // ── BR-63：siteId 过滤，仅展示当前商城商品 ──
+      if (p.siteId && p.siteId !== currentSiteId) return false;
+      if (state.kw) {
+        var k = state.kw.toLowerCase();
+        if (p.name.toLowerCase().indexOf(k) === -1 &&
+            p.id.toLowerCase().indexOf(k) === -1 &&
+            (p.sku || '').toLowerCase().indexOf(k) === -1 &&
+            (p.specs || []).map(function(s){ return String(s.specName || '').toLowerCase() + ' ' + String(s.skuCode || '').toLowerCase(); }).join('|').indexOf(k) === -1) return false;
       }
-      if (filterState.category && p.category !== filterState.category) return false;
-      if (filterState.status && p.status !== filterState.status) return false;
-      if (filterState.minPrice && p.supplyPrice < Number(filterState.minPrice)) return false;
-      if (filterState.maxPrice && p.supplyPrice > Number(filterState.maxPrice)) return false;
+      if (state.category && p.category !== state.category) return false;
+      if (state.region && p.region !== state.region) return false;
+      if (state.status === '平台已同步下架') { if (!p.platformDelist) return false; }
+      else if (state.status && p.status !== state.status) return false;
       return true;
     });
   }
 
+  // ── 统计卡 ──
   function renderStats() {
-    var all = FuloMaStore.list('products');
-    var on = all.filter(function(p){return p.status === '上架中';}).length;
-    var off = all.filter(function(p){return p.status === '已下架';}).length;
-    var warn = all.filter(function(p){return p.stock <= p.alertThreshold;}).length;
-    document.getElementById('statTotal').textContent = all.length;
-    document.getElementById('statOn').textContent = on;
-    document.getElementById('statOff').textContent = off;
-    document.getElementById('statWarn').textContent = warn;
-    document.getElementById('warnDot').style.display = warn > 0 ? 'inline-block' : 'none';
+    var all = FuloMaStore.list('products').filter(function(p) { return !p.siteId || p.siteId === currentSiteId; });
+    document.getElementById('statAll').textContent = all.length;
+    document.getElementById('statOn').textContent  = all.filter(function(p){ return p.status === '上架中'; }).length;
+    document.getElementById('statOff').textContent = all.filter(function(p){ return p.status === '已下架' || p.platformDelist; }).length;
+    document.getElementById('statLocked').textContent = all.filter(function(p){ return !!p.platformDelist; }).length;
+    markActiveStat();
+  }
+  function markActiveStat() {
+    document.querySelectorAll('#statGrid .stat-card').forEach(function(c) {
+      var s = c.getAttribute('data-stat');
+      var on = (s === 'all' && !state.status) ||
+               (s === state.status);
+      c.classList.toggle('stat-card--active', on);
+    });
   }
 
+  // ── 表格渲染 ──
   function renderTable() {
     var filtered = getFiltered();
     var total = filtered.length;
-    document.getElementById('totalRecords').textContent = total;
-    document.getElementById('pageTotal').textContent = total;
-
-    var start = (pagination.page - 1) * pagination.pageSize;
-    var pageData = filtered.slice(start, start + pagination.pageSize);
-
+    var maxPage = Math.max(1, Math.ceil(total / state.pageSize));
+    if (state.page > maxPage) state.page = maxPage;
+    var start = (state.page - 1) * state.pageSize;
+    var rows = filtered.slice(start, start + state.pageSize);
     var tbody = document.getElementById('productTbody');
-    if (pageData.length === 0) {
-      tbody.innerHTML = '';
-      document.getElementById('emptyState').style.display = 'block';
-      renderPagination(total);
-      return;
-    }
-    document.getElementById('emptyState').style.display = 'none';
 
-    tbody.innerHTML = pageData.map(function(p) {
-      var stockLow = p.stock <= p.alertThreshold;
-      var stockHtml = '<span class="' + (stockLow ? 'stock-low' : '') + '">' + p.stock + '</span>' +
-        '<button class="btn btn-sm" style="margin-left:8px;padding:0 8px;height:22px;" onclick="openStockModal(\'' + p.id + '\')">设置</button>';
-      var actions = '<div class="table-actions">';
-      actions += '<button class="btn btn-sm" onclick="viewDetail(\'' + p.id + '\')">详情</button>';
-      if (p.status === '上架中') {
-        actions += '<button class="btn btn-sm" onclick="openTestModal(\'' + p.id + '\')">测试</button>';
-        actions += '<button class="btn btn-sm" onclick="toggleStatus(\'' + p.id + '\',\'下架\')">下架</button>';
-      } else {
-        actions += '<button class="btn btn-sm btn-primary" onclick="toggleStatus(\'' + p.id + '\',\'上架\')">上架</button>';
+    document.getElementById('productTable').style.display = rows.length ? '' : 'none';
+    document.getElementById('emptyState').style.display = rows.length ? 'none' : '';
+
+    tbody.innerHTML = rows.map(function(p) {
+      var open = !!expanded[p.id];
+      var isOn = p.status === '上架中';
+      var isLocked = !!p.platformDelist;
+      var priceWarn = Number(p.retailPrice) < Number(p.supplyPrice);
+      var meta = statusMeta(p.status);
+      var specs = p.specs && p.specs.length ? p.specs : [];
+      var hasSku = specs.length > 0;
+      var lockBadge = isLocked ? ' <span class="tag tag--error" title="BR-20：平台下架锁定，不可编辑" style="font-size:10px;padding:0 4px;margin-left:4px;">🔒锁定</span>' : '';
+      var priceBadge = priceWarn ? ' <span class="tag tag--warning" title="BR-22：售价低于供货价" style="font-size:10px;padding:0 4px;margin-left:4px;">⚠售价异常</span>' : '';
+      var expandCell = hasSku
+        ? '<button class="spu-toggle-btn' + (open ? ' expanded' : '') + '" data-act="expand" data-id="' + p.id + '" title="展开 SKU 明细">' + (open ? '−' : '+') + '</button>'
+        : '<span class="spu-toggle-btn no-sku">—</span>';
+      var actionHtml = ''
+        + (isLocked ? '<span class="action-link action-link--disabled" title="平台下架锁定，不可编辑">编辑</span>' : '<a class="action-link" data-act="edit" data-id="' + p.id + '">编辑</a>')
+        + '<a class="action-link" data-act="detail" data-id="' + p.id + '">详情</a>'
+        + (isLocked ? '<span class="action-link action-link--disabled" title="平台下架锁定">' + (isOn ? '下架' : '上架') + '</span>' : '<a class="action-link ' + (isOn ? 'action-link-danger' : '') + '" data-act="' + (isOn ? 'off' : 'on') + '" data-id="' + p.id + '">' + (isOn ? '下架' : '上架') + '</a>');
+      var mainRow = '<tr class="spu-row" data-row="' + p.id + '">'
+        + '<td><input type="checkbox" class="row-checkbox" data-id="' + p.id + '"></td>'
+        + '<td class="col-expand">' + expandCell + '</td>'
+        + '<td><div class="product-cell">' + thumbHtml()
+          + '<div>'
+            + '<div class="product-cell__name" title="' + escapeHtml(p.name) + '">' + escapeHtml(p.name) + lockBadge + priceBadge + '</div>'
+            + '<div class="product-cell__code" title="' + escapeHtml(p.id + ' · ' + p.sku) + '">' + escapeHtml(p.id) + ' · ' + escapeHtml(p.sku) + '</div>'
+            + renderI18nIndicator(p.mlInfo)
+          + '</div></div></td>'
+        + '<td>' + escapeHtml(p.region) + '</td>'
+        + '<td><span class="tag tag--default">' + escapeHtml(p.category) + '</span></td>'
+        + '<td class="price-cell cell-nowrap"><span class="price-main">' + formatMoney(p.retailPrice, p.currency) + '</span></td>'
+        + '<td class="price-cell cell-nowrap"><span class="price-main">' + formatMoney(p.supplyPrice, p.currency) + '</span></td>'
+        + '<td class="price-cell cell-nowrap"><span class="price-main">' + formatMoney(p.platformRetailPrice != null ? p.platformRetailPrice : p.retailPrice, p.currency) + '</span></td>'
+        + '<td class="cell-nowrap"><span class="status-dot" style="background:' + meta.color + ';"></span><span style="color:' + meta.color + ';">' + meta.label + '</span>' + (isLocked ? ' <span class="tag tag--default" style="font-size:10px;margin-left:4px;opacity:.7;">平台锁定</span>' : '') + '</td>'
+        + '<td class="table-actions">' + actionHtml + '</td></tr>';
+      var skuRows = '';
+      if (hasSku) {
+        for (var i = 0; i < specs.length; i++) {
+          var s = specs[i];
+          skuRows += '<tr class="sku-row" data-parent-spu="' + p.id + '" style="display:' + (open ? 'table-row' : 'none') + ';">'
+            + '<td></td>'
+            + '<td></td>'
+            + '<td class="sku-indent"><span class="sku-label">' + escapeHtml(s.skuCode) + '</span>' + escapeHtml(s.specName) + '</td>'
+            + '<td>—</td>'
+            + '<td>—</td>'
+            + '<td class="price-cell cell-nowrap"><span class="price-main">' + formatMoney(s.mallPrice, p.currency) + '</span></td>'
+            + '<td class="price-cell cell-nowrap"><span class="price-main">' + formatMoney(s.supplyPrice, p.currency) + '</span></td>'
+            + '<td class="price-cell cell-nowrap"><span class="price-main">' + formatMoney(s.retailPrice, p.currency) + '</span></td>'
+            + '<td class="cell-nowrap"><span class="status-dot" style="background:' + (isOn ? 'var(--color-success)' : 'var(--text-tertiary)') + ';"></span><span style="color:' + (isOn ? 'var(--color-success)' : 'var(--text-tertiary)') + ';">' + (isOn ? '可售' : '停售') + '</span></td>'
+            + '<td>—</td></tr>';
+        }
       }
-      actions += '</div>';
-      return '<tr>' +
-        '<td><input type="checkbox" class="row-checkbox" data-id="' + p.id + '"></td>' +
-        '<td><span class="id-copy" onclick="copyText(\'' + p.id + '\')" title="点击复制">' + p.id + '</span></td>' +
-        '<td><div class="product-cell"><div class="product-thumb" style="background:#e6f0ff;display:flex;align-items:center;justify-content:center;color:#0068e0;font-size:11px;font-weight:600;">' + p.category.charAt(0) + '</div><div class="product-info"><span class="product-name">' + p.name + '</span>' + getTypeTag(p.type) + '</div></div></td>' +
-        '<td>' + p.category + '</td>' +
-        '<td>' + formatMoney(p.supplyPrice, p.currency) + '</td>' +
-        '<td>' + formatMoney(p.retailPrice, p.currency) + '</td>' +
-        '<td>' + stockHtml + '</td>' +
-        '<td>' + p.sales + '</td>' +
-        '<td>' + getStatusTag(p.status) + '</td>' +
-        '<td>' + actions + '</td>' +
-        '</tr>';
+      return mainRow + skuRows;
     }).join('');
 
-    renderPagination(total);
+    document.getElementById('selectedHint').textContent = '';
     updateBatchButtons();
+    syncSelectAll();
+    renderPagination(total);
   }
 
+  // ── 分页（对齐平台端 pager-bar：左侧区间统计 + 右侧页码）──
   function renderPagination(total) {
-    var pages = Math.ceil(total / pagination.pageSize) || 1;
-    for (var i = 1; i <= 3; i++) {
-      var btn = document.getElementById('pageBtn' + i);
-      if (i <= pages) {
-        btn.style.display = 'flex';
-        btn.textContent = i;
-        btn.classList.toggle('active', i === pagination.page);
-      } else {
-        btn.style.display = 'none';
-      }
+    var pages = Math.max(1, Math.ceil(total / state.pageSize));
+    var html = '<div class="page-item' + (state.page <= 1 ? ' disabled' : '') + '" data-page="' + (state.page - 1) + '">‹</div>';
+    for (var i = 1; i <= pages; i++) {
+      html += '<div class="page-item' + (i === state.page ? ' active' : '') + '" data-page="' + i + '">' + i + '</div>';
     }
+    html += '<div class="page-item' + (state.page >= pages ? ' disabled' : '') + '" data-page="' + (state.page + 1) + '">›</div>';
+    document.getElementById('pagerList').innerHTML = html;
+    var from = total === 0 ? 0 : (state.page - 1) * state.pageSize + 1;
+    var to = Math.min(state.page * state.pageSize, total);
+    document.getElementById('pageInfo').textContent = total === 0
+      ? '共 0 条记录'
+      : '共 ' + total + ' 条记录，当前显示第 ' + from + '–' + to + ' 条';
   }
 
-  function goToPage(n) { pagination.page = n; renderTable(); }
-  function changePage(d) {
-    var filtered = getFiltered();
-    var pages = Math.ceil(filtered.length / pagination.pageSize) || 1;
-    var next = pagination.page + d;
-    if (next < 1 || next > pages) return;
-    pagination.page = next;
+  function goToPage(n) {
+    var maxPage = Math.max(1, Math.ceil(getFiltered().length / state.pageSize));
+    if (n < 1 || n > maxPage) return;
+    state.page = n;
     renderTable();
   }
-  function changePageSize() {
-    pagination.pageSize = Number(document.getElementById('pageSize').value);
-    pagination.page = 1;
-    renderTable();
+// ── 选择与批量 ──
+  function selectedIds() {
+    return Array.prototype.slice.call(document.querySelectorAll('#productTbody .row-checkbox:checked'))
+      .map(function(cb) { return cb.getAttribute('data-id'); });
   }
-
-  function applyFilter() {
-    filterState.name = document.getElementById('fName').value.trim();
-    filterState.category = document.getElementById('fCategory').value;
-    filterState.status = document.getElementById('fStatus').value;
-    filterState.minPrice = document.getElementById('fMinPrice').value;
-    filterState.maxPrice = document.getElementById('fMaxPrice').value;
-    if (filterState.minPrice && filterState.maxPrice && Number(filterState.minPrice) > Number(filterState.maxPrice)) {
-      FuloMaToast.warning('最低价不能大于最高价');
-      return;
-    }
-    pagination.page = 1;
-    renderTable();
-    FuloMaToast.success('查询完成');
-  }
-  function resetFilter() {
-    document.getElementById('fName').value = '';
-    document.getElementById('fCategory').value = '';
-    document.getElementById('fStatus').value = '';
-    document.getElementById('fMinPrice').value = '';
-    document.getElementById('fMaxPrice').value = '';
-    filterState = { name: '', category: '', status: '', minPrice: '', maxPrice: '' };
-    pagination.page = 1;
-    renderTable();
-  }
-
   function updateBatchButtons() {
-    var checked = document.querySelectorAll('.row-checkbox:checked');
-    var btnOn = document.getElementById('btnBatchOn');
-    var btnOff = document.getElementById('btnBatchOff');
-    var hasOff = false, hasOn = false;
-    checked.forEach(function(cb) {
-      var p = FuloMaStore.get('products', cb.getAttribute('data-id'));
-      if (p) {
-        if (p.status === '已下架') hasOff = true;
-        if (p.status === '上架中') hasOn = true;
-      }
-    });
-    btnOn.disabled = !hasOff;
-    btnOff.disabled = !hasOn;
+    var ids = selectedIds();
+    var has = ids.length > 0;
+    document.getElementById('btnBatchOn').disabled = !has;
+    document.getElementById('btnBatchOff').disabled = !has;
+    document.getElementById('selectedHint').textContent = has ? '（已选 ' + ids.length + ' 项）' : '';
   }
-
-  document.addEventListener('change', function(e) {
-    if (e.target.classList.contains('row-checkbox') || e.target.classList.contains('select-all')) {
-      updateBatchButtons();
-    }
-  });
-
+  function syncSelectAll() {
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('#productTbody .row-checkbox'));
+    var checked = boxes.filter(function(b) { return b.checked; });
+    var all = document.getElementById('selectAll');
+    all.checked = boxes.length > 0 && checked.length === boxes.length;
+    all.indeterminate = checked.length > 0 && checked.length < boxes.length;
+  }
   function batchToggle(action) {
-    var checked = document.querySelectorAll('.row-checkbox:checked');
-    if (checked.length === 0) { FuloMaToast.warning('请先选择商品'); return; }
-    var ids = [];
-    var target = action === '上架' ? '已下架' : '上架中';
-    checked.forEach(function(cb) {
-      var p = FuloMaStore.get('products', cb.getAttribute('data-id'));
-      if (p && p.status === target) ids.push(p.id);
-    });
-    if (ids.length === 0) { FuloMaToast.warning('没有可' + action + '的商品'); return; }
+    var ids = selectedIds();
+    if (!ids.length) { FuloMaToast.warning('请先勾选商品'); return; }
+    var nextStatus = action === '上架' ? '上架中' : '已下架';
     FuloMaConfirm.show({
-      title: '批量' + action,
-      content: '确定要' + action + '选中的 ' + ids.length + ' 件商品吗？',
+      title: '批量' + action + '确认',
+      content: '将对已选中的 ' + ids.length + ' 个商品执行「批量' + action + '」，是否继续？',
       okText: '确认' + action,
+      danger: action === '下架',
       onOk: function() {
-        ids.forEach(function(id) { FuloMaStore.update('products', id, { status: action === '上架' ? '上架中' : '已下架' }); });
+        ids.forEach(function(id) { FuloMaStore.update('products', id, { status: nextStatus }); });
+        document.getElementById('selectAll').checked = false;
+        document.getElementById('selectAll').indeterminate = false;
         renderStats();
         renderTable();
-        FuloMaToast.success('批量' + action + '成功，共 ' + ids.length + ' 件');
+        FuloMaToast.success('已' + action + ' ' + ids.length + ' 个商品');
       }
     });
   }
 
+  // ── 单行状态切换 ──
   function toggleStatus(id, action) {
     var p = FuloMaStore.get('products', id);
     if (!p) return;
+    var nextStatus = action === '上架' ? '上架中' : '已下架';
     FuloMaConfirm.show({
-      title: action + '商品',
+      title: (action === '上架' ? '上架' : '下架') + '确认',
       content: '确定要' + action + '商品「' + p.name + '」吗？',
       okText: '确认' + action,
       danger: action === '下架',
       onOk: function() {
-        FuloMaStore.update('products', id, { status: action === '上架' ? '上架中' : '已下架' });
+        FuloMaStore.update('products', id, { status: nextStatus });
         renderStats();
         renderTable();
-        FuloMaToast.success(action + '成功');
+        FuloMaToast.success('商品已' + action + '：' + p.id);
       }
     });
   }
 
+  // ── 详情弹窗 ──
   function viewDetail(id) {
     var p = FuloMaStore.get('products', id);
     if (!p) return;
-    FuloMaDrawer.open({
-      title: '商品详情',
-      body: '<div style="padding:0;">' +
-        '<div style="padding:16px;border-bottom:1px solid var(--border-color-secondary);"><h3 style="margin:0 0 8px;font-size:16px;">' + p.name + '</h3>' + getTypeTag(p.type) + ' <span class="tag tag--default">' + p.category + '</span></div>' +
-        '<div style="padding:16px;">' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;font-size:13px;">' +
-        '<div><div style="color:var(--text-tertiary);margin-bottom:4px;">商品ID</div><div style="font-family:monospace;">' + p.id + '</div></div>' +
-        '<div><div style="color:var(--text-tertiary);margin-bottom:4px;">商品类型</div><div>' + p.type + '</div></div>' +
-        '<div><div style="color:var(--text-tertiary);margin-bottom:4px;">供货价</div><div>' + formatMoney(p.supplyPrice, p.currency) + '</div></div>' +
-        '<div><div style="color:var(--text-tertiary);margin-bottom:4px;">建议零售价</div><div>' + formatMoney(p.retailPrice, p.currency) + '</div></div>' +
-        '<div><div style="color:var(--text-tertiary);margin-bottom:4px;">当前库存</div><div style="color:' + (p.stock <= p.alertThreshold ? 'var(--color-error)' : 'inherit') + ';">' + p.stock + '</div></div>' +
-        '<div><div style="color:var(--text-tertiary);margin-bottom:4px;">预警阈值</div><div>' + p.alertThreshold + '</div></div>' +
-        '<div><div style="color:var(--text-tertiary);margin-bottom:4px;">累计销量</div><div>' + p.sales + '</div></div>' +
-        '<div><div style="color:var(--text-tertiary);margin-bottom:4px;">商品状态</div><div>' + getStatusTag(p.status) + '</div></div>' +
-        '</div></div></div>',
-      footer: '<button class="btn" onclick="document.querySelector(\'.drawer-backdrop\').remove()">关闭</button>'
+    var isOn = p.status === '上架中';
+    var isLocked = !!p.platformDelist;
+    var specs = p.specs || [];
+    var specRows = specs.map(function(s) {
+      return '<tr><td style="font-family:monospace;font-size:12px;">' + escapeHtml(s.skuCode) + '</td><td>' + escapeHtml(s.specName) + '</td><td><strong>' + formatMoney(s.mallPrice, p.currency) + '</strong></td><td>' + formatMoney(s.supplyPrice, p.currency) + '</td><td>' + formatMoney(s.retailPrice, p.currency) + '</td><td>' + escapeHtml(s.validTo || '—') + '</td></tr>';
+    }).join('') || '<tr><td colspan="6" style="color:var(--text-tertiary);text-align:center;padding:24px;">暂无规格</td></tr>';
+
+    /* 信息区：字段项 */
+    var infoItems = [
+      { l:'SPU 编号',   v:'<span class="info-item__code">' + escapeHtml(p.id) + '</span>' },
+      { l:'基准 SKU',   v:'<span class="info-item__code">' + escapeHtml(p.sku) + '</span>' },
+      { l:'商品分类',   v:'<span class="tag tag--default">' + escapeHtml(p.category) + '</span> <span class="tag tag--primary" style="font-size:11px;">' + escapeHtml(p.type) + '</span>' },
+      { l:'国家/地区',  v:escapeHtml(p.region) },
+      { l:'货币',       v:escapeHtml(p.currency) },
+      { l:'供应商',     v:escapeHtml(p.supplierName || '—') },
+      { l:'供货价',     v:'<strong>' + formatMoney(p.supplyPrice, p.currency) + '</strong>' },
+      { l:'平台建议零售价', v:'<strong>' + formatMoney(p.platformRetailPrice != null ? p.platformRetailPrice : p.retailPrice, p.currency) + '</strong>' },
+      { l:'商城售价',   v:'<strong style="color:var(--primary-color);">' + formatMoney(p.retailPrice, p.currency) + '</strong>' },
+      { l:'累计销量',   v:p.sales },
+      { l:'有效期至',   v:escapeHtml(p.validTo || '—') },
+      { l:'商品状态',   v:statusTag(p.status) + (isLocked ? ' <span class="tag tag--error" style="font-size:10px;">平台锁定</span>' : '') }
+    ];
+    var infoHtml = infoItems.map(function(it) {
+      return '<div><div class="fl-label">' + escapeHtml(it.l) + '</div>'
+        + '<div class="info-item__value">' + it.v + '</div></div>';
+    }).join('');
+
+    document.getElementById('detailBody').innerHTML =
+      /* 头部：商品图标 + 名称 + 标签 */
+      '<div class="detail-header">'
+        + '<div class="detail-header__icon" style="background:linear-gradient(135deg,#1677ff,#69b1ff);">'
+          + '<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect x="6" y="2" width="12" height="20" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M10 18h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+        + '</div>'
+        + '<div style="flex:1;min-width:0;">'
+          + '<h3 class="detail-header__name">' + escapeHtml(p.name) + '</h3>'
+          + '<div class="detail-header__sub">' + escapeHtml(p.productId) + ' · ' + escapeHtml(p.sku) + '</div>'
+          + '<div class="detail-header__tags">'
+            + '<span class="tag tag--primary" style="font-size:11px;">' + escapeHtml(p.type) + '</span>'
+            + '<span class="tag tag--default">' + escapeHtml(p.category) + '</span>'
+            + statusTag(p.status)
+            + (isLocked ? '<span class="tag tag--error">平台锁定</span>' : '')
+          + '</div>'
+        + '</div>'
+      + '</div>'
+      /* 商品基础信息 */
+      + '<div class="info-section"><div class="info-section__title">📋 商品基础信息</div>'
+        + '<div class="info-grid">' + infoHtml + '</div></div>'
+      /* 商品图片 */
+      + renderImageSection(p, false)
+      /* SKU 规格明细 */
+      + '<div style="margin-top:16px;">'
+        + '<div style="font-size:13px;font-weight:500;color:var(--text-secondary);margin-bottom:12px;">📦 SKU 规格明细（共 ' + specs.length + ' 个规格）</div>'
+        + '<div class="sku-table-wrap"><table class="fl-table"><thead><tr>'
+          + '<th>SKU 编码</th><th>规格名称</th><th>商城售价</th><th>供货价</th><th>建议零售价</th><th>有效时止</th>'
+        + '</tr></thead><tbody>' + specRows + '</tbody></table></div>'
+      + '</div>';
+
+    document.getElementById('detailFooter').innerHTML = '<button class="btn" type="button" data-close="detailModal">关闭</button>'
+      + (isLocked
+          ? '<span class="btn" style="opacity:.5;cursor:not-allowed;" title="' + LOCK_TIP + '">' + (isOn ? '下架商品' : '上架商品') + '</span>'
+          : '<button class="btn ' + (isOn ? '' : 'btn-primary') + '" type="button" data-toggle-status="' + p.id + '" data-action="' + (isOn ? '下架' : '上架') + '">' + (isOn ? '下架商品' : '上架商品') + '</button>');
+    document.getElementById('detailModal').style.display = 'flex';
+  }
+
+  // ── 编辑弹窗（对齐平台端 product-form：仅展示不可编辑内容 + 可编辑商城售价）──
+  var currentEditId = null;
+  function openEditModal(id) {
+    var p = FuloMaStore.get('products', id);
+    if (!p) return;
+    currentEditId = id;
+    var ml = p.mlInfo || {};
+    var zh = ml['zh-CN'] || {};
+    var en = ml['en-US'] || {};
+
+    /* 基础信息项（均只读） */
+    var basicItems = [
+      { l:'SPU 编号',     v:'<span class="info-item__code">' + escapeHtml(p.productId) + '</span>' },
+      { l:'商品名称',     v:escapeHtml(p.name) },
+      { l:'商品分类',     v:'<span class="tag tag--default">' + escapeHtml(p.category) + '</span>' },
+      { l:'商品类型',     v:'<span class="tag tag--primary" style="font-size:11px;">' + escapeHtml(TYPE_BY_CATEGORY[p.category] || p.type || '卡密') + '</span>' },
+      { l:'国家/地区',    v:escapeHtml(p.region) },
+      { l:'货币',         v:escapeHtml(p.currency) },
+      { l:'供应商',       v:escapeHtml(p.supplierName || '—') },
+      { l:'平台有效期至', v:escapeHtml(p.validTo || '—') },
+      { l:'供货价',       v:'<strong>' + formatMoney(p.supplyPrice, p.currency) + '</strong>' },
+      { l:'平台建议零售价', v:'<strong>' + formatMoney(p.platformRetailPrice != null ? p.platformRetailPrice : p.retailPrice, p.currency) + '</strong>' }
+    ];
+    var basicFields = basicItems.map(function(it) {
+      return '<div><div class="fl-label">' + escapeHtml(it.l) + '</div>'
+        + '<div class="info-item__value">' + it.v + '</div></div>';
+    }).join('');
+
+    /* 多语言表格 */
+    var mlRows = [
+      ['简体中文', 'zh-CN', zh.name || '—', zh.desc || '—'],
+      ['English (US)', 'en-US', en.name || '—', en.desc || '—']
+    ].map(function(r) {
+      return '<tr>'
+        + '<td class="cell-nowrap"><span class="i18n-indicator__flag" style="margin-right:6px;">' + (I18N_FLAGS[r[1]] || '?') + '</span>' + escapeHtml(r[0])
+          + '<div style="font-size:11px;color:var(--text-tertiary);">' + r[1] + '</div></td>'
+        + '<td>' + escapeHtml(r[2]) + '</td>'
+        + '<td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(r[3]) + '">' + escapeHtml(r[3]) + '</td></tr>';
+    }).join('');
+
+    /* SKU 可编辑行 */
+    var specRows = (p.specs || []).map(function(s) {
+      var disabled = p.platformDelist ? ' disabled title="平台下架锁定，不可编辑"' : '';
+      var warnStyle = Number(s.mallPrice) < Number(s.supplyPrice) ? ' style="border-color:var(--color-error);"' : '';
+      return '<tr>'
+        + '<td>' + escapeHtml(s.specName) + '</td>'
+        + '<td style="font-family:monospace;font-size:12px;">' + escapeHtml(s.skuCode) + '</td>'
+        + '<td><input class="fl-input fl-input--sm sku-mall-input" type="number" step="0.01" min="0" style="width:110px;"' + warnStyle + ' data-sku="' + escapeHtml(s.skuCode) + '" value="' + s.mallPrice + '"' + disabled + '></td>'
+        + '<td class="cell-nowrap">' + formatMoney(s.supplyPrice, p.currency) + '</td>'
+        + '<td class="cell-nowrap">' + formatMoney(s.retailPrice, p.currency) + '</td>'
+        + '<td class="cell-nowrap">' + escapeHtml(s.validTo || '—') + '</td>'
+        + '</tr>';
+    }).join('');
+
+    var body = ''
+      /* 编辑页头部 */
+      + '<div class="edit-header">'
+        + '<div class="edit-header__icon" style="background:linear-gradient(135deg,#1677ff,#69b1ff);">'
+          + '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="6" y="2" width="12" height="20" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M10 18h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+        + '</div>'
+        + '<div style="flex:1;min-width:0;">'
+          + '<div class="edit-header__name">' + escapeHtml(p.name) + '</div>'
+          + '<div class="edit-header__code">' + escapeHtml(p.productId) + ' · ' + escapeHtml(p.sku) + '</div>'
+          + '<div class="edit-header__tags">'
+            + '<span class="tag tag--default">' + escapeHtml(p.category) + '</span>'
+            + '<span class="tag tag--primary" style="font-size:11px;">' + escapeHtml(TYPE_BY_CATEGORY[p.category] || p.type || '卡密') + '</span>'
+          + '</div>'
+        + '</div>'
+      + '</div>'
+
+      /* 基础信息（只读） */
+      + '<div class="info-section"><div class="info-section__title">📋 商品基础信息 <span class="info-section__badge">平台下发 · 只读</span></div>'
+        + '<div class="info-grid">' + basicFields + '</div></div>'
+
+      /* 商品图片（只读） */
+      + renderImageSection(p, true)
+
+      /* 多语言基础信息（只读） */
+      + '<div class="info-section"><div class="info-section__title">🌐 多语言基础信息 <span class="info-section__badge">平台下发 · 只读</span></div>'
+        + '<div class="sku-table-wrap"><table class="fl-table">'
+          + '<thead><tr><th style="width:130px;">语言</th><th>商品名称</th><th style="width:280px;">商品描述</th></tr></thead>'
+          + '<tbody>' + mlRows + '</tbody></table></div>'
+      + '</div>'
+
+      /* SKU 规格列表（可编辑商城售价） */
+      + '<div style="background:var(--neutral-2);border-radius:8px;padding:16px 20px;border:1px solid var(--border-color-secondary);">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">'
+          + '<div class="info-section__title" style="margin:0;">📦 SKU 规格列表（可编辑商城售价）</div>'
+          + '<span class="tag tag--info" style="font-size:10px;">共 ' + (p.specs || []).length + ' 个规格</span>'
+        + '</div>'
+        + '<div class="sku-table-wrap"><table class="fl-table">'
+          + '<thead><tr>'
+            + '<th>规格名称</th>'
+            + '<th>SKU编码</th>'
+            + '<th>商城售价(含税) <span class="help-icon" data-tip="含税售价需包含对应国家 VAT/GST，请注意将支付手续费平摊进含税售价">!</span></th>'
+            + '<th>供应价</th>'
+            + '<th>建议零售价</th>'
+            + '<th>有效时止 <span class="help-icon" data-tip="该 SKU 商品领取 / 卡密使用的有效截止时间，到期后不可领取与激活">!</span></th>'
+          + '</tr></thead><tbody>' + specRows + '</tbody></table></div>'
+        + '<div class="help-tip"><span class="help-tip__icon">ℹ</span>'
+          + '<span>仅「<strong>商城售价</strong>」可编辑。BR-21：商城售价不得低于供货价；BR-24：售价仅在商品有效期内生效</span></div>'
+      + '</div>';
+
+    document.getElementById('editBody').innerHTML = body;
+    document.getElementById('editModal').style.display = 'flex';
+  }
+  function saveEditModal() {
+    var id = currentEditId;
+    var p = FuloMaStore.get('products', id);
+    if (!p) return;
+    if (p.platformDelist) { FuloMaToast.warning(LOCK_TIP); return; }
+    var inputs = Array.prototype.slice.call(document.querySelectorAll('#editBody .sku-mall-input'));
+    if (!inputs.length) { FuloMaToast.warning('无可用规格'); return; }
+    var updated = (p.specs || []).map(function(s) {
+      var inp = inputs.filter(function(i){ return i.getAttribute('data-sku') === s.skuCode; })[0];
+      if (!inp) return s;
+      var v = Number(inp.value);
+      if (!(v >= 0)) { FuloMaToast.error('「' + s.specName + '」商城售价需为有效数字'); return null; }
+      if (v < Number(s.supplyPrice)) { FuloMaToast.error('「' + s.specName + '」商城售价不得低于供货价'); return null; }
+      s.mallPrice = v;
+      return s;
     });
-  }
-
-  // API测试
-  var currentTestId = null;
-  function openTestModal(id) {
-    var p = FuloMaStore.get('products', id);
-    if (!p) return;
-    currentTestId = id;
-    document.getElementById('testProductName').textContent = p.name + '（' + p.id + '）';
-    document.getElementById('testAccount').value = '';
-    document.getElementById('testQty').value = '1';
-    document.getElementById('testResult').style.display = 'none';
-    document.getElementById('testResult').className = 'test-result';
-    FuloMaForm.reset(document.getElementById('testModal'));
-    document.getElementById('testModal').style.display = 'flex';
-  }
-
-  function runTest() {
-    var form = document.getElementById('testModal');
-    if (!FuloMaForm.validate(form)) { FuloMaToast.error('请完善表单信息'); return; }
-    var account = document.getElementById('testAccount').value.trim();
-    var qty = Number(document.getElementById('testQty').value);
-    if (qty < 1 || qty > 10) { FuloMaToast.warning('测试数量范围 1-10'); return; }
-    var p = FuloMaStore.get('products', currentTestId);
-    if (!p) return;
-
-    var btn = document.getElementById('testSubmitBtn');
-    btn.disabled = true; btn.textContent = '测试中…';
-    setTimeout(function() {
-      btn.disabled = false; btn.textContent = '执行测试';
-      var result = document.getElementById('testResult');
-      result.style.display = 'block';
-      var orderNo = 'TEST' + Date.now();
-      var reqParams = JSON.stringify({ appKey: 'M20260728001', productId: p.id, account: account, quantity: qty, sign: '******' }, null, 2);
-      var respData = JSON.stringify({ code: 0, msg: 'success', data: { orderId: orderNo, cost: (p.supplyPrice * qty).toFixed(2), status: 'success' } }, null, 2);
-      result.className = 'test-result test-result--success';
-      result.textContent = '【请求参数】\n' + reqParams + '\n\n【响应结果】\n' + respData + '\n\n耗时：' + (120 + Math.floor(Math.random() * 80)) + 'ms\n测试订单号：' + orderNo;
-      FuloMaToast.success('API测试成功，订单号 ' + orderNo);
-    }, 800);
-  }
-
-  // 库存预警
-  var currentStockId = null;
-  function openStockModal(id) {
-    var p = FuloMaStore.get('products', id);
-    if (!p) return;
-    currentStockId = id;
-    document.getElementById('stockProductName').textContent = p.name + '（' + p.id + '）';
-    document.getElementById('stockCurrent').textContent = p.stock;
-    document.getElementById('stockThreshold').value = p.alertThreshold;
-    FuloMaForm.reset(document.getElementById('stockModal'));
-    document.getElementById('stockModal').style.display = 'flex';
-  }
-
-  function saveStockAlert() {
-    var form = document.getElementById('stockModal');
-    if (!FuloMaForm.validate(form)) return;
-    var threshold = Number(document.getElementById('stockThreshold').value);
-    if (threshold < 0 || threshold > 999999) { FuloMaToast.warning('阈值范围 0-999999'); return; }
-    FuloMaStore.update('products', currentStockId, { alertThreshold: threshold });
-    document.getElementById('stockModal').style.display = 'none';
+    if (updated.indexOf(null) !== -1) return;
+    var newRetail = updated.length ? updated[0].mallPrice : p.retailPrice;
+    FuloMaStore.update('products', id, { specs: updated, retailPrice: newRetail });
+    closeModal('editModal');
     renderStats();
     renderTable();
-    FuloMaToast.success('预警阈值已保存');
+    FuloMaToast.success('商品「' + p.id + '」商城售价已更新');
   }
 
-  function copyText(text) {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(function(){ FuloMaToast.success('复制成功'); });
-    } else {
-      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); FuloMaToast.success('复制成功'); } catch(e) { FuloMaToast.error('复制失败'); }
-      document.body.removeChild(ta);
-    }
-  }
+  function closeModal(id) { FuloMaForm.reset(document.getElementById(id)); document.getElementById(id).style.display = 'none'; }
 
+  // ── 导出 / 刷新 ──
   function exportList() {
     var filtered = getFiltered();
-    if (filtered.length === 0) { FuloMaToast.warning('暂无可导出数据'); return; }
+    if (!filtered.length) { FuloMaToast.warning('暂无可导出数据'); return; }
     FuloMaConfirm.show({
       title: '导出确认',
       content: '将导出当前筛选结果，共 ' + filtered.length + ' 条数据，确定导出吗？',
       okText: '确认导出',
       onOk: function() {
-        FuloMaToast.success('导出成功，文件：商品列表_' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.xlsx');
+        FuloMaToast.success('导出成功：商品管理_' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.xlsx');
       }
     });
   }
+  function refreshList() {
+    renderStats();
+    renderTable();
+    FuloMaToast.success('数据已刷新');
+  }
 
+  // ── 筛选 ──
+  function applyFilter() {
+    state.kw = document.getElementById('fName').value.trim();
+    state.category = document.getElementById('fCategory').value;
+    state.region = document.getElementById('fRegion').value;
+    state.status = document.getElementById('fStatus').value;
+    state.page = 1;
+    renderTable();
+    FuloMaToast.info('已应用筛选条件');
+  }
+  function resetFilter() {
+    document.getElementById('fName').value = '';
+    document.getElementById('fCategory').value = '';
+    document.getElementById('fRegion').value = '';
+    document.getElementById('fStatus').value = '';
+    document.getElementById('headerSearch').value = '';
+    state = { page:1, pageSize:state.pageSize, kw:'', category:'', region:'', status:'' };
+    renderStats();
+    renderTable();
+    FuloMaToast.info('筛选条件已重置');
+  }
+  function statFilter(stat) {
+    if (stat === 'all') { state.status = ''; document.getElementById('fStatus').value = ''; }
+    else { state.status = stat; document.getElementById('fStatus').value = stat; }
+    state.page = 1;
+    renderStats();
+    renderTable();
+  }
+
+  // ── 事件绑定 ──
+  document.getElementById('btnQuery').addEventListener('click', applyFilter);
+  document.getElementById('btnReset').addEventListener('click', resetFilter);
+  document.getElementById('btnEmptyReset').addEventListener('click', resetFilter);
+  document.getElementById('btnExport').addEventListener('click', exportList);
+  document.getElementById('btnBatchOn').addEventListener('click', function() { batchToggle('上架'); });
+  document.getElementById('btnBatchOff').addEventListener('click', function() { batchToggle('下架'); });
+  document.getElementById('editSaveBtn').addEventListener('click', saveEditModal);
+
+  ['fCategory', 'fRegion', 'fStatus'].forEach(function(id) {
+    document.getElementById(id).addEventListener('change', applyFilter);
+  });
+  document.getElementById('fName').addEventListener('keydown', function(e) { if (e.key === 'Enter') applyFilter(); });
+  document.getElementById('headerSearch').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { document.getElementById('fName').value = this.value; applyFilter(); }
+  });
+
+  document.getElementById('statGrid').addEventListener('click', function(e) {
+    var card = e.target.closest('.stat-card');
+    if (card) statFilter(card.getAttribute('data-stat'));
+  });
+  document.getElementById('statGrid').addEventListener('keydown', function(e) {
+    var card = e.target.closest('.stat-card');
+    if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); statFilter(card.getAttribute('data-stat')); }
+  });
+
+  document.getElementById('selectAll').addEventListener('change', function() {
+    var checked = this.checked;
+    document.querySelectorAll('#productTbody .row-checkbox').forEach(function(cb) { cb.checked = checked; });
+    updateBatchButtons();
+  });
+  document.getElementById('productTbody').addEventListener('change', function(e) {
+    if (e.target.classList.contains('row-checkbox')) { syncSelectAll(); updateBatchButtons(); }
+  });
+
+  document.getElementById('productTbody').addEventListener('click', function(e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    e.preventDefault();
+    var act = el.getAttribute('data-act');
+    var id = el.getAttribute('data-id');
+    if (act === 'expand') {
+      expanded[id] = !expanded[id];
+      renderTable();
+    } else if (act === 'detail') {
+      viewDetail(id);
+    } else if (act === 'edit') {
+      openEditModal(id);
+    } else if (act === 'on' || act === 'off') {
+      toggleStatus(id, act === 'on' ? '上架' : '下架');
+    }
+  });
+
+  document.getElementById('pagerList').addEventListener('click', function(e) {
+    var item = e.target.closest('.page-item');
+    if (!item || item.classList.contains('disabled')) return;
+    var p = parseInt(item.getAttribute('data-page'), 10);
+    if (!p || p === state.page) return;
+    goToPage(p);
+  });
+  document.getElementById('fPageSize').addEventListener('change', function() {
+    state.pageSize = parseInt(this.value, 10) || 15;
+    state.page = 1;
+    renderTable();
+    FuloMaToast.info('每页显示 ' + state.pageSize + ' 条');
+  });
+
+  // 关闭按钮用事件委托：详情弹窗的页脚是动态注入的，静态绑定取不到
+  document.addEventListener('click', function(e) {
+    var closeEl = e.target.closest('[data-close]');
+    if (closeEl) { closeModal(closeEl.getAttribute('data-close')); }
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(function(bd) {
+    bd.addEventListener('click', function(e) { if (e.target === bd) closeModal(bd.id); });
+  });
+
+  // 商品图片 / 详情图缩略图：点击放大预览
+  document.addEventListener('click', function(e) {
+    var thumb = e.target.closest('[data-img-preview]');
+    if (!thumb) return;
+    var p = FuloMaStore.get('products', thumb.getAttribute('data-pid'));
+    if (!p) return;
+    openImagePreview(p, thumb.getAttribute('data-type'), parseInt(thumb.getAttribute('data-idx'), 10));
+  });
+
+  // 详情弹窗内的上/下架：先关弹窗再执行状态切换
+  document.addEventListener('click', function(e) {
+    var toggleBtn = e.target.closest('[data-toggle-status]');
+    if (toggleBtn) {
+      closeModal('detailModal');
+      toggleStatus(toggleBtn.getAttribute('data-toggle-status'), toggleBtn.getAttribute('data-action'));
+    }
+  });
+
+  // ── 加载态（骨架屏）→ 正常渲染，对齐平台端商品列表 ──
+  function showProductSkeleton() {
+    var tbody = document.getElementById('productTbody');
+    if (!tbody) return;
+    var sk = '';
+    for (var i = 0; i < 6; i++) {
+      sk += '<tr><td colspan="10" style="padding:12px 20px;"><div class="skeleton" style="height:18px;width:100%;"></div></td></tr>';
+    }
+    tbody.innerHTML = sk;
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('pageInfo').textContent = '加载中…';
+  }
+
+  // ── 初始化 ──
   renderStats();
-  renderTable();
+  showProductSkeleton();
+  setTimeout(renderTable, 400);
+
+  } /* ── end: FuloMaTenant.guardMall('商品管理') ── */
 </script>
 </body>
 </html>
