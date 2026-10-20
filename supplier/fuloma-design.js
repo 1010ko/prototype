@@ -35,7 +35,7 @@ var FuloMaTabs = {
     'completed-orders': 'fulfillment',
     'auto-fulfillment-rules': 'fulfillment',
     'performance-evaluation': 'settlements',
-    'dispute-list': 'after-sales',
+    'dispute-list': 'refund-management',
     'api-callback-config': 'profile-settings'
   },
 
@@ -218,20 +218,19 @@ var FULOMA_SIDEBAR_MENU = [
   ]},
   { group: '商品与供货', items: [
     { key:'products', href:'products.html', label:'我的供货项', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 7l-8-4-8 4 8 4 8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 7v10l8 4 8-4V7" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>' },
+    { key:'inventory', href:'inventory.html', label:'库存管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><polyline points="3.27 6.96 12 12.01 20.73 6.96" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="12" y1="22.08" x2="12" y2="12" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>' },
   ]},
   { group: '订单管理', items: [
     { key:'orders', href:'orders.html', label:'订单管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" stroke="currentColor" stroke-width="2"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="2"/></svg>' },
   ]},
   { group: '履约管理', items: [
     { key:'fulfillment', href:'fulfillment.html', label:'履约管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 12h20" stroke="currentColor" stroke-width="2"/></svg>' },
-    { key:'circuit-breaker', href:'circuit-breaker.html', label:'熔断状态', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>' },
   ]},
   { group: '财务管理', items: [
     { key:'wallet', href:'wallet.html', label:'我的钱包', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/></svg>' },
     { key:'settlements', href:'settlements.html', label:'结算管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="2"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="2"/></svg>' },
   ]},
-  { group: '售后与风控', items: [
-    { key:'after-sales', href:'after-sales.html', label:'售后申请', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="9 14 4 9 9 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-7a4 4 0 0 0-4-4H4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+  { group: '售后管理', items: [
     { key:'refund-management', href:'refund-management.html', label:'退款处理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="9 14 4 9 9 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-7a4 4 0 0 0-4-4H4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
   ]},
   { group: '账户设置', items: [

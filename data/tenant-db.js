@@ -292,15 +292,15 @@ window.TDB = {
    * ================================================================ */
   orders: [
     /* Mall orders — m002/s001 (USD) */
-    { id: 'o001', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u001', amount: 6.99,  currency: 'USD', status: 'paid',       createdAt: '2026-10-01T10:30:00Z' },
-    { id: 'o002', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p002', userId: 'u002', amount: 1.80,  currency: 'USD', status: 'fulfilled',   createdAt: '2026-10-01T14:00:00Z' },
-    { id: 'o003', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p005', userId: 'u003', amount: 14.00, currency: 'USD', status: 'completed',   createdAt: '2026-09-28T09:15:00Z' },
+    { id: 'o001', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u009', amount: 6.99,  currency: 'USD', status: 'paid',       createdAt: '2026-10-01T10:30:00Z' },
+    { id: 'o002', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p002', userId: 'u009', amount: 1.80,  currency: 'USD', status: 'fulfilled',   createdAt: '2026-10-01T14:00:00Z' },
+    { id: 'o003', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p005', userId: 'u009', amount: 14.00, currency: 'USD', status: 'completed',   createdAt: '2026-09-28T09:15:00Z' },
     /* OQ-8 修正：p003 为雷蛇直充（SUP008 source='Razer Gold' + Direct API），雷蛇单不可退，禁止 refunding/refunded；改 completed。ao002 仍为本单 settled 快照，语义一致 */
     { id: 'o004', type: 'mall', merchantId: 'm002', siteId: 's002', productId: 'p003', userId: 'u001', amount: 12.99, currency: 'USD', status: 'completed',   createdAt: '2026-10-02T16:00:00Z' },
-    { id: 'o005', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p006', userId: 'u004', amount: 15.99, currency: 'USD', status: 'pending',     createdAt: '2026-10-10T08:00:00Z' },
-    { id: 'o006', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p007', userId: 'u006', amount: 13.99, currency: 'USD', status: 'fulfilling',  createdAt: '2026-10-09T20:00:00Z' },
-    { id: 'o007', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u002', amount: 6.99,  currency: 'USD', status: 'refunded',    createdAt: '2026-09-20T11:00:00Z' },
-    { id: 'o008', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u001', amount: 6.99,  currency: 'USD', status: 'closed',      createdAt: '2026-09-15T12:00:00Z' },
+    { id: 'o005', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p006', userId: 'u009', amount: 15.99, currency: 'USD', status: 'pending',     createdAt: '2026-10-10T08:00:00Z' },
+    { id: 'o006', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p007', userId: 'u009', amount: 13.99, currency: 'USD', status: 'fulfilling',  createdAt: '2026-10-09T20:00:00Z' },
+    { id: 'o007', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u009', amount: 6.99,  currency: 'USD', status: 'refunded',    createdAt: '2026-09-20T11:00:00Z' },
+    { id: 'o008', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u009', amount: 6.99,  currency: 'USD', status: 'closed',      createdAt: '2026-09-15T12:00:00Z' },
     /* API orders — m001 (no site) */
     { id: 'o009', type: 'merchant-api', merchantId: 'm001', siteId: null, productId: 'p001', userId: 'u005', amount: 4.63,  currency: 'USD', status: 'fulfilled', createdAt: '2026-10-05T07:00:00Z' },
     { id: 'o010', type: 'merchant-api', merchantId: 'm001', siteId: null, productId: 'p003', userId: 'u005', amount: 10.00, currency: 'USD', status: 'fulfilled', createdAt: '2026-10-06T09:00:00Z' },
@@ -310,7 +310,7 @@ window.TDB = {
     /* Entitlement orders — m002/s001 */
     { id: 'o013', type: 'entitlement', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u007', amount: 0,     currency: 'USD', status: 'fulfilled', createdAt: '2026-10-04T08:00:00Z' },
     /* s001 refunding order（非雷蛇 p001）：m002 退款中态由本单承载；OQ-8 后 s002 雷蛇单 o004 已改 completed */
-    { id: 'o014', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u001', amount: 6.99, currency: 'USD', status: 'refunding', createdAt: '2026-10-08T10:00:00Z' }
+    { id: 'o014', type: 'mall', merchantId: 'm002', siteId: 's001', productId: 'p001', userId: 'u009', amount: 6.99, currency: 'USD', status: 'refunding', createdAt: '2026-10-08T10:00:00Z' }
   ],
 
   /* ================================================================
@@ -413,7 +413,11 @@ window.TDB = {
     { id: 'u005', name: 'Bob Smith',  email: 'bob@rapidgame.io',        merchantId: 'm001', status: 'active',  banScope: null },
     { id: 'u006', name: 'Alice Nakamura', email: 'alice@pacificdigital.co',     merchantId: 'm002', status: 'active',  banScope: null },
     { id: 'u007', name: 'David Park',     email: 'dpark@example.com',    merchantId: 'm002', status: 'active',  banScope: null },
-    { id: 'u008', name: 'Alex Liu',   email: 'alex.liu@spammer.com',    merchantId: null,  status: 'banned',  banScope: 'global' }
+    { id: 'u008', name: 'Alex Liu',   email: 'alex.liu@spammer.com',    merchantId: null,  status: 'banned',  banScope: 'global' },
+    /* 演示账号：zhangsan@example.com（任意密码） */
+    { id: 'u009', name: 'Zhang San',        email: 'zhangsan@example.com',   merchantId: 'm002', status: 'active',  banScope: null },
+    /* 受限账号：zhaoliu@example.com（商户级封禁，登录即拦截） */
+    { id: 'u010', name: 'Zhao Liu',         email: 'zhaoliu@example.com',    merchantId: 'm002', status: 'banned',  banScope: 'merchant' }
   ],
 
   /* ================================================================
@@ -483,7 +487,11 @@ window.TDB = {
     { id: 'acc005', merchantId: 'm001', email: 'bob@rapidgame.io',        phone: null,               name: 'Bob Smith',  banned: false, banScope: null,        anonymized: false, createdAt: '2026-08-05T08:00:00Z' },
     { id: 'acc006', merchantId: 'm002', email: 'alice@pacificdigital.co',     phone: null,               name: 'Alice Nakamura', banned: false, banScope: null,        anonymized: false, createdAt: '2026-08-06T08:00:00Z' },
     { id: 'acc007', merchantId: 'm002', email: 'dpark@example.com',    phone: null,               name: 'David Park',     banned: false, banScope: null,        anonymized: false, createdAt: '2026-08-07T08:00:00Z' },
-    { id: 'acc008', merchantId: null,  email: 'alex.liu@spammer.com',     phone: null,               name: 'Alex Liu',   banned: true,  banScope: 'global',    anonymized: true,  createdAt: '2026-08-08T08:00:00Z' }
+    { id: 'acc008', merchantId: null,  email: 'alex.liu@spammer.com',     phone: null,               name: 'Alex Liu',   banned: true,  banScope: 'global',    anonymized: true,  createdAt: '2026-08-08T08:00:00Z' },
+    /* 演示账号：zhangsan@example.com（任意密码） */
+    { id: 'acc009', merchantId: 'm002', email: 'zhangsan@example.com',   phone: null,               name: 'Zhang San',      banned: false, banScope: null,        anonymized: false, createdAt: '2026-08-09T08:00:00Z' },
+    /* 受限账号：zhaoliu@example.com（商户级封禁） */
+    { id: 'acc010', merchantId: 'm002', email: 'zhaoliu@example.com',    phone: null,               name: 'Zhao Liu',       banned: true,  banScope: 'merchant', anonymized: false, createdAt: '2026-08-10T08:00:00Z' }
   ],
 
   /* ================================================================
@@ -500,7 +508,10 @@ window.TDB = {
     { id: 'sm007', merchantId: 'm002', siteId: 's001', accountId: 'acc006', role: 'member', joinedAt: '2026-08-06T08:00:00Z' },
     { id: 'sm008', merchantId: 'm002', siteId: 's002', accountId: 'acc006', role: 'member', joinedAt: '2026-08-06T08:00:00Z' },
     { id: 'sm009', merchantId: 'm002', siteId: 's001', accountId: 'acc007', role: 'member', joinedAt: '2026-08-07T08:00:00Z' },
-    { id: 'sm010', merchantId: 'm002', siteId: 's001', accountId: 'acc004', role: 'member', joinedAt: '2026-08-04T08:00:00Z' }
+    { id: 'sm010', merchantId: 'm002', siteId: 's001', accountId: 'acc004', role: 'member', joinedAt: '2026-08-04T08:00:00Z' },
+    /* 演示账号 zhangsan 的站点成员关系（s001 + s002） */
+    { id: 'sm011', merchantId: 'm002', siteId: 's001', accountId: 'acc009', role: 'member', joinedAt: '2026-08-09T08:00:00Z' },
+    { id: 'sm012', merchantId: 'm002', siteId: 's002', accountId: 'acc009', role: 'member', joinedAt: '2026-08-09T08:00:00Z' }
   ],
 
   /* ================================================================
@@ -520,7 +531,10 @@ window.TDB = {
     { id: 'uc001', merchantId: 'm002', siteId: 's001', couponId: 'cp001', accountId: 'acc001', status: 'unused', claimedAt: '2026-09-10T08:00:00Z', usedAt: null },
     { id: 'uc002', merchantId: 'm002', siteId: 's001', couponId: 'cp002', accountId: 'acc001', status: 'used',   claimedAt: '2026-09-12T08:00:00Z', usedAt: '2026-10-01T10:30:00Z' },
     { id: 'uc003', merchantId: 'm002', siteId: 's002', couponId: 'cp004', accountId: 'acc006', status: 'unused', claimedAt: '2026-09-20T08:00:00Z', usedAt: null },
-    { id: 'uc004', merchantId: 'm002', siteId: 's002', couponId: 'cp003', accountId: 'acc002', status: 'expired',claimedAt: '2026-09-05T08:00:00Z', usedAt: null }
+    { id: 'uc004', merchantId: 'm002', siteId: 's002', couponId: 'cp003', accountId: 'acc002', status: 'expired',claimedAt: '2026-09-05T08:00:00Z', usedAt: null },
+    /* 演示账号 zhangsan 的优惠券（s001） */
+    { id: 'uc005', merchantId: 'm002', siteId: 's001', couponId: 'cp001', accountId: 'acc009', status: 'unused', claimedAt: '2026-10-09T08:00:00Z', usedAt: null },
+    { id: 'uc006', merchantId: 'm002', siteId: 's001', couponId: 'cp002', accountId: 'acc009', status: 'unused', claimedAt: '2026-10-09T08:00:00Z', usedAt: null }
   ],
 
   /* ================================================================
@@ -532,7 +546,9 @@ window.TDB = {
     { id: 'bal002', merchantId: 'm002', siteId: 's002', accountId: 'acc001', balance: 15.00,  currency: 'USD', source: 'recharge',      status: 'active', lastUpdated: '2026-10-05T08:00:00Z' },
     { id: 'bal003', merchantId: 'm002', siteId: 's001', accountId: 'acc006', balance: 500.00, currency: 'USD', source: 'enterprise_gift',status: 'active', lastUpdated: '2026-10-04T08:00:00Z' },
     { id: 'bal004', merchantId: 'm002', siteId: 's001', accountId: 'acc003', balance: 88.00,  currency: 'USD', source: 'recharge',      status: 'active', lastUpdated: '2026-10-06T08:00:00Z' },
-    { id: 'bal005', merchantId: 'm002', siteId: 's002', accountId: 'acc002', balance: 10.00,  currency: 'USD', source: 'recharge',      status: 'active', lastUpdated: '2026-10-07T08:00:00Z' }
+    { id: 'bal005', merchantId: 'm002', siteId: 's002', accountId: 'acc002', balance: 10.00,  currency: 'USD', source: 'recharge',      status: 'active', lastUpdated: '2026-10-07T08:00:00Z' },
+    /* 演示账号 zhangsan 的站点余额（s001） */
+    { id: 'bal006', merchantId: 'm002', siteId: 's001', accountId: 'acc009', balance: 128.50, currency: 'USD', source: 'recharge',      status: 'active', lastUpdated: '2026-10-09T08:00:00Z' }
   ],
 
   /* ================================================================

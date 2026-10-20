@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>库存管理 - FuloMa供应商平台</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261007">
+  <style>
+    body[data-page="inventory"] { margin: 0; }
+    .stat-mini-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px;
+    }
+    .stat-mini {
+      background: var(--bg-container); border-radius: var(--radius-lg);
+      padding: 14px 18px; box-shadow: var(--shadow-card);
+      border-left: 3px solid var(--text-tertiary);
+    }
+    .stat-mini--primary { border-left-color: var(--primary-color); }
+    .stat-mini--success { border-left-color: var(--color-success); }
+    .stat-mini--warning { border-left-color: var(--color-warning); }
+    .stat-mini--danger { border-left-color: var(--color-error); }
+    .stat-mini__label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+    .stat-mini__value { font-size: 22px; font-weight: 700; color: var(--text-primary); }
+    .stat-mini__trend { font-size: 11px; margin-top: 4px; color: var(--text-tertiary); }
+    .filter-bar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      background: var(--bg-container); padding: 16px;
+      border-radius: var(--radius-lg); margin-bottom: 16px;
+      border: 1px solid var(--border-color-secondary);
+    }
+    .filter-item { display: flex; flex-direction: column; gap: 4px; }
+    .filter-item label { font-size: 12px; color: var(--text-tertiary); }
+    .filter-item .fl-input, .filter-item .fl-select { min-width: 160px; height: 32px; }
+    .table-card {
+      background: var(--bg-container); border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card); overflow: hidden;
+    }
+    .table-card__header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; border-bottom: 1px solid var(--border-color-secondary);
+    }
+    .table-card__title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin: 0; }
+    .table-card__body { padding: 0 20px; overflow-x: auto; }
+    .table-card__footer {
+      padding: 12px 20px; border-top: 1px solid var(--border-color-secondary);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .product-cell { display: flex; align-items: center; gap: 10px; }
+    .product-thumb {
+      width: 40px; height: 40px; border-radius: 6px;
+      background: var(--primary-color-light); color: var(--primary-color);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 600; flex-shrink: 0;
+    }
+    .product-info { min-width: 0; }
+    .product-name { font-size: 13px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
+    .product-sku { font-size: 11px; color: var(--text-tertiary); font-family: 'SF Mono', Monaco, monospace; margin-top: 2px; }
+    .progress-bar {
+      width: 100%; height: 6px; background: var(--border-color-secondary);
+      border-radius: 3px; overflow: hidden; margin-top: 4px;
+    }
+    .progress-bar__fill { height: 100%; border-radius: 3px; transition: width .3s; }
+    .progress-bar__fill--normal { background: var(--color-success); }
+    .progress-bar__fill--low { background: var(--color-warning); }
+    .progress-bar__fill--critical { background: var(--color-error); }
+    .progress-bar__fill--out { background: var(--color-error); }
+    .row-warning { background: var(--color-warning-bg); }
+    .row-danger { background: var(--color-error-bg); }
+    .row-api-error { border-left: 3px solid var(--color-error); }
+    .stock-num { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+    .stock-num--infinity { color: var(--primary-color); }
+    .sync-status { display: inline-flex; align-items: center; gap: 4px; }
+    .sync-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .sync-dot--synced { background: var(--color-success); }
+    .sync-dot--syncing { background: var(--color-warning); animation: pulse 1.5s infinite; }
+    .sync-dot--abnormal { background: var(--color-error); }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; justify-content: flex-end; }
+    .drawer { background: var(--bg-container); height: 100%; box-shadow: -4px 0 16px rgba(0,0,0,0.1); display: flex; flex-direction: column; animation: slideIn 0.25s ease-out; }
+    .drawer--right { width: 480px; max-width: 90vw; }
+    .drawer--wide { width: 720px; max-width: 95vw; }
+    .drawer__header { padding: 16px 20px; border-bottom: 1px solid var(--border-color-secondary); display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 600; }
+    .drawer__body { flex: 1; padding: 20px; overflow-y: auto; }
+    .drawer__footer { padding: 12px 20px; border-top: 1px solid var(--border-color-secondary); display: flex; justify-content: flex-end; gap: 8px; }
+    @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+    .card-pool { background: var(--bg-body); border-radius: var(--radius-md); padding: 12px; margin-top: 12px; }
+    .card-pool__item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 12px; background: var(--bg-container); border-radius: var(--radius-sm);
+      margin-bottom: 6px; font-family: 'SF Mono', Monaco, monospace; font-size: 13px;
+    }
+    .card-pool__remove { color: var(--color-error); cursor: pointer; font-size: 16px; line-height: 1; }
+    .upload-zone {
+      border: 2px dashed var(--border-color-secondary); border-radius: var(--radius-md);
+      padding: 32px; text-align: center; cursor: pointer; transition: all .2s;
+    }
+    .upload-zone:hover { border-color: var(--primary-color); background: var(--primary-color-bg); }
+    .upload-zone__icon { font-size: 36px; color: var(--text-tertiary); margin-bottom: 8px; }
+    .parse-preview {
+      background: var(--primary-color-bg); color: var(--primary-color);
+      padding: 12px 16px; border-radius: var(--radius-md); margin-top: 12px;
+      font-weight: 600;
+    }
+    .stat-inline {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;
+    }
+    .stat-inline__item { background: var(--bg-body); padding: 12px; border-radius: var(--radius-md); text-align: center; }
+    .stat-inline__num { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+    .stat-inline__label { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+    .ocr-tab { display: flex; gap: 0; border-bottom: 2px solid var(--border-color-secondary); margin-bottom: 16px; }
+    .ocr-tab__btn { padding: 8px 16px; border: none; background: none; cursor: pointer; font-size: 13px; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -2px; }
+    .ocr-tab__btn.active { color: var(--primary-color); border-bottom-color: var(--primary-color); font-weight: 600; }
+  </style>
+</head>
+<body data-page="inventory">
+<div class="layout">
+  <aside class="sidebar" data-active="inventory"></aside>
+
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商品与库存</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">库存管理</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索商品名称、SKU…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">5</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">星</div>
+            <span style="font-size:14px;color:var(--text-secondary);">星辰科技</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="profile-settings.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新" onclick="location.reload()"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+    </div>
+
+    <div class="admin-content">
+      <!-- Stat Cards -->
+      <div class="stat-mini-row">
+        <div class="stat-mini stat-mini--primary">
+          <div class="stat-mini__label">总SKU</div>
+          <div class="stat-mini__value" id="statTotal">10</div>
+          <div class="stat-mini__trend">全部供货商品</div>
+        </div>
+        <div class="stat-mini stat-mini--success">
+          <div class="stat-mini__label">库存充足</div>
+          <div class="stat-mini__value" id="statNormal">5</div>
+          <div class="stat-mini__trend">水位正常</div>
+        </div>
+        <div class="stat-mini stat-mini--warning">
+          <div class="stat-mini__label">库存预警</div>
+          <div class="stat-mini__value" id="statWarning">3</div>
+          <div class="stat-mini__trend">需及时补货</div>
+        </div>
+        <div class="stat-mini stat-mini--danger">
+          <div class="stat-mini__label">库存异常</div>
+          <div class="stat-mini__value" id="statAbnormal">2</div>
+          <div class="stat-mini__trend">售罄或同步异常</div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="filter-item">
+          <label>商品名称 / SKU</label>
+          <input class="fl-input" id="searchInput" placeholder="搜索商品名称、SKU" style="width:200px;">
+        </div>
+        <div class="filter-item">
+          <label>库存来源</label>
+          <select class="fl-select" id="sourceFilter">
+            <option value="">全部来源</option>
+            <option value="card_pool">卡密库</option>
+            <option value="interface">接口</option>
+          </select>
+        </div>
+        <div class="filter-item">
+          <label>供货模式</label>
+          <select class="fl-select" id="modeFilter">
+            <option value="">全部模式</option>
+            <option value="manual">手动供货</option>
+            <option value="deduction">卡密核销</option>
+            <option value="auto_deduction">自动核销</option>
+          </select>
+        </div>
+        <div class="filter-item">
+          <label>库存状态</label>
+          <select class="fl-select" id="statusFilter">
+            <option value="">全部状态</option>
+            <option value="NORMAL">库存充足</option>
+            <option value="LOW">库存偏低</option>
+            <option value="CRITICAL">库存紧急</option>
+            <option value="OUT_OF_STOCK">已售罄</option>
+            <option value="abnormal">同步异常</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;align-self:flex-end;">
+          <button class="btn btn-primary" id="searchBtn">查询</button>
+          <button class="btn" id="resetBtn">重置</button>
+        </div>
+        <div style="flex:1;"></div>
+        <div style="display:flex;gap:8px;align-self:flex-end;">
+          <button class="btn" id="syncBtn">同步库存</button>
+          <button class="btn btn-primary" id="batchImportBtn">批量导入</button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-card">
+        <div class="table-card__header">
+          <h3 class="table-card__title">库存列表 <span id="totalBadge" style="font-size:12px;color:var(--text-tertiary);font-weight:400;margin-left:8px;">共 0 条</span></h3>
+        </div>
+        <div class="table-card__body">
+          <table class="fl-table">
+            <thead>
+              <tr>
+                <th>商品信息</th>
+                <th>库存来源</th>
+                <th>供货模式</th>
+                <th>库存概况</th>
+                <th>可用库存</th>
+                <th>库存进度</th>
+                <th>同步状态</th>
+                <th>更新时间</th>
+                <th style="width:200px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTbody"></tbody>
+          </table>
+          <div id="emptyState" style="display:none;" class="empty-state">
+            <svg class="empty-state__icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/></svg>
+            <div class="empty-state__text">暂无符合条件的库存数据</div>
+          </div>
+        </div>
+        <div class="table-card__footer">
+          <span style="font-size:12px;color:var(--text-tertiary);">第 1-10 条 / 共 <span id="totalFooter">0</span> 条</span>
+          <div class="pagination">
+            <span class="page-size">10 条/页</span>
+            <span class="page-item disabled">‹</span>
+            <span class="page-item active">1</span>
+            <span class="page-item">›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 商品详情弹窗 -->
+<div class="modal-backdrop" id="detailModal" style="display:none;">
+  <div class="modal">
+    <div class="modal__header">
+      <span id="detailTitle">库存详情</span>
+      <span data-modal-close style="cursor:pointer;font-size:20px;color:var(--text-tertiary);">×</span>
+    </div>
+    <div class="modal__body" id="detailBody"></div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 输入卡密弹窗（手动供货） -->
+<div class="drawer-backdrop" id="inputCardDrawer" style="display:none;">
+  <div class="drawer drawer--right">
+    <div class="drawer__header">
+      <span>输入卡密 - <span id="inputCardProdName">-</span></span>
+      <span style="cursor:pointer;font-size:20px;color:var(--text-tertiary);" onclick="closeDrawer('inputCardDrawer')">×</span>
+    </div>
+    <div class="drawer__body">
+      <div class="field"><label class="field-label">当前库存</label><div id="inputCardCurStock" style="padding:8px 0;font-weight:600;">-</div></div>
+      <div style="padding:8px 12px;background:var(--color-warning-bg);border-radius:var(--radius-md);font-size:12px;color:var(--color-warning);margin-bottom:16px;">手动供货模式库存上限 50 件，超出需更换供货模式</div>
+      <div class="ocr-tab">
+        <button class="ocr-tab__btn active" data-tab="text" onclick="switchOcrTab('text')">逐条输入</button>
+        <button class="ocr-tab__btn" data-tab="ocr" onclick="switchOcrTab('ocr')">OCR识别</button>
+      </div>
+      <div id="textTab">
+        <div class="field"><label class="field-label field-required">卡密内容</label><textarea class="fl-textarea" id="cardTextInput" placeholder="每行一个卡密，支持批量输入" rows="6"></textarea></div>
+      </div>
+      <div id="ocrTab" style="display:none;">
+        <div class="upload-zone" onclick="FuloMaToast.info('OCR识别：请上传卡密图片')">
+          <div class="upload-zone__icon">📷</div>
+          <div style="font-size:13px;color:var(--text-secondary);">点击上传卡密图片（JPG/PNG/WebP ≤10MB）</div>
+        </div>
+      </div>
+      <div class="field" style="margin-top:16px;"><label class="field-label field-required">失效时间</label><input class="fl-input" type="date" id="cardExpireDate"></div>
+      <div style="margin-top:16px;">
+        <div style="font-weight:600;margin-bottom:8px;">待添加卡密</div>
+        <div class="card-pool" id="pendingCardPool">
+          <div style="text-align:center;color:var(--text-tertiary);font-size:12px;padding:12px;">点击「解析」后显示待添加卡密</div>
+        </div>
+      </div>
+    </div>
+    <div class="drawer__footer">
+      <button class="btn" onclick="closeDrawer('inputCardDrawer')">取消</button>
+      <button class="btn" id="parseCardBtn">解析</button>
+      <button class="btn btn-primary" id="confirmAddCardBtn">确认添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导入卡密弹窗（减扣模式） -->
+<div class="drawer-backdrop" id="importCardDrawer" style="display:none;">
+  <div class="drawer drawer--right">
+    <div class="drawer__header">
+      <span>导入卡密 - <span id="importCardProdName">-</span></span>
+      <span style="cursor:pointer;font-size:20px;color:var(--text-tertiary);" onclick="closeDrawer('importCardDrawer')">×</span>
+    </div>
+    <div class="drawer__body">
+      <div class="field"><label class="field-label">当前库存</label><div id="importCardCurStock" style="padding:8px 0;font-weight:600;">-</div></div>
+      <div class="upload-zone" onclick="document.getElementById('cardFileInput').click()">
+        <div class="upload-zone__icon">📁</div>
+        <div style="font-size:13px;color:var(--text-secondary);">点击或拖拽上传卡密文件（txt/csv/xlsx）</div>
+      </div>
+      <input type="file" id="cardFileInput" style="display:none;" accept=".txt,.csv,.xlsx">
+      <div class="parse-preview" id="importPreview" style="display:none;">已解析 <span id="parsedCount">0</span> 条卡密</div>
+      <div class="field" style="margin-top:16px;"><label class="field-label field-required">失效时间</label><input class="fl-input" type="date" id="importExpireDate"></div>
+    </div>
+    <div class="drawer__footer">
+      <button class="btn" onclick="closeDrawer('importCardDrawer')">取消</button>
+      <button class="btn btn-primary" id="startImportBtn">开始导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 卡密管理弹窗（手动减扣） -->
+<div class="drawer-backdrop" id="cardManageDrawer" style="display:none;">
+  <div class="drawer drawer--wide">
+    <div class="drawer__header">
+      <span>卡密管理 - <span id="cardManageProdName">-</span></span>
+      <span style="cursor:pointer;font-size:20px;color:var(--text-tertiary);" onclick="closeDrawer('cardManageDrawer')">×</span>
+    </div>
+    <div class="drawer__body">
+      <div class="stat-inline">
+        <div class="stat-inline__item"><div class="stat-inline__num" id="cmAvailable">0</div><div class="stat-inline__label">可用</div></div>
+        <div class="stat-inline__item"><div class="stat-inline__num" id="cmUsed">0</div><div class="stat-inline__label">已用</div></div>
+        <div class="stat-inline__item"><div class="stat-inline__num" id="cmDeleted">0</div><div class="stat-inline__label">已删</div></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-bottom:12px;">
+        <select class="fl-select" id="cmStatusFilter" style="width:140px;">
+          <option value="">全部状态</option>
+          <option value="available">可用</option>
+          <option value="used">已用</option>
+          <option value="deleted">已删</option>
+        </select>
+        <input class="fl-input" id="cmSearch" placeholder="搜索卡密内容" style="flex:1;">
+        <button class="btn" id="cmBatchDeleteBtn">批量删除</button>
+      </div>
+      <div class="table-card">
+        <div class="table-card__body" style="padding:0;">
+          <table class="fl-table">
+            <thead>
+              <tr>
+                <th style="width:36px;"><input type="checkbox" id="cmSelectAll"></th>
+                <th>卡密内容</th>
+                <th>状态</th>
+                <th>导入时间</th>
+                <th>失效时间</th>
+                <th>使用时间</th>
+                <th style="width:80px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="cmTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="drawer__footer">
+      <button class="btn" onclick="closeDrawer('cardManageDrawer')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 自动减扣记录弹窗 -->
+<div class="drawer-backdrop" id="deductRecordDrawer" style="display:none;">
+  <div class="drawer drawer--wide">
+    <div class="drawer__header">
+      <span>自动减扣记录 - <span id="deductProdName">-</span></span>
+      <span style="cursor:pointer;font-size:20px;color:var(--text-tertiary);" onclick="closeDrawer('deductRecordDrawer')">×</span>
+    </div>
+    <div class="drawer__body">
+      <div class="stat-inline">
+        <div class="stat-inline__item"><div class="stat-inline__num" id="drTotal">0</div><div class="stat-inline__label">总扣减</div></div>
+        <div class="stat-inline__item"><div class="stat-inline__num" id="drToday">0</div><div class="stat-inline__label">今日扣减</div></div>
+        <div class="stat-inline__item"><div class="stat-inline__num" id="drMonth">0</div><div class="stat-inline__label">本月扣减</div></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-bottom:12px;">
+        <input class="fl-input" type="date" id="drStartDate" style="width:160px;">
+        <span style="align-self:center;color:var(--text-tertiary);">至</span>
+        <input class="fl-input" type="date" id="drEndDate" style="width:160px;">
+        <button class="btn btn-primary" id="drFilterBtn">查询</button>
+      </div>
+      <div class="table-card">
+        <div class="table-card__body" style="padding:0;">
+          <table class="fl-table">
+            <thead>
+              <tr>
+                <th>订单号</th>
+                <th>卡密内容</th>
+                <th>扣减时间</th>
+                <th>履约状态</th>
+              </tr>
+            </thead>
+            <tbody id="drTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="drawer__footer">
+      <button class="btn" onclick="closeDrawer('deductRecordDrawer')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量导入弹窗 -->
+<div class="drawer-backdrop" id="batchImportDrawer" style="display:none;">
+  <div class="drawer drawer--right">
+    <div class="drawer__header">
+      <span>批量导入卡密</span>
+      <span style="cursor:pointer;font-size:20px;color:var(--text-tertiary);" onclick="closeDrawer('batchImportDrawer')">×</span>
+    </div>
+    <div class="drawer__body">
+      <div class="field"><label class="field-label field-required">选择商品</label>
+        <div id="batchProductList" style="max-height:240px;overflow-y:auto;border:1px solid var(--border-color-secondary);border-radius:var(--radius-md);padding:8px;">
+        </div>
+      </div>
+      <div class="field" style="margin-top:16px;"><label class="field-label field-required">卡密文件</label>
+        <div class="upload-zone" onclick="document.getElementById('batchFileInput').click()">
+          <div class="upload-zone__icon">📁</div>
+          <div style="font-size:13px;color:var(--text-secondary);">点击上传统一卡密文件（txt/csv/xlsx）</div>
+        </div>
+        <input type="file" id="batchFileInput" style="display:none;" accept=".txt,.csv,.xlsx">
+      </div>
+      <div class="field" style="margin-top:16px;"><label class="field-label field-required">失效时间</label><input class="fl-input" type="date" id="batchExpireDate"></div>
+    </div>
+    <div class="drawer__footer">
+      <button class="btn" onclick="closeDrawer('batchImportDrawer')">取消</button>
+      <button class="btn btn-primary" id="batchImportConfirmBtn">开始导入</button>
+    </div>
+  </div>
+</div>
+
+<script src="fuloma-design.js?v=20261007"></script>
+<script>
+// ── 库存数据 ──────────────────────────────
+var inventoryData = [
+  { id: 1, name: 'Steam礼品卡 $10 (US)', sku: 'SKU-ST001', source: 'card_pool', mode: 'manual', available: 42, used: 8, deleted: 0, expired: 0, syncStatus: null, updateTime: '2026-07-28 14:30', waterLevel: 'NORMAL' },
+  { id: 2, name: 'Google Play礼品卡 $5 (US)', sku: 'SKU-GP002', source: 'card_pool', mode: 'deduction', available: 156, used: 44, deleted: 3, expired: 2, syncStatus: null, updateTime: '2026-07-28 13:15', waterLevel: 'NORMAL' },
+  { id: 3, name: 'PSN充值卡 $20 (US)', sku: 'SKU-PS003', source: 'card_pool', mode: 'auto_deduction', available: 8, used: 92, deleted: 1, expired: 0, syncStatus: null, updateTime: '2026-07-28 12:00', waterLevel: 'LOW' },
+  { id: 4, name: 'iTunes礼品卡 $10 (US)', sku: 'SKU-IT004', source: 'card_pool', mode: 'manual', available: 2, used: 48, deleted: 0, expired: 0, syncStatus: null, updateTime: '2026-07-28 11:20', waterLevel: 'CRITICAL' },
+  { id: 5, name: '《原神》$60创世结晶', sku: 'SKU-GS005', source: 'card_pool', mode: 'deduction', available: 0, used: 200, deleted: 5, expired: 3, syncStatus: null, updateTime: '2026-07-28 10:00', waterLevel: 'OUT_OF_STOCK' },
+  { id: 6, name: 'Roblox 800 Robux', sku: 'SKU-RB006', source: 'card_pool', mode: 'auto_deduction', available: 3, used: 97, deleted: 2, expired: 1, syncStatus: null, updateTime: '2026-07-28 09:45', waterLevel: 'CRITICAL' },
+  { id: 7, name: 'Netflix Premium 年度', sku: 'SKU-NF007', source: 'card_pool', mode: 'manual', available: 0, used: 30, deleted: 0, expired: 0, syncStatus: null, updateTime: '2026-07-27 18:30', waterLevel: 'OUT_OF_STOCK' },
+  { id: 8, name: 'Spotify Premium 家庭版', sku: 'SKU-SP008', source: 'card_pool', mode: 'deduction', available: 78, used: 22, deleted: 0, expired: 0, syncStatus: null, updateTime: '2026-07-28 14:00', waterLevel: 'NORMAL' },
+  { id: 9, name: 'Razer Gold PINless Reload', sku: 'SKU-MC009', source: 'interface', mode: 'auto_deduction', available: Infinity, used: 0, deleted: 0, expired: 0, syncStatus: 'synced', updateTime: '2026-07-28 14:35', waterLevel: 'NORMAL' },
+  { id: 10, name: 'Steam Wallet $50', sku: 'SKU-UC010', source: 'interface', mode: 'auto_deduction', available: Infinity, used: 0, deleted: 0, expired: 0, syncStatus: 'abnormal', updateTime: '2026-07-28 14:32', waterLevel: 'NORMAL' }
+];
+
+var pendingCards = [];
+var currentInputProduct = null;
+var currentImportProduct = null;
+var currentCardManageProduct = null;
+var currentDeductProduct = null;
+var cardListData = {};
+var deductRecordData = {};
+
+var sourceMap = {
+  card_pool: { label: '卡密库', cls: 'success' },
+  interface: { label: '接口', cls: 'info' }
+};
+var modeMap = {
+  manual: { label: '手动供货', cls: 'default' },
+  deduction: { label: '卡密核销', cls: 'info' },
+  auto_deduction: { label: '自动核销', cls: 'warning' }
+};
+var waterLevelMap = {
+  NORMAL: { label: '充足', cls: 'success' },
+  LOW: { label: '偏低', cls: 'warning' },
+  CRITICAL: { label: '紧急', cls: 'error' },
+  OUT_OF_STOCK: { label: '售罄', cls: 'error' }
+};
+var syncStatusMap = {
+  synced: { label: '已同步', cls: 'success', dot: 'synced' },
+  syncing: { label: '同步中', cls: 'warning', dot: 'syncing' },
+  abnormal: { label: '同步异常', cls: 'error', dot: 'abnormal' }
+};
+
+function thumb(name) { return name.substr(0, 2); }
+
+function getRowClass(item) {
+  if (item.source === 'interface' && item.syncStatus === 'abnormal') return 'row-api-error';
+  if (item.waterLevel === 'OUT_OF_STOCK') return 'row-danger';
+  if (item.waterLevel === 'LOW' || item.waterLevel === 'CRITICAL') return 'row-warning';
+  return '';
+}
+
+function getProgressClass(level) {
+  if (level === 'OUT_OF_STOCK') return 'progress-bar__fill--out';
+  if (level === 'CRITICAL') return 'progress-bar__fill--critical';
+  if (level === 'LOW') return 'progress-bar__fill--low';
+  return 'progress-bar__fill--normal';
+}
+
+function getActions(item) {
+  var actions = '';
+  if (item.source === 'card_pool') {
+    if (item.mode === 'manual') {
+      actions += '<a class="action-link" onclick="openInputCard(' + item.id + ')">输入卡密</a>';
+    } else if (item.mode === 'deduction') {
+      actions += '<a class="action-link" onclick="openImportCard(' + item.id + ')">导入卡密</a>';
+      actions += '<a class="action-link" onclick="openCardManage(' + item.id + ')">卡密管理</a>';
+    } else if (item.mode === 'auto_deduction') {
+      actions += '<a class="action-link" onclick="openImportCard(' + item.id + ')">导入卡密</a>';
+      actions += '<a class="action-link" onclick="openDeductRecord(' + item.id + ')">查看记录</a>';
+    }
+  } else {
+    if (item.mode === 'auto_deduction') {
+      actions += '<a class="action-link" onclick="openDeductRecord(' + item.id + ')">查看记录</a>';
+    }
+  }
+  actions += '<a class="action-link" onclick="openDetail(' + item.id + ')">详情</a>';
+  return actions;
+}
+
+function getStockOverview(item) {
+  if (item.source === 'interface') {
+    return '<span style="font-size:12px;color:var(--text-secondary);">接口实时同步</span>';
+  }
+  var total = item.available + item.used + item.deleted + item.expired;
+  return '<div style="font-size:12px;">可用 ' + item.available + ' / 总 ' + total + '</div>';
+}
+
+function getAvailableDisplay(item) {
+  if (item.source === 'interface') {
+    return '<span class="stock-num stock-num--infinity">∞</span>';
+  }
+  return '<span class="stock-num">' + item.available + '</span>';
+}
+
+function getProgressDisplay(item) {
+  if (item.source === 'interface') {
+    if (item.syncStatus === 'abnormal') return '<span style="font-size:12px;color:var(--color-error);">N/A</span>';
+    return '<span style="font-size:12px;color:var(--text-secondary);">接口同步</span>';
+  }
+  var total = item.available + item.used + item.deleted + item.expired;
+  var pct = total > 0 ? Math.round((item.available / total) * 100) : 0;
+  return '<div class="progress-bar"><div class="progress-bar__fill ' + getProgressClass(item.waterLevel) + '" style="width:' + pct + '%;"></div></div><div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">' + pct + '%</div>';
+}
+
+function getSyncStatusDisplay(item) {
+  if (item.source !== 'interface') return '<span style="color:var(--text-tertiary);font-size:12px;">-</span>';
+  var s = syncStatusMap[item.syncStatus] || syncStatusMap.synced;
+  return '<span class="sync-status"><span class="sync-dot sync-dot--' + s.dot + '"></span><span class="tag tag--' + s.cls + '">' + s.label + '</span></span>';
+}
+
+function renderTable(list) {
+  var tbody = document.getElementById('inventoryTbody');
+  var empty = document.getElementById('emptyState');
+  document.getElementById('totalBadge').textContent = '共 ' + list.length + ' 条';
+  document.getElementById('totalFooter').textContent = list.length;
+  if (!list.length) { tbody.innerHTML = ''; empty.style.display = 'flex'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = list.map(function(item) {
+    return '<tr class="' + getRowClass(item) + '">' +
+      '<td><div class="product-cell"><div class="product-thumb">' + thumb(item.name) + '</div><div class="product-info"><div class="product-name">' + item.name + '</div><div class="product-sku">' + item.sku + '</div></div></div></td>' +
+      '<td><span class="tag tag--' + sourceMap[item.source].cls + '">' + sourceMap[item.source].label + '</span></td>' +
+      '<td><span class="tag tag--' + modeMap[item.mode].cls + '">' + modeMap[item.mode].label + '</span></td>' +
+      '<td>' + getStockOverview(item) + '</td>' +
+      '<td>' + getAvailableDisplay(item) + '</td>' +
+      '<td>' + getProgressDisplay(item) + '</td>' +
+      '<td>' + getSyncStatusDisplay(item) + '</td>' +
+      '<td style="font-size:12px;color:var(--text-tertiary);">' + item.updateTime + '</td>' +
+      '<td><div style="display:flex;flex-wrap:wrap;gap:6px;">' + getActions(item) + '</div></td>' +
+    '</tr>';
+  }).join('');
+}
+
+function updateStats() {
+  var total = inventoryData.length;
+  var normal = inventoryData.filter(function(i) { return i.waterLevel === 'NORMAL' && !(i.source === 'interface' && i.syncStatus === 'abnormal'); }).length;
+  var warning = inventoryData.filter(function(i) { return (i.waterLevel === 'LOW' || i.waterLevel === 'CRITICAL') && !(i.source === 'interface' && i.syncStatus === 'abnormal'); }).length;
+  var abnormal = inventoryData.filter(function(i) { return i.waterLevel === 'OUT_OF_STOCK' || (i.source === 'interface' && i.syncStatus === 'abnormal'); }).length;
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statNormal').textContent = normal;
+  document.getElementById('statWarning').textContent = warning;
+  document.getElementById('statAbnormal').textContent = abnormal;
+}
+
+function applyFilter() {
+  var kw = document.getElementById('searchInput').value.trim().toLowerCase();
+  var src = document.getElementById('sourceFilter').value;
+  var mode = document.getElementById('modeFilter').value;
+  var st = document.getElementById('statusFilter').value;
+  var filtered = inventoryData.filter(function(item) {
+    if (kw && item.name.toLowerCase().indexOf(kw) < 0 && item.sku.toLowerCase().indexOf(kw) < 0) return false;
+    if (src && item.source !== src) return false;
+    if (mode && item.mode !== mode) return false;
+    if (st) {
+      if (st === 'abnormal') {
+        if (!(item.source === 'interface' && item.syncStatus === 'abnormal')) return false;
+      } else if (item.waterLevel !== st) return false;
+    }
+    return true;
+  });
+  renderTable(filtered);
+}
+
+renderTable(inventoryData);
+updateStats();
+
+document.getElementById('searchBtn').addEventListener('click', applyFilter);
+document.getElementById('resetBtn').addEventListener('click', function() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('sourceFilter').value = '';
+  document.getElementById('modeFilter').value = '';
+  document.getElementById('statusFilter').value = '';
+  applyFilter();
+  FuloMaToast.info('已重置筛选条件');
+});
+document.getElementById('searchInput').addEventListener('input', applyFilter);
+['sourceFilter','modeFilter','statusFilter'].forEach(function(id) {
+  document.getElementById(id).addEventListener('change', applyFilter);
+});
+
+// 同步库存
+document.getElementById('syncBtn').addEventListener('click', function() {
+  var btn = document.getElementById('syncBtn');
+  btn.textContent = '同步中...';
+  btn.disabled = true;
+  setTimeout(function() {
+    // 模拟同步：将异常状态恢复
+    inventoryData.forEach(function(item) {
+      if (item.source === 'interface' && item.syncStatus === 'abnormal') {
+        item.syncStatus = 'synced';
+      }
+    });
+    btn.textContent = '同步库存';
+    btn.disabled = false;
+    applyFilter();
+    updateStats();
+    FuloMaToast.success('库存同步成功');
+  }, 1200);
+});
+
+// 批量导入
+document.getElementById('batchImportBtn').addEventListener('click', function() {
+  var list = document.getElementById('batchProductList');
+  list.innerHTML = inventoryData.filter(function(i) { return i.source === 'card_pool'; }).map(function(item) {
+    return '<label style="display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--radius-sm);cursor:pointer;" onmouseover="this.style.background=\'var(--bg-body)\'" onmouseout="this.style.background=\'\'"><input type="checkbox" class="batch-product-cb" value="' + item.id + '"><span>' + item.name + '</span><span style="color:var(--text-tertiary);font-size:12px;margin-left:auto;">' + item.sku + '</span></label>';
+  }).join('');
+  var d = new Date(); d.setDate(d.getDate() + 30);
+  document.getElementById('batchExpireDate').value = d.toISOString().slice(0,10);
+  document.getElementById('batchImportDrawer').style.display = 'flex';
+});
+
+document.getElementById('batchFileInput').addEventListener('change', function() {
+  if (this.files.length) FuloMaToast.success('已选择文件：' + this.files[0].name);
+});
+
+document.getElementById('batchImportConfirmBtn').addEventListener('click', function() {
+  var checked = document.querySelectorAll('.batch-product-cb:checked');
+  if (!checked.length) { FuloMaToast.warning('请至少选择一个商品'); return; }
+  var file = document.getElementById('batchFileInput').files[0];
+  if (!file) { FuloMaToast.warning('请上传卡密文件'); return; }
+  checked.forEach(function(cb) {
+    var id = parseInt(cb.value);
+    var item = inventoryData.find(function(x) { return x.id === id; });
+    if (item) { item.available += 50; item.updateTime = new Date().toLocaleString('zh-CN', {hour12:false}).replace(/\//g,'-').slice(0,16); recalcWaterLevel(item); }
+  });
+  closeDrawer('batchImportDrawer');
+  applyFilter();
+  updateStats();
+  FuloMaToast.success('批量导入成功，共 ' + checked.length + ' 个商品');
+});
+
+// 详情
+window.openDetail = function(id) {
+  var item = inventoryData.find(function(x) { return x.id === id; });
+  if (!item) return;
+  var src = sourceMap[item.source];
+  var mode = modeMap[item.mode];
+  var wl = waterLevelMap[item.waterLevel];
+  var html = '';
+  html += '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:12px;background:var(--bg-body);border-radius:var(--radius-md);"><div class="product-thumb">' + thumb(item.name) + '</div><div><div style="font-weight:600;">' + item.name + '</div><div style="font-size:12px;color:var(--text-tertiary);font-family:monospace;">' + item.sku + '</div></div></div>';
+  html += '<div class="field"><label class="field-label">库存来源</label><div style="padding:8px 0;"><span class="tag tag--' + src.cls + '">' + src.label + '</span></div></div>';
+  html += '<div class="field"><label class="field-label">供货模式</label><div style="padding:8px 0;"><span class="tag tag--' + mode.cls + '">' + mode.label + '</span></div></div>';
+  if (item.source === 'card_pool') {
+    var total = item.available + item.used + item.deleted + item.expired;
+    html += '<div class="field"><label class="field-label">库存水位</label><div style="padding:8px 0;"><span class="tag tag--' + wl.cls + '">' + wl.label + '</span></div></div>';
+    html += '<div class="field"><label class="field-label">可用库存</label><div style="padding:8px 0;font-size:18px;font-weight:700;">' + item.available + ' 张</div></div>';
+    html += '<div class="field"><label class="field-label">库存进度</label><div style="padding:8px 0;">' + getProgressDisplay(item) + '</div></div>';
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">';
+    html += '<div style="padding:12px;background:var(--bg-body);border-radius:var(--radius-md);text-align:center;"><div style="font-size:18px;font-weight:700;color:var(--color-success);">' + item.used + '</div><div style="font-size:12px;color:var(--text-secondary);">已用</div></div>';
+    html += '<div style="padding:12px;background:var(--bg-body);border-radius:var(--radius-md);text-align:center;"><div style="font-size:18px;font-weight:700;color:var(--text-tertiary);">' + item.deleted + '</div><div style="font-size:12px;color:var(--text-secondary);">已删</div></div>';
+    html += '<div style="padding:12px;background:var(--bg-body);border-radius:var(--radius-md);text-align:center;"><div style="font-size:18px;font-weight:700;color:var(--color-warning);">' + item.expired + '</div><div style="font-size:12px;color:var(--text-secondary);">已过期</div></div>';
+    html += '<div style="padding:12px;background:var(--bg-body);border-radius:var(--radius-md);text-align:center;"><div style="font-size:18px;font-weight:700;">' + total + '</div><div style="font-size:12px;color:var(--text-secondary);">总量</div></div>';
+    html += '</div>';
+  } else {
+    var ss = syncStatusMap[item.syncStatus];
+    html += '<div class="field"><label class="field-label">同步状态</label><div style="padding:8px 0;">' + getSyncStatusDisplay(item) + '</div></div>';
+    html += '<div class="field"><label class="field-label">最后同步时间</label><div style="padding:8px 0;">' + item.updateTime + '</div></div>';
+  }
+  html += '<div class="field"><label class="field-label">最后更新</label><div style="padding:8px 0;">' + item.updateTime + '</div></div>';
+  document.getElementById('detailBody').innerHTML = html;
+  document.getElementById('detailModal').style.display = 'flex';
+};
+
+// 输入卡密（手动供货）
+window.openInputCard = function(id) {
+  var item = inventoryData.find(function(x) { return x.id === id; });
+  if (!item) return;
+  currentInputProduct = item;
+  document.getElementById('inputCardProdName').textContent = item.name;
+  document.getElementById('inputCardCurStock').textContent = item.available + ' 张（上限50张）';
+  document.getElementById('cardTextInput').value = '';
+  document.getElementById('pendingCardPool').innerHTML = '<div style="text-align:center;color:var(--text-tertiary);font-size:12px;padding:12px;">点击「解析」后显示待添加卡密</div>';
+  pendingCards = [];
+  var d = new Date(); d.setDate(d.getDate() + 30);
+  document.getElementById('cardExpireDate').value = d.toISOString().slice(0,10);
+  switchOcrTab('text');
+  document.getElementById('inputCardDrawer').style.display = 'flex';
+};
+
+window.switchOcrTab = function(tab) {
+  document.querySelectorAll('.ocr-tab__btn').forEach(function(b) { b.classList.toggle('active', b.getAttribute('data-tab') === tab); });
+  document.getElementById('textTab').style.display = tab === 'text' ? '' : 'none';
+  document.getElementById('ocrTab').style.display = tab === 'ocr' ? '' : 'none';
+};
+
+document.getElementById('parseCardBtn').addEventListener('click', function() {
+  var text = document.getElementById('cardTextInput').value.trim();
+  if (!text) { FuloMaToast.warning('请输入卡密内容'); return; }
+  var lines = text.split('\n').map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 0; });
+  if (!lines.length) { FuloMaToast.warning('未解析到有效卡密'); return; }
+  pendingCards = lines;
+  var pool = document.getElementById('pendingCardPool');
+  pool.innerHTML = lines.map(function(c, i) {
+    return '<div class="card-pool__item"><span>' + c + '</span><span class="card-pool__remove" onclick="removePendingCard(' + i + ')">×</span></div>';
+  }).join('');
+  FuloMaToast.success('解析成功，共 ' + lines.length + ' 条卡密');
+});
+
+window.removePendingCard = function(idx) {
+  pendingCards.splice(idx, 1);
+  var pool = document.getElementById('pendingCardPool');
+  if (!pendingCards.length) {
+    pool.innerHTML = '<div style="text-align:center;color:var(--text-tertiary);font-size:12px;padding:12px;">点击「解析」后显示待添加卡密</div>';
+    return;
+  }
+  pool.innerHTML = pendingCards.map(function(c, i) {
+    return '<div class="card-pool__item"><span>' + c + '</span><span class="card-pool__remove" onclick="removePendingCard(' + i + ')">×</span></div>';
+  }).join('');
+};
+
+document.getElementById('confirmAddCardBtn').addEventListener('click', function() {
+  if (!currentInputProduct) return;
+  if (!pendingCards.length) { FuloMaToast.warning('请先解析卡密'); return; }
+  if (currentInputProduct.available + pendingCards.length > 50) {
+    FuloMaToast.error('已达手动供货上限50件，请更换供货模式');
+    return;
+  }
+  currentInputProduct.available += pendingCards.length;
+  currentInputProduct.updateTime = new Date().toLocaleString('zh-CN', {hour12:false}).replace(/\//g,'-').slice(0,16);
+  recalcWaterLevel(currentInputProduct);
+  closeDrawer('inputCardDrawer');
+  applyFilter();
+  updateStats();
+  FuloMaToast.success('成功添加 ' + pendingCards.length + ' 张卡密');
+});
+
+// 导入卡密（减扣模式）
+window.openImportCard = function(id) {
+  var item = inventoryData.find(function(x) { return x.id === id; });
+  if (!item) return;
+  currentImportProduct = item;
+  document.getElementById('importCardProdName').textContent = item.name;
+  document.getElementById('importCardCurStock').textContent = item.available + ' 张';
+  document.getElementById('cardFileInput').value = '';
+  document.getElementById('importPreview').style.display = 'none';
+  var d = new Date(); d.setDate(d.getDate() + 30);
+  document.getElementById('importExpireDate').value = d.toISOString().slice(0,10);
+  document.getElementById('importCardDrawer').style.display = 'flex';
+};
+
+document.getElementById('cardFileInput').addEventListener('change', function() {
+  if (this.files.length) {
+    document.getElementById('importPreview').style.display = 'block';
+    document.getElementById('parsedCount').textContent = Math.floor(Math.random() * 50) + 10;
+  }
+});
+
+document.getElementById('startImportBtn').addEventListener('click', function() {
+  if (!currentImportProduct) return;
+  var file = document.getElementById('cardFileInput').files[0];
+  if (!file) { FuloMaToast.warning('请上传卡密文件'); return; }
+  var count = parseInt(document.getElementById('parsedCount').textContent) || 20;
+  currentImportProduct.available += count;
+  currentImportProduct.updateTime = new Date().toLocaleString('zh-CN', {hour12:false}).replace(/\//g,'-').slice(0,16);
+  recalcWaterLevel(currentImportProduct);
+  closeDrawer('importCardDrawer');
+  applyFilter();
+  updateStats();
+  FuloMaToast.success('导入成功，共 ' + count + ' 张卡密');
+});
+
+// 卡密管理（手动减扣）
+window.openCardManage = function(id) {
+  var item = inventoryData.find(function(x) { return x.id === id; });
+  if (!item) return;
+  currentCardManageProduct = item;
+  document.getElementById('cardManageProdName').textContent = item.name;
+  if (!cardListData[id]) {
+    cardListData[id] = [];
+    for (var i = 0; i < Math.min(item.available, 15); i++) {
+      cardListData[id].push({ id: i+1, content: 'CARD-' + item.sku + '-' + (1000+i), status: 'available', importTime: '2026-07-20 10:00', expireTime: '2026-10-20', useTime: '-' });
+    }
+    for (var j = 0; j < Math.min(item.used, 5); j++) {
+      cardListData[id].push({ id: 100+j, content: 'CARD-' + item.sku + '-USED' + j, status: 'used', importTime: '2026-07-15 14:00', expireTime: '2026-10-15', useTime: '2026-07-28 09:30' });
+    }
+  }
+  renderCardManage();
+  document.getElementById('cardManageDrawer').style.display = 'flex';
+};
+
+function renderCardManage() {
+  var id = currentCardManageProduct.id;
+  var list = cardListData[id] || [];
+  var statusFilter = document.getElementById('cmStatusFilter').value;
+  var kw = document.getElementById('cmSearch').value.trim().toLowerCase();
+  var filtered = list.filter(function(c) {
+    if (statusFilter && c.status !== statusFilter) return false;
+    if (kw && c.content.toLowerCase().indexOf(kw) < 0) return false;
+    return true;
+  });
+  var available = list.filter(function(c) { return c.status === 'available'; }).length;
+  var used = list.filter(function(c) { return c.status === 'used'; }).length;
+  var deleted = list.filter(function(c) { return c.status === 'deleted'; }).length;
+  document.getElementById('cmAvailable').textContent = available;
+  document.getElementById('cmUsed').textContent = used;
+  document.getElementById('cmDeleted').textContent = deleted;
+  var statusTag = { available: '<span class="tag tag--success">可用</span>', used: '<span class="tag tag--default">已用</span>', deleted: '<span class="tag tag--error">已删</span>' };
+  var tbody = document.getElementById('cmTbody');
+  if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-tertiary);">暂无卡密数据</td></tr>'; return; }
+  tbody.innerHTML = filtered.map(function(c) {
+    var action = c.status === 'available' ? '<a class="action-link action-link-danger" onclick="deleteCard(' + c.id + ')">删除</a>' : '-';
+    return '<tr><td><input type="checkbox" class="cm-row-cb" data-id="' + c.id + '" ' + (c.status !== 'available' ? 'disabled' : '') + '></td><td style="font-family:monospace;font-size:12px;">' + c.content + '</td><td>' + statusTag[c.status] + '</td><td style="font-size:12px;color:var(--text-tertiary);">' + c.importTime + '</td><td style="font-size:12px;color:var(--text-tertiary);">' + c.expireTime + '</td><td style="font-size:12px;color:var(--text-tertiary);">' + c.useTime + '</td><td>' + action + '</td></tr>';
+  }).join('');
+}
+
+document.getElementById('cmStatusFilter').addEventListener('change', renderCardManage);
+document.getElementById('cmSearch').addEventListener('input', renderCardManage);
+
+window.deleteCard = function(cardId) {
+  var id = currentCardManageProduct.id;
+  FuloMaConfirm.show({
+    title: '删除卡密',
+    content: '确认删除该卡密？仅可删除可用状态卡密',
+    onOk: function() {
+      var list = cardListData[id];
+      var card = list.find(function(c) { return c.id === cardId; });
+      if (card) { card.status = 'deleted'; currentCardManageProduct.available--; currentCardManageProduct.deleted++; recalcWaterLevel(currentCardManageProduct); }
+      renderCardManage();
+      applyFilter();
+      updateStats();
+      FuloMaToast.success('卡密已删除');
+    }
+  });
+};
+
+document.getElementById('cmSelectAll').addEventListener('change', function() {
+  document.querySelectorAll('.cm-row-cb:not(:disabled)').forEach(function(cb) { cb.checked = document.getElementById('cmSelectAll').checked; });
+});
+
+document.getElementById('cmBatchDeleteBtn').addEventListener('click', function() {
+  var checked = document.querySelectorAll('.cm-row-cb:checked');
+  if (!checked.length) { FuloMaToast.warning('请先选择要删除的卡密'); return; }
+  FuloMaConfirm.show({
+    title: '批量删除卡密',
+    content: '确认删除选中的 ' + checked.length + ' 张卡密？',
+    onOk: function() {
+      var id = currentCardManageProduct.id;
+      var list = cardListData[id];
+      checked.forEach(function(cb) {
+        var card = list.find(function(c) { return c.id === parseInt(cb.getAttribute('data-id')); });
+        if (card && card.status === 'available') { card.status = 'deleted'; currentCardManageProduct.available--; currentCardManageProduct.deleted++; }
+      });
+      recalcWaterLevel(currentCardManageProduct);
+      renderCardManage();
+      applyFilter();
+      updateStats();
+      FuloMaToast.success('已删除 ' + checked.length + ' 张卡密');
+    }
+  });
+});
+
+// 自动减扣记录
+window.openDeductRecord = function(id) {
+  var item = inventoryData.find(function(x) { return x.id === id; });
+  if (!item) return;
+  currentDeductProduct = item;
+  document.getElementById('deductProdName').textContent = item.name;
+  if (!deductRecordData[id]) {
+    deductRecordData[id] = [];
+    for (var i = 0; i < 8; i++) {
+      deductRecordData[id].push({ orderNo: 'ORD' + (20260728000 + i), card: 'CARD-' + item.sku + '-' + (100+i), time: '2026-07-28 ' + (10+i) + ':15:22', status: '已履约' });
+    }
+  }
+  var list = deductRecordData[id];
+  document.getElementById('drTotal').textContent = list.length;
+  document.getElementById('drToday').textContent = list.filter(function(r) { return r.time.indexOf('2026-07-28') >= 0; }).length;
+  document.getElementById('drMonth').textContent = list.length;
+  var tbody = document.getElementById('drTbody');
+  tbody.innerHTML = list.map(function(r) {
+    return '<tr><td style="font-family:monospace;font-size:12px;"><a class="action-link" onclick="FuloMaToast.info(\'跳转订单详情：' + r.orderNo + '\')">' + r.orderNo + '</a></td><td style="font-family:monospace;font-size:12px;">' + r.card + '</td><td style="font-size:12px;color:var(--text-tertiary);">' + r.time + '</td><td><span class="tag tag--success">' + r.status + '</span></td></tr>';
+  }).join('');
+  document.getElementById('deductRecordDrawer').style.display = 'flex';
+};
+
+document.getElementById('drFilterBtn').addEventListener('click', function() {
+  FuloMaToast.success('已按时间范围筛选');
+});
+
+// 工具函数
+function recalcWaterLevel(item) {
+  if (item.source !== 'card_pool') return;
+  if (item.available === 0) { item.waterLevel = 'OUT_OF_STOCK'; }
+  else if (item.available <= 5) { item.waterLevel = 'CRITICAL'; }
+  else if (item.available <= 20) { item.waterLevel = 'LOW'; }
+  else { item.waterLevel = 'NORMAL'; }
+}
+
+function closeDrawer(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+// 点击遮罩关闭
+document.querySelectorAll('.drawer-backdrop').forEach(function(bd) {
+  bd.addEventListener('click', function(e) {
+    if (e.target === bd) bd.style.display = 'none';
+  });
+});
+</script>
+</body>
+</html>

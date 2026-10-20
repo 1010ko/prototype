@@ -145,8 +145,6 @@
       <div class="table-wrap">
         <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
           <a class="btn btn-primary" href="product-form.html">新增商品</a>
-          <button class="btn" id="btnBatchOn">批量上架</button>
-          <button class="btn" id="btnBatchOff">批量下架</button>
           <div style="flex:1;"></div>
           <button class="btn" id="btnExport">导出</button>
         </div>
@@ -279,15 +277,6 @@
   };
   function statusMeta(s) { return STATUS_META[s] || { label: s, color: 'var(--text-tertiary)' }; }
 
-  // 上架前置校验（BR-04）：四配齐 + 试单通过 + ≥1 条 active 供货映射
-  function onShelfBlockReason(p) {
-    var q = p.prereq || {};
-    if (!q.config) return '四配齐未完成';
-    if (!q.trial) return '试单未通过';
-    if (!q.mappings || q.mappings < 1) return '货源映射审核中（无 active 供货映射）';
-    return '';
-  }
-
   // ── KPI（只补数据，类名不变）──
   function renderKPI() {
     var list = FuloMaStore.list('products');
@@ -342,14 +331,8 @@
       var expandCell = hasSku
         ? '<button class="spu-toggle-btn" onclick="toggleSpuExpand(\'' + p.id + '\')" id="toggle-btn-' + p.id + '">+</button>'
         : '<span class="spu-toggle-btn no-sku">—</span>';
-      var canOn = (p.status === 'approved' || p.status === 'off_shelf');
       var actionHtml = '<a class="action-link" href="product-form.html?id=' + p.id + '">编辑</a>'
         + '<a class="action-link" href="product-detail.html?id=' + p.id + '">查看详情</a>';
-      if (p.status === 'on_shelf') {
-        actionHtml += '<a class="action-link action-link-danger" data-act="off" data-id="' + p.id + '">下架</a>';
-      } else if (canOn) {
-        actionHtml += '<a class="action-link" data-act="on" data-id="' + p.id + '">上架</a>';
-      }
       var mainRow = '<tr class="spu-row" data-spu-id="' + p.id + '">'
         + '<td><input type="checkbox" class="row-checkbox" data-id="' + p.id + '"></td>'
         + '<td class="col-expand">' + expandCell + '</td>'
@@ -449,58 +432,8 @@
     renderProductTable();
   });
 
-  // 批量上架：跳过已在售项，并校验上架前置（BR-04 / BR-06）
-  document.getElementById('btnBatchOn').addEventListener('click', function() {
-    var ids = getSelectedIds(); if (!ids.length) { FuloMaToast.warning('请先勾选商品'); return; }
-    var okCount = 0, skipOn = 0, blocked = [];
-    ids.forEach(function(id) {
-      var p = FuloMaStore.get('products', id); if (!p) return;
-      if (p.status === 'on_shelf') { skipOn++; return; }
-      var reason = onShelfBlockReason(p);
-      if (reason) { blocked.push((p.name || id) + '（' + reason + '）'); return; }
-      FuloMaStore.update('products', id, { status: 'on_shelf' }); okCount++;
-    });
-    renderKPI(); renderProductTable();
-    if (okCount) FuloMaToast.success('已批量上架 ' + okCount + ' 个商品');
-    if (skipOn) FuloMaToast.info('已跳过 ' + skipOn + ' 个在售商品');
-    if (blocked.length) FuloMaToast.error('以下商品未满足上架前置：' + blocked.join('；'));
-    if (!okCount && !skipOn && !blocked.length) FuloMaToast.warning('无可上架商品');
-  });
-  // 批量下架：二次确认，跳过已下架项（BR-06）
-  document.getElementById('btnBatchOff').addEventListener('click', function() {
-    var ids = getSelectedIds(); if (!ids.length) { FuloMaToast.warning('请先勾选商品'); return; }
-    FuloMaConfirm.show({ title: '批量下架', content: '确定下架选中的 ' + ids.length + ' 个商品吗？', danger: true, okText: '确认下架',
-      onOk: function() {
-        var okCount = 0, skipOff = 0;
-        ids.forEach(function(id) {
-          var p = FuloMaStore.get('products', id); if (!p) return;
-          if (p.status === 'off_shelf') { skipOff++; return; }
-          FuloMaStore.update('products', id, { status: 'off_shelf' }); okCount++;
-        });
-        renderKPI(); renderProductTable();
-        if (okCount) FuloMaToast.success('已批量下架 ' + okCount + ' 个商品');
-        if (skipOff) FuloMaToast.info('已跳过 ' + skipOff + ' 个已下架商品');
-      }
-    });
-  });
   document.getElementById('btnExport').addEventListener('click', function() {
     FuloMaToast.success('已导出 ' + getFilteredProducts().length + ' 条商品数据');
-  });
-
-  // Table action links (delegated)：上架 / 下架（编辑 / 查看详情 已改为跳转独立页面）
-  document.getElementById('productTbody').addEventListener('click', function(e) {
-    var btn = e.target.closest('[data-act]'); if (!btn) return;
-    var act = btn.getAttribute('data-act'); var id = btn.getAttribute('data-id');
-    var p = FuloMaStore.get('products', id); if (!p) return;
-    if (act === 'on') {
-      var reason = onShelfBlockReason(p);
-      if (reason) { FuloMaToast.error('「' + p.name + '」无法上架：' + reason); return; }
-      FuloMaStore.update('products', id, { status: 'on_shelf' }); FuloMaToast.success('「' + p.name + '」已上架'); renderKPI(); renderProductTable();
-    } else if (act === 'off') {
-      FuloMaConfirm.show({ title: '下架商品', content: '确定下架「' + p.name + '」吗？下架后不可购买。', danger: true, okText: '确认下架',
-        onOk: function() { FuloMaStore.update('products', id, { status: 'off_shelf' }); FuloMaToast.success('已下架'); renderKPI(); renderProductTable(); }
-      });
-    }
   });
 
   // ── 加载态（骨架屏）→ 正常渲染 ──

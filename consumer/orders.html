@@ -192,6 +192,12 @@
   var PATH = ['pending', 'paid', 'fulfilling', 'fulfilled', 'completed'];
   /* 终态集合 */
   var TERMINAL = ['completed', 'refunded', 'closed'];
+  /* Tab 分组（PRD：待付款 / 已支付 / 已完成 / 归档） */
+  var TAB_GROUPS = {
+    pending:   ['pending'],
+    paid:      ['paid', 'fulfilling', 'fulfilled'],
+    completed: ['completed', 'refunding', 'refunded', 'closed']
+  };
   var OV_KEY = 'fuloma_order_v2';
   var MALL_TYPES = ['mall'];      /* 「我的订单」仅商城单；0 USD 权益核销单走「使用管理」（BR-29） */
   var PAGE_SIZE = 5;
@@ -317,6 +323,7 @@
     zh: {
       title: '我的订单', sub: '全部订单状态、卡密与售后入口',
       tab_all: '全部', count: '共 {n} 笔订单',
+      tab_pending: '待付款', tab_paid: '已支付', tab_completed: '已完成',
       search_ph: '搜索订单号 / 商品名称',
       time_all: '全部时间', time_7: '近 7 天', time_30: '近 30 天', time_90: '近 90 天',
       empty_title: '暂无订单', empty_desc: '换个筛选条件，或去挑选心仪的商品', empty_btn: '去逛逛',
@@ -351,6 +358,7 @@
     en: {
       title: 'My Orders', sub: 'All order statuses, e-PIN codes and after-sales',
       tab_all: 'All', count: '{n} orders',
+      tab_pending: 'Pending', tab_paid: 'Paid', tab_completed: 'Completed',
       search_ph: 'Search order no. / product',
       time_all: 'All time', time_7: 'Last 7 days', time_30: 'Last 30 days', time_90: 'Last 90 days',
       empty_title: 'No orders', empty_desc: 'Try other filters, or browse products', empty_btn: 'Browse',
@@ -385,6 +393,7 @@
     ja: {
       title: '注文履歴', sub: '注文ステータス・E-PIN・アフターサービス',
       tab_all: 'すべて', count: '合計 {n} 件',
+      tab_pending: '未払い', tab_paid: '支払済み', tab_completed: '完了',
       search_ph: '注文番号 / 商品名で検索',
       time_all: '期間指定なし', time_7: '直近 7 日', time_30: '直近 30 日', time_90: '直近 90 日',
       empty_title: '注文がありません', empty_desc: '条件を変えるか商品を見てみましょう', empty_btn: '買い物へ',
@@ -438,7 +447,10 @@
     var kw = keyword.trim().toLowerCase();
     var now = Date.now();
     return src.filter(function (v) {
-      if (curTab !== 'all' && curTab !== 'archived' && v.status !== curTab) return false;
+      if (curTab !== 'all' && curTab !== 'archived') {
+        var statuses = TAB_GROUPS[curTab] || [curTab];
+        if (statuses.indexOf(v.status) < 0) return false;
+      }
       if (kw) {
         var hay = (String(v.orderNo) + ' ' + String(v.productName) + ' ' + String(v.spec)).toLowerCase();
         if (hay.indexOf(kw) < 0) return false;
@@ -452,15 +464,16 @@
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
   }
-  /* ============================ 渲染：Tab ============================ */
+  /* ============================ 渲染：Tab（四分组：待付款/已支付/已完成/归档） ============================ */
   function renderTabs() {
     var all = allViews();
     var html = '<button type="button" class="fx-tab' + (curTab === 'all' ? ' is-active' : '') + '" data-tab="all">' +
       L('tab_all') + '<span class="fx-tab__count">' + all.length + '</span></button>';
-    Object.keys(F1).forEach(function (k) {
-      var n = all.filter(function (v) { return v.status === k; }).length;
-      html += '<button type="button" class="fx-tab' + (curTab === k ? ' is-active' : '') + '" data-tab="' + k + '">' +
-        esc(stLabel(k)) + '<span class="fx-tab__count">' + n + '</span></button>';
+    Object.keys(TAB_GROUPS).forEach(function (gk) {
+      var statuses = TAB_GROUPS[gk];
+      var n = all.filter(function (v) { return statuses.indexOf(v.status) >= 0; }).length;
+      html += '<button type="button" class="fx-tab' + (curTab === gk ? ' is-active' : '') + '" data-tab="' + gk + '">' +
+        esc(L('tab_' + gk)) + '<span class="fx-tab__count">' + n + '</span></button>';
     });
     var archived = archivedViews();
     if (archived.length) {

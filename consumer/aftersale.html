@@ -172,6 +172,49 @@
 
     var shots = [];  /* 已上传截图（dataURL，仅原型内存） */
     var REASON_LABEL = { card_invalid: 'af_r_card', not_received: 'af_r_notrecv', dup_charge: 'af_r_dup', wrong_item: 'af_r_wrong', other: 'af_r_other' };
+    var TYPE_LABEL = { dispute: 'af_type_dispute', code: 'af_type_code', refund: 'af_type_refund', other: 'af_type_other' };
+
+    /* ===== 共享售后工单存储（消费端 ↔ 商户端 共用 localStorage） ===== */
+    var AS_TICKETS_KEY = 'fuloma_aftersale_tickets';
+    var AS_ORDER_OV_KEY = 'fuloma_order_v2';
+    /* 商户端工单状态 → 消费端展示文案 */
+    var AS_STATUS_LABEL = {
+      pending:   { zh: '待审核', en: 'Pending Review', ja: '審査待ち' },
+      approved:  { zh: '已通过', en: 'Approved',       ja: '承認済み' },
+      rejected:  { zh: '已拒绝', en: 'Rejected',       ja: '却下' },
+      refunding: { zh: '退款中', en: 'Refunding',      ja: '返金中' },
+      completed: { zh: '已完成', en: 'Completed',      ja: '完了' },
+      withdrawn: { zh: '已撤销', en: 'Withdrawn',      ja: '取り下げ' }
+    };
+
+    function asTicketsAll() { return FY.store.get(AS_TICKETS_KEY, []) || []; }
+    function asTicketsSave(list) { FY.store.set(AS_TICKETS_KEY, list); }
+    function asTicketOfOrder(orderId) {
+      return asTicketsAll().filter(function (t) { return t.orderId === orderId && t.status !== 'withdrawn'; })[0] || null;
+    }
+    /* 订单叠加层读写（与 orders.html 共用 fuloma_order_v2） */
+    function orderOvAll() { return FY.store.get(AS_ORDER_OV_KEY, {}) || {}; }
+    function orderOvSave(all) { FY.store.set(AS_ORDER_OV_KEY, all); }
+    function orderOvSetStatus(orderId, status) {
+      var all = orderOvAll();
+      var ov = all[orderId] || {};
+      ov.status = status;
+      ov.updatedAt = nowStr();
+      if (!ov.timeline) ov.timeline = [];
+      ov.timeline = ov.timeline.concat([{ status: status, time: nowStr(), desc: 'aftersale' }]);
+      all[orderId] = ov;
+      orderOvSave(all);
+    }
+    function orderOvClear(orderId) {
+      var all = orderOvAll();
+      delete all[orderId];
+      orderOvSave(all);
+    }
+    function nowStr() {
+      var d = new Date();
+      var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
 
     function money(n) { return FY.tenant.money(n); }
 
@@ -194,10 +237,14 @@
         FY.t('af_site_note').replace('{name}', FY.utils.escapeHtml(s.name)).replace('{cur}', FY.utils.escapeHtml(FY.tenant.currency())) + '</span>';
     }
 
-    /* ===== 订单下拉：本人本站点「已完成」订单 ===== */
+    /* ===== 订单下拉：本人本站点「已完成」且无活跃售后工单的订单 ===== */
     function renderOrderOptions() {
       var sel = document.getElementById('afOrder');
-      var completed = FY.db.myOrders(['mall']).filter(function (o) { return o.status === 'completed'; });
+      var completed = FY.db.myOrders(['mall']).filter(function (o) {
+        if (o.status !== 'completed') return false;
+        /* 已有活跃售后工单的订单不再重复申请 */
+        return !asTicketOfOrder(o.id);
+      });
       var pre = FY.utils.qs('order');
       if (!completed.length) {
         sel.innerHTML = '<option value="">' + FY.t('af_no_eligible') + '</option>';
@@ -232,7 +279,7 @@
       if (b) { shots.splice(parseInt(b.getAttribute('data-shot'), 10), 1); renderThumbs(); }
     });
 
-    /* ===== 提交申请：已完成订单 → 售后服务中（refunding） ===== */
+    /* ===== 提交申请：已完成订单 → 创建共享售后工单 + 订单叠加层置为 refunding ===== */
     document.getElementById('afSubmit').addEventListener('click', function () {
       if (!FY.tenant.guardConsumer()) return;
       var id = document.getElementById('afOrder').value;
@@ -241,43 +288,90 @@
       if (desc.length < 10) { FY.toast.show(FY.t('af_need_desc'), 'warning'); return; }
       var o = FY.db.order(id);
       if (!o || o.status !== 'completed') { FY.toast.show(FY.t('af_need_order'), 'warning'); return; }
-      o.status = 'refunding';                              /* completed → refunding（8 态） */
-      o.afterSale = {
-        type: document.getElementById('afType').value,
-        reason: document.getElementById('afReason').value,
-        reasonLabel: FY.t(REASON_LABEL[document.getElementById('afReason').value] || 'af_r_other'),
+
+      var type = document.getElementById('afType').value;
+      var reason = document.getElementById('afReason').value;
+      var u = FY.db.currentUser() || {};
+      var site = FY.tenant.currentSite() || {};
+
+      /* 1. 创建共享售后工单（写入 localStorage，商户端可读取） */
+      var ticket = {
+        id: 'AS' + Date.now(),
+        orderId: o.id,
+        orderNo: o.id,
+        userId: u.id || '',
+        userEmail: u.email || '',
+        userName: u.nickname || u.email || '用户',
+        siteId: o.siteId || FY.tenant.siteId() || '',
+        siteName: site.name || '',
+        merchantId: FY.tenant.merchantId() || '',
+        type: type,
+        typeLabel: FY.t(TYPE_LABEL[type] || 'af_type_other'),
+        reason: reason,
+        reasonLabel: FY.t(REASON_LABEL[reason] || 'af_r_other'),
         desc: desc,
-        evidence: shots.length
+        evidence: shots.length,
+        product: productName(o),
+        qty: o.qty || 1,
+        amount: Number(o.amount) || 0,
+        currency: o.currency || FY.tenant.currency() || 'USD',
+        status: 'pending',          /* 待商户审核 */
+        applyAt: nowStr(),
+        reviewNote: '',
+        reviewedAt: '',
+        refundedAt: '',
+        timeline: [{ at: nowStr(), actor: u.nickname || u.email || '消费者', action: '提起售后', desc: desc }]
       };
+      var list = asTicketsAll();
+      list.unshift(ticket);
+      asTicketsSave(list);
+
+      /* 2. 订单叠加层：completed → refunding（与 orders.html 共用 fuloma_order_v2） */
+      orderOvSetStatus(o.id, 'refunding');
+
       FY.toast.show(FY.t('af_done'), 'success');
       document.getElementById('afDesc').value = '';
       shots = []; renderThumbs();
+      document.getElementById('afOrder').value = '';
       renderOrderOptions();
       renderRecords();
     });
 
-    /* ===== 售后记录：refunding / refunded（终态） ===== */
+    /* ===== 售后记录：从共享工单存储读取，展示商户端审核状态 ===== */
     function renderRecords() {
-      var list = FY.db.myOrders(['mall']).filter(function (o) {
-        return o.status === 'refunding' || o.status === 'refunded';
+      var a = FY.tenant.account();
+      var myTickets = asTicketsAll().filter(function (t) {
+        if (t.status === 'withdrawn') return false;
+        /* 按当前用户邮箱过滤（跨端同一用户） */
+        return a && t.userEmail === a.email;
       });
       var box = document.getElementById('afRecords');
-      if (!list.length) { box.innerHTML = '<div class="af-empty">' + FY.t('af_empty') + '</div>'; return; }
-      box.innerHTML = list.map(function (o) {
-        var badge = '<span class="fx-badge fx-badge--' + FY.orders.tone(o.status) + '">' + FY.orders.label(o.status) + '</span>';
-        var dsp = (o.afterSale && o.afterSale.reasonLabel) ? ' · ' + FY.utils.escapeHtml(o.afterSale.reasonLabel) : '';
+      if (!myTickets.length) { box.innerHTML = '<div class="af-empty">' + FY.t('af_empty') + '</div>'; return; }
+
+      var lang = FY.i18n.getCurrent();
+      box.innerHTML = myTickets.map(function (t) {
+        var st = AS_STATUS_LABEL[t.status] || AS_STATUS_LABEL.pending;
+        var badgeCls = 'fx-badge--' + (t.status === 'completed' ? 'success'
+          : t.status === 'rejected' ? 'danger'
+          : t.status === 'refunding' ? 'warning'
+          : t.status === 'approved' ? 'info'
+          : 'muted');
+        var badge = '<span class="fx-badge ' + badgeCls + '">' + st[lang] + '</span>';
+        var dsp = t.reasonLabel ? ' · ' + FY.utils.escapeHtml(t.reasonLabel) : '';
         var actions = '';
-        if (o.status === 'refunding') {
-          actions = '<button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" data-withdraw="' + o.id + '">' + FY.t('af_withdraw') + '</button>';
+        /* 仅待审核状态可撤销 */
+        if (t.status === 'pending') {
+          actions = '<button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" data-withdraw="' + t.id + '">' + FY.t('af_withdraw') + '</button>';
         }
-        actions += '<a class="fx-btn fx-btn--tonal fx-btn--sm" href="order-detail.html?id=' + o.id + '">' + FY.t('af_view') + '</a>';
+        actions += '<a class="fx-btn fx-btn--tonal fx-btn--sm" href="order-detail.html?id=' + t.orderId + '">' + FY.t('af_view') + '</a>';
         return '<div class="af-rec">' +
           '<i class="fa-solid fa-shield-halved" style="color:var(--text-4)"></i>' +
           '<div class="af-rec__body">' +
-          '  <div class="af-rec__no">' + o.id + ' ' + badge + '</div>' +
-          '  <div class="af-rec__item">' + FY.utils.escapeHtml(productName(o)) + dsp + '</div>' +
+          '  <div class="af-rec__no">' + FY.utils.escapeHtml(t.orderNo) + ' ' + badge + '</div>' +
+          '  <div class="af-rec__item">' + FY.utils.escapeHtml(t.product || '商品') + dsp + '</div>' +
+          (t.reviewNote ? '<div class="af-rec__item" style="color:var(--text-3)">审核备注：' + FY.utils.escapeHtml(t.reviewNote) + '</div>' : '') +
           '</div>' +
-          '<div class="af-rec__amt">' + money(o.amount) + '</div>' +
+          '<div class="af-rec__amt">' + money(t.amount) + '</div>' +
           actions +
           '</div>';
       }).join('');
@@ -285,10 +379,19 @@
     document.getElementById('afRecords').addEventListener('click', function (e) {
       var b = e.target.closest('[data-withdraw]');
       if (!b) return;
-      var id = b.getAttribute('data-withdraw');
+      var tid = b.getAttribute('data-withdraw');
       FY.confirm.show(FY.t('confirm_title'), FY.t('confirm_withdraw_dispute') || '撤销售后申请？', function () {
-        var o = FY.db.order(id);
-        if (o && o.status === 'refunding') { o.status = 'completed'; o.afterSale = null; }  /* 撤回 → 恢复已完成 */
+        var list = asTicketsAll();
+        var idx = list.findIndex(function (t) { return t.id === tid; });
+        if (idx === -1) return;
+        var t = list[idx];
+        /* 工单标记为已撤销 */
+        t.status = 'withdrawn';
+        t.timeline = (t.timeline || []).concat([{ at: nowStr(), actor: t.userName, action: '撤销售后', desc: '消费者主动撤销' }]);
+        list[idx] = t;
+        asTicketsSave(list);
+        /* 恢复订单状态为已完成 */
+        orderOvSetStatus(t.orderId, 'completed');
         FY.toast.show(FY.t('af_withdraw_ok'), 'success');
         renderRecords();
         renderOrderOptions();

@@ -248,7 +248,7 @@ FY.i18n = {
             search_ph: '搜索游戏充值、礼品卡、电子卡密…',
             region_lang: '国家/地区与语言', region_tab: '国家/地区', lang_tab: '语言',
             balance: '余额', wallet: '钱包',
-            menu_orders: '我的订单', menu_wallet: '余额钱包', menu_coupons: '优惠券',
+            menu_orders: '我的订单', menu_wallet: '余额钱包', menu_aftersale: '售后服务', menu_coupons: '优惠券',
             menu_profile: '个人中心', menu_service: '客服服务', menu_addr: '收货管理',
             menu_favorites: '我的收藏', menu_history: '足迹历史',
             nav_group_shop: '商城', nav_group_account: '账户', nav_group_support: '支持',
@@ -303,7 +303,7 @@ FY.i18n = {
             search_ph: 'Search game top-ups, gift cards, e-PINs…',
             region_lang: 'Region & Language', region_tab: 'Region', lang_tab: 'Language',
             balance: 'Balance', wallet: 'Wallet',
-            menu_orders: 'My Orders', menu_wallet: 'Wallet', menu_coupons: 'Coupons',
+            menu_orders: 'My Orders', menu_wallet: 'Wallet', menu_aftersale: 'After-sales', menu_coupons: 'Coupons',
             menu_profile: 'Profile', menu_service: 'Customer Service', menu_addr: 'Delivery',
             menu_favorites: 'Favorites', menu_history: 'Browsing History',
             nav_group_shop: 'Shop', nav_group_account: 'Account', nav_group_support: 'Support',
@@ -358,7 +358,7 @@ FY.i18n = {
             search_ph: 'ゲーム課金、ギフトカード、E-PINを検索…',
             region_lang: '地域と言語', region_tab: '地域', lang_tab: '言語',
             balance: '残高', wallet: 'ウォレット',
-            menu_orders: '注文履歴', menu_wallet: 'ウォレット', menu_coupons: 'クーポン',
+            menu_orders: '注文履歴', menu_wallet: 'ウォレット', menu_aftersale: 'アフターサービス', menu_coupons: 'クーポン',
             menu_profile: 'マイページ', menu_service: 'カスタマーサービス', menu_addr: '受取管理',
             menu_favorites: 'お気に入り', menu_history: '閲覧履歴',
             nav_group_shop: 'ショップ', nav_group_account: 'アカウント', nav_group_support: 'サポート',
@@ -568,6 +568,8 @@ FY.tenant = {
     account: function () {
         var u = (FY.auth && FY.auth.user) ? FY.auth.user() : null;
         if (!u) return null;
+        /* 游客身份：直接返回游客对象（不查 TDB.accounts） */
+        if (u.isGuest) return { id: u.id, email: u.email, name: u.nickname || '游客', isGuest: true };
         var email = u.email, name = u.nickname || u.name;
         var list = (window.TDB && window.TDB.accounts) || [];
         if (email) for (var i = 0; i < list.length; i++) if (list[i].email === email) return list[i];
@@ -611,8 +613,9 @@ FY.tenant = {
         return s ? (s.mode || 'mall') : 'mall';
     },
     /* 消费端页面守卫：登录+站点可用+未封禁，返回 true=放行 */
-    guardConsumer: function () {
-        if (!FY.auth || !FY.auth.isLogin || !FY.auth.isLogin()) {
+    /* 页面守卫：默认强制登录；allowGuest=true 时游客可通行（购买支付流程），仅检查闭店和封禁 */
+    guardConsumer: function (allowGuest) {
+        if (!allowGuest && (!FY.auth || !FY.auth.isLogin || !FY.auth.isLogin())) {
             var mc = document.querySelector('.main-content') || document.body;
             if (mc) mc.innerHTML = '<div style="text-align:center;padding:80px 40px;"><h3>请先登录</h3><p>您需要登录后才能访问此页面</p><br><a class="fx-btn fx-btn--primary" href="login.html">前往登录</a></div>';
             return false;
@@ -793,15 +796,34 @@ FY.db = {
     paymentMethods: function () { return this.list('paymentMethods'); }
 };
 
-/* ---------- 4. 登录态 ---------- */
+/* ---------- 4. 登录态（含游客身份） ---------- */
 FY.auth = {
+    GUEST_KEY: 'fulomax_guest',
     isLogin: function () { return FY.store.raw('fulomax_isLoggedIn') === '1'; },
+    /* 游客身份：未登录时自动生成临时身份，用于购买支付流程免登录 */
+    guest: function () {
+        var g = FY.store.get(this.GUEST_KEY, null);
+        if (!g) {
+            g = {
+                id: 'guest_' + Date.now(),
+                email: 'guest_' + Date.now() + '@fuloma.com',
+                nickname: '游客',
+                isGuest: true
+            };
+            FY.store.set(this.GUEST_KEY, g);
+        }
+        return g;
+    },
     user: function () {
-        return FY.store.get('fulomax_user', null) || FY.store.get('fulomax_current_user', null);
+        /* 已登录返回真实用户，未登录返回游客身份（购买支付免登录） */
+        if (this.isLogin()) return FY.store.get('fulomax_user', null) || FY.store.get('fulomax_current_user', null);
+        return this.guest();
     },
     login: function (user) {
         FY.store.set('fulomax_user', user);
         FY.store.setRaw('fulomax_isLoggedIn', '1');
+        /* 登录后清除游客身份 */
+        FY.store.remove(this.GUEST_KEY);
     },
     logout: function () {
         FY.confirm.show(FY.t('confirm_title'), FY.t('confirm_logout'), function () {
@@ -1411,7 +1433,7 @@ FY.shell = {
             index: 'home', products: 'shop', 'product-detail': 'shop',
             'order-confirm': 'shop', 'payment-processing': 'shop', 'payment-result': 'shop',
             coupons: 'coupons', orders: 'orders', 'order-detail': 'orders',
-            balance: 'wallet', profile: 'mine', 'customer-service': 'service',
+            balance: 'wallet', aftersale: 'aftersale', profile: 'mine', 'customer-service': 'service',
             invite: 'invite',
             'agent-apply': 'mine', 'agent-center': 'mine',
             'agent-commission': 'mine', 'agent-orders': 'mine', 'agent-promote': 'mine',
@@ -1451,6 +1473,7 @@ FY.shell = {
         if (login) {
             mineLinks = link('orders', 'orders.html', 'fa-file-lines', 'menu_orders') +
                 link('wallet', 'balance.html', 'fa-wallet', 'menu_wallet') +
+                link('aftersale', 'aftersale.html', 'fa-handshake-angle', 'menu_aftersale') +
                 link('favorites', 'favorites.html', 'fa-heart', 'menu_favorites') +
                 link('history', 'footprint.html', 'fa-clock-rotate-left', 'menu_history') +
                 link('coupons', 'coupons.html', 'fa-ticket', 'nav_coupons') +
