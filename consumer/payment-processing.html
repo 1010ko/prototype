@@ -7,7 +7,7 @@
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+    <script src="../data/tenant-db.js?v=3"></script><script src="../data/tdb-helpers.js?v=3"></script>
 
     <script src="common.js?v=9"></script>
     <link rel="stylesheet" href="consumer.css?v=4">
@@ -148,7 +148,9 @@
   var paying = false;
   var order = null;
   var orderId = '';
-  var payMethod = 'balance';
+  /* 支付方式：从 order-confirm 透传的 fulomax_pay_channel 或订单自身 payMethod 读取，
+   * 兼容新口径（balance / alipayhk / paypay / stripe 等），fallback 到 'balance' */
+  var payMethod = FY.store.raw('fulomax_pay_channel') || 'balance';
 
   function money(v) { return FY.tenant.money(v); }
 
@@ -194,9 +196,19 @@
     var isBalance = payMethod === 'balance';
     document.getElementById('fyPayIcon').className = 'fa-solid ' + (isBalance ? 'fa-wallet' : 'fa-globe');
     document.getElementById('fyPayMethodName').textContent = isBalance ? t('pp_pay_balance') : t('pp_pay_online');
+    /* 对具体电子钱包显示品牌名（从订单对象或常见 key 映射） */
+    var brandMap = {
+      alipayhk: 'Alipay HK', alipaycn: 'Alipay', wechatpay: 'WeChat Pay',
+      paypay: 'PayPay', linepay: 'LINE Pay', kakaopay: 'Kakao Pay', naverpay: 'Naver Pay',
+      gopay: 'GoPay', ovo: 'OVO', paymaya: 'PayMaya', truemoney: 'TrueMoney',
+      promptpay: 'PromptPay', momo: 'MoMo', zalo: 'ZaloPay', paynow: 'PayNow',
+      touchngo: 'Touch n Go', boost: 'Boost', stripe: 'Stripe', paypal: 'PayPal',
+      visa: 'Visa', mastercard: 'Mastercard'
+    };
+    var brandName = (brandMap[payMethod] || order.payMethod);
     document.getElementById('fyPayMethodDesc').textContent = isBalance
       ? t('pp_pay_balance_desc', { money: money(FY.tenant.balance()) })
-      : t('pp_pay_online_desc');
+      : (brandName + ' · ' + t('pp_pay_online_desc'));
   }
 
   /* ---------- 倒计时 ---------- */
@@ -324,6 +336,9 @@
       setTimeout(function () { window.location.href = 'orders.html'; }, 900);
       return;
     }
+    /* 从订单对象兜底 payMethod（order-confirm 新建订单时写入了 payMethod 字段） */
+    if (order.payMethod) payMethod = order.payMethod;
+    FY.store.remove('fulomax_pay_channel');  /* 清理 */
     if (order.status !== 'pending') {
       renderSteps();
       FY.toast.show(t('pp_err_state'), 'error');

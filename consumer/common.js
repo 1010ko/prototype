@@ -704,6 +704,21 @@ FY.db = {
     order: function (id) {
         var list = (window.TDB && window.TDB.orders) || [];
         for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+        /* Fall-through：新建订单存到了 localStorage（跨页面共享） */
+        try {
+            var pending = localStorage.getItem('fulomax_pending_order');
+            if (pending) {
+                var po = JSON.parse(pending);
+                if (po && po.id === id) return po;
+            }
+            var recent = localStorage.getItem('fulomax_recent_orders');
+            if (recent) {
+                var arr = JSON.parse(recent);
+                if (Array.isArray(arr)) {
+                    for (var j = 0; j < arr.length; j++) if (arr[j].id === id) return arr[j];
+                }
+            }
+        } catch (e) {}
         return null;
     },
     /* 本人 + 本站点权益核销单（BR-29/BR-38） */

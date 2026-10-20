@@ -7,7 +7,7 @@
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+    <script src="../data/tenant-db.js?v=3"></script><script src="../data/tdb-helpers.js?v=3"></script>
 
     <script src="common.js?v=9"></script>
     <link rel="stylesheet" href="consumer.css?v=4">
@@ -820,6 +820,56 @@
 
   /* ============================ 初始化 ============================ */
   document.addEventListener('DOMContentLoaded', function () {
+    /* 运行态保护：确保 demo 账号订单可见
+     * — 浏览器缓存旧 tenant-db.js → 订单 userId 不匹配
+     * — localStorage.fuloma_site_id 残留 s002 → u009 在 s002 无 mall 订单 → 0 条
+     * — 旧 fuloma_order_v2 叠加层把订单全部 archived → allViews 过滤掉
+     * — 残留旧登录态 (jwilson 等)，它们在新 TDB 中已无 mall 订单
+     */
+    var demoEmail = 'zhangsan@example.com';
+    var cur = FY.auth.user();
+    var curEmail = cur ? cur.email : '';
+
+    /* 1. 旧登录态自动清理 → 跳登录页 */
+    if (curEmail && curEmail !== demoEmail) {
+      FY.store.remove('fulomax_isLoggedIn');
+      FY.store.remove('fulomax_user');
+      FY.store.remove('fuloma_order_v2');
+      FY.store.remove('fuloma_order_f1_v1');
+      FY.store.remove('fuloma_site_id');
+      location.href = 'login.html';
+      return;
+    }
+
+    /* 2. 当前站点订单为 0 → 自动切到 s001 并清理叠加层（覆盖站点残留 + 缓存旧数据） */
+    var siteOrders = ((window.TDB && window.TDB.orders) || []).filter(function (o) {
+      return o.type === 'mall' && o.siteId === FY.tenant.siteId();
+    });
+    if (!siteOrders.length) {
+      FY.store.remove('fuloma_site_id');
+      FY.store.remove('fuloma_order_v2');
+      FY.store.remove('fuloma_order_f1_v1');
+      location.reload();
+      return;
+    }
+
+    /* 3. 叠加层自动清理：过期订单 id 丢弃；archived 标记丢弃（演示数据不做归档） */
+    var base = baseRows();
+    var ov = ovAll();
+    var needsFix = false;
+    var fixed = {};
+    Object.keys(ov).forEach(function (k) {
+      var entry = ov[k];
+      if (!base.some(function (r) { return r.id === k; })) { needsFix = true; return; } /* 过期 id → 丢弃 */
+      if (entry.archived) { needsFix = true; } /* 演示环境不清空订单 */
+      var copy = {};
+      if (entry.status) copy.status = entry.status;
+      if (entry.timeline && entry.timeline.length) copy.timeline = entry.timeline;
+      if (entry.afterSaleId) copy.afterSaleId = entry.afterSaleId;
+      if (Object.keys(copy).length) fixed[k] = copy;
+    });
+    if (needsFix) ovSave(fixed);
+
     if (!FY.auth.isLogin()) { location.href = 'login.html'; return; }
     var qtab = FY.utils.qs('tab');
     if (qtab && (qtab === 'all' || qtab === 'archived' || F1[qtab])) curTab = qtab;

@@ -7,7 +7,7 @@
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+    <script src="../data/tenant-db.js?v=3"></script><script src="../data/tdb-helpers.js?v=3"></script>
 
     <script src="common.js?v=9"></script>
     <link rel="stylesheet" href="consumer.css?v=4">
@@ -528,12 +528,6 @@
     var box = document.getElementById('fyPayOptions');
     if (!box) return;
     var methods = getCountryPayMethods(selectedCountry);
-    /* 确保 payMethod 在当前国家可用，否则回退第一个（优先钱包余额） */
-    var available = methods.some(function (o) { return o.key === payMethod; });
-    if (!available) {
-      var walletFirst = methods.find(function (o) { return o.type === 'wallet'; });
-      payMethod = walletFirst ? walletFirst.key : methods[0].key;
-    }
     /* 钱包余额方式：检查余额是否充足 */
     var walletBal = FY.wallet.balance ? FY.wallet.balance() : 0;
     var origSubtotal = items.reduce(function (s, it) {
@@ -541,20 +535,31 @@
     }, 0);
     var promoD = Math.max(0, origSubtotal - subtotal());
     var afterAllD = Math.max(0, origSubtotal - promoD - couponDiscount(selectedCoupon));
-    var disabled = false;
+    /* 预先算出每个方式是否 disabled */
+    var mapDisabled = {};
+    methods.forEach(function (o) {
+      mapDisabled[o.key] = (o.type === 'wallet' && walletBal < afterAllD);
+    });
+    /* 确保 payMethod 在当前国家可用且未 disabled，否则回退第一个可用的 */
+    var curOk = methods.some(function (o) { return o.key === payMethod && !mapDisabled[o.key]; });
+    if (!curOk) {
+      var firstOk = methods.find(function (o) { return !mapDisabled[o.key]; });
+      payMethod = firstOk ? firstOk.key : (methods[0] && methods[0].key) || payMethod;
+    }
     box.innerHTML = methods.map(function (o) {
       var isWallet = o.type === 'wallet';
       var isActive = o.key === payMethod;
-      disabled = isWallet && walletBal < afterAllD;
+      var isDisabled = mapDisabled[o.key];
       var feeHtml = '<span class="fx-pay-option__fee">' + formatFee(o) + '</span>';
       var descHtml = '';
       if (isWallet) {
-        descHtml = '<span class="fx-pay-option__desc">' + t('oc_method_balance_desc', { money: money(walletBal) }) + '</span>';
+        descHtml = '<span class="fx-pay-option__desc">' + t('oc_method_balance_desc', { money: money(walletBal) }) + '</span>' +
+          (isDisabled ? '<span class="fx-pay-option__desc" style="color:#ff5757;font-size:11px">' + t('oc_balance_unavailable') + '</span>' : '');
       } else {
         descHtml = '<span class="fx-pay-option__desc">' + FY.utils.escapeHtml(o.name) + '</span>';
       }
-      var cls = 'fx-pay-option fx-pay-option--' + o.type + (isActive ? ' is-active' : '') + (disabled ? ' is-disabled' : '');
-      return '<button type="button" class="' + cls + '" data-pay="' + o.key + '"' + (disabled ? ' disabled' : '') + '>' +
+      var cls = 'fx-pay-option fx-pay-option--' + o.type + (isActive ? ' is-active' : '') + (isDisabled ? ' is-disabled' : '');
+      return '<button type="button" class="' + cls + '" data-pay="' + o.key + '"' + (isDisabled ? ' disabled' : '') + '>' +
         '<span class="fx-pay-channel__badge" style="background:' + o.color + '">' + o.letter + '</span>' +
         '<span><span class="fx-pay-option__name">' + (isWallet ? t('oc_method_balance') : t('oc_method_ewallet') + ' · ' + FY.utils.escapeHtml(o.name)) + '</span>' +
         descHtml + '</span>' + feeHtml +
@@ -652,30 +657,47 @@
    * 返回 {id,...} 或 null；id 形如 o001，与支付页 FY.db.order(id) 口径一致。
    */
   function pickPendingOrder() {
-    var mine = (FY.db.myOrders(['mall']) || []).filter(function (o) { return o.status === 'pending'; });
-    if (mine.length) return mine[0];
-    var all = (FY.db.list('orders') || []).filter(function (o) { return o.status === 'pending'; });
-    if (all.length) return all[0];
+    /* 不再复用 TDB 预置的旧 pending 订单（金额与当前 checkout 数据无关）。
+     * 每次提交都新建一条 pending 订单，用当前 checkout 的真实金额（含促销/优惠券/手续费）。 */
     return createPendingOrder();
   }
-  /* 动态创建一条本站点待付款订单，写入 TDB.orders，供支付页 FY.db.order(id) 读取 */
+  /* 基于 fulomax_checkout + 优惠券 + 支付方式手续费，动态创建本站点待付款订单 */
   function createPendingOrder() {
     var u = FY.db.currentUser();
     var sid = FY.tenant.siteId();
     var mid = FY.tenant.merchantId();
-    var sp = (FY.db.siteProducts() || []).filter(function (p) { return p.status === 'on'; })[0]
-          || (FY.db.siteProducts() || [])[0];
+
+    /* 重新计算最终应付金额 —— 与 renderPrice 口径完全一致 */
+    var origSubtotal = items.reduce(function (s, it) {
+      return s + (Number(it.originalPrice) || Number(it.price) || 0) * (it.quantity || it.qty || 1);
+    }, 0);
+    var promoDiscount = Math.max(0, origSubtotal - subtotal());
+    var couponDisc = couponDiscount(selectedCoupon);
+    var afterAllD = Math.max(0, origSubtotal - promoDiscount - couponDisc);
+    var pm = currentPayMethod();
+    var payFee = (pm && pm.fee) ? Math.round(afterAllD * pm.fee * 100) / 100 : 0;
+    var grandTotal = Math.round((afterAllD + payFee) * 100) / 100;
+
     var newId = 'o_demo_' + Date.now();
     var order = {
       id: newId,
       type: 'mall',
       merchantId: mid,
       siteId: sid,
-      productId: sp ? sp.productId : 'p001',
+      productId: (items[0] && items[0].productId) || 'p001',
       userId: u ? u.id : 'u009',
-      amount: sp ? Number(sp.sitePrice) : 6.99,
+      amount: grandTotal,
+      originalAmount: origSubtotal,
+      promoDiscount: promoDiscount,
+      couponDiscount: couponDisc,
+      payFee: payFee,
+      payMethod: payMethod,
+      country: selectedCountry,
       currency: FY.tenant.currency() || 'USD',
       status: 'pending',
+      items: items,
+      shippingEmail: document.getElementById('fyEmail') ? document.getElementById('fyEmail').value : '',
+      shippingPhone: document.getElementById('fyPhone') ? document.getElementById('fyPhone').value : '',
       createdAt: new Date().toISOString()
     };
     if (window.TDB && window.TDB.orders) window.TDB.orders.push(order);
@@ -711,7 +733,13 @@
         return;
       }
       var tdbId = String(pendingOrder.id);
-      FY.store.remove('fulomax_pending_order');            /* 清理可能残留的本地单号，避免串单 */
+      /* 把完整订单对象存 localStorage，保证跨页面 payment-processing 能读取到 */
+      FY.store.set('fulomax_pending_order', pendingOrder);
+      /* 同时写入 recent_orders 数组（最近 5 条） */
+      var recent = FY.store.get('fulomax_recent_orders') || [];
+      recent = [pendingOrder].concat(recent.filter(function (o) { return o.id !== pendingOrder.id; })).slice(0, 5);
+      FY.store.set('fulomax_recent_orders', recent);
+      FY.store.remove('fulomax_pay_order');            /* 清理可能残留的本地单号，避免串单 */
       FY.store.set('fulomax_pay_order', tdbId);            /* 兼容支付页从 store 读取 */
       /* 记录所选国际支付渠道 → 支付处理页展示 */
       FY.store.set('fulomax_pay_channel', payMethod);
