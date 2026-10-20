@@ -341,7 +341,14 @@
         + '<td class="num-right"><span class="vo-num">' + Number(o.quantity || 0) + '</span></td>'
         + '<td class="num-right"><span class="vo-num">' + money(o.value) + '</span></td>'
         + '<td>' + tag(st.cls, st.text) + '</td>'
-        + '<td class="table-actions"><a class="action-link" data-act="detail" data-id="' + esc(o.id) + '">详情</a></td>'
+        + '<td class="table-actions">'
+        + (o.status === 'pending'
+          ? '<a class="action-link" data-act="verify" data-id="' + esc(o.id) + '">核销</a>'
+          : '')
+        + (o.status === 'pending'
+          ? '<a class="action-link" style="color:var(--color-error);" data-act="void" data-id="' + esc(o.id) + '">失效</a>'
+          : '')
+        + '<a class="action-link" data-act="detail" data-id="' + esc(o.id) + '">详情</a></td>'
         + '</tr>';
     }).join('');
     renderPager(rows.length);
@@ -406,6 +413,203 @@
         FuloMaToast.success('已导出 核销订单_' + today() + '.csv（共 ' + rows.length + ' 行）');
       },
       onCancel: function () { FuloMaToast.info('已取消导出'); }
+    });
+  }
+
+  /* ─── TDB 辅助：在数组中按 id 定位元素并就地更新 ─── */
+  function tdbUpsert(arr, id, patch) {
+    if (!arr) return null;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i].id === id) {
+        for (var k in patch) arr[i][k] = patch[k];
+        return arr[i];
+      }
+    }
+    return null;
+  }
+  function tdbUpdateBy(arr, key, val, patch) {
+    if (!arr) return null;
+    for (var i = 0; i < arr.length; i++) {
+      if (String(arr[i][key]) === String(val)) {
+        for (var k in patch) arr[i][k] = patch[k];
+        return arr[i];
+      }
+    }
+    return null;
+  }
+
+  /* ─── MER-24/25/26 核销联动：verify 时同步 TDB 多实体 ─── */
+  function cascadeVerify(o) {
+    var now = new Date().toISOString();
+    var msgs = [];
+
+    /* ① entitlements 联动：同 grantId + accountId + siteId 的 pending/claimed → completed */
+    var T = window.TDB || {};
+    var ents = T.entitlements || [];
+    var matchedEnt = null;
+    for (var i = 0; i < ents.length; i++) {
+      var e = ents[i];
+      if (e.grantId === o.grantId && e.accountId === o.accountId && e.siteId === o.siteId) {
+        if (!matchedEnt) matchedEnt = e;
+        if (e.status !== 'completed' && e.status !== 'failed') {
+          e.status = 'completed';
+          e.usedAt = e.usedAt || now;
+          e.completedAt = now;
+        }
+      }
+    }
+    if (matchedEnt) msgs.push('权益记录已置为已完成');
+
+    /* ② benefitGrants 联动：grantId → usedCount++ / pendingCount-- */
+    if (o.grantId && T.benefitGrants) {
+      var grant = tdbUpsert(T.benefitGrants, o.grantId, {});
+      if (grant) {
+        grant.usedCount = (grant.usedCount || 0) + Number(o.quantity || 1);
+        grant.pendingCount = Math.max(0, (grant.pendingCount || 0) - Number(o.quantity || 1));
+        grant.status = (grant.pendingCount === 0 && grant.claimedCount >= (grant.totalQuota || 0))
+          ? 'fulfilled' : grant.status;
+        grant.lastUpdated = now;
+        msgs.push('发放批次计数已同步');
+      }
+    }
+
+    /* ③ balance 型核销 → TDB.balances 入账 */
+    if (o.type === 'balance' && T.balances) {
+      var bal = null;
+      for (var j = 0; j < T.balances.length; j++) {
+        if (T.balances[j].accountId === o.accountId && T.balances[j].siteId === o.siteId) {
+          bal = T.balances[j]; break;
+        }
+      }
+      if (!bal) {
+        bal = {
+          id: 'bal_' + o.id,
+          merchantId: o.merchantId,
+          siteId: o.siteId,
+          accountId: o.accountId,
+          balance: Number(o.value || 0),
+          currency: o.currency || 'USD',
+          source: 'enterprise_balance_verify',
+          status: 'active',
+          lastUpdated: now
+        };
+        T.balances.push(bal);
+        msgs.push('已为客户创建钱包余额账户');
+      } else {
+        bal.balance = Number(bal.balance || 0) + Number(o.value || 0);
+        bal.lastUpdated = now;
+        msgs.push('钱包余额已入账 ' + money(o.value));
+      }
+    }
+
+    return msgs;
+  }
+
+  /* ─── MER-24/25 失效联动：void 时回收 TDB 多实体 ─── */
+  function cascadeVoid(o) {
+    var now = new Date().toISOString();
+    var T = window.TDB || {};
+    var msgs = [];
+
+    /* ① entitlements 联动：pending/claimed 状态的回退 / completed 已核销的不回退 */
+    var ents = T.entitlements || [];
+    for (var i = 0; i < ents.length; i++) {
+      var e = ents[i];
+      if (e.grantId === o.grantId && e.accountId === o.accountId && e.siteId === o.siteId) {
+        if (e.status === 'Pending Claim' || e.status === 'Claimed') {
+          /* 发放撤销：回到待领取 */
+          e.status = 'Pending Claim';
+          e.claimedAt = null;
+          e.usedAt = null;
+          e.completedAt = null;
+        }
+      }
+    }
+    msgs.push('权益记录已回收');
+
+    /* ② benefitGrants 联动：grantId → usedCount-- / pendingCount++（若尚未核销完成） */
+    if (o.grantId && T.benefitGrants) {
+      var grant = tdbUpsert(T.benefitGrants, o.grantId, {});
+      if (grant) {
+        if ((grant.usedCount || 0) >= Number(o.quantity || 1)) {
+          grant.usedCount = grant.usedCount - Number(o.quantity || 1);
+        }
+        grant.pendingCount = (grant.pendingCount || 0) + Number(o.quantity || 1);
+        grant.lastUpdated = now;
+        msgs.push('发放批次计数已回收');
+      }
+    }
+
+    return msgs;
+  }
+
+  /* ─── 核销操作 ─── */
+  function verifyOrder(id) {
+    var list = orders();
+    var o = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { o = list[i]; break; }
+    if (!o) { FuloMaToast.warning('核销订单不存在'); return; }
+    if (o.status !== 'pending') { FuloMaToast.warning('仅待核销状态可执行核销'); return; }
+
+    FuloMaConfirm.show({
+      title: '确认核销',
+      content: '确认客户「' + esc(customerName(o)) + '」已完成对权益（' + esc(VERIFY_TYPE[o.type] || o.type) + ' · ' + esc(itemName(o)) + ' · ' + Number(o.quantity || 0) + '件 · ' + money(o.value) + '）的核销？核销完成后价值计入企业已消耗份额。',
+      okText: '确认核销',
+      onOk: function () {
+        var now = new Date().toISOString();
+        /* ① 更新 TDB.enterpriseVerifyOrders */
+        var T = window.TDB || {};
+        tdbUpsert(T.enterpriseVerifyOrders, o.id, { status: 'verified', verifiedAt: now, voidReason: null });
+        /* ② 级联联动 entitlements + benefitGrants + balances */
+        var msgs = cascadeVerify(o);
+        renderKpi(); renderTable();
+        FuloMaToast.success('核销成功 · ' + msgs.length + ' 项联动已执行');
+      },
+      onCancel: function () { FuloMaToast.info('已取消核销'); }
+    });
+  }
+
+  /* ─── 失效操作（voidReason 必填）─── */
+  function voidOrder(id) {
+    var list = orders();
+    var o = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { o = list[i]; break; }
+    if (!o) { FuloMaToast.warning('核销订单不存在'); return; }
+    if (o.status !== 'pending') { FuloMaToast.warning('仅待核销状态可标记失效'); return; }
+
+    /* 自定义弹窗：必填 voidReason */
+    var modal = document.createElement('div');
+    modal.className = 'modal-backdrop';
+    modal.style.display = 'flex';
+    modal.innerHTML =
+      '<div class="modal">'
+      + '<div class="modal__header"><span>标记失效</span><span class="drawer__close" data-vd-close>×</span></div>'
+      + '<div class="modal__body">'
+      + '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">订单 <b>' + esc(o.id) + '</b>（客户：' + esc(customerName(o)) + ' · 权益：' + esc(itemName(o)) + '）标记为已失效后不可恢复，请填写失效原因：</div>'
+      + '<textarea id="voVoidReason" placeholder="例如：发放撤销、权益作废、超有效期未核销…" style="width:100%;min-height:80px;padding:8px 12px;border:1px solid var(--border-color-split);border-radius:var(--radius-md);font-size:13px;resize:vertical;" maxlength="200"></textarea>'
+      + '<div id="voVoidReasonErr" style="color:var(--color-error);font-size:12px;margin-top:4px;display:none;">失效原因为必填项</div>'
+      + '</div>'
+      + '<div class="modal__footer"><div style="flex:1;"></div>'
+      + '<button class="btn" data-vd-close>取消</button>'
+      + '<button class="btn btn-primary" data-vd-ok>确认失效</button>'
+      + '</div></div>';
+    document.body.appendChild(modal);
+
+    function close() { document.body.removeChild(modal); }
+    modal.querySelector('[data-vd-close]').addEventListener('click', close);
+    modal.querySelector('[data-vd-ok]').addEventListener('click', function () {
+      var reason = modal.querySelector('#voVoidReason').value.trim();
+      if (!reason) {
+        modal.querySelector('#voVoidReasonErr').style.display = 'block';
+        return;
+      }
+      var now = new Date().toISOString();
+      var T = window.TDB || {};
+      tdbUpsert(T.enterpriseVerifyOrders, o.id, { status: 'voided', verifiedAt: null, voidReason: reason });
+      var msgs = cascadeVoid(o);
+      close();
+      renderKpi(); renderTable();
+      FuloMaToast.success('已标记为失效 · ' + msgs.join('，'));
     });
   }
 
@@ -476,8 +680,12 @@
   document.getElementById('voTbody').addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
     if (!el) return;
-    if (el.getAttribute('data-act') === 'detail') openDetail(el.getAttribute('data-id'));
-    else if (el.getAttribute('data-act') === 'retry') { clearError(); loadList(true); FuloMaToast.info('正在重试加载核销订单…'); }
+    var act = el.getAttribute('data-act');
+    var id = el.getAttribute('data-id');
+    if (act === 'detail') openDetail(id);
+    else if (act === 'verify') verifyOrder(id);
+    else if (act === 'void') voidOrder(id);
+    else if (act === 'retry') { clearError(); loadList(true); FuloMaToast.info('正在重试加载核销订单…'); }
   });
   document.getElementById('voPager').addEventListener('click', function (e) {
     var el = e.target.closest('.page-item');

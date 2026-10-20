@@ -6,6 +6,9 @@
 <title>商城列表 - FuloMa商户端</title>
 <link rel="stylesheet" href="fuloma-design.css?v=20261015">
 <style>
+  /* ── 弹窗底色：2026-10 浮层统一口径（--bg-modal；商户端基线暂未定义该 token 时回退容器底色） ── */
+  .modal{background:var(--bg-modal,var(--bg-container));}
+
   /* ── 表格操作栏 ── */
   .ml-table-bar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border-color);gap:12px;flex-wrap:wrap;}
   .ml-table-bar__left{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-secondary);}
@@ -20,6 +23,8 @@
   .ml-ops{text-align:right;white-space:nowrap;}
   .ml-ops .action-link{margin-left:12px;}
   .ml-ops .action-link:first-child{margin-left:0;}
+  /* 发布上架置灰（开店准备必需项未过，PRD §3.2：置灰 + title） */
+  .action-link--disabled,.action-link--disabled:hover{color:var(--text-quaternary);cursor:not-allowed;}
   tr.ml-row--new{background:var(--primary-color-light);}
   tr.ml-row--new:hover{background:var(--primary-color-light);}
 
@@ -148,7 +153,7 @@
       <!-- ── 筛选查询 ── -->
       <div class="card" style="margin-bottom:16px;padding:16px 20px;">
         <div class="filter-bar">
-          <input class="fl-input" id="fKeyword" type="text" placeholder="搜索版本名称 / 商城名称" style="width:220px;">
+          <input class="fl-input" id="fKeyword" type="text" placeholder="搜索版本名称 / 商城名称">
           <select class="fl-select" id="fTemplate">
             <option value="">全部商城模版</option>
           </select>
@@ -185,7 +190,7 @@
                             <th style="width:90px;">状态</th>
                             <th style="width:130px;">更新时间</th>
                             <th style="width:130px;">上线时间</th>
-                            <th style="width:200px;text-align:right;">操作</th>
+                            <th style="width:240px;text-align:right;">操作</th>
                           </tr>
                         </thead>
             <tbody id="mallTableBody"></tbody>
@@ -313,10 +318,6 @@
             <div class="form-item">
               <label class="form-item__label">客服邮箱</label>
               <input type="text" class="fl-input" id="wizEmail" placeholder="如：service@fuloma.com">
-            </div>
-            <div class="form-item">
-              <label class="form-item__label">ICP 备案号</label>
-              <input type="text" class="fl-input" id="wizIcp" placeholder="如：京ICP备2024000001号-1">
             </div>
           </div>
           <div class="form-item">
@@ -599,11 +600,18 @@
         return '<span class="tag tag--default" style="font-size:11px;padding:0 6px;margin:0 4px 4px 0;">' + esc(siteName(sid)) + '</span>';
       }).join('') || '<span style="color:var(--text-quaternary);">未绑定站点</span>';
 
-      var ops = '<a class="action-link" href="javascript:void(0)" onclick="goDecorate(\'' + v.id + '\')" title="装修该版本的消费端页面">装修</a>'
-        + '<a class="action-link" href="javascript:void(0)" onclick="openEditMall(\'' + v.id + '\')">编辑</a>'
+      /* 行操作 = 管理 / 装修 / 编辑 / 发布上架(下架)（OQ-05）；
+         发布必需项 = 绑定站点 + 上架商品≥1（PRD §3.1）：未过置灰 + title 提示，点击仍有拦截 toast 反馈 */
+      var miss = publishMissing(v);
+      var ops = '<a class="action-link" href="mall-workspace.html?version=' + encodeURIComponent(v.id) + '" title="进入商城工作台">管理</a>'
+        + '<a class="action-link" href="javascript:void(0)" onclick="goDecorate(\'' + v.id + '\')" title="装修该版本的消费端页面">装修</a>'
+        + '<a class="action-link" href="javascript:void(0)" onclick="openEditMall(\'' + v.id + '\')" title="编辑版本基础信息、商城信息与绑定站点">编辑</a>'
         + (v.status === 'enabled'
-          ? '<a class="action-link action-link--warning" href="javascript:void(0)" onclick="toggleMall(\'' + v.id + '\')">下架</a>'
-          : '<a class="action-link" href="javascript:void(0)" onclick="publishMall(\'' + v.id + '\')">发布上架</a>');
+          ? '<a class="action-link action-link-danger" href="javascript:void(0)" onclick="toggleMall(\'' + v.id + '\')" title="下架该版本，消费者将无法访问">下架</a>'
+          : '<a class="action-link' + (miss.length ? ' action-link--disabled' : '')
+            + '" href="javascript:void(0)" onclick="publishMall(\'' + v.id + '\')"'
+            + (miss.length ? ' title="开店准备未完成：' + esc(miss.join('、')) + '，补齐后方可发布"' : ' title="发布该版本，消费者即可访问"')
+            + '>发布上架</a>');
 
       return '<tr class="' + (isNew ? 'ml-row--new' : '') + '">'
         + '<td class="num-center">' + seq + '</td>'
@@ -648,11 +656,11 @@
     renderTable();
   });
 
-  /* ── 装修：携带版本 ID 进入装修页 ── */
+  /* ── 装修：携带版本 ID 进入装修页（OQ-03：统一跳 mall-decorate.html，与工作台卡片2 一致） ── */
   window.goDecorate = function(versionId){
     var v = findMall(versionId);
     if(!v){ FuloMaToast.warning('商城版本不存在或已被删除'); return; }
-    window.location.href = 'page-config.html?version=' + encodeURIComponent(v.id);
+    window.location.href = 'mall-decorate.html?version=' + encodeURIComponent(v.id);
   };
 
   /* ── 表单校验小工具：字段下方提示 ── */
@@ -743,7 +751,7 @@
   }
   window.openEditMall = function(versionId){
     var v = findMall(versionId);
-    if(!v) return;
+    if(!v){ FuloMaToast.warning('商城版本不存在或已被删除'); renderTable(); return; }
     $('editMallId').value = v.id;
     $('editVersionName').value = v.name || '';
     $('editTpl').innerHTML = TEMPLATES.map(function(t){
@@ -793,36 +801,55 @@
     FuloMaToast.success('商城版本「' + vName + '」已更新');
   });
 
-  /* ── 发布上架 / 下架（draft|disabled → enabled → disabled）── */
+  /* ── 发布上架 / 下架（draft|disabled → enabled → disabled）──
+     装修检查统一读工作台数据键 fuloma:ws:{vid}:deco 的 saved（OQ-03，废除 page-config 遗留键读取） */
   function hasDecoCfg(versionId){
-    var pages = ['home', 'detail', 'profile'];
-    for(var i = 0; i < pages.length; i++){
-      try {
-        var d = JSON.parse(localStorage.getItem('fuloma:page-config:' + versionId + ':' + pages[i]) || 'null');
-        if(d && d.savedAt) return true;
-      } catch(e) {}
-    }
-    return false;
+    try {
+      var d = JSON.parse(localStorage.getItem('fuloma:ws:' + versionId + ':deco') || 'null');
+      return !!(d && d.saved);
+    } catch(e) { return false; }
+  }
+  /* 上架商品计数：fuloma:ws:{vid}:products 中 status==='on'；
+     无数据回退 DEFAULT_PRODUCTS 口径（默认 2 件在架，与工作台/商品页一致，PRD §2.1-9） */
+  function onShelfCount(versionId){
+    var list = null;
+    try { list = JSON.parse(localStorage.getItem('fuloma:ws:' + versionId + ':products') || 'null'); } catch(e) {}
+    if(!list || !list.length) return 2;
+    var n = 0;
+    for(var i = 0; i < list.length; i++){ if(list[i] && list[i].status === 'on') n++; }
+    return n;
+  }
+  /* 发布必需项（PRD §3.1）：已绑定站点 + 已上架商品≥1；装修/基础设置为建议项，未满足仅警示不阻断 */
+  function publishMissing(v){
+    var miss = [];
+    if(!(v.siteIds || []).length) miss.push('绑定站点');
+    if(onShelfCount(v.id) < 1) miss.push('上架商品');
+    return miss;
   }
   window.publishMall = function(versionId){
     var v = findMall(versionId);
-    if(!v) return;
-    if(!(v.siteIds || []).length){ FuloMaToast.warning('该版本尚未绑定站点，请先编辑绑定站点'); return; }
+    if(!v){ FuloMaToast.warning('商城版本不存在或已被删除'); renderTable(); return; }
+    var miss = publishMissing(v);
+    if(miss.length){ FuloMaToast.warning('请先完成开店准备必需项（' + miss.join('、') + '）'); return; }
     var sites = (v.siteIds || []).map(siteName).join('、');
     var content = '确认发布商城版本「' + esc(v.name) + '」到站点：' + esc(sites) + '？发布后消费者可立即访问。'
       + (hasDecoCfg(v.id) ? '' : '<br><span style="color:var(--color-warning);">该版本尚未保存装修配置，将按模版默认样式展示。</span>');
     FuloMaConfirm.show({
       title: '发布上架', content: content, okText: '确认发布',
       onOk: function(){
-        FuloMaMall.update(v.id, { status: 'enabled', updated: nowStr() });
+        /* onOk 前二次校验（PRD §3.2）：数据可能已在他处变更 */
+        var cur = findMall(versionId);
+        if(!cur || publishMissing(cur).length){ FuloMaToast.warning('请先完成开店准备必需项'); renderTable(); return; }
+        /* 首次发布写入 onlineTime（PRD §3.1 终态完整性） */
+        FuloMaMall.update(versionId, { status: 'enabled', onlineTime: cur.onlineTime || nowStr(), updated: nowStr() });
         renderTable();
-        FuloMaToast.success('商城版本「' + v.name + '」已发布上架');
+        FuloMaToast.success('商城版本「' + cur.name + '」已发布上架');
       }
     });
   };
   window.toggleMall = function(versionId){
     var v = findMall(versionId);
-    if(!v) return;
+    if(!v){ FuloMaToast.warning('商城版本不存在或已被删除'); renderTable(); return; }
     FuloMaConfirm.show({
       title: '确认下架',
       content: '确定要下架商城版本「' + esc(v.name) + '」吗？下架后消费者无法访问其绑定站点，存量订单售后仍可继续处理。',
@@ -1008,7 +1035,6 @@
     $('wizEmail').value = '';
     $('wizAgreement').value = '';
     $('wizPrivacy').value = '';
-    $('wizIcp').value = '';
     $('wizSiteError').textContent = '';
     $('wizTplError').textContent = '';
     clearErrors(['wizVersionName', 'wizMallName', 'wizRegion', 'wizLanguage']);
@@ -1086,20 +1112,20 @@
       privacy: $('wizPrivacy').value.trim(),
       phone: $('wizPhone').value.trim(),
       email: $('wizEmail').value.trim(),
-      icp: $('wizIcp').value.trim(),
+      icp: '',
       status: 'draft',
       updated: nowStr()
     };
     FuloMaMall.add(newVersion);
 
-    /* 创建后回到列表：状态「草稿」，在列表中点击「装修」后再发布上架 */
+    /* 创建后回到列表：状态「草稿」，点击「装修」或「管理」进入工作台后再发布上架 */
     lastCreatedId = newVersion.id;
     filters.keyword = ''; filters.tpl = ''; filters.status = '';
     $('fKeyword').value = ''; $('fTemplate').value = ''; $('fStatus').value = '';
     pagination.page = 1;
     $('wizardModal').style.display = 'none';
     renderTable();
-    FuloMaToast.success('商城版本「' + newVersion.name + '」已创建（草稿），请点击「装修」后再发布上架');
+    FuloMaToast.success('商城版本「' + newVersion.name + '」已创建（草稿），请完成装修后再发布上架');
   });
 
 

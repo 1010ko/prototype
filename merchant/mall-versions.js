@@ -21,8 +21,8 @@
 (function (global) {
   'use strict';
 
-  /* key 带 v2 */
-  var KEY = 'fuloma:mall-versions:v2';
+  /* key 带 v3（v3：种子新增「全球通用版」V1005，强制刷新旧缓存） */
+  var KEY = 'fuloma:mall-versions:v3';
   var SITE_KEY = 'fuloma:sites:v2';
 
   /* ── 商城模版（创建向导第①步 + 商城模版页；装修页按模版加载对应功能模块）──
@@ -116,6 +116,23 @@
     return id || '—';
   }
 
+  /* ── 自定义页面模版（商城模版页「自定义页面模版」Tab + 自定义列表新建/编辑；2026-10-19 新增）──
+     类型：show=展示页面 / topic=专题页面 / land=落地页
+     字段：id / type / name / description / color（主题色） / features（能力标签） */
+  var PAGE_TEMPLATES = [
+    { id: 'pt_show_001', type: 'show', name: '品牌展示模版', color: '#0068e0', description: '适合品牌形象与商城介绍的自定义页面模版，支持轮播图、图文模块与自定义页脚', features: ['轮播图', '图文模块', '自定义页脚'] },
+    { id: 'pt_show_002', type: 'show', name: '关于我们模版', color: '#722ed1', description: '适合「关于我们 / 联系我们」类展示页面，内置团队介绍、时间线与联系方式模块', features: ['团队介绍', '时间线', '联系方式'] },
+    { id: 'pt_topic_001', type: 'topic', name: '大促活动专题模版', color: '#fa8c16', description: '适合大促、节日营销的活动专题页面，内置倒计时、优惠券入口与爆款商品楼层', features: ['倒计时', '优惠券入口', '爆款楼层'] },
+    { id: 'pt_topic_002', type: 'topic', name: '新品发布专题模版', color: '#13c2c2', description: '适合新品发布的专题页面，支持视频头图、卖点图文与预约/抢购按钮组件', features: ['视频头图', '卖点图文', '预约组件'] },
+    { id: 'pt_land_001', type: 'land', name: '投放落地页模版', color: '#52c41a', description: '适合广告投放引流的落地页，首屏主张 + 转化按钮 + 信任背书，支持转化埋点', features: ['转化按钮', '信任背书', '转化埋点'] },
+    { id: 'pt_land_002', type: 'land', name: '拉新注册落地页模版', color: '#eb2f96', description: '适合拉新裂变场景的注册落地页，内置新人礼包展示与注册引导表单', features: ['新人礼包', '注册引导', '分享组件'] }
+  ];
+  function pageTemplates() { return PAGE_TEMPLATES; }
+  function pageTplName(id) {
+    for (var i = 0; i < PAGE_TEMPLATES.length; i++) if (PAGE_TEMPLATES[i].id === id) return PAGE_TEMPLATES[i].name;
+    return id || '—';
+  }
+
   /* ── 站点（共享源：站点管理页与创建向导「选择站点」同源）── */
   function loadSites() {
     try {
@@ -145,7 +162,32 @@
   global.FuloMaMall = {
     KEY: KEY, SEED: SEED, TEMPLATES: TEMPLATES,
     load: load, save: save, get: get, add: add, update: update, remove: remove, nextId: nextId,
-    templates: templates, tplName: tplName, siteOwner: siteOwner
+    templates: templates, tplName: tplName, siteOwner: siteOwner,
+    pageTemplates: pageTemplates, pageTplName: pageTplName
   };
   global.FuloMaSites = { KEY: SITE_KEY, SEED: SEED_SITES, load: loadSites, save: saveSites, get: getSite };
+})(window);
+
+/* ============================================================
+ * 2026-10-19 末尾纯追加（卡B / OQ-02 裁决）：种子站点就近补 tz
+ * - 仅对 SEED_SITES 中缺失 tz 的条目按站点 id 就近补齐，不改既有导出结构与字段；
+ * - tz 取值与 site-mall.html「站点编辑-时区」下拉枚举一致（不扩枚举）；
+ * - FuloMaSites.SEED 与内部 SEED_SITES 为同一数组引用，此处补齐后
+ *   loadSites() 返回的种子副本即含 tz；
+ * - 旧 localStorage（fuloma:sites:v2）缓存站点无 tz 时，由展示层以「—」兜底，
+ *   其余页面（site-mall / mall-list / 四子页等）仅新增可选字段读取，不受影响。
+ * ============================================================ */
+(function (global) {
+  var seed = global.FuloMaSites && global.FuloMaSites.SEED;
+  if (!seed || !seed.length) return;
+  var TZ_NEAR = {
+    s001: '(UTC+07:00) 曼谷', /* 东南亚站 */
+    s002: '(UTC-05:00) 纽约', /* 北美站 */
+    s003: '(UTC+09:00) 东京', /* 日韩站 */
+    s004: '(UTC+00:00) 伦敦', /* 欧洲站 */
+    s005: '(UTC+08:00) 北京'  /* 中东站（枚举内就近取值） */
+  };
+  seed.forEach(function (s) {
+    if (s && !s.tz && TZ_NEAR[s.id]) s.tz = TZ_NEAR[s.id];
+  });
 })(window);

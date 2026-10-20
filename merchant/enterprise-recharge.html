@@ -493,8 +493,46 @@
         r.arrivalTime = t;
         r.timeline.push({ t: t, text: '确认到账，金额已入企业钱包' });
         FuloMaStore.update(STORE_KEY, r.id, r);
+
+        /* ─── MER-13 回写 TDB.enterpriseWallet 余额 ─── */
+        var T = window.TDB;
+        if (T && T.enterpriseWallet) {
+          var mid = TDBH.merchantId();
+          /* 匹配规则：同 merchantId + enterpriseId，siteId 取 r.siteId（若有）否则取首条 */
+          var matched = null;
+          var fallbackFirst = null;
+          for (var i = 0; i < T.enterpriseWallet.length; i++) {
+            var w = T.enterpriseWallet[i];
+            if (w.merchantId !== mid || w.enterpriseId !== r.enterpriseId) continue;
+            if (!fallbackFirst) fallbackFirst = w;
+            if (r.siteId && w.siteId === r.siteId) { matched = w; break; }
+          }
+          if (!matched) matched = fallbackFirst;
+
+          var now = new Date().toISOString();
+          if (matched) {
+            matched.balance = Number(matched.balance || 0) + Number(r.amount || 0);
+            matched.lastUpdated = now;
+          } else {
+            /* 企业首次充值，创建钱包（默认挂站点 s001） */
+            matched = {
+              id: 'ew_' + r.id,
+              merchantId: mid,
+              enterpriseId: r.enterpriseId,
+              siteId: r.siteId || 's001',
+              balance: Number(r.amount || 0),
+              currency: 'USD',
+              status: 'active',
+              lastUpdated: now
+            };
+            T.enterpriseWallet.push(matched);
+          }
+          r._walletAfter = matched.balance; /* 仅用于 toast 展示 */
+        }
+
         renderKPI(); renderCharts(); renderTable();
-        FuloMaToast.success('已确认到账');
+        var after = r._walletAfter != null ? ' · 企业钱包余额 → ' + money(r._walletAfter) : '';
+        FuloMaToast.success('已确认到账' + after);
       }
     });
   }

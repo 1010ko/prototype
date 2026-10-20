@@ -266,6 +266,102 @@
   function siteName(id) { var s = siteById(id); return s ? s.name : (id || '—'); }
   function siteCur(id) { var s = siteById(id); return (s && s.currency) || 'USD'; }
   function money(n, siteId) { return TDBH.money(Number(n) || 0, siteCur(siteId)); }
+  function nowISO() { return new Date().toISOString(); }
+  function nowStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth()+1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' '
+      + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+  }
+
+  /* ─── MER-15: TDB 企业采购单 → 页面渲染字段映射 ───
+   * TDB 字段：id/merchantId/enterpriseId/siteId/productId/quantity/unitPrice/amount/currency/status/isReturnable/orderRef/createdAt
+   * 页面需要补充：enterprise(名称)/productName/sku/cardType/payStatus/fulfillStatus/submitTime/payTime/fulfillTime/completeTime/shareQty/supplier/cancelReason/failReason
+   * 同时保留用户可能在 localStorage 存的自定义采购单（SEED_ORDERS 迁移通道）
+   */
+  var _epoInit = false;
+  function mergeTdbPurchaseOrders() {
+    var T = window.TDB || {};
+    var TDB_ORDS = T.enterprisePurchaseOrders || [];
+    var PRODS = T.products || [];
+    var SITE_PRODS = T.siteProducts || [];
+    var ENTS = T.enterprises || [];
+
+    function entName(id) {
+      for (var i = 0; i < ENTS.length; i++) if (ENTS[i].id === id) return ENTS[i].name;
+      return id || '—';
+    }
+    function prodName(id) {
+      for (var i = 0; i < PRODS.length; i++) if (PRODS[i].id === id) return PRODS[i].name;
+      for (var i = 0; i < SITE_PRODS.length; i++) if (SITE_PRODS[i].id === id) return SITE_PRODS[i].name;
+      return id || '—';
+    }
+
+    /* TDB status → 页面 payStatus + fulfillStatus 映射 */
+    function mapStatus(tdbStatus) {
+      switch (tdbStatus) {
+        case 'pending_pay': return { payStatus: 'unpaid', fulfillStatus: 'pending' };
+        case 'paid':        return { payStatus: 'paid',   fulfillStatus: 'pending' };
+        case 'fulfilling':  return { payStatus: 'paid',   fulfillStatus: 'fulfilling' };
+        case 'completed':   return { payStatus: 'paid',   fulfillStatus: 'completed' };
+        case 'fulfilled':   return { payStatus: 'paid',   fulfillStatus: 'completed' };
+        case 'failed':      return { payStatus: 'paid',   fulfillStatus: 'failed' };
+        case 'cancelled':   return { payStatus: 'paid',   fulfillStatus: 'cancelled' };
+        default:            return { payStatus: 'unpaid', fulfillStatus: 'pending' };
+      }
+    }
+
+    var result = [];
+    TDB_ORDS.forEach(function (o) {
+      if (o.merchantId !== TDBH.merchantId()) return;
+      var mp = mapStatus(o.status);
+      var submitTime = TDBH.fx.datetime(o.createdAt) || nowStr();
+      result.push({
+        id: o.id, merchantId: o.merchantId,
+        siteId: o.siteId,
+        enterpriseId: o.enterpriseId, enterprise: entName(o.enterpriseId),
+        productId: o.productId, productName: prodName(o.productId), sku: prodName(o.productId),
+        cardType: 'activation', /* TDB 无卡密类型字段，默认激活码 */
+        qty: o.quantity, unitPrice: o.unitPrice, totalAmount: o.amount,
+        payStatus: mp.payStatus, fulfillStatus: mp.fulfillStatus,
+        shareQty: o.fulfillStatus === 'fulfilling' ? Math.floor(o.quantity * 0.4) : o.fulfillStatus === 'completed' ? o.quantity : 0,
+        supplier: '',
+        submitTime: submitTime,
+        payTime: mp.payStatus === 'paid' ? submitTime : '',
+        fulfillTime: mp.fulfillStatus === 'fulfilling' || mp.fulfillStatus === 'completed' ? submitTime : '',
+        completeTime: mp.fulfillStatus === 'completed' ? submitTime : '',
+        cancelReason: '', failReason: '',
+        isReturnable: o.isReturnable !== false
+      });
+    });
+
+    /* 兼容：localStorage 里可能有旧的 SEED_ORDERS 被用户修改过（通过 FuloMaStore），合并 */
+    if (!_epoInit) {
+      _epoInit = true;
+      try {
+        var store = FuloMaStore.list(STORE_KEY) || [];
+        var tdbIds = {};
+        result.forEach(function(r){ tdbIds[r.id] = true; });
+        store.forEach(function(s) {
+          if (!tdbIds[s.id]) result.push(s); /* 非 TDB id 的追加 */
+        });
+      } catch(e) {}
+    }
+    return result;
+  }
+
+  /* ── 写入 TDB.enterprisePurchaseOrders（就地 patch + 保留 localStorage 同步）─── */
+  function patchTdbPurchaseOrder(id, patch) {
+    var T = window.TDB;
+    if (T && T.enterprisePurchaseOrders) {
+      for (var i = 0; i < T.enterprisePurchaseOrders.length; i++) {
+        if (T.enterprisePurchaseOrders[i].id === id) {
+          for (var k in patch) T.enterprisePurchaseOrders[i][k] = patch[k];
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
   // ── 种子数据（16 条，覆盖支付/履约状态组合，属本商户 m002）──────────────────────────────
   var SEED_ORDERS = [
@@ -286,12 +382,9 @@
     { id: 'PO20261006015', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '云存储空间2TB', sku: '2TB·年度订阅', cardType: 'activation', qty: 30, unitPrice: 320, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 07:55:00', payTime: '2026-10-06 07:58:00', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
     { id: 'PO20261006016', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '电商购物卡$200', sku: '购物卡·$200面额', cardType: 'recharge', qty: 100, unitPrice: 190, totalAmount: 19000, payStatus: 'paid', fulfillStatus: 'cancelled', shareQty: 0, supplier: 'Supplier F - E-commerce Voucher', submitTime: '2026-09-26 11:15:00', payTime: '2026-09-26 11:18:00', fulfillTime: '', completeTime: '', cancelReason: '运营取消：采购单信息有误，已退回余额', failReason: '' }
   ];
-  FuloMaStore.init(STORE_KEY, SEED_ORDERS);
-
-  // ── 仅取本商户记录 ──────────────────────────────
+  // ── 仅取本商户记录（MER-15：TDB + SEED 兼容层）─────────────────────────────
   function myOrders() {
-    var mid = TDBH.merchantId();
-    return FuloMaStore.list(STORE_KEY).filter(function(o) { return o.merchantId === mid; });
+    return mergeTdbPurchaseOrders();
   }
 
   var query = new URLSearchParams(window.location.search);
@@ -359,12 +452,150 @@
     });
   }
 
-  // ── 行操作按钮 ──────────────────────────────
+  // ── 行操作按钮（MER-15：按状态条件显示）─────────────────────────────
   function getActionButtons(o) {
-    return '<a class="action-link" data-act="view" data-id="' + o.id + '">详情</a>';
+    var h = '';
+    /* 未支付 → 催款 + 取消 */
+    if (o.payStatus === 'unpaid') {
+      h += '<a class="action-link" data-act="remind" data-id="' + o.id + '">催款</a>';
+      h += '<a class="action-link" style="color:var(--color-error);" data-act="cancel" data-id="' + o.id + '">取消</a>';
+    }
+    /* 已支付 + 待履约 → 触发履约 + 取消 */
+    if (o.payStatus === 'paid' && o.fulfillStatus === 'pending') {
+      h += '<a class="action-link" data-act="triggerFulfill" data-id="' + o.id + '">触发履约</a>';
+      h += '<a class="action-link" style="color:var(--color-error);" data-act="cancelPaid" data-id="' + o.id + '">取消</a>';
+    }
+    /* 履约中 → 强制完成 */
+    if (o.fulfillStatus === 'fulfilling') {
+      h += '<a class="action-link" data-act="forceComplete" data-id="' + o.id + '">强制完成</a>';
+    }
+    /* 履约失败 → 重试 */
+    if (o.fulfillStatus === 'failed') {
+      h += '<a class="action-link" data-act="retryFulfill" data-id="' + o.id + '">重试履约</a>';
+    }
+    h += '<a class="action-link" data-act="view" data-id="' + o.id + '">详情</a>';
+    return h;
   }
 
-  // ── 列表渲染 ──────────────────────────────
+  /* ─── MER-15 处置函数 ─── */
+  function findOrder(id) {
+    return myOrders().filter(function(o){ return o.id === id; })[0];
+  }
+  function patchPageOrder(id, patch) {
+    var T = window.TDB;
+    patchTdbPurchaseOrder(id, patch);
+    /* 同步更新 TDB 里的 TDB 状态映射（反向） */
+    if (T && T.enterprisePurchaseOrders) {
+      var payPaid = patch.payStatus === 'paid' || patch.payStatus === 'unpaid';
+      var ff = patch.fulfillStatus;
+      var tdbStatus = null;
+      if (patch.fulfillStatus === 'pending' && patch.payStatus === 'unpaid') tdbStatus = 'pending_pay';
+      else if (patch.fulfillStatus === 'pending' && patch.payStatus === 'paid') tdbStatus = 'paid';
+      else if (patch.fulfillStatus === 'fulfilling') tdbStatus = 'fulfilling';
+      else if (patch.fulfillStatus === 'completed') tdbStatus = 'completed';
+      else if (patch.fulfillStatus === 'failed') tdbStatus = 'failed';
+      else if (patch.fulfillStatus === 'cancelled') tdbStatus = 'cancelled';
+      if (tdbStatus) patchTdbPurchaseOrder(id, { status: tdbStatus });
+    }
+  }
+
+  /* 催款 */
+  function remindPay(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '催款',
+      content: '将向企业「' + o.enterprise + '」发送余额不足催款通知（采购单号 ' + o.id + ' · 金额 ' + money(o.totalAmount, o.siteId) + '）。',
+      okText: '发送催款',
+      onOk: function() {
+        FuloMaToast.success('已发送催款通知给企业联系人');
+      }
+    });
+  }
+
+  /* 触发履约 */
+  function triggerFulfill(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '触发履约',
+      content: '确认对采购单 ' + o.id + ' 触发供应商履约？商品「' + o.productName + '」· 数量 ' + o.qty + '。',
+      okText: '触发履约',
+      onOk: function() {
+        var now = nowStr();
+        patchPageOrder(id, { fulfillStatus: 'fulfilling', fulfillTime: now, shareQty: Math.floor(o.qty * 0.4), supplier: '模拟供应商 API' });
+        load(true);
+        FuloMaToast.success('履约已触发，份额发放中（' + Math.floor(o.qty * 0.4) + '/' + o.qty + '）');
+      }
+    });
+  }
+
+  /* 强制完成 */
+  function forceComplete(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '强制完成',
+      content: '将采购单 ' + o.id + ' 标记为已完成，剩余未发放份额将跳过直接标记完成。',
+      okText: '强制完成',
+      onOk: function() {
+        var now = nowStr();
+        patchPageOrder(id, { fulfillStatus: 'completed', completeTime: now, shareQty: o.qty });
+        load(true);
+        FuloMaToast.success('已强制完成');
+      }
+    });
+  }
+
+  /* 重试履约 */
+  function retryFulfill(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '重试履约',
+      content: '采购单 ' + o.id + ' 上次履约失败（原因：' + (o.failReason || '未知') + '），确认重试？',
+      okText: '重试',
+      onOk: function() {
+        patchPageOrder(id, { fulfillStatus: 'fulfilling', failReason: '', shareQty: Math.floor(o.qty * 0.3) });
+        load(true);
+        FuloMaToast.success('已重新触发履约');
+      }
+    });
+  }
+
+  /* 取消（未支付）—— isReturnable:false 但未支付本就没扣钱 */
+  function cancelOrder(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '取消采购',
+      content: '确认取消采购单 ' + o.id + '？当前未支付，取消后订单关闭，不会产生资金变动。',
+      okText: '确认取消',
+      onOk: function() {
+        patchPageOrder(id, { fulfillStatus: 'cancelled', cancelReason: '企业主动取消采购（未支付）' });
+        load(true);
+        FuloMaToast.success('采购单已取消');
+      }
+    });
+  }
+
+  /* 取消（已支付）—— isReturnable:false 裁决口径：不可退回企业钱包 */
+  function cancelPaidOrder(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '取消采购（已支付）',
+      content: '采购单 ' + o.id + ' 已支付（金额 ' + money(o.totalAmount, o.siteId) + '）。<b>注意：本采购单不可退回</b>（isReturnable: false），取消后资金进入冻结池，后续由财务线下处理。确认取消？',
+      okText: '确认取消',
+      okStyle: 'btn-danger',
+      onOk: function() {
+        patchPageOrder(id, { fulfillStatus: 'cancelled', cancelReason: '运营取消：采购单异常，资金进入冻结池（不可退回）' });
+        load(true);
+        FuloMaToast.warning('已取消，资金进入冻结池待财务处理');
+      }
+    });
+  }
+
+  /* ── 行操作统一入口 ──────────────────────────────
+  function runRowAction(id, act) {
+    if (act === 'view') {
+      openDetail(id);
+    }
+  } */
   function renderList() {
     var list = getFiltered();
     var total = list.length;
@@ -510,9 +741,13 @@
 
   // ── 行操作统一入口 ──────────────────────────────
   function runRowAction(id, act) {
-    if (act === 'view') {
-      openDetail(id);
-    }
+    if (act === 'view') openDetail(id);
+    else if (act === 'remind') remindPay(id);
+    else if (act === 'triggerFulfill') triggerFulfill(id);
+    else if (act === 'forceComplete') forceComplete(id);
+    else if (act === 'retryFulfill') retryFulfill(id);
+    else if (act === 'cancel') cancelOrder(id);
+    else if (act === 'cancelPaid') cancelPaidOrder(id);
   }
 
   // ── 表格事件 ──────────────────────────────
