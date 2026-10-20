@@ -248,6 +248,9 @@
       margin-right: 4px;
       vertical-align: middle;
     }
+    /* 订单趋势折线图 */
+    .trend-chart--line { display:block; height:auto; padding:0; }
+    .trend-chart--line svg { width:100%; height:auto; display:block; }
 
     /* Responsive */
     @media (max-width: 1400px) {
@@ -443,19 +446,21 @@
         </div>
       </div>
 
-      <!-- 趋势图表下钻（近7天交易额/订单量） -->
+      <!-- 订单趋势图（折线图：商城/企业/采购三类，近7/30/90天） -->
       <div class="trend-section">
         <div class="trend-section__header">
-          <h3 class="trend-section__title">趋势概览（近7天）</h3>
+          <h3 class="trend-section__title">订单趋势图</h3>
           <div class="trend-section__tabs" id="trendTabs">
-            <button class="trend-tab active" data-view="amount">交易额</button>
-            <button class="trend-tab" data-view="orders">订单量</button>
+            <button class="trend-tab" data-range="7">近7天</button>
+            <button class="trend-tab active" data-range="30">近30天</button>
+            <button class="trend-tab" data-range="90">近90天</button>
           </div>
         </div>
-        <div class="trend-chart" id="trendChart"></div>
-        <div class="trend-legend">
-          <span><span class="trend-legend__dot" style="background:var(--primary-color);"></span>交易额</span>
-          <span><span class="trend-legend__dot" style="background:#fa8c16;"></span>退款额</span>
+        <div class="trend-chart trend-chart--line" id="trendChart"></div>
+        <div class="trend-legend" id="trendLegend">
+          <span><span class="trend-legend__dot" style="background:#4f6ef7;"></span>商城订单</span>
+          <span><span class="trend-legend__dot" style="background:#fa8c16;"></span>企业用户订单</span>
+          <span><span class="trend-legend__dot" style="background:#13c2c2;"></span>采购订单</span>
         </div>
       </div>
 
@@ -583,43 +588,123 @@
   FuloMaTabs.openTab('dashboard');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'dashboard');
 
-  // ── Trend Chart (近7天交易额／订单量下钻) ──
-  var TREND_DATA = {
-    days: ['10/04', '10/05', '10/06', '10/07', '10/08', '10/09', '10/10'],
-    amount: { values: [14.2, 16.8, 13.5, 18.6, 15.9, 17.3, 20.1], refunds: [0.3, 0.5, 0.2, 0.4, 0.3, 0.6, 0.4] },
-    orders: { values: [980, 1120, 850, 1284, 1060, 1150, 1320] }
-  };
+  // ── 订单趋势图（折线图：商城订单/企业用户订单/采购订单，近7/30/90天）──
+  // 依据 BR-03：折线图展示三类订单趋势，支持7/30/90天切换，默认30天，90天X轴显示月份/旬
+  var TREND_RANGES = { '7': 7, '30': 30, '90': 90 };
+  var seriesDef = [
+    { key:'mall', name:'商城订单',     color:'#4f6ef7' },
+    { key:'ent',  name:'企业用户订单', color:'#fa8c16' },
+    { key:'pro',  name:'采购订单',     color:'#13c2c2' }
+  ];
 
-  function renderTrendChart(view) {
+  // 确定性伪随机生成90天日数据（演示数据）
+  function dailySeries() {
+    var rng = 7;
+    function step() { rng = (rng * 9301 + 49297) % 233280; return rng / 233280; }
+    var def = [
+      { base: 540, amp: 240 },
+      { base: 126, amp: 62 },
+      { base: 48,  amp: 26 }
+    ];
+    return def.map(function(d) {
+      var vals = [];
+      for (var i = 0; i < 90; i++) {
+        var v = Math.round(d.base + (step() - 0.5) * 2 * d.amp);
+        vals.push(v < 0 ? 0 : v);
+      }
+      return vals;
+    });
+  }
+  var DAILY = dailySeries();
+
+  // 生成日期标签（近 n 天，截止今天 10/20）
+  function dateLabels(n) {
+    var res = [], base = new Date(2026, 9, 20); // Oct = index 9
+    for (var i = n - 1; i >= 0; i--) {
+      var d = new Date(2026, 9, 20 - i);
+      res.push((d.getMonth() + 1) + '/' + d.getDate());
+    }
+    return res;
+  }
+
+  // 按区间构建绘图数据（7/30 按天，90 按旬聚合、X轴显示月份/旬）
+  function buildData(range) {
+    var out = [[], [], []], i, s, k;
+    if (range === 90) {
+      var labs = ['7月上','7月中','7月下','8月上','8月中','8月下','9月上','9月中','9月下'];
+      for (k = 0; k < 9; k++) {
+        for (s = 0; s < 3; s++) {
+          var sum = 0;
+          for (i = 0; i < 10; i++) sum += DAILY[s][k * 10 + i];
+          out[s].push(Math.round(sum / 10));
+        }
+      }
+      return { n: 9, series: out, labels: labs };
+    }
+    var n = range === 7 ? 7 : 30;
+    for (s = 0; s < 3; s++) {
+      for (i = 0; i < n; i++) out[s].push(DAILY[s][90 - n + i]);
+    }
+    return { n: n, series: out, labels: dateLabels(n) };
+  }
+
+  function renderTrendChart(range) {
     var chart = document.getElementById('trendChart');
     if (!chart) return;
-    var data = view === 'amount' ? TREND_DATA.amount : TREND_DATA.orders;
-    var maxVal = Math.max.apply(null, view === 'amount'
-      ? data.values.concat(data.refunds)
-      : data.values);
-    var isAmount = view === 'amount';
+    var data = buildData(range);
+    var n = data.n;
 
-    chart.innerHTML = TREND_DATA.days.map(function(day, i) {
-      if (isAmount) {
-        var h1 = (data.values[i] / maxVal * 100).toFixed(1);
-        var h2 = (data.refunds[i] / maxVal * 100).toFixed(1);
-        return '<div class="trend-bar-wrap">'
-          + '<div style="display:flex;gap:2px;align-items:flex-end;height:100%;">'
-          + '<div class="trend-bar" style="height:' + h1 + '%;" title="交易额 $' + (data.values[i] * 10000).toLocaleString() + '"></div>'
-          + '<div class="trend-bar trend-bar--warning" style="height:' + h2 + '%;" title="退款额 $' + (data.refunds[i] * 10000).toLocaleString() + '"></div>'
-          + '</div>'
-          + '<span class="trend-bar__value">$' + data.values[i].toFixed(1) + '万</span>'
-          + '<span class="trend-bar__label">' + day + '</span>'
-          + '</div>';
-      } else {
-        var h = (data.values[i] / maxVal * 100).toFixed(1);
-        return '<div class="trend-bar-wrap">'
-          + '<div class="trend-bar" style="height:' + h + '%;" title="订单量 ' + data.values[i].toLocaleString() + '"></div>'
-          + '<span class="trend-bar__value">' + data.values[i].toLocaleString() + '</span>'
-          + '<span class="trend-bar__label">' + day + '</span>'
-          + '</div>';
-      }
-    }).join('');
+    var W = 900, H = 200, padL = 44, padR = 12, padT = 14, padB = 26;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+
+    var maxV = 0;
+    data.series.forEach(function(s) {
+      s.forEach(function(v) { if (v > maxV) maxV = v; });
+    });
+    maxV = Math.max(100, Math.ceil(maxV * 1.15 / 100) * 100);
+    function X(i) { return padL + (n === 1 ? plotW / 2 : i * (plotW / (n - 1))); }
+    function Y(v) { return padT + plotH - (v / maxV) * plotH; }
+
+    // 网格线与Y轴刻度（4档）
+    var grid = '';
+    for (var g = 0; g <= 4; g++) {
+      var gy = padT + (plotH / 4) * g;
+      var val = Math.round(maxV - (maxV / 4) * g);
+      grid += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy
+        + '" stroke="var(--border-color-split)" stroke-width="1" stroke-dasharray="3 3"/>'
+        + '<text x="' + (padL - 6) + '" y="' + (gy + 3) + '" text-anchor="end" font-size="10" fill="var(--text-tertiary)">'
+        + (val >= 1000 ? (val / 1000) + 'k' : val) + '</text>';
+    }
+
+    // 三条折线与数据点
+    var body = '';
+    data.series.forEach(function(s, si) {
+      var pts = s.map(function(v, i) { return X(i) + ',' + Y(v); }).join(' ');
+      body += '<polyline points="' + pts + '" fill="none" stroke="' + seriesDef[si].color
+        + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      s.forEach(function(v, i) {
+        if (n <= 15 || (i % 2 === 0)) {
+          body += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1)
+            + '" r="3" fill="' + seriesDef[si].color + '"><title>' + seriesDef[si].name + ': '
+            + v.toLocaleString() + '</title></circle>';
+        }
+      });
+    });
+
+    // X轴刻度（7天全标；30天每5标；90天全标）
+    var stepX = n <= 7 ? 1 : (n === 30 ? 5 : 1);
+    var xticks = '';
+    for (var i = 0; i < n; i += stepX) {
+      xticks += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="var(--text-tertiary)">'
+        + data.labels[i] + '</text>';
+    }
+    if ((n - 1) % stepX !== 0) {
+      xticks += '<text x="' + X(n - 1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="var(--text-tertiary)">'
+        + data.labels[n - 1] + '</text>';
+    }
+
+    chart.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">'
+      + grid + body + xticks + '</svg>';
   }
 
   // Tab switching
@@ -628,19 +713,19 @@
     if (!tab) return;
     this.querySelectorAll('.trend-tab').forEach(function(t) { t.classList.remove('active'); });
     tab.classList.add('active');
-    renderTrendChart(tab.dataset.view);
+    renderTrendChart(tab.dataset.range);
   });
 
-  // Initial render
-  renderTrendChart('amount');
+  // Initial render（默认30天）
+  renderTrendChart('30');
 
   // ── FuloMaStore for latest orders table (KPI cards are static) ──
   var SEED_LATEST_ORDERS = [
-    { id:1, orderId:'#PO20260728154201', customer:'上海明华商贸', supplier:'华东数码供应链', amount:'$12,580.00', statusTag:'tag--processing', statusLabel:'待发货', time:'2026-07-28 14:32' },
-    { id:2, orderId:'#PO20260728153198', customer:'深圳优品科技', supplier:'华南电子供应商', amount:'$8,360.00', statusTag:'tag--success', statusLabel:'已完成', time:'2026-07-28 13:45' },
-    { id:3, orderId:'#PO20260728152044', customer:'北京云上生活', supplier:'华北日用品供应链', amount:'$3,290.00', statusTag:'tag--warning', statusLabel:'待付款', time:'2026-07-28 11:18' },
-    { id:4, orderId:'#PO20260728150892', customer:'广州文创联盟', supplier:'华南电子供应商', amount:'$26,800.00', statusTag:'tag--info', statusLabel:'已发货', time:'2026-07-28 10:02' },
-    { id:5, orderId:'#PO20260728145621', customer:'杭州数联科技', supplier:'华东数码供应链', amount:'$5,720.00', statusTag:'tag--error', statusLabel:'已退款', time:'2026-07-28 09:36' }
+    { id:1, orderId:'ORD-20261020-003', customer:'UID_65301 (Mall User)', supplier:'Hengseng Digital', amount:'HK$780.00', statusTag:'tag--processing', statusLabel:'履约中', time:'2026-10-20 10:12' },
+    { id:2, orderId:'ORD-20261020-002', customer:'UID_65120 (Mall User)', supplier:'KasaTech', amount:'HK$299.00', statusTag:'tag--success', statusLabel:'已完成', time:'2026-10-20 09:45' },
+    { id:3, orderId:'ORD-20261019-087', customer:'ENT_90388 (Enterprise)', supplier:'SEA Digital Hub', amount:'HK$12,880.00', statusTag:'tag--info', statusLabel:'已支付', time:'2026-10-19 18:30' },
+    { id:4, orderId:'ORD-20261019-086', customer:'UID_64128 (Mall User)', supplier:'ChinaDataCom', amount:'HK$198.00', statusTag:'tag--warning', statusLabel:'履约异常', time:'2026-10-19 16:05' },
+    { id:5, orderId:'RC-20261019-012', customer:'UID_65087 (Mall User)', supplier:'—', amount:'HK$2,000.00', statusTag:'tag--default', statusLabel:'充值', time:'2026-10-19 14:22' }
   ];
   FuloMaStore.init('latestOrders', SEED_LATEST_ORDERS);
 
