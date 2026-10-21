@@ -212,7 +212,7 @@ document.addEventListener('click', function(e) {
 });
 
 // ── Sidebar menu config (平台端 11 组 / 43 项, menu rebuild 2026-09) ──
-// 深链约定：同一页面不同视图用 href 上的 ?tab=xxx 区分（游客列表 / 通知模版 / 通知管理）。
+// 深链约定：同一页面不同视图用 href 上的 ?tab=xxx 区分（通知模版 / 通知管理）。
 var FULOMA_SIDEBAR_MENU = [
   { group: '工作台', items: [
     { key:'dashboard', href:'dashboard.html', label:'工作台', svg:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>' }
@@ -230,8 +230,9 @@ var FULOMA_SIDEBAR_MENU = [
     { key:'supply-catalog', href:'supply-catalog.html', label:'供货目录', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>' },
     { key:'product-audit', href:'product-audit.html', label:'供货变更审核', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>' },
     { key:'supplier-allocation', href:'supplier-allocation.html', label:'分配订单', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="12" r="3"/><path d="M18 9a2 2 0 0 0-2-2H8M18 15a2 2 0 0 1-2 2H8"/></svg>' },
-    { key:'fulfillment-monitor', href:'fulfillment-monitor.html', label:'履约监控', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>' },
-    { key:'supplier-circuit-breaker', href:'supplier-circuit-breaker.html', label:'供应商熔断', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' }
+    { key:'fulfillment-monitor', href:'fulfillment-monitor.html', label:'履约监控', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>' }
+    // 供应商熔断：侧边栏隐藏（页面保留，可经工作台待办深链直达）
+    // { key:'supplier-circuit-breaker', href:'supplier-circuit-breaker.html', label:'供应商熔断', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' }
   ]},
   { group: '商户管理', items: [
     { key:'merchant-management', href:'merchant-management.html', label:'商户列表', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M5 9v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M4 9h16"/><path d="M9 21V11h6v10"/></svg>' },
@@ -239,7 +240,8 @@ var FULOMA_SIDEBAR_MENU = [
     { key:'merchant-product-auth', href:'merchant-product-auth.html', label:'商品授权', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>' },
     { key:'merchant-orders', href:'merchant-orders.html', label:'商户订单', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>' },
     { key:'recharge-management', href:'recharge-management.html', label:'充值管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>' },
-    { key:'mall-sites', href:'mall-sites.html', label:'商城站点', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' }
+    { key:'mall-sites', href:'mall-sites.html', label:'商城站点', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' },
+    { key:'mall-templates', href:'mall-templates.html', label:'商城模版管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>' }
   ]},
   { group: '企业管理', items: [
     { key:'enterprise-user-management', href:'enterprise-user-management.html', label:'企业列表', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M15 11h2M15 15h2M7 15h2"/></svg>' },
@@ -248,7 +250,7 @@ var FULOMA_SIDEBAR_MENU = [
   ]},
   { group: '用户管理', items: [
     { key:'user-management', href:'user-management.html', label:'用户列表', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
-    { key:'visitor-management', href:'user-management.html?tab=guest', label:'游客列表', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' },
+    { key:'visitor-management', href:'visitor-management.html', label:'游客列表', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' },
     { key:'agent-management', href:'agent-management.html', label:'代理列表', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' }
   ]},
   { group: '支付管理', items: [
@@ -285,7 +287,7 @@ var FULOMA_SIDEBAR_MENU = [
 ];
 
 // ── Sidebar 高亮：深链解析 helpers ──────────────────────────
-// 菜单 href 形如 'user-management.html?tab=guest'：拆出文件与 query 参数。
+// 菜单 href 形如 'notification.html?tab=tpl'：拆出文件与 query 参数。
 function fulomaParseHref(href) {
   var s = String(href || '');
   var qi = s.indexOf('?');
@@ -320,7 +322,7 @@ function fulomaCurrentParams() {
 // Pages contain <aside class="sidebar" data-active="KEY"></aside>; this fills it.
 // 高亮匹配优先级：
 //   1) 深链优先：菜单项 href 带 ?tab=xxx 时按「当前文件名 + query 参数」命中；命中后屏蔽
-//      同文件下无 query 的菜单项，避免「用户列表/游客列表」「通知模版/通知管理」双高亮。
+//      同文件下无 query 的菜单项，避免「通知模版/通知管理」双高亮。
 //   2) key 匹配：data-parent-key → PAGE_PARENT[data-page] → aside[data-active] → data-page。
 //   3) 兜底：key 无法命中任何菜单项时，按当前文件名匹配首个菜单项（补 data-active 缺失）。
 function fulomaRenderSidebar() {

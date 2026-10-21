@@ -170,6 +170,72 @@
   </div>
 </div>
 
+<!-- 审核详情弹窗 -->
+<div class="modal-backdrop" id="reviewDetailModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span>商品审核详情</span>
+      <span class="tab-close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;" id="rdClose">×</span>
+    </div>
+    <div class="modal__body">
+      <div class="form-grid">
+        <div class="form-item full">
+          <label class="form-item__label">商品名称</label>
+          <div class="fl-input" style="line-height:36px;" id="rdName">—</div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">SPU 编号</label>
+          <div class="fl-input" style="line-height:36px;" id="rdSpu">—</div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">SKU 编码</label>
+          <div class="fl-input" style="line-height:36px;" id="rdSku">—</div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">分类</label>
+          <div class="fl-input" style="line-height:36px;" id="rdCategory">—</div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">商品模版</label>
+          <div class="fl-input" style="line-height:36px;" id="rdTemplate">—</div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">成本价</label>
+          <div class="fl-input" style="line-height:36px;" id="rdCost">—</div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">零售价</label>
+          <div class="fl-input" style="line-height:36px;" id="rdPrice">—</div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">地区</label>
+          <div class="fl-input" style="line-height:36px;" id="rdRegion">—</div>
+        </div>
+        <div class="form-item">
+          <label class="form-item__label">提交时间</label>
+          <div class="fl-input" style="line-height:36px;" id="rdSubmit">—</div>
+        </div>
+        <div class="form-item full">
+          <label class="form-item__label">审核状态</label>
+          <div class="fl-input" style="line-height:36px;" id="rdStatus">—</div>
+        </div>
+        <div class="form-item full" id="rdRejectWrap" style="display:none;">
+          <label class="form-item__label">驳回原因</label>
+          <div class="reject-box" style="margin-top:0;padding:12px 14px;">
+            <div style="font-size:13px;color:var(--text-primary);" id="rdRejectText">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" id="rdCloseBtn">关闭</button>
+      <button class="btn" id="rdResubmit" style="display:none;">重新提交审核</button>
+      <button class="btn" id="rdApprove" style="display:none;color:#fff;background:var(--color-success);border-color:var(--color-success);">通过</button>
+      <button class="btn" id="rdReject" style="display:none;color:#fff;background:var(--color-error);border-color:var(--color-error);">驳回</button>
+    </div>
+  </div>
+</div>
+
 <!-- 驳回原因弹窗 -->
 <div class="modal-backdrop" id="rejectModal" style="display:none;">
   <div class="modal modal--sm">
@@ -204,6 +270,11 @@
   FuloMaTabs.register('product-review', '商品审核', '商品管理', 'product-review.html');
   FuloMaTabs.openTab('product-review');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'product-review');
+
+  // ── 审核详情弹窗数据填充辅助（供下方 openReviewDetail 使用） ──
+  function getTemplateLabel(t) {
+    return (t && FuloMaProductTemplate.get(t)) ? FuloMaProductTemplate.label(t) : '—';
+  }
 
   // 商品审核种子数据（pending待审核 / approved审核通过 / rejected审核驳回）
   var SEED_REVIEWS = [
@@ -298,7 +369,7 @@
     tbody.innerHTML = pageList.map(function(p) {
       var meta = statusMeta(p.status);
       var sym = getCurrencySymbol(p.currency);
-      var ops = '<a class="action-link" href="product-detail.html?id=' + p.id + '">查看详情</a>';
+      var ops = '<a class="action-link" data-act="view" data-id="' + p.id + '">查看详情</a>';
       if (p.status === 'pending') {
         ops += '<a class="action-link action-link-success" data-act="approve" data-id="' + p.id + '">通过</a>'
              + '<a class="action-link action-link-danger" data-act="reject" data-id="' + p.id + '">驳回</a>';
@@ -360,6 +431,43 @@
     document.getElementById('rejectModal').style.display = 'flex';
   }
 
+  // ── 审核详情弹窗 ──
+  function openReviewDetail(id) {
+    var p = FuloMaStore.get('product-reviews', id);
+    if (!p) return;
+    currentReviewId = id;
+    var sym = getCurrencySymbol(p.currency);
+    var meta = statusMeta(p.status);
+    var set = function(fid, val, raw) {
+      var el = document.getElementById(fid);
+      if (el) el.innerHTML = val;
+    };
+    set('rdName', p.name);
+    set('rdSpu', p.id);
+    set('rdSku', p.sku);
+    set('rdCategory', p.category);
+    set('rdTemplate', getTemplateLabel(p.template));
+    set('rdCost', sym + p.cost.toFixed(2));
+    set('rdPrice', sym + p.price.toFixed(2));
+    set('rdRegion', p.region || '—');
+    set('rdSubmit', p.submittedAt);
+    set('rdStatus', '<span class="status-dot" style="background:' + meta.color + ';"></span><span style="color:' + meta.color + ';">' + meta.label + '</span>');
+    // 驳回原因区（仅 rejected 显示）
+    var reasons = document.getElementById('rdRejectWrap');
+    if (reasons && p.status === 'rejected') {
+      var reasonText = document.getElementById('rdRejectText');
+      if (reasonText) reasonText.textContent = p.rejectReason || '未填写驳回原因';
+      reasons.style.display = 'block';
+    } else if (reasons) {
+      reasons.style.display = 'none';
+    }
+    // 底部操作按钮按状态显隐
+    document.getElementById('rdApprove').style.display = p.status === 'pending' ? '' : 'none';
+    document.getElementById('rdReject').style.display = p.status === 'pending' ? '' : 'none';
+    document.getElementById('rdResubmit').style.display = p.status === 'rejected' ? '' : 'none';
+    document.getElementById('reviewDetailModal').style.display = 'flex';
+  }
+
   document.getElementById('reviewTbody').addEventListener('click', function(e) {
     var btn = e.target.closest('[data-act]');
     if (!btn) return;
@@ -367,7 +475,9 @@
     var id = btn.getAttribute('data-id');
     var p = FuloMaStore.get('product-reviews', id);
     if (!p) return;
-    if (act === 'approve') {
+    if (act === 'view') {
+      openReviewDetail(id);
+    } else if (act === 'approve') {
       FuloMaConfirm.show({
         title: '审核通过',
         content: '确认通过「' + p.name + '」的商品审核？通过后商品状态变为"审核通过"，商户可继续上架操作。',
@@ -388,6 +498,42 @@
     if (currentReviewId) applyDecision(currentReviewId, 'rejected', reason);
     document.getElementById('rejectModal').style.display = 'none';
     FuloMaToast.success('已驳回');
+  });
+
+  // ── 审核详情弹窗事件 ──
+  function closeReviewDetail() { document.getElementById('reviewDetailModal').style.display = 'none'; }
+  document.getElementById('rdClose').addEventListener('click', closeReviewDetail);
+  document.getElementById('rdCloseBtn').addEventListener('click', closeReviewDetail);
+  document.querySelectorAll('#reviewDetailModal [data-modal-close]').forEach(function(el) {
+    el.addEventListener('click', closeReviewDetail);
+  });
+  document.getElementById('reviewDetailModal').addEventListener('click', function(e) {
+    if (e.target === this) closeReviewDetail();
+  });
+  function rdApproveHandler() {
+    if (!currentReviewId) return;
+    var p = FuloMaStore.get('product-reviews', currentReviewId);
+    FuloMaConfirm.show({
+      title: '审核通过',
+      content: '确认通过「' + (p && p.name) + '」的商品审核？',
+      okText: '确认通过',
+      onOk: function() {
+        applyDecision(currentReviewId, 'approved');
+        closeReviewDetail();
+        FuloMaToast.success('审核已通过');
+      }
+    });
+  }
+  document.getElementById('rdApprove').addEventListener('click', rdApproveHandler);
+  document.getElementById('rdReject').addEventListener('click', function() {
+    if (currentReviewId) { closeReviewDetail(); openRejectModal(currentReviewId); }
+  });
+  document.getElementById('rdResubmit').addEventListener('click', function() {
+    if (!currentReviewId) return;
+    var p = FuloMaStore.get('product-reviews', currentReviewId);
+    applyDecision(currentReviewId, 'pending');
+    closeReviewDetail();
+    FuloMaToast.success('已重新提交审核：' + (p && p.name));
   });
 
   // ── 筛选 / 重置 ──

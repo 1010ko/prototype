@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>游客列表 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261013">
+  <style>
+    .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
+    .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden; }
+    .kpi-card__label { font-size:13px; color:var(--text-secondary); }
+    .kpi-card__value { font-size:28px; font-weight:var(--font-weight-semibold); color:var(--text-primary); line-height:1.2; }
+    .kpi-card__sub { font-size:12px; color:var(--text-tertiary); }
+    .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .filter-bar .fl-input, .filter-bar .fl-select { width:180px; }
+    .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
+    /* 数值不折行 */
+    .cell-nowrap { white-space:nowrap; }
+    /* 设备指纹：等宽字体 + 超长截断，完整值放 title */
+    .fp-cell { font-family:monospace; font-size:12px; color:var(--text-secondary); max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:inline-block; vertical-align:middle; }
+    /* 只读详情：纯文本 label/value，与全站 detail-section 模式一致（不使用输入框） */
+    .detail-section { margin-bottom:20px; }
+    .detail-section:last-child { margin-bottom:0; }
+    .detail-section__title { font-size:14px; font-weight:600; color:var(--text-primary); margin-bottom:12px; padding-left:8px; border-left:3px solid var(--primary-color); }
+    .detail-section__count { font-size:12px; font-weight:400; color:var(--text-tertiary); margin-left:6px; }
+    .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; }
+    .detail-item { display:flex; font-size:13px; line-height:1.6; }
+    .detail-item--full { grid-column:1 / -1; }
+    .detail-item__label { color:var(--text-tertiary); width:96px; flex-shrink:0; }
+    .detail-item__value { color:var(--text-primary); flex:1; word-break:break-all; }
+    .detail-weak { color:var(--text-tertiary); }
+    /* 分页条：左侧统计 + 右侧每页条数/页码 */
+    .pager-bar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-top:1px solid var(--border-color-split); flex-wrap:wrap; gap:12px; }
+    .pager-bar__right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    @media (max-width:1280px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } }
+    @media (max-width:768px) { .detail-grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body data-page="visitor-management">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar" data-active="visitor-management"></aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">用户管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">游客列表</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、供应商、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">7</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="user-management.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 12c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5" stroke="currentColor" stroke-width="1.3"/></svg>个人中心</a>
+            <a class="dropdown__item" href="operators.html"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div style="padding:24px;flex:1;">
+
+      <!-- ════════ 游客列表（未注册访客明细）；已注册用户见 user-management.html ════════ -->
+      <!-- KPI -->
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <!-- Filter Bar -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <input class="fl-input" id="fKeyword" type="text" placeholder="游客ID / 设备指纹">
+          <select class="fl-select" id="fSource">
+            <option value="">全部来源</option>
+            <option value="direct">直接访问</option>
+            <option value="search">搜索</option>
+            <option value="share">分享</option>
+            <option value="ad">站外广告</option>
+            <option value="other">其他</option>
+          </select>
+          <select class="fl-select" id="fRegion"><option value="">全部国家/地区</option></select>
+          <select class="fl-select" id="fSite"><option value="">全部商城站点</option></select>
+          <button class="btn btn-primary" id="btnSearch">搜索</button>
+          <button class="btn" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-wrap">
+        <table class="fl-table fl-table--sticky-actions" style="min-width:1320px;">
+          <thead>
+            <tr>
+              <th style="width:50px;">序号</th>
+              <th style="min-width:150px;">游客ID</th>
+              <th style="min-width:180px;">设备指纹</th>
+              <th>国家/地区</th>
+              <th>来源</th>
+              <th>所属商城站点</th>
+              <th>首次访问</th>
+              <th>最近访问</th>
+              <th>订单数</th>
+              <th>累计消费</th>
+              <th style="width:80px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="visitorTbody"></tbody>
+        </table>
+        <div id="emptyState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="22" r="10" stroke="currentColor" stroke-width="2"/><path d="M14 54c0-10 8-16 18-16s18 6 18 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">暂无游客数据</div>
+        </div>
+        <div id="errorState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="2"/><path d="M32 20v16M32 44v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">数据加载失败，请稍后重试</div>
+          <button class="btn" id="btnRetry" style="margin-top:12px;">重试</button>
+        </div>
+        <div class="pager-bar">
+          <div style="font-size:13px;color:var(--text-secondary);" id="pageInfo">共 0 条记录</div>
+          <div class="pager-bar__right">
+            <select class="fl-select" id="fPageSize" style="width:104px;">
+              <option value="10">10 条/页</option>
+              <option value="20">20 条/页</option>
+              <option value="50">50 条/页</option>
+            </select>
+            <div class="pagination" id="pagerList" style="padding:0;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 游客详情弹窗（只读，纯文本展示，不使用输入框） ════════════ -->
+<div class="modal-backdrop" id="visitorModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span id="modalTitle">游客详情</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body" id="viewBody"></div>
+    <div class="modal__footer">
+      <button class="btn btn-primary" data-modal-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="fuloma-design.js?v=20261013"></script>
+<script>
+  FuloMaTabs.register('visitor-management', '游客列表', '用户管理', 'visitor-management.html');
+  FuloMaTabs.openTab('visitor-management');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'visitor-management');
+
+  // ── 来源映射（与筛选栏枚举一致；无 badge--default，「其他」用 badge--neutral） ──
+  var SOURCE_MAP = {
+    direct: { text: '直接访问', tag: 'badge--primary' },
+    search: { text: '搜索',     tag: 'badge--info' },
+    share:  { text: '分享',     tag: 'badge--success' },
+    ad:     { text: '站外广告', tag: 'badge--warning' },
+    other:  { text: '其他',     tag: 'badge--neutral' }
+  };
+
+  // ── 种子数据（14 行：来源枚举全覆盖 + 有/无订单边界样本） ──
+  // 游客 = 未注册访客，以设备指纹匿名标识；spent 为数值，展示时格式化
+  var SEED_VISITORS = [
+    { id:'GV202608020001', fingerprint:'3f8a1c92e47b6d05', region:'中国香港',   source:'direct', site:'FuloMax香港站',   firstVisit:'2026-08-02 21:17', lastVisit:'2026-08-02 21:43', orders:3, spent:1280.00 },
+    { id:'GV202608020002', fingerprint:'a1b2c3d4e5f60718', region:'新加坡',     source:'search', site:'FuloMax新加坡站', firstVisit:'2026-08-02 20:05', lastVisit:'2026-08-02 20:51', orders:1, spent:320.00 },
+    { id:'GV202608020003', fingerprint:'9c4e7f21b8a30d65', region:'日本',       source:'share',  site:'FuloMax日本站',   firstVisit:'2026-08-02 19:30', lastVisit:'2026-08-02 19:36', orders:0, spent:0 },
+    { id:'GV202608020004', fingerprint:'5d8f3a62c1e40b97', region:'美国',       source:'ad',     site:'FuloMax香港站',   firstVisit:'2026-08-02 18:12', lastVisit:'2026-08-02 18:44', orders:5, spent:2860.50 },
+    { id:'GV202608020005', fingerprint:'e7b1d94f2a8063c5', region:'马来西亚',   source:'other',  site:'FuloMax新加坡站', firstVisit:'2026-08-02 16:48', lastVisit:'2026-08-02 17:02', orders:0, spent:0 },
+    { id:'GV202608010006', fingerprint:'2a6c8e0f4b1d7395', region:'印度尼西亚', source:'direct', site:'FuloMax新加坡站', firstVisit:'2026-08-01 22:15', lastVisit:'2026-08-02 15:30', orders:2, spent:740.00 },
+    { id:'GV202608010007', fingerprint:'b4f92a71c8e50d36', region:'菲律宾',     source:'search', site:'FuloMax香港站',   firstVisit:'2026-08-01 20:40', lastVisit:'2026-08-01 21:08', orders:1, spent:199.90 },
+    { id:'GV202608010008', fingerprint:'7e3d5c9a1f608b24', region:'泰国',       source:'share',  site:'FuloMax日本站',   firstVisit:'2026-08-01 18:05', lastVisit:'2026-08-02 12:20', orders:4, spent:1560.00 },
+    { id:'GV202607310009', fingerprint:'c8a20f64d9e17b53', region:'越南',       source:'ad',     site:'FuloMax新加坡站', firstVisit:'2026-07-31 15:22', lastVisit:'2026-08-01 10:47', orders:0, spent:0 },
+    { id:'GV202607310010', fingerprint:'1f7b4e93a2c60d85', region:'韩国',       source:'direct', site:'FuloMax日本站',   firstVisit:'2026-07-31 11:08', lastVisit:'2026-07-31 11:52', orders:6, spent:3420.00 },
+    { id:'GV202607300011', fingerprint:'d5e91c73b0a42f86', region:'澳大利亚',   source:'other',  site:'FuloMax新加坡站', firstVisit:'2026-07-30 09:35', lastVisit:'2026-07-31 16:10', orders:1, spent:480.00 },
+    { id:'GV202607290012', fingerprint:'6b0d8f24e7a31c95', region:'英国',       source:'search', site:'FuloMax香港站',   firstVisit:'2026-07-29 21:48', lastVisit:'2026-07-30 08:25', orders:3, spent:1120.00 },
+    { id:'GV202607280013', fingerprint:'4c7e2a95f1b60d38', region:'中国香港',   source:'share',  site:'FuloMax香港站',   firstVisit:'2026-07-28 14:20', lastVisit:'2026-07-29 19:05', orders:2, spent:660.00 },
+    { id:'GV202607270014', fingerprint:'f3a6c1d80b5e9274', region:'新加坡',     source:'ad',     site:'FuloMax新加坡站', firstVisit:'2026-07-27 10:12', lastVisit:'2026-07-28 13:40', orders:0, spent:0 }
+  ];
+  FuloMaStore.init('visitors', SEED_VISITORS);
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function money(n) {
+    var parts = Number(n || 0).toFixed(2).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return 'US$' + parts.join('.');
+  }
+
+  function sortedVisitors() {
+    return FuloMaStore.list('visitors').slice().sort(function(a, b) {
+      return String(b.lastVisit || '').localeCompare(String(a.lastVisit || ''));
+    });
+  }
+
+  function getFiltered() {
+    var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
+    var src = document.getElementById('fSource').value;
+    var rg = document.getElementById('fRegion').value;
+    var st = document.getElementById('fSite').value;
+    return sortedVisitors().filter(function(v) {
+      if (kw && !(v.id.toLowerCase().indexOf(kw) > -1 || v.fingerprint.toLowerCase().indexOf(kw) > -1)) return false;
+      if (src && v.source !== src) return false;
+      if (rg && v.region !== rg) return false;
+      if (st && v.site !== st) return false;
+      return true;
+    });
+  }
+
+  // ── 筛选下拉：国家/地区、所属商城站点由数据去重动态填充 ──────────────
+  function fillOptions(selectId, values) {
+    var sel = document.getElementById(selectId);
+    var first = sel.options[0].outerHTML;
+    sel.innerHTML = first + values.map(function(v) {
+      return '<option value="' + esc(v) + '">' + esc(v) + '</option>';
+    }).join('');
+  }
+  function uniq(arr) {
+    var seen = {}, out = [];
+    arr.forEach(function(x) { if (!seen[x]) { seen[x] = 1; out.push(x); } });
+    return out;
+  }
+
+  // ── KPI ──────────────────────────────
+  function kpiCard(label, value, sub, color, icon) {
+    var bg = { primary: 'var(--primary-color-light);color:var(--primary-color)', success: 'var(--color-success-bg);color:var(--color-success)', warning: 'var(--color-warning-bg);color:var(--color-warning)', info: 'var(--color-info-bg);color:var(--color-info)' }[color];
+    return '<div class="kpi-card"><div class="kpi-card__icon" style="background:' + bg + ';"><svg width="20" height="20" viewBox="0 0 20 20" fill="none">' + icon + '</svg></div><div class="kpi-card__label">' + label + '</div><div class="kpi-card__value">' + value + '</div><div class="kpi-card__sub">' + sub + '</div></div>';
+  }
+  function renderKPI() {
+    var list = FuloMaStore.list('visitors');
+    var todayCount = list.filter(function(v) { return String(v.firstVisit).slice(0, 10) === '2026-08-02'; }).length;
+    var paidCount = list.filter(function(v) { return v.orders > 0; }).length;
+    var totalSpent = list.reduce(function(s, v) { return s + Number(v.spent || 0); }, 0);
+    document.getElementById('kpiGrid').innerHTML =
+      kpiCard('游客总数', list.length, '未注册访客（按设备指纹去重）', 'primary', '<circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M3 17c0-3.5 3-6 7-6s7 2.5 7 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
+      + kpiCard('今日新增', todayCount, '首次访问于 2026-08-02', 'success', '<path d="M10 3v7M10 13v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/>')
+      + kpiCard('有订单游客', paidCount, '游客态下单，未注册', 'warning', '<path d="M3 6h14v8H3z" stroke="currentColor" stroke-width="1.5"/><path d="M3 9h14M7 13h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
+      + kpiCard('游客累计消费', money(totalSpent), '游客态交易总额', 'info', '<path d="M3 10a7 7 0 0 1 14 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="2.5" fill="currentColor"/>');
+  }
+
+  // ── 游客表格（真分页）──────────────
+  var PAGE = { page: 1, size: 10 };
+
+  function renderVisitorTable() {
+    var list = getFiltered();
+    var total = list.length;
+    var pages = Math.max(1, Math.ceil(total / PAGE.size));
+    if (PAGE.page > pages) PAGE.page = pages;
+    if (PAGE.page < 1) PAGE.page = 1;
+    var start = (PAGE.page - 1) * PAGE.size;
+    var pageList = list.slice(start, start + PAGE.size);
+    var tbody = document.getElementById('visitorTbody');
+    var empty = document.getElementById('emptyState');
+    document.getElementById('errorState').style.display = 'none';
+    if (total === 0) {
+      tbody.innerHTML = '';
+      empty.style.display = 'flex';
+    } else {
+      empty.style.display = 'none';
+      tbody.innerHTML = pageList.map(function(v, idx) {
+        var sc = SOURCE_MAP[v.source] || SOURCE_MAP.other;
+        return '<tr data-id="' + v.id + '">'
+          + '<td class="cell-nowrap">' + (start + idx + 1) + '</td>'
+          + '<td class="cell-nowrap"><span style="font-family:monospace;">' + esc(v.id) + '</span></td>'
+          + '<td class="cell-nowrap"><span class="fp-cell" title="' + esc(v.fingerprint) + '">' + esc(v.fingerprint) + '</span></td>'
+          + '<td class="cell-nowrap">' + esc(v.region) + '</td>'
+          + '<td class="cell-nowrap"><span class="badge ' + sc.tag + '">' + esc(sc.text) + '</span></td>'
+          + '<td class="cell-nowrap">' + esc(v.site) + '</td>'
+          + '<td class="cell-nowrap">' + esc(v.firstVisit) + '</td>'
+          + '<td class="cell-nowrap">' + esc(v.lastVisit) + '</td>'
+          + '<td class="cell-nowrap">' + (v.orders || 0) + '</td>'
+          + '<td class="cell-nowrap">' + money(v.spent) + '</td>'
+          + '<td class="table-actions"><a class="action-link" data-act="view" data-id="' + v.id + '">详情</a></td>'
+          + '</tr>';
+      }).join('');
+    }
+    renderPager(total, pages);
+  }
+
+  // ── 分页条（页码可点，统计随筛选联动）──
+  function renderPager(total, pages) {
+    var html = '<div class="page-item' + (PAGE.page === 1 ? ' disabled' : '') + '" data-page="' + (PAGE.page - 1) + '">‹</div>';
+    for (var i = 1; i <= pages; i++) {
+      html += '<div class="page-item' + (i === PAGE.page ? ' active' : '') + '" data-page="' + i + '">' + i + '</div>';
+    }
+    html += '<div class="page-item' + (PAGE.page === pages ? ' disabled' : '') + '" data-page="' + (PAGE.page + 1) + '">›</div>';
+    document.getElementById('pagerList').innerHTML = html;
+    var from = total === 0 ? 0 : (PAGE.page - 1) * PAGE.size + 1;
+    var to = Math.min(PAGE.page * PAGE.size, total);
+    document.getElementById('pageInfo').textContent = total === 0
+      ? '共 0 条记录'
+      : '共 ' + total + ' 条记录，当前显示第 ' + from + '–' + to + ' 条';
+  }
+
+  // ── 游客详情弹窗（只读，纯文本展示，不使用输入框；与用户详情形态一致）──
+  function detailItem(label, valueHtml, full) {
+    return '<div class="detail-item' + (full ? ' detail-item--full' : '') + '"><span class="detail-item__label">' + esc(label) + '</span>'
+      + '<span class="detail-item__value">' + valueHtml + '</span></div>';
+  }
+  function mono(v) { return '<span style="font-family:monospace;">' + esc(v) + '</span>'; }
+
+  function openViewModal(id) {
+    var v = FuloMaStore.get('visitors', id);
+    if (!v) { FuloMaToast.warning('游客不存在或标识已失效'); return; }
+    var sc = SOURCE_MAP[v.source] || SOURCE_MAP.other;
+    var html = '<div class="detail-section"><div class="detail-section__title">基本信息</div><div class="detail-grid">'
+      + detailItem('游客ID', mono(v.id))
+      + detailItem('国家/地区', esc(v.region))
+      + detailItem('来源', '<span class="badge ' + sc.tag + '">' + esc(sc.text) + '</span>')
+      + detailItem('所属商城站点', esc(v.site))
+      + detailItem('首次访问', mono(v.firstVisit))
+      + detailItem('最近访问', mono(v.lastVisit))
+      + detailItem('设备指纹', mono(v.fingerprint), true)
+      + '</div></div>'
+      + '<div class="detail-section"><div class="detail-section__title">交易概览</div><div class="detail-grid">'
+      + detailItem('订单数', esc(v.orders || 0))
+      + detailItem('累计消费', '<strong style="color:var(--color-success);">' + money(v.spent) + '</strong>')
+      + detailItem('注册状态', '<span class="detail-weak">未注册（游客态）</span>', true)
+      + '</div></div>';
+    document.getElementById('modalTitle').textContent = '游客详情';
+    document.getElementById('viewBody').innerHTML = html;
+    document.getElementById('visitorModal').style.display = 'flex';
+  }
+
+  // ── 表格操作（详情）──────
+  document.getElementById('visitorTbody').addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-act]'); if (!btn) return;
+    e.preventDefault();
+    if (btn.getAttribute('data-act') === 'view') openViewModal(btn.getAttribute('data-id'));
+  });
+
+  // 弹窗关闭（× / 关闭按钮 / 遮罩点击）
+  document.getElementById('visitorModal').addEventListener('click', function(e) {
+    if (e.target === this || e.target.closest('[data-modal-close]')) { this.style.display = 'none'; }
+  });
+
+  // ── 筛选事件（筛选/重置后回第 1 页）──────────────
+  function applyFilter() { PAGE.page = 1; renderVisitorTable(); }
+  document.getElementById('btnSearch').addEventListener('click', applyFilter);
+  document.getElementById('fKeyword').addEventListener('input', applyFilter);
+  ['fSource', 'fRegion', 'fSite'].forEach(function(id) { document.getElementById(id).addEventListener('change', applyFilter); });
+  document.getElementById('btnReset').addEventListener('click', function() {
+    ['fKeyword', 'fSource', 'fRegion', 'fSite'].forEach(function(id) { document.getElementById(id).value = ''; });
+    applyFilter();
+  });
+
+  // ── 分页交互 ──────────────
+  document.getElementById('pagerList').addEventListener('click', function(e) {
+    var item = e.target.closest('.page-item');
+    if (!item || item.classList.contains('disabled')) return;
+    var p = parseInt(item.getAttribute('data-page'), 10);
+    if (!p || p === PAGE.page) return;
+    PAGE.page = p;
+    renderVisitorTable();
+  });
+  document.getElementById('fPageSize').addEventListener('change', function() {
+    PAGE.size = parseInt(this.value, 10) || 10;
+    PAGE.page = 1;
+    renderVisitorTable();
+  });
+
+  // ── 加载态（骨架屏）/ 错误降级 ──────────────────────────────
+  function renderSkeleton() {
+    var tbody = document.getElementById('visitorTbody');
+    var html = '';
+    for (var i = 0; i < 6; i++) {
+      html += '<tr>';
+      for (var c = 0; c < 11; c++) {
+        html += '<td><div class="skeleton" style="height:14px;width:' + (55 + ((i * 7 + c * 9) % 40)) + '%;"></div></td>';
+      }
+      html += '</tr>';
+    }
+    tbody.innerHTML = html;
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorState').style.display = 'none';
+  }
+  function showError() {
+    document.getElementById('visitorTbody').innerHTML = '';
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorState').style.display = 'flex';
+  }
+  function loadList() {
+    try { renderKPI(); } catch (e) {}
+    renderSkeleton();
+    setTimeout(function() {
+      try { renderVisitorTable(); } catch (e) { showError(); }
+    }, 300);
+  }
+
+  fillOptions('fRegion', uniq(FuloMaStore.list('visitors').map(function(v) { return v.region; })));
+  fillOptions('fSite', uniq(FuloMaStore.list('visitors').map(function(v) { return v.site; })));
+  loadList();
+  document.getElementById('btnRetry').addEventListener('click', loadList);
+</script>
+</body>
+</html>

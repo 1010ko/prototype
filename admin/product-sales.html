@@ -16,9 +16,6 @@
     .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
     .table-actions { display:flex; gap:4px; flex-wrap:wrap; }
     .table-actions .action-link { margin-right:12px; }
-    .rank-badge { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; font-size:12px; font-weight:600; }
-    .rank-badge--top { background:var(--primary-color); color:#fff; }
-    .rank-badge--normal { background:var(--neutral-4); color:var(--text-secondary); }
     .product-cell { display:flex; align-items:center; gap:10px; }
     .product-cell__img { width:40px; height:40px; border-radius:var(--radius-sm); background:var(--neutral-4); flex-shrink:0; display:flex; align-items:center; justify-content:center; color:var(--text-tertiary); }
     .product-cell__info { display:flex; flex-direction:column; gap:2px; min-width:0; }
@@ -27,10 +24,6 @@
     .product-cell__sub { font-size:12px; color:var(--text-tertiary); max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     /* 金额 / 数量 / 时间不折行 */
     .cell-nowrap { white-space:nowrap; }
-    .expand-toggle { cursor:pointer; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; color:var(--text-secondary); }
-    .expand-toggle:hover { color:var(--primary-color); }
-    .sku-row { background:var(--neutral-1); }
-    .sku-row td { padding:8px 16px; }
     /* 分页条：左侧统计 + 右侧每页条数/页码，窄屏自动换行 */
     .pager-bar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-top:1px solid var(--border-color-split); flex-wrap:wrap; gap:12px; }
     .pager-bar__right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
@@ -132,22 +125,19 @@
       <div class="table-wrap">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border-light);">
           <div style="font-size:14px;font-weight:600;color:var(--text-primary);">销售排行</div>
-          <button class="btn" id="btnExportReport">导出报表</button>
         </div>
         <table class="fl-table fl-table--sticky-actions">
           <thead>
             <tr>
-              <th style="width:60px;">排名</th>
-              <th style="width:40px;"></th>
+              <th style="width:60px;">序号</th>
               <th>SPU 商品信息</th>
               <th>分类</th>
               <th>国家/地区</th>
               <th>货币</th>
               <th>销售数量</th>
-              <th>销售总额</th>
-              <th>商城售价</th>
-              <th>渠道售价</th>
-              <th style="width:100px;">操作</th>
+              <th>销售金额</th>
+              <th>供货结算金额</th>
+              <th>操作</th>
             </tr>
           </thead>
           <tbody id="salesTbody"></tbody>
@@ -209,15 +199,15 @@
             <input class="fl-input" type="text" id="dQty" disabled>
           </div>
           <div class="form-item">
-            <label class="form-item__label">销售总额</label>
+            <label class="form-item__label">销售金额</label>
             <input class="fl-input" type="text" id="dTotal" disabled>
           </div>
           <div class="form-item">
-            <label class="form-item__label">商城售价</label>
-            <input class="fl-input" type="text" id="dMallPrice" disabled>
+            <label class="form-item__label">供货结算金额</label>
+            <input class="fl-input" type="text" id="dSettleTotal" disabled>
           </div>
           <div class="form-item">
-            <label class="form-item__label">渠道售价</label>
+            <label class="form-item__label">渠道结算单价</label>
             <input class="fl-input" type="text" id="dChannelPrice" disabled>
           </div>
         </div>
@@ -355,30 +345,23 @@
     var pageList = list.slice(start, start + PAGE.size);
     var tbody = document.getElementById('salesTbody');
     if (!total) {
-      tbody.innerHTML = '<tr><td colspan="11" style="padding:40px 16px;text-align:center;color:var(--text-tertiary);">暂无销售数据，请调整筛选条件</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="padding:40px 16px;text-align:center;color:var(--text-tertiary);">暂无销售数据，请调整筛选条件</td></tr>';
       renderSalesPager(0, 1);
       return;
     }
     tbody.innerHTML = pageList.map(function(p, idx) {
       var rank = start + idx + 1;
-      var rankClass = rank <= 3 ? 'rank-badge--top' : 'rank-badge--normal';
+      /* 供货结算金额 = 渠道结算单价 × 销售数量 */
+      var settleTotal = (p.channelPrice || 0) * (p.qty || 0);
       var mainRow = '<tr class="spu-row" data-spu="' + p.id + '">'
-        + '<td class="cell-nowrap"><span class="rank-badge ' + rankClass + '">' + rank + '</span></td>'
-        + '<td><span class="expand-toggle" data-toggle="sku-' + p.id + '"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td>'
+        + '<td class="cell-nowrap">' + rank + '</td>'
         + '<td><div class="product-cell"><div class="product-cell__img"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="3" y="5" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 9h14" stroke="currentColor" stroke-width="1.5"/></svg></div><div class="product-cell__info"><span class="product-cell__name" title="' + esc(p.name) + '">' + esc(p.name) + '</span><span class="product-cell__sub" title="' + esc(p.spu) + '">' + esc(p.spu) + '</span></div></div></td>'
         + '<td class="cell-nowrap">' + esc(p.category) + '</td><td class="cell-nowrap">' + esc(p.region) + '</td><td class="cell-nowrap">' + esc(p.currency) + '</td>'
-        + '<td class="cell-nowrap">' + count(p.qty) + '</td><td class="cell-nowrap" style="font-weight:600;color:var(--primary-color);">' + esc(money(p.total, p.currency)) + '</td>'
-        + '<td class="cell-nowrap">' + esc(money(p.mallPrice, p.currency)) + '</td>'
-        + '<td class="cell-nowrap">' + esc(money(p.channelPrice, p.currency)) + '</td>'
-        + '<td class="table-actions"><a class="action-link" data-act="detail" data-id="' + p.id + '">查看明细</a></td></tr>';
-      var skuRows = (p.skus || []).map(function(s) {
-        return '<tr class="sku-row" data-parent-spu="' + p.id + '" style="display:none;">'
-          + '<td></td><td></td><td><span class="badge badge--neutral">' + esc(s.code) + '</span> ' + esc(s.label) + '</td>'
-          + '<td class="cell-nowrap">—</td><td class="cell-nowrap">' + esc(s.region) + '</td><td class="cell-nowrap">' + esc(s.currency) + '</td>'
-          + '<td class="cell-nowrap">' + count(s.qty) + '</td><td class="cell-nowrap">' + esc(money(s.total, s.currency)) + '</td>'
-          + '<td class="cell-nowrap">' + esc(money(s.mallPrice, s.currency)) + '</td><td class="cell-nowrap">' + esc(money(s.channelPrice, s.currency)) + '</td><td></td></tr>';
-      }).join('');
-      return mainRow + skuRows;
+        + '<td class="cell-nowrap">' + count(p.qty) + '</td>'
+        + '<td class="cell-nowrap" style="font-weight:600;color:var(--primary-color);">' + esc(money(p.total, p.currency)) + '</td>'
+        + '<td class="cell-nowrap">' + esc(money(settleTotal, p.currency)) + '</td>'
+        + '<td class="table-actions"><a class="action-link" data-act="detail" data-id="' + p.id + '">详情</a></td></tr>';
+      return mainRow;
     }).join('');
     renderSalesPager(total, pages);
   }
@@ -440,7 +423,9 @@
     document.getElementById('dSupplier').value = p.supplier;
     document.getElementById('dQty').value = count(p.qty);
     document.getElementById('dTotal').value = money(p.total, p.currency);
-    document.getElementById('dMallPrice').value = money(p.mallPrice, p.currency);
+    /* 供货结算金额 = 渠道结算单价 × 销售数量 */
+    var settleTotal = (p.channelPrice || 0) * (p.qty || 0);
+    document.getElementById('dSettleTotal').value = money(settleTotal, p.currency);
     document.getElementById('dChannelPrice').value = money(p.channelPrice, p.currency);
     document.getElementById('dOrderTbody').innerHTML = mockOrders(p).map(function(o) {
       return '<tr>'
@@ -469,25 +454,11 @@
     if (document.getElementById('salesDetailForm').querySelector('[disabled]')) return;
   });
 
-  // 行操作：查看明细；展开/收起 SKU 子行（事件委托，分页重渲染后依然有效）
+  // ── 表格操作：详情 ──
   document.getElementById('salesTbody').addEventListener('click', function(e) {
-    var toggle = e.target.closest('.expand-toggle');
-    if (toggle) {
-      var targetId = toggle.getAttribute('data-toggle').replace('sku-', '');
-      var rows = document.querySelectorAll('tr.sku-row[data-parent-spu="' + targetId + '"]');
-      if (!rows.length) return;
-      var isHidden = rows[0].style.display === 'none';
-      rows.forEach(function(row) { row.style.display = isHidden ? '' : 'none'; });
-      var svg = toggle.querySelector('svg');
-      if (svg) {
-        svg.innerHTML = isHidden
-          ? '<path d="M4 10l4-4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-          : '<path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
-      }
-      return;
-    }
-    var link = e.target.closest('[data-act="detail"]');
-    if (link) openDetail(parseInt(link.getAttribute('data-id'), 10));
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    if (btn.getAttribute('data-act') === 'detail') openDetail(parseInt(btn.getAttribute('data-id'), 10));
   });
 
   // ── 查询 / 重置（回到第 1 页）/ 导出 ──
@@ -504,9 +475,6 @@
       var el = document.getElementById(id); if (el) el.value = '';
     });
     applySalesFilter(); FuloMaToast.info('筛选条件已重置');
-  });
-  document.getElementById('btnExportReport').addEventListener('click', function() {
-    FuloMaToast.success('导出报表任务已提交（' + getFilteredSales().length + ' 条）');
   });
   document.getElementById('btnExportDetail').addEventListener('click', function() {
     FuloMaToast.success('导出明细任务已提交，请在下载中心查看');

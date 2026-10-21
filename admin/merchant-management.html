@@ -39,6 +39,12 @@
     .mode-card__title { font-size:16px; font-weight:var(--font-weight-semibold); color:var(--text-primary); margin-bottom:8px; }
     .mode-card__desc { font-size:13px; color:var(--text-secondary); line-height:1.6; }
 
+    /* ── 账户信息分组（新建商户第2步）── */
+    .form-group-title { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0 0 16px; padding-top:16px; border-top:1px dashed var(--border-color-split); font-size:13px; font-weight:var(--font-weight-semibold); color:var(--text-primary); }
+    .form-group-title__tip { font-weight:400; font-size:12px; color:var(--text-tertiary); }
+    .pwd-row { display:flex; align-items:center; gap:8px; }
+    .pwd-row .fl-input { flex:1; }
+
     .pager-bar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-top:1px solid var(--border-color-split); flex-wrap:wrap; gap:12px; }
     .pager-bar__right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 
@@ -107,7 +113,7 @@
       <!-- Filter Bar -->
       <div class="card" style="margin-bottom:16px;padding:16px 20px;">
         <div class="filter-bar">
-          <input class="fl-input" id="fKeyword" type="text" placeholder="商户名称 / ID / 联系人 / 邮箱">
+          <input class="fl-input" id="fKeyword" type="text" placeholder="商户名称 / ID / 联系人 / 邮箱 / 登录账号">
           <select class="fl-select" id="fMode">
             <option value="">全部模式</option>
             <option value="api">API模式</option>
@@ -247,6 +253,28 @@
             <div class="form-item__help">周期结算模式商户按所选周期统一出账结算</div>
             <div class="form-item__error"></div>
           </div>
+          <div class="form-group-title">账户信息<span class="form-group-title__tip">商户端登录凭据由平台在创建商户时初始化，创建后需线下告知商户；密码可由商户在商户端「账户信息 → 安全设置」自行修改</span></div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="cUsername">登录账号</label>
+            <input class="fl-input" type="text" id="cUsername" data-rule="required|min:5|max:20" placeholder="5-20 位，如 youyu_api" autocomplete="off" style="width:100%;">
+            <div class="form-item__help">商户端登录的唯一账号，默认同步联系邮箱，创建后不可修改</div>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="cPassword">初始密码</label>
+            <div class="pwd-row">
+              <input class="fl-input" type="password" id="cPassword" data-rule="required|min:8|max:20" placeholder="8-20 位，需同时含字母与数字" autocomplete="new-password">
+              <button class="btn" type="button" id="cPwdToggle" style="white-space:nowrap;">显示</button>
+              <button class="btn" type="button" id="cPwdGen" style="white-space:nowrap;">随机生成</button>
+            </div>
+            <div class="form-item__help">由平台开通后线下告知商户，创建成功后不再回显明文</div>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="cPasswordConfirm">确认密码</label>
+            <input class="fl-input" type="password" id="cPasswordConfirm" data-rule="required" placeholder="请再次输入初始密码" autocomplete="new-password" style="width:100%;">
+            <div class="form-item__error"></div>
+          </div>
           <div class="form-item">
             <label class="form-item__label">备注</label>
             <textarea class="fl-textarea" id="cRemark" placeholder="选填"></textarea>
@@ -353,6 +381,9 @@
     { id: 'M1012', name: 'SEA Digital Hub Pte Ltd', mode: 'api', versionId: 'V001', versionName: '默认API商户版本', contact: 'Manager He', email: 'he@hainanft.com', status: 'active', createdAt: '2026-08-01 08:00', settlementCycle: '', remark: '海外主体，对账单需英文版' }
   ];
   FuloMaStore.init('merchants', SEED_MERCHANTS);
+  // 登录账号：默认取联系邮箱；M1001 / M1004 对齐商户端登录页的演示账号（mall@ 前缀即周期结算模式）
+  var SEED_ACCOUNTS = { M1001: 'api@fuloma.demo', M1004: 'mall@fuloma.demo' };
+  SEED_MERCHANTS.forEach(function(m) { m.username = SEED_ACCOUNTS[m.id] || m.email; });
 
   // ── 商户菜单版本（数据源：merchant-plan.html「商户版本」，Store 键 merchantVersions）──
   // 本页只读消费：不开启 persist，避免把不含 perms 的瘦身数据回写污染版本页权限树
@@ -445,7 +476,7 @@
     var mode = document.getElementById('fMode').value;
     var st = document.getElementById('fStatus').value;
     return FuloMaStore.list('merchants').filter(function(m) {
-      if (kw && !(m.id.toLowerCase().indexOf(kw) > -1 || m.name.toLowerCase().indexOf(kw) > -1 || (m.contact || '').toLowerCase().indexOf(kw) > -1 || (m.email || '').toLowerCase().indexOf(kw) > -1)) return false;
+      if (kw && !(m.id.toLowerCase().indexOf(kw) > -1 || m.name.toLowerCase().indexOf(kw) > -1 || (m.contact || '').toLowerCase().indexOf(kw) > -1 || (m.email || '').toLowerCase().indexOf(kw) > -1 || (m.username || '').toLowerCase().indexOf(kw) > -1)) return false;
       if (mode && m.mode !== mode) return false;
       if (st && m.status !== st) return false;
       return true;
@@ -566,6 +597,90 @@
   var wizardMode = '';
   var wizardStep = 1;
 
+  // ── 账户密码（商户端登录凭据）──────────────────────────────
+  var ACCOUNT_RE = /^[A-Za-z0-9_.@-]{5,20}$/;
+
+  function setFieldError(el, msg) {
+    var item = el.closest('.form-item');
+    el.classList.add('is-error');
+    if (!item) return;
+    item.classList.add('form-item--error');
+    var err = item.querySelector('.form-item__error');
+    if (err) err.textContent = msg;
+  }
+  function clearFieldError(el) {
+    var item = el.closest('.form-item');
+    el.classList.remove('is-error');
+    if (!item) return;
+    item.classList.remove('form-item--error');
+    var err = item.querySelector('.form-item__error');
+    if (err) err.textContent = '';
+  }
+
+  // 12 位随机密码：必含大写/小写/数字，剔除易混淆字符
+  function genPassword() {
+    var upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ', lower = 'abcdefghjkmnpqrstuvwxyz', digit = '23456789';
+    var all = upper + lower + digit;
+    var chars = [upper, lower, digit].map(function(set) { return set.charAt(Math.floor(Math.random() * set.length)); });
+    while (chars.length < 12) chars.push(all.charAt(Math.floor(Math.random() * all.length)));
+    for (var i = chars.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = chars[i];
+      chars[i] = chars[j]; chars[j] = t;
+    }
+    return chars.join('');
+  }
+
+  // 账户信息校验：账号格式 → 账号全局唯一 → 密码强度 → 两次一致
+  function validateAccount() {
+    var uEl = document.getElementById('cUsername');
+    var pEl = document.getElementById('cPassword');
+    var cEl = document.getElementById('cPasswordConfirm');
+    var username = uEl.value.trim(), pwd = pEl.value, pwd2 = cEl.value;
+    [uEl, pEl, cEl].forEach(clearFieldError);
+    var ok = true;
+    if (!username) { setFieldError(uEl, '请输入登录账号'); ok = false; }
+    else if (!ACCOUNT_RE.test(username)) { setFieldError(uEl, '登录账号为 5-20 位字母、数字或 _ . @ - 组合'); ok = false; }
+    else {
+      var dup = FuloMaStore.list('merchants', function(m) { return String(m.username || '').toLowerCase() === username.toLowerCase(); });
+      if (dup.length) { setFieldError(uEl, '该登录账号已被「' + dup[0].name + '」占用'); ok = false; }
+    }
+    if (!pwd) { setFieldError(pEl, '请输入初始密码'); ok = false; }
+    else if (pwd.length < 8 || pwd.length > 20) { setFieldError(pEl, '初始密码需 8-20 位'); ok = false; }
+    else if (!/[A-Za-z]/.test(pwd) || !/[0-9]/.test(pwd)) { setFieldError(pEl, '初始密码需同时包含字母与数字'); ok = false; }
+    if (pwd !== pwd2) { setFieldError(cEl, '两次输入的密码不一致'); ok = false; }
+    if (!ok) FuloMaToast.error('请检查账户密码设置');
+    return ok;
+  }
+
+  document.getElementById('cPwdToggle').addEventListener('click', function() {
+    var p = document.getElementById('cPassword');
+    var toText = p.type === 'password';
+    p.type = toText ? 'text' : 'password';
+    this.textContent = toText ? '隐藏' : '显示';
+  });
+
+  document.getElementById('cPwdGen').addEventListener('click', function() {
+    var pwd = genPassword();
+    document.getElementById('cPassword').value = pwd;
+    document.getElementById('cPasswordConfirm').value = pwd;
+    document.getElementById('cPassword').type = 'text';
+    document.getElementById('cPwdToggle').textContent = '隐藏';
+    clearFieldError(document.getElementById('cPassword'));
+    clearFieldError(document.getElementById('cPasswordConfirm'));
+    FuloMaToast.success('已生成随机初始密码，请线下告知商户');
+  });
+
+  // 联系邮箱 → 登录账号默认回填（仅在账号为空且邮箱可作为账号时）
+  document.getElementById('cEmail').addEventListener('change', function() {
+    var u = document.getElementById('cUsername');
+    var email = this.value.trim();
+    if (!u.value.trim() && ACCOUNT_RE.test(email)) u.value = email;
+  });
+
+  ['cUsername', 'cPassword', 'cPasswordConfirm'].forEach(function(fid) {
+    document.getElementById(fid).addEventListener('input', function() { clearFieldError(this); });
+  });
+
   function resetWizard() {
     wizardMode = '';
     wizardStep = 1;
@@ -580,7 +695,10 @@
     document.getElementById('cSettlementCycle').value = '';
     setSettlementRequired('c', false);
     renderVersionOptions(document.getElementById('cVersion'), document.getElementById('cVersionHelp'), '', '');
-    ['cName','cContact','cEmail','cRemark'].forEach(function(fid) { document.getElementById(fid).value = ''; });
+    ['cName','cContact','cEmail','cUsername','cPassword','cPasswordConfirm','cRemark'].forEach(function(fid) { document.getElementById(fid).value = ''; });
+    document.getElementById('cPassword').type = 'password';
+    document.getElementById('cPasswordConfirm').type = 'password';
+    document.getElementById('cPwdToggle').textContent = '显示';
     FuloMaForm.reset(document.getElementById('createForm'));
     updateWizardSteps();
   }
@@ -651,6 +769,8 @@
     if (!cVersionId) { FuloMaToast.error('请选择版本名称'); return; }
     var isMallMode = wizardMode === 'mall';
     if (isMallMode && !document.getElementById('cSettlementCycle').value) { FuloMaToast.error('请选择结算周期'); return; }
+    if (!validateAccount()) return;
+    var newUsername = document.getElementById('cUsername').value.trim();
     var seq = FuloMaStore.list('merchants').reduce(function(max, x) {
       var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0;
       return n > max ? n : max;
@@ -665,13 +785,15 @@
       versionName: versionName(cVersionId),
       contact: document.getElementById('cContact').value.trim(),
       email: document.getElementById('cEmail').value.trim(),
+      username: newUsername,
+      password: document.getElementById('cPassword').value,
       status: 'active',
       createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
       settlementCycle: isMallMode ? document.getElementById('cSettlementCycle').value : '',
       remark: document.getElementById('cRemark').value.trim()
     });
     document.getElementById('createWizardModal').style.display = 'none';
-    FuloMaToast.success('商户「' + newName + '」创建成功，已套用「' + versionName(cVersionId) + '」');
+    FuloMaToast.success('商户「' + newName + '」创建成功，登录账号 ' + newUsername + ' 已开通，请线下告知商户初始密码');
     renderKPI(); renderTable();
   });
 

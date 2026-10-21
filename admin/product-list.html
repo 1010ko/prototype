@@ -6,16 +6,14 @@
   <title>商品列表 - FuloMa管理平台</title>
   <link rel="stylesheet" href="fuloma-design.css?v=20261013">
   <style>
-    .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
-    .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden; }
-    .kpi-card__label { font-size:13px; color:var(--text-secondary); }
-    .kpi-card__value { font-size:28px; font-weight:var(--font-weight-semibold); color:var(--text-primary); line-height:1.2; }
-    .kpi-card__sub { font-size:12px; color:var(--text-tertiary); }
     .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
     .filter-bar .fl-input, .filter-bar .fl-select { width:200px; }
     .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
     .table-actions { display:flex; gap:4px; flex-wrap:wrap; }
     .table-actions .action-link { margin-right:12px; }
+    /* 不满足删除条件的行：链接置灰且不可点，悬浮 title 说明原因 */
+    .action-link-disabled { color:var(--text-quaternary); cursor:not-allowed; }
+    .action-link-disabled:hover { color:var(--text-quaternary); }
     .product-cell { display:flex; align-items:center; gap:10px; }
     /* 长商品名 / 长 SKU 编码自适应：单行省略 + title 悬浮全文 */
     .product-cell > div:not(.product-cell__img) { min-width:0; }
@@ -47,7 +45,59 @@
     /* 分页条：左侧统计 + 右侧每页条数/页码，窄屏自动换行 */
     .pager-bar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-top:1px solid var(--border-color-split); flex-wrap:wrap; gap:12px; }
     .pager-bar__right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-    @media (max-width:1280px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } }
+    /* ── 批量导入弹窗 ── */
+    .import-overlay {
+      position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center;
+      justify-content:center; z-index:1000; padding:16px;
+    }
+    .import-modal {
+      width:480px; max-width:100%; background:var(--bg-container); border-radius:var(--radius-lg);
+      box-shadow:var(--shadow-modal, 0 8px 32px rgba(0,0,0,.18)); overflow:hidden;
+      display:flex; flex-direction:column;
+    }
+    .import-modal__header {
+      display:flex; align-items:center; justify-content:space-between; padding:16px 20px;
+      border-bottom:1px solid var(--border-color-split);
+    }
+    .import-modal__title { font-size:16px; font-weight:var(--font-weight-semibold); color:var(--text-primary); margin:0; }
+    .import-modal__close {
+      border:none; background:none; font-size:22px; line-height:1; color:var(--text-tertiary);
+      cursor:pointer; padding:0 4px;
+    }
+    .import-modal__close:hover { color:var(--text-primary); }
+    .import-modal__body { padding:20px; display:flex; flex-direction:column; gap:16px; }
+    .import-modal__tip { font-size:13px; color:var(--text-secondary); background:var(--neutral-3); border-radius:var(--radius-sm); padding:10px 12px; }
+    .import-modal__dl {
+      display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+      padding:12px; border:1px dashed var(--border-color); border-radius:var(--radius-sm);
+    }
+    .import-modal__dl-link {
+      font-size:13px; color:var(--primary-color); text-decoration:none; display:inline-flex;
+      align-items:center; gap:6px; font-weight:500;
+    }
+    .import-modal__dl-link:hover { text-decoration:underline; }
+    .import-modal__dl-icon { font-style:normal; }
+    .import-modal__dl-name { font-size:12px; color:var(--text-tertiary); }
+    .import-modal__field { display:flex; flex-direction:column; gap:8px; }
+    .import-modal__label { font-size:13px; color:var(--text-primary); font-weight:500; }
+    .import-modal__upload {
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+      border:1px dashed var(--primary-color); border-radius:var(--radius-sm);
+      background:var(--primary-color-light); padding:28px 16px; cursor:pointer; text-align:center;
+      transition:border-color .2s;
+    }
+    .import-modal__upload:hover { border-color:var(--primary-color); }
+    .import-modal__upload.have-file { border-color:var(--color-success); background:var(--neutral-3); }
+    .import-modal__upload-icon { font-size:28px; }
+    .import-modal__upload-text { font-size:13px; color:var(--text-primary); }
+    .import-modal__upload-hint { font-size:12px; color:var(--text-tertiary); }
+    .import-modal__footer {
+      display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:16px 20px;
+      border-top:1px solid var(--border-color-split);
+    }
+    @media (max-width:520px) {
+      .import-modal__dl { flex-direction:column; align-items:flex-start; }
+    }
   </style>
 </head>
 <body data-page="product-list">
@@ -106,9 +156,6 @@
     <!-- Main Content -->
     <div style="padding:24px;flex:1;">
 
-      <!-- KPI Cards（数据由 renderKPI() 依据种子数据计算）-->
-      <div class="kpi-grid" id="kpiGrid"></div>
-
       <!-- Filter Bar -->
       <div class="card" style="margin-bottom:16px;padding:16px 20px;">
         <div class="filter-bar">
@@ -145,6 +192,9 @@
       <div class="table-wrap">
         <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
           <a class="btn btn-primary" href="product-form.html">新增商品</a>
+          <button class="btn" id="btnImport">批量导入</button>
+          <button class="btn btn-disabled" id="btnBatchDelete" disabled title="请先勾选要删除的商品">删除商品</button>
+          <span style="font-size:12px;color:var(--text-tertiary);">仅「草稿 + 未挂站点 + 无关联订单」的商品可删除</span>
           <div style="flex:1;"></div>
           <button class="btn" id="btnExport">导出</button>
         </div>
@@ -189,6 +239,41 @@
 
 <script src="fuloma-design.js?v=20261013"></script>
 <script src="dictionaries.js"></script>
+
+<!-- ════════════ 批量导入弹窗 ════════════ -->
+<div class="import-overlay" id="importOverlay" style="display:none;">
+  <div class="import-modal" role="dialog" aria-modal="true" aria-label="批量导入商品">
+    <div class="import-modal__header">
+      <h3 class="import-modal__title">批量导入商品</h3>
+      <button type="button" class="import-modal__close" id="importClose" aria-label="关闭">&times;</button>
+    </div>
+    <div class="import-modal__body">
+      <div class="import-modal__tip">
+        请下载导入模版并按要求填写后上传，仅支持 .xlsx / .csv 文件。
+      </div>
+      <div class="import-modal__dl">
+        <a href="#" id="importTemplate" class="import-modal__dl-link">
+          <i class="import-modal__dl-icon">⬇</i> 下载导入商品模版表格
+        </a>
+        <span class="import-modal__dl-name">商品导入模版.xlsx</span>
+      </div>
+      <div class="import-modal__field">
+        <div class="import-modal__label">选择上传文件</div>
+        <label class="import-modal__upload" id="importUploadBox">
+          <input type="file" id="importFile" accept=".xlsx,.csv" hidden>
+          <span class="import-modal__upload-icon">📄</span>
+          <span class="import-modal__upload-text" id="importFileName">点击选择或拖拽文件到此处上传</span>
+          <span class="import-modal__upload-hint">已选择文件后可点击确认导入</span>
+        </label>
+      </div>
+    </div>
+    <div class="import-modal__footer">
+      <button type="button" class="btn" id="importCancel">取消</button>
+      <button type="button" class="btn btn-primary" id="importSubmit" disabled>开始导入</button>
+    </div>
+  </div>
+</div>
+
 <script>
   FuloMaTabs.register('product-list', '商品列表', '商品管理', 'product-list.html');
   FuloMaTabs.openTab('product-list');
@@ -200,31 +285,31 @@
   // 边界样本：SPU008 超长中文名（19 汉字）· SPU010 超长 SKU 编码 + 大额价 13,888.00
   //           · SPU009 成本/零售双 0 · 创建时间跨 2025 / 2026 两年
   var SEED_PRODUCTS = [
-    { id:'SPU001', name:'Mobile Legends Bang Bang 13+1 Diamonds', sku:'RG-GM-MLBB-13', category:'Game Currency', template:'c4', cost:1.10, price:1.18, region:'my', currency:'MYR', status:'on_shelf', sites:3, createdAt:'2025-08-15', i18n:['en-US','zh-TW'], prereq:{config:true,trial:true,mappings:2}, skus:[
+    { id:'SPU001', name:'Mobile Legends Bang Bang 13+1 Diamonds', sku:'RG-GM-MLBB-13', category:'Game Currency', template:'c4', cost:1.10, price:1.18, region:'my', currency:'MYR', status:'on_shelf', sites:3, orders:1286, createdAt:'2025-08-15', i18n:['en-US','zh-TW'], prereq:{config:true,trial:true,mappings:2}, skus:[
       { sku:'RG-GM-MLBB-13-01', spec:'13+1 Diamonds', cost:1.00, price:1.18, status:'on_shelf' },
       { sku:'RG-GM-MLBB-13-02', spec:'13+1 Diamonds (Promo)', cost:0.95, price:1.10, status:'on_shelf' }
     ]},
-    { id:'SPU002', name:'Mobile Legends Bang Bang 50+5 Diamonds (US)', sku:'RG-GM-MLBB-US-50', category:'Game Currency', template:'c4', cost:0.92, price:0.99, region:'us', currency:'USD', status:'on_shelf', sites:2, createdAt:'2025-09-02', i18n:['zh-CN','en-US','zh-TW','ja-JP'], prereq:{config:true,trial:true,mappings:2}, skus:[
+    { id:'SPU002', name:'Mobile Legends Bang Bang 50+5 Diamonds (US)', sku:'RG-GM-MLBB-US-50', category:'Game Currency', template:'c4', cost:0.92, price:0.99, region:'us', currency:'USD', status:'on_shelf', sites:2, orders:742, createdAt:'2025-09-02', i18n:['zh-CN','en-US','zh-TW','ja-JP'], prereq:{config:true,trial:true,mappings:2}, skus:[
       { sku:'RG-GM-MLBB-US-50-01', spec:'50+5 Diamonds', cost:0.92, price:0.99, status:'on_shelf' },
       { sku:'RG-GM-MLBB-US-50-02', spec:'50+5 Diamonds (Gift Box)', cost:0.88, price:0.95, status:'on_shelf' }
     ]},
-    { id:'SPU003', name:'Free Fire 100 + 10 Diamonds', sku:'RG-GM-FREEFIRE-100', category:'Game Currency', template:'c4', cost:0.98, price:1.05, region:'us', currency:'USD', status:'pending', sites:1, createdAt:'2025-10-21', i18n:['en-US'], prereq:{config:true,trial:true,mappings:1}, skus:[
+    { id:'SPU003', name:'Free Fire 100 + 10 Diamonds', sku:'RG-GM-FREEFIRE-100', category:'Game Currency', template:'c4', cost:0.98, price:1.05, region:'us', currency:'USD', status:'pending', sites:1, orders:0, createdAt:'2025-10-21', i18n:['en-US'], prereq:{config:true,trial:true,mappings:1}, skus:[
       { sku:'RG-GM-FREEFIRE-100-01', spec:'100+10 Diamonds', cost:0.98, price:1.05, status:'pending' }
     ]},
-    { id:'SPU004', name:'Banishers 6 +1 Token', sku:'RG-GM-BANISHERS-6', category:'Game Currency', template:'c4', cost:4.60, price:4.99, region:'sg', currency:'SGD', status:'approved', sites:1, createdAt:'2025-12-05', i18n:['zh-CN'], prereq:{config:true,trial:true,mappings:1}, skus:[] },
-    { id:'SPU005', name:'Apple Card USD 50 (US)', sku:'RG-GFT-APPLE-US-50', category:'Gift Card', template:'c1', cost:46.00, price:50.00, region:'us', currency:'USD', status:'off_shelf', sites:0, createdAt:'2026-01-12', i18n:['en-US','zh-TW'], prereq:{config:true,trial:true,mappings:2}, skus:[] },
-    { id:'SPU006', name:'Razer Gold Direct Top-Up PIN (MY) 50', sku:'RG-DTU-RZGPIN-MY-50', category:'Direct Top-Up', template:'c4', cost:47.50, price:50.00, region:'my', currency:'MYR', status:'on_shelf', sites:3, createdAt:'2026-02-20', i18n:['en-US'], prereq:{config:true,trial:true,mappings:2}, skus:[
+    { id:'SPU004', name:'Banishers 6 +1 Token', sku:'RG-GM-BANISHERS-6', category:'Game Currency', template:'c4', cost:4.60, price:4.99, region:'sg', currency:'SGD', status:'approved', sites:1, orders:0, createdAt:'2025-12-05', i18n:['zh-CN'], prereq:{config:true,trial:true,mappings:1}, skus:[] },
+    { id:'SPU005', name:'Apple Card USD 50 (US)', sku:'RG-GFT-APPLE-US-50', category:'Gift Card', template:'c1', cost:46.00, price:50.00, region:'us', currency:'USD', status:'off_shelf', sites:0, orders:36, createdAt:'2026-01-12', i18n:['en-US','zh-TW'], prereq:{config:true,trial:true,mappings:2}, skus:[] },
+    { id:'SPU006', name:'Razer Gold Direct Top-Up PIN (MY) 50', sku:'RG-DTU-RZGPIN-MY-50', category:'Direct Top-Up', template:'c4', cost:47.50, price:50.00, region:'my', currency:'MYR', status:'on_shelf', sites:3, orders:2054, createdAt:'2026-02-20', i18n:['en-US'], prereq:{config:true,trial:true,mappings:2}, skus:[
       { sku:'RG-DTU-RZGPIN-MY-50-01', spec:'PIN 50 MYR', cost:47.50, price:50.00, status:'on_shelf' },
       { sku:'RG-DTU-RZGPIN-MY-50-02', spec:'PIN 50 MYR (Instant)', cost:46.80, price:49.50, status:'on_shelf' }
     ]},
-    { id:'SPU007', name:'Discord Nitro Monthly', sku:'RG-EP-DISCORD-MON', category:'E-PIN', template:'c1', cost:9.30, price:9.99, region:'au', currency:'AUD', status:'draft', sites:0, createdAt:'2026-03-08', i18n:['en-US','zh-TW','ja-JP'], prereq:{config:false,trial:false,mappings:0}, skus:[] },
-    { id:'SPU008', name:'马来西亚全境移动联通电信三网通用话费直充充值包', sku:'RG-DTU-MY-TELECOM-ALLNET-100', category:'Direct Top-Up', template:'c7', cost:95.00, price:99.90, region:'my', currency:'MYR', status:'on_shelf', sites:2, createdAt:'2026-04-18', i18n:['en-US'], prereq:{config:true,trial:true,mappings:2}, skus:[] },
-    { id:'SPU009', name:'新用户 0 元体验券 Razer Gold MY', sku:'RG-DTU-RZG-TRIAL-MY', category:'Gift Card', template:'c1', cost:0.00, price:0.00, region:'my', currency:'MYR', status:'off_shelf', sites:0, createdAt:'2026-05-06', i18n:['zh-CN'], prereq:{config:true,trial:true,mappings:1}, skus:[] },
-    { id:'SPU010', name:'Global Digital Entertainment Super Value Bundle 10000 Diamonds Mega Pack', sku:'RG-GM-BUNDLE-MEGA-10000-USD-SUPER-VALUE-V2', category:'Game Currency', template:'c6', cost:12800.00, price:13888.00, region:'us', currency:'USD', status:'approved', sites:1, createdAt:'2026-05-28', i18n:['zh-CN','en-US','zh-TW','ja-JP'], prereq:{config:true,trial:true,mappings:2}, skus:[
+    { id:'SPU007', name:'Discord Nitro Monthly', sku:'RG-EP-DISCORD-MON', category:'E-PIN', template:'c1', cost:9.30, price:9.99, region:'au', currency:'AUD', status:'draft', sites:0, orders:0, createdAt:'2026-03-08', i18n:['en-US','zh-TW','ja-JP'], prereq:{config:false,trial:false,mappings:0}, skus:[] },
+    { id:'SPU008', name:'马来西亚全境移动联通电信三网通用话费直充充值包', sku:'RG-DTU-MY-TELECOM-ALLNET-100', category:'Direct Top-Up', template:'c7', cost:95.00, price:99.90, region:'my', currency:'MYR', status:'on_shelf', sites:2, orders:517, createdAt:'2026-04-18', i18n:['en-US'], prereq:{config:true,trial:true,mappings:2}, skus:[] },
+    { id:'SPU009', name:'新用户 0 元体验券 Razer Gold MY', sku:'RG-DTU-RZG-TRIAL-MY', category:'Gift Card', template:'c1', cost:0.00, price:0.00, region:'my', currency:'MYR', status:'off_shelf', sites:0, orders:12, createdAt:'2026-05-06', i18n:['zh-CN'], prereq:{config:true,trial:true,mappings:1}, skus:[] },
+    { id:'SPU010', name:'Global Digital Entertainment Super Value Bundle 10000 Diamonds Mega Pack', sku:'RG-GM-BUNDLE-MEGA-10000-USD-SUPER-VALUE-V2', category:'Game Currency', template:'c6', cost:12800.00, price:13888.00, region:'us', currency:'USD', status:'approved', sites:1, orders:3, createdAt:'2026-05-28', i18n:['zh-CN','en-US','zh-TW','ja-JP'], prereq:{config:true,trial:true,mappings:2}, skus:[
       { sku:'RG-GM-BUNDLE-MEGA-10000-USD-SUPER-VALUE-V2-01', spec:'10000 Diamonds', cost:12800.00, price:13888.00, status:'approved' }
     ]},
-    { id:'SPU011', name:'Hulu 视频会员月卡（中国大陆）', sku:'RG-EP-HULU-CN-1M', category:'E-PIN', template:'c1', cost:21.00, price:23.00, region:'sg', currency:'SGD', status:'draft', sites:0, createdAt:'2026-06-11', i18n:['en-US'], prereq:{config:true,trial:false,mappings:0}, skus:[] },
-    { id:'SPU012', name:'Spotify Premium 12 个月（日本区）', sku:'RG-EP-SPOTIFY-JP-12M', category:'E-PIN', template:'c3', cost:128.00, price:138.00, region:'au', currency:'AUD', status:'pending', sites:1, createdAt:'2026-07-25', i18n:['en-US','ja-JP'], prereq:{config:true,trial:true,mappings:1}, skus:[] }
+    { id:'SPU011', name:'Hulu 视频会员月卡（中国大陆）', sku:'RG-EP-HULU-CN-1M', category:'E-PIN', template:'c1', cost:21.00, price:23.00, region:'sg', currency:'SGD', status:'draft', sites:0, orders:0, createdAt:'2026-06-11', i18n:['en-US'], prereq:{config:true,trial:false,mappings:0}, skus:[] },
+    { id:'SPU012', name:'Spotify Premium 12 个月（日本区）', sku:'RG-EP-SPOTIFY-JP-12M', category:'E-PIN', template:'c3', cost:128.00, price:138.00, region:'au', currency:'AUD', status:'pending', sites:1, orders:0, createdAt:'2026-07-25', i18n:['en-US','ja-JP'], prereq:{config:true,trial:true,mappings:1}, skus:[] }
   ];
 
   var I18N_FLAGS = { 'zh-CN': '🇨🇳', 'en-US': '🇺🇸', 'zh-TW': '🇹🇼', 'ja-JP': '🇯🇵' };
@@ -277,30 +362,15 @@
   };
   function statusMeta(s) { return STATUS_META[s] || { label: s, color: 'var(--text-tertiary)' }; }
 
-  // ── KPI（只补数据，类名不变）──
-  function renderKPI() {
-    var list = FuloMaStore.list('products');
-    var skuTotal = list.reduce(function(s, p) { return s + ((p.skus && p.skus.length) ? p.skus.length : 1); }, 0);
-    var draft = list.filter(function(p) { return p.status === 'draft'; }).length;
-    var onShelf = list.filter(function(p) { return p.status === 'on_shelf'; }).length;
-    var offShelf = list.filter(function(p) { return p.status === 'off_shelf'; }).length;
-    var html = ''
-      + kpiCard('商品总数（SPU）', list.length, 'SKU 共 ' + skuTotal + ' 个', 'primary', '<path d="M3 7l7-4 7 4-7 4-7-4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 11l7 4 7-4" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity=".5"/>')
-      + kpiCard('草稿', draft, '待完善信息', 'warning', '<path d="M4 4h12v12H4z" stroke="currentColor" stroke-width="1.5"/><path d="M4 8h12" stroke="currentColor" stroke-width="1.5"/>')
-      + kpiCard('已上架', onShelf, '在售中', 'success', '<circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M7 10l2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>')
-      + kpiCard('已下架', offShelf, '暂停销售', 'neutral', '<circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M7 10h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>');
-    document.getElementById('kpiGrid').innerHTML = html;
+  // ── 删除资格校验：无挂站点 + 状态为草稿 + 无连接订单数据，三者同时满足才可删除 ──
+  function getDeleteBlockers(p) {
+    var reasons = [];
+    if ((p.sites || 0) > 0) reasons.push('已挂 ' + p.sites + ' 个分销站点');
+    if (p.status !== 'draft') reasons.push('状态为「' + statusMeta(p.status).label + '」，仅草稿可删除');
+    if ((p.orders || 0) > 0) reasons.push('已连接 ' + p.orders + ' 条订单数据');
+    return reasons;
   }
-  function kpiCard(label, value, sub, color, icon) {
-    var bg = {
-      primary: 'var(--primary-color-light);color:var(--primary-color)',
-      success: 'var(--color-success-bg);color:var(--color-success)',
-      warning: 'var(--color-warning-bg);color:var(--color-warning)',
-      error: 'var(--color-error-bg);color:var(--color-error)',
-      neutral: 'var(--neutral-3);color:var(--text-tertiary)'
-    }[color];
-    return '<div class="kpi-card"><div class="kpi-card__icon" style="background:' + bg + ';"><svg width="20" height="20" viewBox="0 0 20 20" fill="none">' + icon + '</svg></div><div class="kpi-card__label">' + label + '</div><div class="kpi-card__value">' + value + '</div><div class="kpi-card__sub">' + sub + '</div></div>';
-  }
+  function canDelete(p) { return getDeleteBlockers(p).length === 0; }
 
   // ── 分页状态（真分页：页码可点，条数与筛选结果联动）──
   var PAGE = { page: 1, size: 10 };
@@ -320,6 +390,7 @@
       tbody.innerHTML = '';
       empty.style.display = 'flex';
       renderProductPager(0, 1);
+      syncBatchDeleteBtn();
       return;
     }
     empty.style.display = 'none';
@@ -331,10 +402,19 @@
       var expandCell = hasSku
         ? '<button class="spu-toggle-btn" onclick="toggleSpuExpand(\'' + p.id + '\')" id="toggle-btn-' + p.id + '">+</button>'
         : '<span class="spu-toggle-btn no-sku">—</span>';
+      var deletable = canDelete(p);
+      var blockers = getDeleteBlockers(p);
+      var blockTip = deletable ? '' : blockers.join('；');
       var actionHtml = '<a class="action-link" href="product-form.html?id=' + p.id + '">编辑</a>'
-        + '<a class="action-link" href="product-detail.html?id=' + p.id + '">查看详情</a>';
+        + '<a class="action-link" href="product-detail.html?id=' + p.id + '">查看详情</a>'
+        + (deletable
+          ? '<a class="action-link action-link-danger" onclick="deleteProduct(\'' + p.id + '\')">删除</a>'
+          : '<a class="action-link action-link-disabled" title="不可删除：' + blockTip + '" onclick="showDeleteBlocked(\'' + p.id + '\')">删除</a>');
+      var checkCell = deletable
+        ? '<input type="checkbox" class="row-checkbox" data-id="' + p.id + '" onchange="syncBatchDeleteBtn()">'
+        : '<input type="checkbox" disabled title="不可删除：' + blockTip + '">';
       var mainRow = '<tr class="spu-row" data-spu-id="' + p.id + '">'
-        + '<td><input type="checkbox" class="row-checkbox" data-id="' + p.id + '"></td>'
+        + '<td>' + checkCell + '</td>'
         + '<td class="col-expand">' + expandCell + '</td>'
         + '<td><div class="product-cell"><div class="product-cell__img"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="6" y="2" width="12" height="20" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M10 18h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><div><div class="product-cell__name" title="' + p.name + '">' + p.name + '</div><div class="product-cell__code" title="' + p.id + '">' + p.id + '</div>' + renderI18nIndicator(p.i18n) + '</div></div></td>'
         + '<td><span class="sku-code-cell" title="' + p.sku + '">' + p.sku + '</span></td>'
@@ -368,6 +448,7 @@
       return mainRow + skuRows;
     }).join('');
     renderProductPager(total, pages);
+    syncBatchDeleteBtn();
   }
 
   function renderProductPager(total, pages) {
@@ -404,6 +485,100 @@
     return Array.prototype.map.call(document.querySelectorAll('.row-checkbox:checked'), function(cb) { return cb.getAttribute('data-id'); });
   }
 
+  // ── 批量选择：不可删除行的 checkbox 已被 disabled，天然不计入选中集合 ──
+  function selectableCheckboxes() { return document.querySelectorAll('.row-checkbox:not(:disabled)'); }
+  function syncBatchDeleteBtn() {
+    var ids = getSelectedIds();
+    var selectable = selectableCheckboxes();
+    var sa = document.querySelector('.select-all');
+    if (sa) sa.checked = selectable.length > 0 && ids.length === selectable.length;
+    var btn = document.getElementById('btnBatchDelete');
+    if (!btn) return;
+    btn.disabled = ids.length === 0;
+    if (ids.length) {
+      btn.classList.remove('btn-disabled');
+      btn.classList.add('btn-danger');
+      btn.textContent = '删除商品 (' + ids.length + ')';
+      btn.setAttribute('title', '删除选中的 ' + ids.length + ' 个商品');
+    } else {
+      btn.classList.remove('btn-danger');
+      btn.classList.add('btn-disabled');
+      btn.textContent = '删除商品';
+      btn.setAttribute('title', '请先勾选要删除的商品');
+    }
+  }
+
+  // ── 删除（单条 / 批量）：无挂站点 + 草稿 + 无连接订单数据 ──
+  function showDeleteBlocked(id) {
+    var p = FuloMaStore.get('products', id);
+    if (!p) return;
+    FuloMaConfirm.show({
+      title: '该商品不可删除',
+      danger: true,
+      okText: '知道了',
+      cancelText: '关闭',
+      content: '<b>' + p.name + '</b>（' + p.id + '）不满足删除条件：'
+        + '<ul style="margin:8px 0 0;padding-left:18px;color:var(--color-error);">'
+        + getDeleteBlockers(p).map(function(r) { return '<li>' + r + '</li>'; }).join('') + '</ul>'
+        + '<div style="margin-top:8px;color:var(--text-tertiary);font-size:12px;">删除条件：状态为草稿 且 未挂分销站点 且 无关联订单数据。</div>'
+    });
+  }
+  function removeProducts(ids) {
+    ids.forEach(function(id) { FuloMaStore.remove('products', id); });
+    renderProductTable();
+  }
+  function deleteProduct(id) {
+    var p = FuloMaStore.get('products', id);
+    if (!p) return;
+    if (!canDelete(p)) { showDeleteBlocked(id); return; }
+    FuloMaConfirm.show({
+      title: '删除商品',
+      danger: true,
+      okText: '确认删除',
+      content: '确定删除商品 <b>' + p.name + '</b>（' + p.id + '）吗？<br>'
+        + '<span style="color:var(--text-tertiary);font-size:12px;">该商品为草稿、未挂分销站点、无关联订单数据，删除后不可恢复。</span>',
+      onOk: function() {
+        removeProducts([id]);
+        FuloMaToast.success('商品 ' + p.id + ' 已删除');
+      }
+    });
+  }
+  function batchDeleteProducts() {
+    var ids = getSelectedIds();
+    if (!ids.length) { FuloMaToast.warning('请先勾选要删除的商品'); return; }
+    var deletable = [], blocked = [];
+    ids.forEach(function(id) {
+      var p = FuloMaStore.get('products', id);
+      if (!p) return;
+      if (canDelete(p)) deletable.push(p); else blocked.push(p.name + '（' + p.id + '）：' + getDeleteBlockers(p).join('；'));
+    });
+    if (!deletable.length) {
+      FuloMaConfirm.show({
+        title: '所选商品均不可删除',
+        danger: true, okText: '知道了', cancelText: '关闭',
+        content: '<ul style="margin:0;padding-left:18px;color:var(--color-error);">' + blocked.map(function(b) { return '<li>' + b + '</li>'; }).join('') + '</ul>'
+          + '<div style="margin-top:8px;color:var(--text-tertiary);font-size:12px;">删除条件：状态为草稿 且 未挂分销站点 且 无关联订单数据。</div>'
+      });
+      return;
+    }
+    var extra = blocked.length
+      ? '<div style="margin-top:8px;color:var(--color-warning);font-size:12px;">另有 ' + blocked.length + ' 个商品不满足条件，将不被删除：<br>' + blocked.join('<br>') + '</div>'
+      : '';
+    FuloMaConfirm.show({
+      title: '批量删除商品',
+      danger: true,
+      okText: '确认删除 ' + deletable.length + ' 个',
+      content: '确定删除选中的 <b>' + deletable.length + '</b> 个商品吗？删除后不可恢复。'
+        + '<ul style="margin:8px 0 0;padding-left:18px;max-height:160px;overflow:auto;">'
+        + deletable.map(function(p) { return '<li>' + p.name + '（' + p.id + '）</li>'; }).join('') + '</ul>' + extra,
+      onOk: function() {
+        var names = deletable.map(function(p) { return p.id; });
+        removeProducts(names);
+        FuloMaToast.success('已删除 ' + names.length + ' 个商品：' + names.join('、'));
+      }
+    });
+  }
+
   // ── 事件：筛选 / 重置（回到第 1 页）──
   function applyProductFilter() { PAGE.page = 1; renderProductTable(); }
   document.getElementById('btnSearch').addEventListener('click', function() { applyProductFilter(); FuloMaToast.info('已按筛选条件刷新'); });
@@ -436,6 +611,96 @@
     FuloMaToast.success('已导出 ' + getFilteredProducts().length + ' 条商品数据');
   });
 
+  // ── 批量选择：全选只作用于「可删除」的行 ──
+  var selectAllCb = document.querySelector('.select-all');
+  if (selectAllCb) {
+    selectAllCb.addEventListener('change', function() {
+      var checked = this.checked;
+      selectableCheckboxes().forEach(function(cb) { cb.checked = checked; });
+      syncBatchDeleteBtn();
+    });
+  }
+  document.getElementById('btnBatchDelete').addEventListener('click', batchDeleteProducts);
+
+  // ── 批量导入：弹窗选择/上传导入表格，支持下载模版 ──
+  function openImportModal() {
+    var overlay = document.getElementById('importOverlay');
+    var fileInput = document.getElementById('importFile');
+    var submit = document.getElementById('importSubmit');
+    var box = document.getElementById('importUploadBox');
+    var nameEl = document.getElementById('importFileName');
+    fileInput.value = '';
+    submit.disabled = true;
+    box.classList.remove('have-file');
+    nameEl.textContent = '点击选择或拖拽文件到此处上传';
+    overlay.style.display = 'flex';
+  }
+  function closeImportModal() {
+    document.getElementById('importOverlay').style.display = 'none';
+  }
+  function downloadImportTemplate() {
+    // 生成 .csv 导入模版（列：商品名称、SKU编码、分类、商品模版、成本价、零售价、产地、币种）
+    var header = ['商品名称', 'SKU编码', '分类', '商品模版', '成本价', '零售价', '产地', '币种'];
+    var lines = [
+      '示例商品A', 'SKU-A1001', '游戏充值', '雷蛇', '88.00', '98.00', '中国大陆', 'USD'
+    ];
+    var csv = '\ufeff' + header.join(',') + '\n' + lines.join(',') + '\n';
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '商品导入模版.xlsx.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    FuloMaToast.success('导入模版已下载');
+  }
+
+  document.getElementById('btnImport').addEventListener('click', openImportModal);
+  document.getElementById('importClose').addEventListener('click', closeImportModal);
+  document.getElementById('importCancel').addEventListener('click', closeImportModal);
+  document.getElementById('importOverlay').addEventListener('click', function(e) {
+    if (e.target === this) closeImportModal();
+  });
+  document.getElementById('importTemplate').addEventListener('click', function(e) {
+    e.preventDefault();
+    downloadImportTemplate();
+  });
+  document.getElementById('importFile').addEventListener('change', function() {
+    var file = this.files && this.files[0];
+    var submit = document.getElementById('importSubmit');
+    var box = document.getElementById('importUploadBox');
+    var nameEl = document.getElementById('importFileName');
+    if (!file) {
+      submit.disabled = true;
+      box.classList.remove('have-file');
+      nameEl.textContent = '点击选择或拖拽文件到此处上传';
+      return;
+    }
+    var name = file.name.toLowerCase();
+    if (!/\.(xlsx|csv)$/.test(name)) {
+      FuloMaToast.error('仅支持 .xlsx / .csv 格式的表格文件');
+      this.value = '';
+      submit.disabled = true;
+      box.classList.remove('have-file');
+      nameEl.textContent = '点击选择或拖拽文件到此处上传';
+      return;
+    }
+    box.classList.add('have-file');
+    nameEl.textContent = file.name + '（' + (file.size / 1024).toFixed(1) + ' KB）';
+    submit.disabled = false;
+  });
+  document.getElementById('importSubmit').addEventListener('click', function() {
+    var fileInput = document.getElementById('importFile');
+    if (!(fileInput.files && fileInput.files[0])) {
+      FuloMaToast.warning('请先选择要导入的表格文件');
+      return;
+    }
+    closeImportModal();
+    FuloMaToast.success('导入成功：已导入 ' + (2 + Math.floor(Math.random() * 4)) + ' 个商品（模拟）');
+  });
+
   // ── 加载态（骨架屏）→ 正常渲染 ──
   function showProductSkeleton() {
     var tbody = document.getElementById('productTbody');
@@ -450,9 +715,9 @@
   }
 
   // ── 初始化 ──
-  renderKPI();
   showProductSkeleton();
   setTimeout(renderProductTable, 400);
 </script>
+
 </body>
 </html>

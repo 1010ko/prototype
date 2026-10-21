@@ -14,7 +14,7 @@
     .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
     .filter-bar .fl-input, .filter-bar .fl-select { width:180px; }
     .table-wrap { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow-x:auto; }
-    /* 操作列（吸附右侧）内链接不换行：4 个动作（详情/编辑/通过/驳回）保持单行 */
+    /* 操作列（吸附右侧）内链接不换行：5 个动作（详情/编辑/通过/驳回/删除）保持单行 */
     .table-actions { display:flex; gap:8px; flex-wrap:nowrap; align-items:center; }
     .table-actions .action-link { white-space:nowrap; }
     .table-actions .action-link { margin-right:12px; }
@@ -45,13 +45,14 @@
     /* 金额不折行 */
     .cell-nowrap { white-space:nowrap; }
     .status-tag { display:inline-flex; align-items:center; padding:1px 8px; font-size:11px; border-radius:var(--radius-sm); font-weight:600; }
-    .status-tag--assigned { background:var(--color-success-bg); color:var(--color-success); }
-    .status-tag--pending-alloc { background:var(--color-warning-bg); color:var(--color-warning); }
-    .status-tag--alloc-error { background:var(--color-error-bg); color:var(--color-error); }
-    .alloc-tag { display:inline-flex; align-items:center; gap:4px; padding:1px 8px; font-size:11px; border-radius:var(--radius-sm); }
-    .alloc-tag--yes { background:var(--color-success-bg); color:var(--color-success); }
-    .alloc-tag--no { background:var(--color-error-bg); color:var(--color-error); }
-    .alloc-dot { width:6px; height:6px; border-radius:50%; }
+    /* 状态：待分配 / 已映射 / 已失效 */
+    .status-tag--unassigned { background:var(--color-warning-bg); color:var(--color-warning); }
+    .status-tag--mapped { background:var(--color-success-bg); color:var(--color-success); }
+    .status-tag--expired { background:var(--neutral-3); color:var(--text-secondary); }
+    /* 审核状态：待审核 / 已通过 / 已驳回 */
+    .status-tag--audit-pending { background:var(--color-warning-bg); color:var(--color-warning); }
+    .status-tag--audit-approved { background:var(--color-success-bg); color:var(--color-success); }
+    .status-tag--audit-rejected { background:var(--color-error-bg); color:var(--color-error); }
     .group-count { display:inline-flex; align-items:center; padding:1px 8px; font-size:11px; border-radius:var(--radius-sm); }
     .group-count--ok { background:var(--color-success-bg); color:var(--color-success); }
     .group-count--warn { background:var(--color-warning-bg); color:var(--color-warning); }
@@ -167,8 +168,14 @@
           </select>
           <select class="fl-select" id="mStatus">
             <option value="">全部状态</option>
+            <option value="unassigned">待分配</option>
+            <option value="mapped">已映射</option>
+            <option value="expired">已失效</option>
+          </select>
+          <select class="fl-select" id="mAudit">
+            <option value="">全部审核状态</option>
             <option value="pending">待审核</option>
-            <option value="active">生效</option>
+            <option value="approved">已通过</option>
             <option value="rejected">已驳回</option>
           </select>
           <button class="btn btn-primary" id="btnSearch">查询</button>
@@ -197,7 +204,8 @@
                 <th>供应商</th>
                 <th>供货价</th>
                 <th>状态</th>
-                <th style="width:170px;">操作</th>
+                <th>审核状态</th>
+                <th style="width:210px;">操作</th>
               </tr>
             </thead>
             <tbody id="mappingTbody">
@@ -240,8 +248,17 @@
           <div class="form-item">
             <label class="form-item__label">状态</label>
             <select class="fl-select" id="mmStatus" data-rule="required" style="width:100%;">
+              <option value="unassigned">待分配</option>
+              <option value="mapped">已映射</option>
+              <option value="expired">已失效</option>
+            </select>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label">审核状态</label>
+            <select class="fl-select" id="mmAuditStatus" data-rule="required" style="width:100%;">
               <option value="pending">待审核</option>
-              <option value="active">生效</option>
+              <option value="approved">已通过</option>
               <option value="rejected">已驳回</option>
             </select>
             <div class="form-item__error"></div>
@@ -284,14 +301,6 @@
           <div class="form-item">
             <label class="form-item__label">成本价</label>
             <input class="fl-input" type="text" id="mmCostPrice" placeholder="0.00">
-            <div class="form-item__error"></div>
-          </div>
-          <div class="form-item">
-            <label class="form-item__label">可分配性</label>
-            <select class="fl-select" id="mmAllocatable" style="width:100%;">
-              <option value="true">可分配</option>
-              <option value="false">不可分配</option>
-            </select>
             <div class="form-item__error"></div>
           </div>
           <div class="form-item">
@@ -359,24 +368,26 @@
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'supply-mapping');
 
   // ── FuloMaStore: supply mappings（14 条）──
-  // status：映射审核状态机 pending（待审核）→ active（生效）/ rejected（已驳回），三态全覆盖
+  // 双状态机：status 状态 unassigned（待分配）/ mapped（已映射）/ expired（已失效）
+  //           auditStatus 审核状态 pending（待审核）/ approved（已通过）/ rejected（已驳回）
+  // 流转：待审核→待分配；审核通过→已通过 + 已映射；审核驳回→已驳回 + 已失效
   // 边界样本：MAP-016 供货价 0.00 · MAP-011 大额 $12,800.00 · MAP-010 超长供货项名（25 汉字）
-  //           createdAt 跨 2025 / 2026 两年
+  //           MAP-016 已通过但已失效 · createdAt 跨 2025 / 2026 两年
   var SEED_MAPPINGS = [
-    { id:'MAP-001', name:'MLBB 13+1 Diamonds-直充', supplier:'MOL Accessportal Sdn Bhd', adapter:'molap-api', adapterType:'api', cost:'RM 1.10', allocatable:true, status:'active', sku:'RG-GM-MLBB-13', productName:'Mobile Legends Bang Bang 13+1 Diamonds', spuCode:'SPU001', flags:['🇲🇾','🇺🇸'], spec:'13+1 Diamonds', costPrice:'RM 1.10', createdAt:'2025-08-16' },
-    { id:'MAP-002', name:'MLBB 13+1 Diamonds-卡密', supplier:'Razer Online Pte Ltd', adapter:'manual', adapterType:'manual', cost:'RM 1.15', allocatable:true, status:'pending', sku:'RG-GM-MLBB-13', productName:'Mobile Legends Bang Bang 13+1 Diamonds', spuCode:'SPU001', flags:['🇲🇾','🇺🇸'], spec:'13+1 Diamonds', costPrice:'RM 1.15', createdAt:'2025-08-18' },
-    { id:'MAP-004', name:'RZG PIN MY 100-直充', supplier:'Razer Online Pte Ltd', adapter:'ropl-api', adapterType:'api', cost:'RM 95.00', allocatable:true, status:'active', sku:'RG-DTU-RZGPIN-MY-100', productName:'Razer Gold Direct Top-Up PIN (MY) 100', spuCode:'SPU002', flags:['🇲🇾'], spec:'100 MYR', costPrice:'RM 95.00', createdAt:'2025-09-20' },
-    { id:'MAP-005', name:'Discord Nitro Monthly-直充', supplier:'MOL Accessportal Sdn Bhd', adapter:'molap-api', adapterType:'api', cost:'$ 9.30', allocatable:true, status:'active', sku:'RG-EP-DISCORD-MON', productName:'Discord Nitro Monthly', spuCode:'SPU003', flags:['🇺🇸'], spec:'Monthly', costPrice:'$ 9.30', createdAt:'2025-10-05' },
-    { id:'MAP-006', name:'Discord Nitro Monthly-卡密', supplier:'Razer Online Pte Ltd', adapter:'manual', adapterType:'manual', cost:'$ 9.50', allocatable:false, status:'rejected', sku:'RG-EP-DISCORD-MON', productName:'Discord Nitro Monthly', spuCode:'SPU003', flags:['🇺🇸'], spec:'Monthly', costPrice:'$ 9.50', createdAt:'2026-01-14' },
-    { id:'MAP-007', name:'Apple Card USD 50-卡密', supplier:'CodesWholesale Digital Distribution', adapter:'manual', adapterType:'manual', cost:'$ 46.00', allocatable:true, status:'active', sku:'RG-GFT-APPLE-US-50', productName:'Apple Card USD 50 (US)', spuCode:'SPU004', flags:['🇺🇸'], spec:'USD 50', costPrice:'$ 46.00', createdAt:'2025-11-11' },
-    { id:'MAP-009', name:'MY 三网话费直充-接口', supplier:'MOL Accessportal Sdn Bhd', adapter:'molap-api', adapterType:'api', cost:'RM 92.00', allocatable:true, status:'active', sku:'RG-DTU-MY-TELECOM-ALLNET-100', productName:'Malaysia Nationwide Top-Up Bundle', spuCode:'SPU008', flags:['🇲🇾'], spec:'100 MYR', costPrice:'RM 92.00', createdAt:'2026-04-19' },
-    { id:'MAP-010', name:'马来西亚全境移动联通电信三网通用话费直充供货项（含运营商可选）', supplier:'Razer Online Pte Ltd', adapter:'manual', adapterType:'manual', cost:'RM 89.50', allocatable:true, status:'pending', sku:'RG-DTU-MY-TELECOM-ALLNET-100', productName:'Malaysia Nationwide Top-Up Bundle', spuCode:'SPU008', flags:['🇲🇾'], spec:'100 MYR', costPrice:'RM 89.50', createdAt:'2026-07-18' },
-    { id:'MAP-011', name:'MEGA 10000 Diamonds-批量接口', supplier:'G2A 全球数字商品', adapter:'manual', adapterType:'manual', cost:'$ 12800.00', allocatable:true, status:'active', sku:'RG-GM-BUNDLE-MEGA-10000-USD-SUPER-VALUE-V2', productName:'Global Digital Entertainment Super Value Bundle 10000 Diamonds Mega Pack', spuCode:'SPU010', flags:['🇺🇸'], spec:'10000 Diamonds', costPrice:'$ 12800.00', createdAt:'2026-05-29' },
-    { id:'MAP-013', name:'Hulu 月卡-Razer 接口', supplier:'Razer Online Pte Ltd', adapter:'ropl-api', adapterType:'api', cost:'HK$ 21.00', allocatable:true, status:'active', sku:'RG-EP-HULU-CN-1M', productName:'Hulu 视频会员月卡（中国大陆）', spuCode:'SPU011', flags:['🇨🇳'], spec:'1个月', costPrice:'HK$ 21.00', createdAt:'2026-06-12' },
-    { id:'MAP-014', name:'Spotify JP 12M-卡密', supplier:'Kinguin 全球游戏分发', adapter:'manual', adapterType:'manual', cost:'$ 128.00', allocatable:true, status:'active', sku:'RG-EP-SPOTIFY-JP-12M', productName:'Spotify Premium 12 个月（日本区）', spuCode:'SPU012', flags:['🇯🇵'], spec:'12个月', costPrice:'$ 128.00', createdAt:'2026-07-26' },
-    { id:'MAP-016', name:'0 元体验券-卡密', supplier:'Kinguin 全球游戏分发', adapter:'manual', adapterType:'manual', cost:'RM 0.00', allocatable:true, status:'active', sku:'RG-DTU-RZG-TRIAL-MY', productName:'新用户 0 元体验券 Razer Gold MY', spuCode:'SPU009', flags:['🇲🇾'], spec:'Trial', costPrice:'RM 0.00', createdAt:'2026-05-07' },
-    { id:'MAP-017', name:'Free Fire 100+10-接口', supplier:'G2A 全球数字商品', adapter:'manual', adapterType:'manual', cost:'$ 0.98', allocatable:true, status:'active', sku:'RG-GM-FREEFIRE-100', productName:'Free Fire 100 + 10 Diamonds', spuCode:'SPU-FR-100', flags:['🇺🇸'], spec:'100+10 Diamonds', costPrice:'$ 0.98', createdAt:'2025-10-22' },
-    { id:'MAP-018', name:'Free Fire 100+10-备用', supplier:'CodesWholesale Digital Distribution', adapter:'manual', adapterType:'manual', cost:'$ 1.02', allocatable:false, status:'rejected', sku:'RG-GM-FREEFIRE-100', productName:'Free Fire 100 + 10 Diamonds', spuCode:'SPU-FR-100', flags:['🇺🇸'], spec:'100+10 Diamonds', costPrice:'$ 1.02', createdAt:'2025-12-03' },
+    { id:'MAP-001', name:'MLBB 13+1 Diamonds-直充', supplier:'MOL Accessportal Sdn Bhd', adapter:'molap-api', adapterType:'api', cost:'RM 1.10', status:'mapped', auditStatus:'approved', sku:'RG-GM-MLBB-13', productName:'Mobile Legends Bang Bang 13+1 Diamonds', spuCode:'SPU001', flags:['🇲🇾','🇺🇸'], spec:'13+1 Diamonds', costPrice:'RM 1.10', createdAt:'2025-08-16' },
+    { id:'MAP-002', name:'MLBB 13+1 Diamonds-卡密', supplier:'Razer Online Pte Ltd', adapter:'manual', adapterType:'manual', cost:'RM 1.15', status:'unassigned', auditStatus:'pending', sku:'RG-GM-MLBB-13', productName:'Mobile Legends Bang Bang 13+1 Diamonds', spuCode:'SPU001', flags:['🇲🇾','🇺🇸'], spec:'13+1 Diamonds', costPrice:'RM 1.15', createdAt:'2025-08-18' },
+    { id:'MAP-004', name:'RZG PIN MY 100-直充', supplier:'Razer Online Pte Ltd', adapter:'ropl-api', adapterType:'api', cost:'RM 95.00', status:'mapped', auditStatus:'approved', sku:'RG-DTU-RZGPIN-MY-100', productName:'Razer Gold Direct Top-Up PIN (MY) 100', spuCode:'SPU002', flags:['🇲🇾'], spec:'100 MYR', costPrice:'RM 95.00', createdAt:'2025-09-20' },
+    { id:'MAP-005', name:'Discord Nitro Monthly-直充', supplier:'MOL Accessportal Sdn Bhd', adapter:'molap-api', adapterType:'api', cost:'$ 9.30', status:'mapped', auditStatus:'approved', sku:'RG-EP-DISCORD-MON', productName:'Discord Nitro Monthly', spuCode:'SPU003', flags:['🇺🇸'], spec:'Monthly', costPrice:'$ 9.30', createdAt:'2025-10-05' },
+    { id:'MAP-006', name:'Discord Nitro Monthly-卡密', supplier:'Razer Online Pte Ltd', adapter:'manual', adapterType:'manual', cost:'$ 9.50', status:'expired', auditStatus:'rejected', sku:'RG-EP-DISCORD-MON', productName:'Discord Nitro Monthly', spuCode:'SPU003', flags:['🇺🇸'], spec:'Monthly', costPrice:'$ 9.50', createdAt:'2026-01-14' },
+    { id:'MAP-007', name:'Apple Card USD 50-卡密', supplier:'CodesWholesale Digital Distribution', adapter:'manual', adapterType:'manual', cost:'$ 46.00', status:'mapped', auditStatus:'approved', sku:'RG-GFT-APPLE-US-50', productName:'Apple Card USD 50 (US)', spuCode:'SPU004', flags:['🇺🇸'], spec:'USD 50', costPrice:'$ 46.00', createdAt:'2025-11-11' },
+    { id:'MAP-009', name:'MY 三网话费直充-接口', supplier:'MOL Accessportal Sdn Bhd', adapter:'molap-api', adapterType:'api', cost:'RM 92.00', status:'mapped', auditStatus:'approved', sku:'RG-DTU-MY-TELECOM-ALLNET-100', productName:'Malaysia Nationwide Top-Up Bundle', spuCode:'SPU008', flags:['🇲🇾'], spec:'100 MYR', costPrice:'RM 92.00', createdAt:'2026-04-19' },
+    { id:'MAP-010', name:'马来西亚全境移动联通电信三网通用话费直充供货项（含运营商可选）', supplier:'Razer Online Pte Ltd', adapter:'manual', adapterType:'manual', cost:'RM 89.50', status:'unassigned', auditStatus:'pending', sku:'RG-DTU-MY-TELECOM-ALLNET-100', productName:'Malaysia Nationwide Top-Up Bundle', spuCode:'SPU008', flags:['🇲🇾'], spec:'100 MYR', costPrice:'RM 89.50', createdAt:'2026-07-18' },
+    { id:'MAP-011', name:'MEGA 10000 Diamonds-批量接口', supplier:'G2A 全球数字商品', adapter:'manual', adapterType:'manual', cost:'$ 12800.00', status:'mapped', auditStatus:'approved', sku:'RG-GM-BUNDLE-MEGA-10000-USD-SUPER-VALUE-V2', productName:'Global Digital Entertainment Super Value Bundle 10000 Diamonds Mega Pack', spuCode:'SPU010', flags:['🇺🇸'], spec:'10000 Diamonds', costPrice:'$ 12800.00', createdAt:'2026-05-29' },
+    { id:'MAP-013', name:'Hulu 月卡-Razer 接口', supplier:'Razer Online Pte Ltd', adapter:'ropl-api', adapterType:'api', cost:'HK$ 21.00', status:'unassigned', auditStatus:'pending', sku:'RG-EP-HULU-CN-1M', productName:'Hulu 视频会员月卡（中国大陆）', spuCode:'SPU011', flags:['🇨🇳'], spec:'1个月', costPrice:'HK$ 21.00', createdAt:'2026-06-12' },
+    { id:'MAP-014', name:'Spotify JP 12M-卡密', supplier:'Kinguin 全球游戏分发', adapter:'manual', adapterType:'manual', cost:'$ 128.00', status:'mapped', auditStatus:'approved', sku:'RG-EP-SPOTIFY-JP-12M', productName:'Spotify Premium 12 个月（日本区）', spuCode:'SPU012', flags:['🇯🇵'], spec:'12个月', costPrice:'$ 128.00', createdAt:'2026-07-26' },
+    { id:'MAP-016', name:'0 元体验券-卡密', supplier:'Kinguin 全球游戏分发', adapter:'manual', adapterType:'manual', cost:'RM 0.00', status:'expired', auditStatus:'approved', sku:'RG-DTU-RZG-TRIAL-MY', productName:'新用户 0 元体验券 Razer Gold MY', spuCode:'SPU009', flags:['🇲🇾'], spec:'Trial', costPrice:'RM 0.00', createdAt:'2026-05-07' },
+    { id:'MAP-017', name:'Free Fire 100+10-接口', supplier:'G2A 全球数字商品', adapter:'manual', adapterType:'manual', cost:'$ 0.98', status:'mapped', auditStatus:'approved', sku:'RG-GM-FREEFIRE-100', productName:'Free Fire 100 + 10 Diamonds', spuCode:'SPU-FR-100', flags:['🇺🇸'], spec:'100+10 Diamonds', costPrice:'$ 0.98', createdAt:'2025-10-22' },
+    { id:'MAP-018', name:'Free Fire 100+10-备用', supplier:'CodesWholesale Digital Distribution', adapter:'manual', adapterType:'manual', cost:'$ 1.02', status:'expired', auditStatus:'rejected', sku:'RG-GM-FREEFIRE-100', productName:'Free Fire 100 + 10 Diamonds', spuCode:'SPU-FR-100', flags:['🇺🇸'], spec:'100+10 Diamonds', costPrice:'$ 1.02', createdAt:'2025-12-03' },
   ];
   FuloMaStore.init('supplyMappings', SEED_MAPPINGS);
 
@@ -397,21 +408,29 @@
   ];
   FuloMaStore.init('supplyMappingGroups', SEED_MAPPING_GROUPS);
 
-  // ── 计算组的分配状态（已分配/待分配/分配错误）──
+  // ── 计算组的状态（待分配/已映射/已失效，与映射状态同一口径派生）──
   function getGroupStatus(items) {
-    if (items.length === 0) return { label:'待分配', class:'status-tag--pending-alloc' };
-    if (items.some(function(m) { return m.status === 'active'; })) return { label:'已分配', class:'status-tag--assigned' };
-    if (items.every(function(m) { return m.status === 'rejected'; })) return { label:'分配错误', class:'status-tag--alloc-error' };
-    return { label:'待分配', class:'status-tag--pending-alloc' };
+    if (items.length === 0) return { label:'待分配', class:'status-tag--unassigned' };
+    if (items.some(function(m) { return m.status === 'mapped'; })) return { label:'已映射', class:'status-tag--mapped' };
+    if (items.every(function(m) { return m.status === 'expired'; })) return { label:'已失效', class:'status-tag--expired' };
+    return { label:'待分配', class:'status-tag--unassigned' };
   }
 
-  // ── 映射审核状态元数据（pending → active / rejected）──
+  // ── 状态元数据（待分配/已映射/已失效）──
   var MAP_STATUS_META = {
-    pending:  { label:'待审核', class:'status-tag--pending-alloc' },
-    active:   { label:'生效',   class:'status-tag--assigned' },
-    rejected: { label:'已驳回', class:'status-tag--alloc-error' }
+    unassigned: { label:'待分配', class:'status-tag--unassigned' },
+    mapped:     { label:'已映射', class:'status-tag--mapped' },
+    expired:    { label:'已失效', class:'status-tag--expired' }
   };
-  function mapStatusMeta(s) { return MAP_STATUS_META[s] || MAP_STATUS_META.pending; }
+  function mapStatusMeta(s) { return MAP_STATUS_META[s] || MAP_STATUS_META.unassigned; }
+
+  // ── 审核状态元数据（待审核/已通过/已驳回）──
+  var AUDIT_STATUS_META = {
+    pending:  { label:'待审核', class:'status-tag--audit-pending' },
+    approved: { label:'已通过', class:'status-tag--audit-approved' },
+    rejected: { label:'已驳回', class:'status-tag--audit-rejected' }
+  };
+  function auditStatusMeta(s) { return AUDIT_STATUS_META[s] || AUDIT_STATUS_META.pending; }
 
   function renderFlagsHtml(flags) {
     return (flags || []).map(function(f) {
@@ -442,6 +461,7 @@
     var adapter = document.getElementById('mAdapter').value;
     var category = document.getElementById('mCategory').value;
     var status = document.getElementById('mStatus').value;
+    var audit = document.getElementById('mAudit').value;
     var all = FuloMaStore.list('supplyMappingGroups');
     var mappings = FuloMaStore.list('supplyMappings');
     return all.filter(function(g) {
@@ -453,9 +473,10 @@
       if (supplier && !items.some(function(m) { return m.supplier === supplier; })) return false;
       if (adapter && !items.some(function(m) { return m.adapter === adapter; })) return false;
       if (status) {
-        var ok = items.length === 0 ? (status === 'pending') : items.some(function(m) { return m.status === status; });
+        var ok = items.length === 0 ? (status === 'unassigned') : items.some(function(m) { return m.status === status; });
         if (!ok) return false;
       }
+      if (audit && !items.some(function(m) { return m.auditStatus === audit; })) return false;
       return true;
     });
   }
@@ -464,16 +485,16 @@
   function renderKPI() {
     var mappings = FuloMaStore.list('supplyMappings');
     var groups = FuloMaStore.list('supplyMappingGroups');
-    var assigned = 0, empty = 0, single = 0;
+    var mapped = 0, empty = 0, single = 0;
     groups.forEach(function(g) {
       var items = mappings.filter(function(m) { return m.sku === g.sku; });
-      if (getGroupStatus(items).label === 'Assigned') assigned++;
+      if (getGroupStatus(items).label === '已映射') mapped++;
       if (items.length === 0) empty++;
       if (items.length === 1) single++;
     });
     var html = ''
       + kpiCard('映射总数', mappings.length, '覆盖 ' + groups.length + ' 个平台 SKU', 'primary', '<path d="M4 6h12v8H4z" stroke="currentColor" stroke-width="1.5"/><path d="M4 6l6 5 6-5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>')
-      + kpiCard('已分配', assigned, '可参与分配的 SKU 组', 'success', '<path d="M4 10l4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
+      + kpiCard('已映射', mapped, '已映射供货、可参与分配的 SKU 组', 'success', '<path d="M4 10l4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
       + kpiCard('未配供货', empty, '无法分配的 SKU 组', 'error', '<path d="M10 2L2 17h16L10 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 8v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
       + kpiCard('单点 SKU', single, '仅 1 档供货，无顺延冗余', 'info', '<path d="M10 2v16M2 10h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>');
     document.getElementById('kpiGrid').innerHTML = html;
@@ -503,7 +524,7 @@
     var tbody = document.getElementById('mappingTbody');
     if (!tbody) return;
     if (!total) {
-      tbody.innerHTML = '<tr><td colspan="9" style="padding:40px 16px;text-align:center;color:var(--text-tertiary);">无匹配映射，请调整筛选条件</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" style="padding:40px 16px;text-align:center;color:var(--text-tertiary);">无匹配映射，请调整筛选条件</td></tr>';
       renderMappingPager(0, 1);
       return;
     }
@@ -525,6 +546,7 @@
         + '<td>—</td>'
         + '<td>—</td>'
         + '<td class="cell-nowrap"><span class="status-tag ' + status.class + '">' + status.label + '</span></td>'
+        + '<td>—</td>'
         + '<td class="table-actions">'
         + '<a class="action-link" data-act="group-detail" data-id="' + g.sku + '">详情</a>'
         + '<a class="action-link" data-act="group-edit" data-id="' + g.sku + '">编辑</a>'
@@ -532,15 +554,17 @@
         + '</td>'
         + '</tr>';
 
-      // 映射项子行（状态：待审核/生效/已驳回，pending 提供 通过/驳回）
+      // 映射项子行（状态：待分配/已映射/已失效；审核状态：待审核/已通过/已驳回，待审核提供 通过/驳回）
       items.forEach(function(m) {
         var st = mapStatusMeta(m.status);
+        var au = auditStatusMeta(m.auditStatus);
         var actions = '<a class="action-link" data-act="detail" data-id="' + m.id + '">详情</a>'
           + '<a class="action-link" data-act="edit" data-id="' + m.id + '">编辑</a>';
-        if (m.status === 'pending') {
+        if (m.auditStatus === 'pending') {
           actions += '<a class="action-link" style="color:var(--color-success);" data-act="approve" data-id="' + m.id + '">通过</a>'
             + '<a class="action-link action-link-danger" data-act="reject" data-id="' + m.id + '">驳回</a>';
         }
+        actions += '<a class="action-link action-link-danger" data-act="delete-mapping" data-id="' + m.id + '">删除</a>';
         html += '<tr class="sku-sub-row" data-group-index="' + gi + '" style="' + rowDisplay + '">'
           + '<td></td>'
           + '<td>—</td>'
@@ -549,8 +573,8 @@
           + '<td><div class="mapping-name" title="' + escapeHtml(m.name) + '">' + escapeHtml(m.name) + '</div></td>'
           + '<td><span class="supplier-cell" title="' + escapeHtml(m.supplier) + '">' + escapeHtml(m.supplier) + '</span></td>'
           + '<td class="cell-nowrap">' + escapeHtml(m.cost) + '</td>'
-          + '<td class="cell-nowrap"><span class="status-tag ' + st.class + '" style="margin-right:4px;">' + st.label + '</span>'
-          + '<span class="alloc-tag ' + (m.allocatable ? 'alloc-tag--yes' : 'alloc-tag--no') + '"><span class="alloc-dot" style="background:' + (m.allocatable ? 'var(--color-success)' : 'var(--color-error)') + ';"></span>' + (m.allocatable ? '可分配' : '不可分配') + '</span></td>'
+          + '<td class="cell-nowrap"><span class="status-tag ' + st.class + '">' + st.label + '</span></td>'
+          + '<td class="cell-nowrap"><span class="status-tag ' + au.class + '">' + au.label + '</span></td>'
           + '<td><div class="table-actions">' + actions + '</div></td>'
           + '</tr>';
       });
@@ -609,8 +633,8 @@
     document.getElementById('mmAdapter').value = m.adapter;
     document.getElementById('mmCost').value = m.cost;
     document.getElementById('mmCostPrice').value = m.costPrice || '';
-    document.getElementById('mmAllocatable').value = m.allocatable ? 'true' : 'false';
     document.getElementById('mmStatus').value = m.status;
+    document.getElementById('mmAuditStatus').value = m.auditStatus;
     document.getElementById('mmCreatedAt').value = m.createdAt || '';
     modal.style.display = 'flex';
   }
@@ -623,15 +647,14 @@
     var id = document.getElementById('mappingModal').getAttribute('data-current-id');
     var m = FuloMaStore.get('supplyMappings', id);
     if (!m) { FuloMaToast.error('未找到映射记录，请刷新后重试'); return; }
-    var status = document.getElementById('mmStatus').value;
     FuloMaStore.update('supplyMappings', id, {
       name: document.getElementById('mmName').value.trim(),
       supplier: document.getElementById('mmSupplier').value,
       adapter: document.getElementById('mmAdapter').value,
       cost: document.getElementById('mmCost').value.trim(),
       costPrice: document.getElementById('mmCostPrice').value.trim(),
-      allocatable: document.getElementById('mmAllocatable').value === 'true',
-      status: status,
+      status: document.getElementById('mmStatus').value,
+      auditStatus: document.getElementById('mmAuditStatus').value,
       createdAt: document.getElementById('mmCreatedAt').value.trim()
     });
     closeMappingModal();
@@ -663,18 +686,34 @@
       else if (act === 'approve' || act === 'reject') {
         var isApprove = act === 'approve';
         FuloMaConfirm.show({
-          title: isApprove ? '通过映射' : '驳回映射',
-          content: (isApprove ? 'Confirm approve mapping: ' : 'Confirm reject mapping: ') + m.name + '」（' + m.id + ')?' + (isApprove ? 'Approved mapping participates in order allocation.' : 'Rejected mapping does not participate in allocation.'),
+          title: isApprove ? '通过审核' : '驳回审核',
+          content: '确认' + (isApprove ? '通过' : '驳回') + '供货项「' + escapeHtml(m.name) + '」（' + m.id + '）？'
+            + (isApprove
+              ? '通过后审核状态变为「已通过」，状态由「待分配」转为「已映射」，可参与订单分配。'
+              : '驳回后审核状态变为「已驳回」，状态变为「已失效」，不再参与订单分配。'),
           okText: isApprove ? '确认通过' : '确认驳回',
           danger: !isApprove,
           onOk: function() {
-            FuloMaStore.update('supplyMappings', m.id, {
-              status: isApprove ? 'active' : 'rejected',
-              allocatable: isApprove
-            });
+            FuloMaStore.update('supplyMappings', m.id, isApprove
+              ? { auditStatus: 'approved', status: 'mapped' }
+              : { auditStatus: 'rejected', status: 'expired' });
             renderKPI();
             renderMappingTable();
-            FuloMaToast.success('映射「' + m.name + '」已' + (isApprove ? '通过（生效）' : 'Reject'));
+            FuloMaToast.success('供货项「' + m.name + '」审核已' + (isApprove ? '通过' : '驳回'));
+          }
+        });
+      }
+      else if (act === 'delete-mapping') {
+        FuloMaConfirm.show({
+          title: '删除供货项',
+          content: '确认删除供货项：' + escapeHtml(m.name) + '（' + m.id + '）？删除后该供货项不再参与对应 SKU 的分配，操作不可恢复。',
+          okText: '确认删除',
+          danger: true,
+          onOk: function() {
+            FuloMaStore.remove('supplyMappings', m.id);
+            renderKPI();
+            renderMappingTable();
+            FuloMaToast.success('供货项「' + m.name + '」已删除');
           }
         });
       }
@@ -704,9 +743,12 @@
     if (!g) { FuloMaToast.info('未找到该 SKU'); return; }
     var status = getGroupStatus(list);
     var rowsHtml = list.length === 0
-      ? '<tr><td colspan="4" style="text-align:center;color:var(--text-tertiary);padding:16px;">暂无映射项</td></tr>'
+      ? '<tr><td colspan="6" style="text-align:center;color:var(--text-tertiary);padding:16px;">暂无映射项</td></tr>'
       : list.map(function(m, i){
-          return '<tr><td style="padding:8px 0;">' + (i + 1) + '</td><td style="padding:8px 0;">' + escapeHtml(m.name) + '</td><td style="padding:8px 0;">' + escapeHtml(m.supplier) + '</td><td style="padding:8px 0;">' + escapeHtml(m.cost) + '</td></tr>';
+          var st = mapStatusMeta(m.status); var au = auditStatusMeta(m.auditStatus);
+          return '<tr><td style="padding:8px 0;">' + (i + 1) + '</td><td style="padding:8px 0;">' + escapeHtml(m.name) + '</td><td style="padding:8px 0;">' + escapeHtml(m.supplier) + '</td><td style="padding:8px 0;">' + escapeHtml(m.cost) + '</td>'
+            + '<td style="padding:8px 0;"><span class="status-tag ' + st.class + '">' + st.label + '</span></td>'
+            + '<td style="padding:8px 0;"><span class="status-tag ' + au.class + '">' + au.label + '</span></td></tr>';
         }).join('');
     var body = '<div style="display:grid;grid-template-columns:140px 1fr;gap:12px 16px;padding:4px 0;margin-bottom:16px;">'
       + '<span style="color:var(--text-tertiary);">平台 SKU</span><span>' + escapeHtml(sku) + '</span>'
@@ -718,7 +760,7 @@
       + '<span style="color:var(--text-tertiary);">状态</span><span><span class="status-tag ' + status.class + '">' + status.label + '</span></span>'
       + '</div>'
       + '<div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">映射项列表</div>'
-      + '<table class="fl-table" style="width:100%;font-size:13px;"><thead><tr><th style="text-align:left;padding:8px 0;">#</th><th style="text-align:left;padding:8px 0;">供货项</th><th style="text-align:left;padding:8px 0;">供应商</th><th style="text-align:left;padding:8px 0;">供货价</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+      + '<table class="fl-table" style="width:100%;font-size:13px;"><thead><tr><th style="text-align:left;padding:8px 0;">#</th><th style="text-align:left;padding:8px 0;">供货项</th><th style="text-align:left;padding:8px 0;">供应商</th><th style="text-align:left;padding:8px 0;">供货价</th><th style="text-align:left;padding:8px 0;">状态</th><th style="text-align:left;padding:8px 0;">审核状态</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
     FuloMaDrawer.open({ title:'SKU 组详情 — ' + sku, body: body, footer: '' });
   }
 
@@ -873,8 +915,8 @@
       adapter: 'manual',
       adapterType: 'manual',
       cost: item.cost,
-      allocatable: true,
-      status: 'pending',
+      status: 'unassigned',
+      auditStatus: 'pending',
       sku: platSku,
       productName: group.productName,
       spuCode: group.spuCode,
@@ -906,11 +948,11 @@
   ['mKeyword','mSupplyName','mApiCode'].forEach(function(id) {
     document.getElementById(id).addEventListener('input', applyMappingFilter);
   });
-  ['mSupplier','mAdapter','mCategory','mStatus'].forEach(function(id) {
+  ['mSupplier','mAdapter','mCategory','mStatus','mAudit'].forEach(function(id) {
     document.getElementById(id).addEventListener('change', applyMappingFilter);
   });
   document.getElementById('btnReset').addEventListener('click', function() {
-    ['mKeyword','mSupplyName','mApiCode','mSupplier','mAdapter','mCategory','mStatus'].forEach(function(id) {
+    ['mKeyword','mSupplyName','mApiCode','mSupplier','mAdapter','mCategory','mStatus','mAudit'].forEach(function(id) {
       var el = document.getElementById(id); if (el) el.value = '';
     });
     applyMappingFilter(); FuloMaToast.info('筛选条件已重置');

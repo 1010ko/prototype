@@ -62,6 +62,24 @@
     /* 弹窗表单两列栅格（仅作用于本页新增的供应商弹窗，复用供应项弹窗不受影响） */
     .sup-form .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; }
     .sup-form .form-grid .form-item--full { grid-column:1 / -1; }
+    /* 账户信息区分组标题（新建/编辑弹窗内的表单分区） */
+    .sup-form__group { grid-column:1 / -1; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-top:4px; padding-top:16px; border-top:1px dashed var(--border-color-split); font-size:13px; font-weight:600; color:var(--text-primary); }
+    .sup-form__group-tip { font-weight:400; font-size:12px; color:var(--text-tertiary); }
+    /* 详情弹窗分区（与全站只读详情模式一致） */
+    .detail-section { margin-bottom:20px; }
+    .detail-section__title { font-size:14px; font-weight:600; color:var(--text-primary); margin-bottom:12px; padding-left:8px; border-left:3px solid var(--primary-color); }
+    .detail-section__bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:12px; }
+    .detail-section__bar .detail-section__title { margin-bottom:0; }
+    .detail-section__count { font-size:12px; font-weight:400; color:var(--text-tertiary); margin-left:6px; }
+    /* 供货项表格横向滚动容器 */
+    .sup-items-wrap { border:1px solid var(--border-color); border-radius:var(--radius-md); overflow-x:auto; max-height:280px; overflow-y:auto; }
+    .sup-items-wrap .fl-table thead th { position:sticky; top:0; z-index:1; }
+    .sup-items-wrap .fl-table thead > tr > th,
+    .sup-items-wrap .fl-table tbody > tr > td { padding:8px 10px; font-size:13px; white-space:nowrap; }
+    .sup-items-wrap .fl-table tbody > tr > td { border-top:1px solid var(--border-color-split); }
+    .sup-items-empty { padding:32px 0; text-align:center; font-size:13px; color:var(--text-tertiary); }
+    /* 供货项弹窗需叠在供应商详情弹窗之上（全局 .modal-backdrop 均为 z-index:1000） */
+    #supplyItemModal { z-index:1100; }
     @media (max-width:1280px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } }
   </style>
 </head>
@@ -162,8 +180,6 @@
             <button class="btn" id="btnReset">重置</button>
             <div style="flex:1;"></div>
             <button class="btn btn-primary" id="btnAdd">新建供应商</button>
-            <button class="btn" id="btnExport">导出</button>
-            <button class="btn" id="btnAddSupplyItem">新建供货项</button>
           </div>
         </div>
 
@@ -237,12 +253,14 @@
 
 <!-- ════════════ 供应商弹窗（新增 / 修改 / 查看 三态复用） ════════════ -->
 <div class="modal-backdrop" id="supplierModal" style="display:none;">
-  <div class="modal modal--lg">
+  <div class="modal modal--xl">
     <div class="modal__header">
       <span id="supModalTitle">新建供应商</span>
       <span class="tab-close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;">×</span>
     </div>
     <div class="modal__body">
+      <div class="detail-section">
+        <div class="detail-section__title" id="supInfoTitle" style="display:none;">基本信息</div>
       <form id="supplierForm" class="sup-form" autocomplete="off">
         <input type="hidden" id="supEditId" value="">
         <div class="form-grid">
@@ -319,6 +337,26 @@
             </select>
             <div class="form-item__error"></div>
           </div>
+          <div class="sup-form__group">结算信息<span class="sup-form__group-tip">结算周期为平台全局参数（系统管理 · 系统参数 · settlement.cycle.days，默认 7 天），不在供应商档案单独设置</span></div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="supCurrency">结算币种</label>
+            <select class="fl-select" id="supCurrency" style="width:100%;" data-rule="required"></select>
+            <div class="form-item__help">平台与该供应商的档案级结算币种，多币种供货项按启用汇率行级折算；来源：系统管理 · 全球化配置 · 币种配置</div>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="sup-form__group">账户信息<span class="sup-form__group-tip">供应商端登录凭据由平台开通，供应商端无注册与自助改密入口；修改后需线下通知供应商</span></div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required" for="supUsername">登录账号</label>
+            <input class="fl-input" id="supUsername" type="text" data-rule="required|min:4|max:30" placeholder="4-30 位，如 mol_accessportal" autocomplete="off">
+            <div class="form-item__help">供应商登录供应商端的唯一账号，创建后原则上不再变更</div>
+            <div class="form-item__error"></div>
+          </div>
+          <div class="form-item">
+            <label class="form-item__label" id="supPasswordLabel" for="supPassword">登录密码</label>
+            <input class="fl-input" id="supPassword" type="password" data-rule="min:8|max:32" placeholder="8-32 位字符" autocomplete="new-password">
+            <div class="form-item__help" id="supPasswordHelp">新建时必填；编辑时留空表示不修改，填写则重置为新密码</div>
+            <div class="form-item__error"></div>
+          </div>
           <div class="form-item form-item--full">
             <label class="form-item__label" for="supHealth">健康评分</label>
             <input class="fl-input" id="supHealth" type="text" data-rule="number" placeholder="0-100">
@@ -327,6 +365,30 @@
           </div>
         </div>
       </form>
+      </div>
+      <div class="detail-section" id="supItemsSection" style="display:none;margin-bottom:0;">
+        <div class="detail-section__bar">
+          <div class="detail-section__title">供货项列表<span class="detail-section__count" id="supItemCount"></span></div>
+          <button class="btn btn-primary btn-sm" id="btnAddItemInDetail" type="button">添加供货项</button>
+        </div>
+        <div class="sup-items-wrap">
+          <table class="fl-table">
+            <thead>
+              <tr>
+                <th>供货项名称</th>
+                <th>编码</th>
+                <th>分类</th>
+                <th>供货价</th>
+                <th>供货项类型</th>
+                <th>交付形态</th>
+                <th>履约方式</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody id="supItemTbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
     <div class="modal__footer">
       <button class="btn" data-modal-close id="btnCancel">取消</button>
@@ -342,7 +404,8 @@
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'suppliers');
 
   // displayStrategy 与 TDB.suppliers 口径一致（W0/D-6）：real 实名可进店 / anonymous 平台集市匿名
-  // 分布：14 家中 9 家 real（SUP001/2/5/9/10/11/12/13/14）、5 家 anonymous（SUP003/4/6/7/8 大渠道）
+  // 分布：15 家中 10 家 real（SUP001/2/5/9/10/11/12/13/14/15）、5 家 anonymous（SUP003/4/6/7/8 大渠道）
+  // SUP015 为供应商端登录主体「星辰科技有限公司」，两端共用同一条档案记录
   var SEED_SUPPLIERS = [
     { id:'SUP001', name:'MOL Accessportal Sdn Bhd', code:'CMCC_OFFICIAL', contact:'Ahmad Razak', phone:'13800136688', source:'自建', entityType:'企业', supplyMode:'卡密池', status:'normal', health:95, displayStrategy:'real', createdAt:'2025-08-12 10:23' },
     { id:'SUP002', name:'Razer Online Pte Ltd', code:'TENCENT_VIDEO', contact:'Jennifer Lee', phone:'13900132233', source:'自建', entityType:'企业', supplyMode:'卡密池', status:'normal', health:88, displayStrategy:'real', createdAt:'2025-09-05 14:45' },
@@ -357,14 +420,127 @@
     { id:'SUP011', name:'Carlos Mendez (Individual)', code:'INDV_CARLOS', contact:'Carlos Mendez', phone:'15901234567', source:'自建', entityType:'个人', supplyMode:'无卡密池', status:'disabled', health:0, displayStrategy:'real', createdAt:'2026-06-03 20:15' },
     { id:'SUP012', name:'Global Digital Distribution FZE', code:'GDD_DUBAI', contact:'Ahmed Al Farsi', phone:'+971 50 664 2210', source:'自建', entityType:'企业', supplyMode:'直连API', status:'normal', health:100, displayStrategy:'real', createdAt:'2025-06-18 07:52' },
     { id:'SUP013', name:'Animate Digital (Tokyo)', code:'ANIMATE_JP', contact:'Kenji Sato', phone:'+81 90 1234 5678', source:'G2A', entityType:'企业', supplyMode:'直连API', status:'normal', health:68, displayStrategy:'real', createdAt:'2026-04-27 10:06' },
-    { id:'SUP014', name:'Apex Virtual Goods Ltd', code:'Apex Virtual Goods Ltd', contact:'William Huang', phone:'85298765432', source:'Giftaway', entityType:'企业', supplyMode:'卡密池', status:'normal', health:79, displayStrategy:'real', createdAt:'2026-08-30 18:33' }
+    { id:'SUP014', name:'Apex Virtual Goods Ltd', code:'Apex Virtual Goods Ltd', contact:'William Huang', phone:'85298765432', source:'Giftaway', entityType:'企业', supplyMode:'卡密池', status:'normal', health:79, displayStrategy:'real', createdAt:'2026-08-30 18:33' },
+    { id:'SUP015', name:'星辰科技有限公司', code:'XINGCHEN_TECH', contact:'李星辰', phone:'13800138000', source:'自建', entityType:'企业', supplyMode:'卡密池', status:'normal', health:87, displayStrategy:'real', createdAt:'2026-03-02 09:12' }
   ];
   // 合并「独立编辑表单」写回的覆盖层（跨页持久，优于旧弹窗仅会话内有效）
+  // 供应商端「基本信息」页保存的联系人/手机号也写入该覆盖层，实现两端同步
   try {
     var __ov = JSON.parse(localStorage.getItem('fuloma_supplier_overrides') || '{}');
     SEED_SUPPLIERS = SEED_SUPPLIERS.map(function(s){ return __ov[s.id] ? Object.assign({}, s, __ov[s.id]) : s; });
   } catch(e) {}
+  // 档案级结算币种（settlement_currency）：供应商端钱包/结算单展示币种的取数源，
+  // 多币种供货项按启用汇率行级折算；缺省 HKD 港币，海外直连渠道按合同约定以 USD 结算
+  var SETTLE_CUR_DEFAULTS = { SUP003:'USD', SUP004:'USD', SUP006:'USD', SUP007:'USD', SUP008:'USD', SUP013:'USD' };
+  SEED_SUPPLIERS = SEED_SUPPLIERS.map(function(s){
+    if (s.settlementCurrency) return s;
+    return Object.assign({}, s, { settlementCurrency: SETTLE_CUR_DEFAULTS[s.id] || 'HKD' });
+  });
+  // 登录凭据由平台开通（W1 凭据本源，供应商端无注册/改密入口）：
+  // 种子数据按供应商编码派生演示账号，避免编辑/查看态「账户信息」为空
+  SEED_SUPPLIERS = SEED_SUPPLIERS.map(function(s){
+    if (s.username) return s;
+    return Object.assign({}, s, {
+      username: String(s.code || s.id).toLowerCase().replace(/[^a-z0-9_]/g, ''),
+      password: s.password || 'Fuloma@2026'
+    });
+  });
   FuloMaStore.init('suppliers', SEED_SUPPLIERS);
+
+  // 结算币种候选（档案级）：含 HKD（供应商端钱包/结算单展示口径）与供货项常用币种
+  var SETTLE_CURRENCIES = [
+    { code:'HKD', name:'港币', symbol:'HK$' },
+    { code:'USD', name:'美元', symbol:'$' },
+    { code:'SGD', name:'新加坡元', symbol:'S$' },
+    { code:'MYR', name:'马来西亚林吉特', symbol:'RM' },
+    { code:'AUD', name:'澳元', symbol:'A$' },
+    { code:'IDR', name:'印尼盾', symbol:'Rp' },
+    { code:'PHP', name:'菲律宾比索', symbol:'₱' }
+  ];
+  (function(){
+    var sel = document.getElementById('supCurrency');
+    SETTLE_CURRENCIES.forEach(function(c){
+      var o = document.createElement('option');
+      o.value = c.code; o.textContent = c.name + '（' + c.code + ' ' + c.symbol + '）';
+      sel.appendChild(o);
+    });
+  })();
+
+  // 供货项种子数据：字段口径与 supply-catalog.html 一致，标签统一为中文
+  // 前 14 条对齐 supply-catalog SEED（按 supplierId 关联，避免名称字符串不一致）
+  // 其余为覆盖其他供应商补充；SUP011 故意留空，用于验证空态
+  var SEED_SUPPLY_ITEMS = [
+    { id:'SI001', supplierId:'SUP003', name:'Apple Card USD 10 (US)', code:'RG-GFT-APPLE-US-10', category:'礼品卡', price:9.20, currency:'USD', status:'on', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI002', supplierId:'SUP001', name:'Discord Nitro Monthly', code:'RG-EP-DISCORD-MON', category:'电子卡密', price:9.30, currency:'USD', status:'on', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI003', supplierId:'SUP006', name:'NordVPN Standard 1-Year', code:'RG-EP-NORDVPN-1Y', category:'电子卡密', price:50.00, currency:'USD', status:'off', type:'平台新增', deliveryForm:'卡密-双段（如账号+密码）', fulfillMode:'无卡密池-发货', template:'c1' },
+    { id:'SI004', supplierId:'SUP004', name:'PlayStation Prepaid Voucher MYR 50', code:'RG-GFT-PSN-MYR-50', category:'礼品卡', price:47.50, currency:'MYR', status:'on', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI005', supplierId:'SUP003', name:'Discord Nitro Yearly', code:'RG-EP-DISCORD-YR', category:'电子卡密', price:92.00, currency:'USD', status:'pending', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI006', supplierId:'SUP002', name:'Razer Gold Direct Top-Up PIN (MY) 100', code:'RG-DTU-RZGPIN-MY-100', category:'直充', price:95.00, currency:'MYR', status:'pending', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-手动发货', template:'c4' },
+    { id:'SI007', supplierId:'SUP002', name:'泰国地区王者荣耀点券直充包月特权兑换码礼包（自动发货）', code:'RG-DTU-HOK-TH-MONTH', category:'直充', price:128000, currency:'IDR', status:'on', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c4' },
+    { id:'SI008', supplierId:'SUP006', name:'Xbox Game Pass Ultimate 3-Month', code:'RG-EP-XGPU-3M', category:'电子卡密', price:89.00, currency:'USD', status:'off', type:'表格导入', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'无卡密池-发货', template:'c1' },
+    { id:'SI009', supplierId:'SUP003', name:'Spotify Premium Gift Card 60 MYR', code:'RG-GFT-SPOTIFY-MY-60', category:'礼品卡', price:55.00, currency:'MYR', status:'on', type:'表格导入', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI010', supplierId:'SUP004', name:'Steam Wallet Code 100 USD', code:'RG-GFT-STEAM-US-100', category:'礼品卡', price:96.00, currency:'USD', status:'pending', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI011', supplierId:'SUP002', name:'Free Fire Diamonds 1080 (BR)', code:'RG-DTU-FF-BR-1080', category:'直充', price:42.00, currency:'USD', status:'on', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-手动发货', template:'c4' },
+    { id:'SI012', supplierId:'SUP002', name:'Razer Gold 大额批发包（IDR 1,250,000）', code:'RG-DTU-RZGPIN-ID-BULK', category:'游戏货币', price:1250000, currency:'IDR', status:'on', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-手动发货', template:'c4' },
+    { id:'SI013', supplierId:'SUP003', name:'Google Play Gift Code 100 USD', code:'RG-GFT-GOOGLE-US-100', category:'礼品卡', price:92.00, currency:'USD', status:'off', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'无卡密池-发货', template:'c1' },
+    { id:'SI014', supplierId:'SUP002', name:'Mobile Legends Diamonds 500 (SG)', code:'RG-DTU-MLBB-SG-500', category:'直充', price:18.90, currency:'SGD', status:'on', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c4' },
+    { id:'SI015', supplierId:'SUP005', name:'PlayVault 直充 30 USD (Global)', code:'PV-DTU-30-GLOBAL', category:'直充', price:28.50, currency:'USD', status:'on', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'无卡密池-发货', template:'c3' },
+    { id:'SI016', supplierId:'SUP005', name:'PlayVault 直充 100 AUD (AU)', code:'PV-DTU-100-AU', category:'直充', price:94.00, currency:'AUD', status:'pending', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'无卡密池-发货', template:'c3' },
+    { id:'SI017', supplierId:'SUP007', name:'Amazon Gift Card 50 USD (US)', code:'GA-GFT-AMZ-US-50', category:'礼品卡', price:47.20, currency:'USD', status:'on', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI018', supplierId:'SUP007', name:'Netflix Gift Card 100 USD (US)', code:'GA-GFT-NFLX-US-100', category:'礼品卡', price:94.80, currency:'USD', status:'off', type:'表格导入', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI019', supplierId:'SUP008', name:'Razer Gold PIN 20 USD', code:'RZG-GFT-20', category:'电子卡密', price:18.90, currency:'USD', status:'pending', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI020', supplierId:'SUP008', name:'Razer Silver 5000 兑换码', code:'RZG-EP-SILVER-5K', category:'电子卡密', price:42.00, currency:'USD', status:'off', type:'表格导入', deliveryForm:'卡密-双段（如账号+密码）', fulfillMode:'无卡密池-发货', template:'c1' },
+    { id:'SI021', supplierId:'SUP009', name:'Steam Wallet Code 20 EUR', code:'MR-GFT-STEAM-20', category:'礼品卡', price:18.40, currency:'USD', status:'on', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-手动发货', template:'c1' },
+    { id:'SI022', supplierId:'SUP010', name:'Garena Shells 330 (SG)', code:'SEA-DTU-GS-SG-330', category:'游戏货币', price:8.60, currency:'SGD', status:'on', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c4' },
+    { id:'SI023', supplierId:'SUP010', name:'PUBG UC 600 (MY)', code:'SEA-DTU-PUBG-MY-600', category:'游戏货币', price:19.80, currency:'MYR', status:'pending', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-手动发货', template:'c4' },
+    { id:'SI024', supplierId:'SUP012', name:'Apple Gift Card 200 AED', code:'GDD-GFT-APPLE-200', category:'礼品卡', price:52.60, currency:'USD', status:'on', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI025', supplierId:'SUP012', name:'Google Play Gift Code 50 EUR', code:'GDD-GFT-GOOGLE-50', category:'礼品卡', price:49.10, currency:'USD', status:'on', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI026', supplierId:'SUP013', name:'Nintendo eShop Card 3000 JPY', code:'ANM-GFT-NS-3000', category:'礼品卡', price:20.30, currency:'USD', status:'on', type:'表格导入', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c1' },
+    { id:'SI027', supplierId:'SUP014', name:'Apex Robux 800 (Global)', code:'APX-GC-ROBUX-800', category:'游戏货币', price:9.10, currency:'USD', status:'off', type:'平台新增', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-手动发货', template:'c3' },
+    { id:'SI028', supplierId:'SUP004', name:'Kinguin Coins 500', code:'KGN-GC-COIN-500', category:'游戏货币', price:4.50, currency:'USD', status:'on', type:'接口拉取', deliveryForm:'卡密-单段（如兑换码）', fulfillMode:'卡密池-自动发货', template:'c3' }
+  ];
+  FuloMaStore.init('supplierItems', SEED_SUPPLY_ITEMS);
+
+  var CURRENT_VIEW_SUPPLIER = '';
+  var ITEM_STATUS = { on:{ t:'上架', c:'tag--success' }, off:{ t:'下架', c:'tag--default' }, pending:{ t:'待审核', c:'tag--warning' } };
+  var ITEM_TYPE_CLASS = { '平台新增':'tag--primary', '表格导入':'tag--info', '接口拉取':'tag--warning' };
+  var CUR_SYMBOL = { USD:'$', MYR:'RM', AUD:'A$', IDR:'Rp', PHP:'₱', SGD:'S$' };
+
+  // 供货价格式化：整数部分加千分位，IDR 等零位小数币种不补小数
+  function fmtItemPrice(p, cur) {
+    var dec = (cur === 'IDR') ? 0 : 2;
+    var n = Number(p); if (isNaN(n)) return '—';
+    var parts = n.toFixed(dec).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (CUR_SYMBOL[cur] || '') + parts.join('.');
+  }
+
+  // 渲染指定供应商的供货项列表（详情弹窗内）
+  function renderSupplyItems(supplierId) {
+    var tbody = document.getElementById('supItemTbody');
+    var countEl = document.getElementById('supItemCount');
+    if (!tbody) return;
+    var items = FuloMaStore.list('supplierItems', function(it){ return it.supplierId === supplierId; }) || [];
+    countEl.textContent = '共 ' + items.length + ' 项';
+    if (!items.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="sup-items-empty">该供应商暂无供货项，可点击右上角「添加供货项」新增</td></tr>';
+      return;
+    }
+    tbody.innerHTML = items.map(function(it){
+      var st = ITEM_STATUS[it.status] || ITEM_STATUS.pending;
+      var tp = ITEM_TYPE_CLASS[it.type] || 'tag--default';
+      return '<tr>'
+        + '<td title="' + esc(it.name) + '" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;">' + esc(it.name) + '</td>'
+        + '<td>' + esc(it.code) + '</td>'
+        + '<td>' + esc(it.category) + '</td>'
+        + '<td>' + fmtItemPrice(it.price, it.currency) + '</td>'
+        + '<td><span class="tag ' + tp + '">' + esc(it.type) + '</span></td>'
+        + '<td>' + esc(it.deliveryForm) + '</td>'
+        + '<td>' + esc(it.fulfillMode) + '</td>'
+        + '<td><span class="tag ' + st.c + '">' + st.t + '</span></td>'
+        + '</tr>';
+    }).join('');
+  }
 
   var SUPPLIER_IMPACT = {
     'SUP001': { orders: 1256, products: 48, amount: '128,650.00' },
@@ -511,11 +687,15 @@
       document.getElementById('btnSave').style.display = 'none';
       document.getElementById('btnCancel').textContent = '关闭';
       document.getElementById('supModalTitle').textContent = '供应商详情';
+      document.getElementById('supInfoTitle').style.display = '';
+      document.getElementById('supItemsSection').style.display = '';
     } else {
       fields.forEach(function(el){ el.disabled = false; });
       document.getElementById('btnSave').style.display = '';
       document.getElementById('btnCancel').textContent = '取消';
       document.getElementById('supModalTitle').textContent = (mode === 'edit') ? '编辑供应商' : '新建供应商';
+      document.getElementById('supInfoTitle').style.display = 'none';
+      document.getElementById('supItemsSection').style.display = 'none';
     }
     if (mode === 'add') {
       document.getElementById('supEditId').value = '';
@@ -524,6 +704,7 @@
       document.getElementById('supMode').value = '卡密池';
       document.getElementById('supDisplay').value = 'real';
       document.getElementById('supStatus').value = 'normal';
+      document.getElementById('supCurrency').value = 'HKD';
       document.getElementById('supHealth').value = '80';
     } else {
       var s = FuloMaStore.get('suppliers', id);
@@ -538,12 +719,44 @@
       document.getElementById('supContact').value = s.contact || '';
       document.getElementById('supPhone').value = s.phone || '';
       document.getElementById('supStatus').value = s.status || '';
+      document.getElementById('supCurrency').value = s.settlementCurrency || 'HKD';
       document.getElementById('supHealth').value = (s.health === null || s.health === undefined) ? '' : s.health;
+      document.getElementById('supUsername').value = s.username || '';
     }
+    // ── 账户信息区：新建必填 / 编辑留空表示不改密 / 查看不回显明文 ──
+    var pwdInput = document.getElementById('supPassword');
+    var pwdLabel = document.getElementById('supPasswordLabel');
+    var pwdHelp  = document.getElementById('supPasswordHelp');
+    pwdInput.value = '';
+    if (mode === 'view') {
+      pwdInput.removeAttribute('data-rule');
+      pwdInput.placeholder = s.password ? '已设置（出于安全不回显）' : '未开通';
+      pwdLabel.classList.remove('form-item__label--required');
+      pwdHelp.textContent = '如需重置密码请切换至「编辑」，重置后需线下通知供应商';
+    } else if (mode === 'edit') {
+      pwdInput.setAttribute('data-rule', 'min:8|max:32');
+      pwdInput.placeholder = '留空表示不修改';
+      pwdLabel.classList.remove('form-item__label--required');
+      pwdHelp.textContent = '留空表示不修改密码；填写则重置为新密码，并需线下通知供应商';
+    } else {
+      pwdInput.setAttribute('data-rule', 'required|min:8|max:32');
+      pwdInput.placeholder = '8-32 位字符';
+      pwdLabel.classList.add('form-item__label--required');
+      pwdHelp.textContent = '新建必填，由平台开通后线下告知供应商';
+    }
+    if (mode === 'view') { CURRENT_VIEW_SUPPLIER = id; renderSupplyItems(id); }
+    else { CURRENT_VIEW_SUPPLIER = ''; }
     modal.style.display = 'flex';
   }
 
   document.getElementById('btnAdd').addEventListener('click', function(){ openModal('add'); });
+
+  // 详情弹窗内「添加供货项」：复用页面顶部新增供货项弹窗，并预置当前供应商
+  document.getElementById('btnAddItemInDetail').addEventListener('click', function(){
+    var s = FuloMaStore.get('suppliers', CURRENT_VIEW_SUPPLIER);
+    if (!s) return;
+    if (window.__openSupplyItemModal) window.__openSupplyItemModal(s.name);
+  });
 
   document.getElementById('btnSave').addEventListener('click', function() {
     var form = document.getElementById('supplierForm');
@@ -561,8 +774,24 @@
       contact: document.getElementById('supContact').value.trim(),
       phone: document.getElementById('supPhone').value.trim(),
       status: document.getElementById('supStatus').value,
-      health: parseFloat(document.getElementById('supHealth').value) || 0
+      settlementCurrency: document.getElementById('supCurrency').value || 'HKD',
+      health: parseFloat(document.getElementById('supHealth').value) || 0,
+      username: document.getElementById('supUsername').value.trim()
     };
+    // 密码：编辑态留空表示不修改（FuloMaStore.update 为浅合并，未传字段保持原值）
+    var newPwd = document.getElementById('supPassword').value.trim();
+    if (newPwd) data.password = newPwd;
+    // 登录账号全局唯一（供应商端登录鉴权依据）
+    var dup = FuloMaStore.list('suppliers', function(x){ return x.username === data.username && x.id !== id; });
+    if (dup.length) {
+      var uEl = document.getElementById('supUsername');
+      var uItem = uEl.closest('.form-item');
+      uEl.classList.add('is-error');
+      uItem.classList.add('form-item--error');
+      uItem.querySelector('.form-item__error').textContent = '该登录账号已被「' + dup[0].name + '」占用';
+      FuloMaToast.error('请检查表单填写');
+      return;
+    }
     if (!data.code) data.code = 'SUP_' + Date.now().toString(36).toUpperCase().slice(-6);
     if (isAdd) {
       var now = new Date();
@@ -571,7 +800,7 @@
       data.createdAt = now.getFullYear() + '-' + pad(now.getMonth()+1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
       FuloMaStore.add('suppliers', data);
       PAGE.page = 1; // 新增置顶，回到第 1 页
-      FuloMaToast.success('供应商「' + data.name + '」已创建');
+      FuloMaToast.success('供应商「' + data.name + '」已创建，登录账号 ' + data.username + ' 已开通');
     } else {
       FuloMaStore.update('suppliers', id, data);
       FuloMaToast.success('供应商「' + data.name + '」已更新');
@@ -702,9 +931,6 @@
     ['fKeyword','fStatus','fSource','fHealth','fStrategy'].forEach(function(fid){document.getElementById(fid).value='';});
     applyFilter(); FuloMaToast.info('筛选已重置');
   });
-  document.getElementById('btnExport').addEventListener('click', function(){
-    FuloMaToast.success('供应商数据导出任务已创建');
-  });
 
   // ── 分页交互 ──
   document.getElementById('pagerList').addEventListener('click', function(e){
@@ -813,11 +1039,29 @@
       if (name) supSel.value = name;
       modal.style.display = 'flex';
     };
-    document.getElementById('btnAddSupplyItem').addEventListener('click', function(){ window.__openSupplyItemModal(); });
     document.getElementById('btnSaveSupplyItem').addEventListener('click', function(){
       if (!FuloMaForm.validate(form)) { FuloMaToast.error('请检查表单'); return; }
+      var supplierName = supSel.value;
+      var sup = (FuloMaStore.list('suppliers') || []).filter(function(x){ return x.name === supplierName; })[0];
+      var data = {
+        supplierId: sup ? sup.id : '',
+        name: document.getElementById('siName').value.trim(),
+        code: document.getElementById('siCode').value.trim(),
+        category: document.getElementById('siCategory').value,
+        price: parseFloat(document.getElementById('siPrice').value) || 0,
+        currency: curSel.value,
+        status: document.getElementById('siStatus').value,
+        type: '平台新增',
+        deliveryForm: document.getElementById('siDeliveryForm').value,
+        fulfillMode: document.getElementById('siFulfillMode').value,
+        template: document.getElementById('siTemplate').value
+      };
+      if (!data.code) data.code = 'SI-' + Date.now().toString(36).toUpperCase().slice(-6);
+      FuloMaStore.add('supplierItems', data);
       FuloMaToast.success('供货项已创建并直接生效');
       modal.style.display = 'none';
+      // 若从供应商详情弹窗内新增，返回后立即刷新该供应商的供货项列表
+      if (CURRENT_VIEW_SUPPLIER && data.supplierId === CURRENT_VIEW_SUPPLIER) renderSupplyItems(CURRENT_VIEW_SUPPLIER);
     });
   })();
 
