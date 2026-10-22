@@ -67,7 +67,7 @@
         <div class="filter-bar">
           <input class="fl-input" id="fKeyword" style="width:220px;" type="text" placeholder="搜索结算单号/供应商">
           <select class="fl-select" id="fStatus"><option value="">全部状态</option><option>待提交</option><option>已受理</option><option>财务复核</option><option>待打款</option><option>已打款</option><option>已作废</option><option>争议中</option><option>打款失败</option></select>
-          <select class="fl-select" id="fPeriod"><option value="">全部周期</option><option>2026-09</option><option>2026-08</option><option>2026-07</option><option>2026-06</option></select>
+          <select class="fl-select" id="fPeriod"><option value="">全部账期</option><option>2026-09</option><option>2026-08</option><option>2026-07</option><option>2026-06</option></select>
           <select class="fl-select" id="fCurrency" style="min-width:120px;"><option value="">全部币种</option><option>CNY</option><option>VND</option><option>PHP</option><option>HKD</option></select>
           <button class="btn btn-primary" id="btnSearch">查询</button>
           <button class="btn" id="btnReset">重置</button>
@@ -92,7 +92,7 @@
         <div class="table-wrap">
           <table class="fl-table fl-table--sticky-actions" id="settleTable">
             <thead>
-              <tr><th style="width:40px;"><input type="checkbox" class="row-checkbox" id="checkAll"></th><th style="min-width:140px;">结算单号</th><th style="min-width:160px;">供应商</th><th>周期</th><th>订单数</th><th>结算金额</th><th>退款冲抵</th><th>应付金额</th><th>状态</th><th>操作</th></tr>
+              <tr><th style="width:40px;"><input type="checkbox" class="row-checkbox" id="checkAll"></th><th style="min-width:140px;">结算单号</th><th style="min-width:160px;">供应商</th><th>账期</th><th>订单数</th><th>结算金额</th><th>退款冲抵</th><th>应付金额</th><th>状态</th><th>操作</th></tr>
             </thead>
             <tbody id="settleTbody"></tbody>
           </table>
@@ -138,11 +138,11 @@
           <div class="form-item__error"></div>
         </div>
         <div class="form-item">
-          <label class="form-item__label form-item__label--required">结算周期</label>
+          <label class="form-item__label form-item__label--required">结算账期</label>
           <select class="fl-select" id="cPeriod" data-rule="required" style="width:100%;"><option value="">请选择</option><option>2026-09</option><option>2026-08</option><option>2026-07</option><option>2026-06</option></select>
           <div class="form-item__error"></div>
         </div>
-        <div class="flow-hint">按周期汇总该供应商已完成履约（COMPLETED）订单生成结算单，初始状态为「待提交」；同一供应商同一周期仅可生成一张。</div>
+        <div class="flow-hint">按账期汇总该供应商已完成履约（COMPLETED）订单生成结算单，初始状态为「待提交」；同一供应商同一账期仅可生成一张。</div>
         <div class="flow-hint" style="margin-top:8px;">多币种规则（D31）：结算币种 = 供应商档案 <code>settlement_currency</code>（NetEase/Tencent/miHoYo=CNY，MoMo=VND，GCash=PHP，Small Supplier=HKD）；生成时按启用汇率对订单行级折算，任一行无可用汇率则整单阻断并提示补录汇率。</div>
       </form>
     </div>
@@ -236,6 +236,15 @@
       <button class="btn" data-modal-close>取消</button>
       <button class="btn btn-primary" id="btnConfirmReturn">确认退回</button>
     </div>
+  </div>
+</div>
+
+<!-- 结算详情弹窗 -->
+<div class="modal-backdrop" id="detailModal" style="display:none;">
+  <div class="modal modal--xl">
+    <div class="modal__header"><span id="detailTitle">结算详情</span><span class="drawer__close" data-modal-close>×</span></div>
+    <div class="modal__body" id="detailBody"></div>
+    <div class="modal__footer" id="detailFooter"></div>
   </div>
 </div>
 
@@ -418,7 +427,7 @@
     var supplier = document.getElementById('cSupplier').value;
     var period = document.getElementById('cPeriod').value;
     var dup = FuloMaStore.list('settlements', function(s){ return s.supplier===supplier && s.period===period; });
-    if (dup.length) { FuloMaToast.error('该供应商该周期结算单已存在'); return; }
+    if (dup.length) { FuloMaToast.error('该供应商该账期结算单已存在'); return; }
     var currency = SUPPLIER_CURRENCY[supplier] || 'USD';
     var seed = FuloMaStore.list('settlements').filter(function(s){ return s.supplier===supplier; })[0];
     var scale = currency === 'VND' ? 100 : 1;
@@ -585,6 +594,66 @@
     return '<ul class="timeline" style="margin:0;">' + items.join('') + '</ul>';
   }
 
+  // ── 结算明细（订单级）：按结算单确定性派生 mock 订单行 ──
+  var FX_RATE = { CNY:1, VND:3480, PHP:7.9, HKD:1.09, USD:0.14 }; // 结算币种 → 原币 USD 的近似汇率
+  var ORDER_GOODS = ['Steam Wallet $20','Netflix 标准会员月卡','Spotify Premium 月卡','PlayStation PSN $50','Google Play 礼品卡 $25','Nintendo eShop $35','Xbox Game Pass 月卡','Apple Gift Card $30'];
+  function hashStr(str) { var h = 0; for (var i = 0; i < str.length; i++) { h = (h * 31 + str.charCodeAt(i)) % 2147483647; } return h; }
+  function buildDetailRows(s) {
+    var rate = FX_RATE[s.currency] || 1;
+    var rows = [];
+    var deductLeft = s.deductAmount; // 退款冲抵分摊到个别订单行
+    var supplyLeft = s.supplyAmount;
+    for (var i = 0; i < s.orderCount; i++) {
+      var seed = hashStr(s.id + '|' + i);
+      var usd = [9.99, 12.5, 15.0, 19.99, 25.0, 34.99, 49.99, 59.9][seed % 8];
+      var fx = Math.round((rate * (0.97 + (seed % 7) / 100)) * 100) / 100;
+      var lineAmount = Math.round(usd * fx * (s.currency === 'VND' ? 1 : 100)) / (s.currency === 'VND' ? 1 : 100);
+      var refund = 0;
+      if (deductLeft > 0 && seed % 17 === 0) {
+        refund = Math.min(deductLeft, Math.round(lineAmount * 100) / 100);
+        deductLeft -= refund;
+      }
+      rows.push({
+        orderNo: 'DD' + s.period.replace('-', '') + String(seed % 100000).padStart(5, '0'),
+        goods: ORDER_GOODS[seed % ORDER_GOODS.length],
+        usdAmount: usd,
+        fx: fx,
+        lineAmount: lineAmount,
+        refund: refund,
+        status: refund > 0 ? '部分退款' : '已完成'
+      });
+      supplyLeft -= lineAmount;
+    }
+    // 尾差修正：把折算四舍五入累计误差并入最后一行，保证 Σ行金额 = supplyAmount
+    if (rows.length) {
+      var last = rows[rows.length - 1];
+      var diff = Math.round((s.supplyAmount - (s.supplyAmount - supplyLeft)) * (s.currency === 'VND' ? 1 : 100)) / (s.currency === 'VND' ? 1 : 100);
+      if (Math.abs(diff) > 0) { last.lineAmount = Math.round((last.lineAmount + diff) * (s.currency === 'VND' ? 1 : 100)) / (s.currency === 'VND' ? 1 : 100); }
+    }
+    return rows;
+  }
+  function detailRowsHtml(s) {
+    var rows = buildDetailRows(s);
+    var showN = Math.min(8, rows.length);
+    var h = '<table class="table" style="margin:0;font-size:12px;"><thead><tr>'
+      + '<th>订单号</th><th>商品</th><th style="text-align:right;">订单金额(USD)</th><th style="text-align:right;">汇率</th><th style="text-align:right;">折算金额('+esc(s.currency)+')</th><th style="text-align:right;">退款冲抵('+esc(s.currency)+')</th><th>状态</th>'
+      + '</tr></thead><tbody>';
+    for (var i = 0; i < showN; i++) {
+      var r = rows[i];
+      h += '<tr><td style="font-family:monospace;">'+esc(r.orderNo)+'</td><td>'+esc(r.goods)+'</td>'
+        + '<td style="text-align:right;">$'+r.usdAmount.toFixed(2)+'</td>'
+        + '<td style="text-align:right;">'+r.fx.toFixed(2)+'</td>'
+        + '<td style="text-align:right;">'+fmtMoney(r.lineAmount, s.currency)+'</td>'
+        + '<td style="text-align:right;">'+(r.refund > 0 ? '-'+fmtMoney(r.refund, s.currency) : '—')+'</td>'
+        + '<td><span class="tag '+(r.refund > 0 ? 'tag--warning' : 'tag--success')+'">'+r.status+'</span></td></tr>';
+    }
+    h += '</tbody></table>';
+    h += '<div style="margin-top:8px;font-size:12px;color:var(--text-tertiary);display:flex;justify-content:space-between;align-items:center;">'
+      + '<span>共 '+s.orderCount+' 笔订单，当前仅展示前 '+showN+' 笔；行级折算后按结算币种 '+esc(s.currency)+' 汇总</span>'
+      + '<button class="btn btn-sm" id="dExportDetail">导出全部明细</button></div>';
+    return h;
+  }
+
   function openDetail(id) {
     var s = FuloMaStore.get('settlements', id);
     if (!s) return;
@@ -593,7 +662,7 @@
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;">'
       + '<div><div style="font-size:12px;color:var(--text-tertiary);">结算单号</div><div style="font-size:14px;font-family:monospace;">'+esc(s.no)+'</div></div>'
       + '<div><div style="font-size:12px;color:var(--text-tertiary);">供应商</div><div style="font-size:14px;">'+esc(s.supplier)+'</div></div>'
-      + '<div><div style="font-size:12px;color:var(--text-tertiary);">结算周期</div><div style="font-size:14px;">'+esc(s.period)+'</div></div>'
+      + '<div><div style="font-size:12px;color:var(--text-tertiary);">结算账期</div><div style="font-size:14px;">'+esc(s.period)+'</div></div>'
       + '<div><div style="font-size:12px;color:var(--text-tertiary);">订单数</div><div style="font-size:14px;">'+s.orderCount+' 笔</div></div>'
       + '<div><div style="font-size:12px;color:var(--text-tertiary);">结算币种</div><div style="font-size:14px;">'+esc(curLabel)+'</div></div>'
       + '<div><div style="font-size:12px;color:var(--text-tertiary);">状态</div><div><span class="tag '+(statusTagMap[s.status]||'')+'">'+s.status+'</span></div></div>'
@@ -606,6 +675,8 @@
       + '<div><div style="font-size:12px;color:var(--text-tertiary);">应付金额</div><div style="font-size:14px;color:var(--color-error);font-weight:600;">'+fmtMoney(s.amount, s.currency)+'</div></div>'
       + '<div><div style="font-size:12px;color:var(--text-tertiary);">结算方式</div><div style="font-size:14px;">财务线下公对公打款</div></div>'
       + '</div></div>'
+      + '<div style="margin-bottom:20px;"><div style="font-weight:600;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border-color-secondary);">结算明细（订单级）</div>'
+      + detailRowsHtml(s) + '</div>'
       + '<div style="margin-bottom:20px;"><div style="font-weight:600;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border-color-secondary);">收款方信息</div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;">'
       + '<div><div style="font-size:12px;color:var(--text-tertiary);">开户银行</div><div style="font-size:14px;">'+esc(s.bank)+'</div></div>'
@@ -628,17 +699,24 @@
     if (s.status==='已受理') footer += '<button class="btn btn-primary" id="dToAudit">提交复核</button>';
     if (s.status==='财务复核') footer += '<button class="btn btn-primary" id="dAudit">复核</button>';
     if (s.status==='待打款' || s.status==='打款失败') footer += '<button class="btn btn-primary" id="dPay">标记打款</button>';
-    FuloMaDrawer.open({ title:'结算详情 · '+s.no, body:body, footer:footer });
-    var bd = document.querySelector('.drawer-backdrop');
-    document.getElementById('dClose').addEventListener('click', function(){ bd.remove(); });
+    var dm = document.getElementById('detailModal');
+    document.getElementById('detailTitle').textContent = '结算详情 · ' + s.no;
+    document.getElementById('detailBody').innerHTML = body;
+    document.getElementById('detailFooter').innerHTML = footer;
+    document.getElementById('detailBody').scrollTop = 0;
+    dm.style.display = 'flex';
+    var closeDetail = function(){ dm.style.display = 'none'; };
+    document.getElementById('dClose').addEventListener('click', closeDetail);
+    var ded = document.getElementById('dExportDetail');
+    if (ded) ded.addEventListener('click', function(){ FuloMaToast.success('已导出结算单 '+s.no+' 全部 '+s.orderCount+' 笔订单明细（结算币种 '+s.currency+' 原值，不做跨币种加总）'); });
     var da = document.getElementById('dAccept');
-    if (da) da.addEventListener('click', function(){ bd.remove(); setStatus(id, { status:'已受理' }, '已受理，状态：已受理'); });
+    if (da) da.addEventListener('click', function(){ closeDetail(); setStatus(id, { status:'已受理' }, '已受理，状态：已受理'); });
     var dt = document.getElementById('dToAudit');
-    if (dt) dt.addEventListener('click', function(){ bd.remove(); setStatus(id, { status:'财务复核' }, '已提交财务复核，状态：财务复核'); });
+    if (dt) dt.addEventListener('click', function(){ closeDetail(); setStatus(id, { status:'财务复核' }, '已提交财务复核，状态：财务复核'); });
     var du = document.getElementById('dAudit');
-    if (du) du.addEventListener('click', function(){ bd.remove(); openAudit([id]); });
+    if (du) du.addEventListener('click', function(){ closeDetail(); openAudit([id]); });
     var dp = document.getElementById('dPay');
-    if (dp) dp.addEventListener('click', function(){ bd.remove(); openPay([id]); });
+    if (dp) dp.addEventListener('click', function(){ closeDetail(); openPay([id]); });
   }
 
   // ── 筛选与导出 ────────────────────────────────────────────
@@ -707,7 +785,7 @@
     if (action === 'void') {
       FuloMaConfirm.show({
         title:'作废结算单', danger:true,
-        content:'确认作废「' + s.no + '」？作废后本周期需重新生成结算单，操作不可撤销。',
+        content:'确认作废「' + s.no + '」？作废后本账期需重新生成结算单，操作不可撤销。',
         onOk: function(){ setStatus(id, { status:'已作废', closedFrom:s.status }, '结算单已作废'); }
       });
       return;
@@ -715,7 +793,7 @@
     if (action === 'forcevoid') {
       FuloMaConfirm.show({
         title:'强制作废争议结算单', danger:true,
-        content:'「' + s.no + '」当前处于争议中，确认强制作废？强制作废后本周期不再重开结算单。',
+        content:'「' + s.no + '」当前处于争议中，确认强制作废？强制作废后本账期不再重开结算单。',
         onOk: function(){ setStatus(id, { status:'已作废', closedFrom:'争议中' }, '已强制作废'); }
       });
       return;

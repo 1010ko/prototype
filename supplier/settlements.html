@@ -72,15 +72,15 @@
       </div>
 
       <div class="tabs-line" id="statusTabs">
-        <div class="tab-item active" data-tab-target="pending">待结算 <span id="cntPending" style="margin-left:4px;font-size:11px;opacity:0.7;">2</span></div>
+        <div class="tab-item active" data-tab-target="all">全部</div>
+        <div class="tab-item" data-tab-target="pending">待结算 <span id="cntPending" style="margin-left:4px;font-size:11px;opacity:0.7;">2</span></div>
         <div class="tab-item" data-tab-target="reviewing">审核中</div>
         <div class="tab-item" data-tab-target="settled">已结算</div>
-        <div class="tab-item" data-tab-target="all">全部</div>
       </div>
 
       <div class="filter-bar">
         <div class="filter-item"><label>结算单号</label><input class="fl-input" id="searchInput" placeholder="搜索结算单号" style="width:220px;"></div>
-        <div class="filter-item"><label>结算周期</label>
+        <div class="filter-item"><label>结算账期</label>
           <select class="fl-select" id="cycleFilter">
             <option value="">全部</option>
             <option value="日结">日结</option>
@@ -108,7 +108,7 @@
             <thead>
               <tr>
                 <th>结算单号</th>
-                <th>结算周期</th>
+                <th>结算账期</th>
                 <th>订单数</th>
                 <th>结算金额</th>
                 <th>退款冲抵</th>
@@ -140,6 +140,18 @@
   </div>
 </div>
 
+<!-- 结算单详情弹窗 -->
+<div class="modal-backdrop" id="detailModal" style="display:none;">
+  <div class="modal modal--lg">
+    <div class="modal__header">
+      <span id="detailTitle" style="font-size:16px;font-weight:600;">结算单详情</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body" id="detailBody"></div>
+    <div class="modal__footer" id="detailFooter"></div>
+  </div>
+</div>
+
 <script src="fuloma-design.js?v=20261007"></script>
 <script>
   var seedSet = [
@@ -151,7 +163,7 @@
   ];
   FuloMaStore.init('settlements', seedSet);
 
-  var currentTab = 'pending';
+  var currentTab = 'all';
 
   function statusTag(s) {
     if (s === '已结算') return '<span class="tag tag--success">' + s + '</span>';
@@ -202,7 +214,7 @@
     });
     renderTable(filtered);
   }
-  renderTable(FuloMaStore.list('settlements').filter(function(s){return s.status==='待结算';}));
+  renderTable(FuloMaStore.list('settlements'));
 
   // Tab 切换
   document.getElementById('statusTabs').addEventListener('click', function(e) {
@@ -229,16 +241,48 @@
     FuloMaToast.success('结算单已导出');
   });
 
+  // ── 结算订单明细：按结算单确定性派生 mock 订单行 ──
+  var ORDER_GOODS = ['Steam Wallet $20','Netflix 标准会员月卡','Spotify Premium 月卡','PlayStation PSN $50','Google Play 礼品卡 $25','Nintendo eShop $35','Xbox Game Pass 月卡','Apple Gift Card $30'];
+  function hashStr(str) { var h = 0; for (var i = 0; i < str.length; i++) { h = (h * 31 + str.charCodeAt(i)) % 2147483647; } return h; }
+  function orderItemsHtml(s) {
+    var SHOW_N = Math.min(s.orders, 8);
+    var avg = s.income / s.orders;
+    var remainRefund = s.refundOffset;
+    var rows = [];
+    for (var i = 0; i < SHOW_N; i++) {
+      var seed = hashStr(s.id + '|' + i);
+      var amt = Math.round(avg * (0.6 + (seed % 800) / 1000) * 100) / 100;
+      var refund = 0;
+      if (remainRefund > 0 && seed % 3 === 0) { refund = Math.min(remainRefund, Math.round(avg * 0.5 * 100) / 100); remainRefund -= refund; }
+      var orderNo = 'DD' + s.period.replace(/-/g, '').replace(/[^0-9]/g, '').slice(0, 8) + String(10000 + seed % 90000);
+      rows.push('<tr>' +
+        '<td style="font-family:monospace;font-size:12px;">' + orderNo + '</td>' +
+        '<td>' + ORDER_GOODS[seed % ORDER_GOODS.length] + '</td>' +
+        '<td>HK$' + amt.toFixed(2) + '</td>' +
+        '<td style="color:' + (refund > 0 ? 'var(--color-error);' : 'var(--text-tertiary);') + '">' + (refund > 0 ? '-HK$' + refund.toFixed(2) : '—') + '</td>' +
+        '<td>' + (refund > 0 ? '<span class="tag tag--error">部分退款</span>' : '<span class="tag tag--success">已完成</span>') + '</td>' +
+      '</tr>');
+    }
+    return '<div style="border:1px solid var(--border-color-secondary);border-radius:8px;overflow:hidden;">' +
+        '<table class="fl-table" style="margin:0;">' +
+          '<thead><tr><th>订单号</th><th>商品</th><th>金额（HK$）</th><th>退款冲抵（HK$）</th><th>状态</th></tr></thead>' +
+          '<tbody>' + rows.join('') + '</tbody>' +
+        '</table>' +
+      '</div>' +
+      '<div style="margin-top:8px;font-size:11px;color:var(--text-tertiary);display:flex;justify-content:space-between;align-items:center;">' +
+        '<span>共 ' + s.orders + ' 笔订单，当前仅展示前 ' + SHOW_N + ' 笔</span>' +
+        '<a class="action-link" id="dExportOrders" style="cursor:pointer;">导出全部明细</a>' +
+      '</div>';
+  }
+
   window.viewDetail = function(id) {
     var s = FuloMaStore.get('settlements', id);
     if (!s) return;
-    FuloMaDrawer.open({
-      title: '结算单详情 · ' + s.id,
-      body:
+    var body =
         '<div class="detail-section">' +
           '<div class="detail-section-title">基本信息</div>' +
           '<div class="detail-row"><span class="detail-label">结算单号</span><span class="detail-value" style="font-family:monospace;">' + s.id + '</span></div>' +
-          '<div class="detail-row"><span class="detail-label">结算周期</span><span class="detail-value">' + s.cycle + ' · ' + s.period + '</span></div>' +
+          '<div class="detail-row"><span class="detail-label">结算账期</span><span class="detail-value">' + s.cycle + ' · ' + s.period + '</span></div>' +
           '<div class="detail-row"><span class="detail-label">状态</span><span class="detail-value">' + statusTag(s.status) + (s.status === '待结算' ? '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">已生成，等待平台提交</span>' : '') + (s.status === '审核中' ? '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">平台已受理 / 财务复核 / 待打款</span>' : '') + '</span></div>' +
           '<div class="detail-row"><span class="detail-label">打款时间</span><span class="detail-value">' + s.settleTime + '</span></div>' +
         '</div>' +
@@ -250,12 +294,25 @@
           '<div class="detail-row"><span class="detail-label">实付金额</span><span class="detail-value" style="color:var(--color-success);font-weight:600;font-size:16px;">HK$' + s.actual.toFixed(2) + '</span></div>' +
         '</div>' +
         '<div class="detail-section">' +
+          '<div class="detail-section-title">结算订单明细</div>' +
+          orderItemsHtml(s) +
+        '</div>' +
+        '<div class="detail-section">' +
           '<div class="detail-section-title">打款信息</div>' +
           '<div class="detail-row"><span class="detail-label">收款账户</span><span class="detail-value">' + s.account + '</span></div>' +
           '<div class="detail-row"><span class="detail-label">结算方式</span><span class="detail-value">平台按结算单执行线下公对公打款，款项不记入钱包余额</span></div>' +
-        '</div>',
-      footer: '<button class="btn" onclick="FuloMaToast.info(\'凭证下载（演示）\')">下载凭证</button>'
-    });
+        '</div>';
+    document.getElementById('detailTitle').textContent = '结算单详情 · ' + s.id;
+    var dBody = document.getElementById('detailBody');
+    dBody.innerHTML = body;
+    dBody.scrollTop = 0;
+    document.getElementById('detailFooter').innerHTML =
+      '<button class="btn" data-modal-close>关闭</button>' +
+      '<button class="btn btn-primary" id="dVoucher">下载凭证</button>';
+    document.getElementById('detailModal').style.display = 'flex';
+    document.getElementById('dVoucher').addEventListener('click', function() { FuloMaToast.info('凭证下载（演示）'); });
+    var deo = document.getElementById('dExportOrders');
+    if (deo) deo.addEventListener('click', function() { FuloMaToast.success('已导出结算单 ' + s.id + ' 全部 ' + s.orders + ' 笔订单明细（结算币种 HK$ 原值）'); });
   };
 
   FuloMaTabs.register('settlements', '结算管理', '财务管理', 'settlements.html');

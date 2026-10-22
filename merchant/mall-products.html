@@ -99,6 +99,7 @@
         <a class="ws-tab ws-tab--active" href="mall-products.html?version=VID_PLACEHOLDER" id="tabProducts">商品管理</a>
         <a class="ws-tab" href="mall-decorate.html?version=VID_PLACEHOLDER" id="tabDecorate">装修配置</a>
         <a class="ws-tab" href="mall-faq.html?version=VID_PLACEHOLDER" id="tabFaq">帮助中心</a>
+        <a class="ws-tab" href="mall-service.html?version=VID_PLACEHOLDER" id="tabService">客服配置</a>
         <a class="ws-tab" href="mall-settings.html?version=VID_PLACEHOLDER" id="tabSettings">基础配置</a>
       </nav>
 
@@ -117,8 +118,6 @@
             <option value="off">已下架</option>
           </select>
           <div class="spacer"></div>
-          <button class="btn btn-default" id="btnBatchOn">批量上架</button>
-          <button class="btn btn-default" id="btnBatchOff">批量下架</button>
           <button class="btn btn-primary" id="btnPickProducts">+ 选择商品</button>
         </div>
         <div id="prodTable"></div>
@@ -235,8 +234,6 @@ function bindProductEvents(){
   $('prodSearch').addEventListener('input', renderProducts);
   $('prodStatus').addEventListener('change', renderProducts);
   $('btnPickProducts').addEventListener('click', openProdModal);
-  $('btnBatchOn').addEventListener('click', function(){ batchSet('on'); });
-  $('btnBatchOff').addEventListener('click', function(){ batchSet('off'); });
 }
 function persistProducts(){ saveLocal(wsKey('products'), products); }
 
@@ -246,20 +243,19 @@ function renderProducts(){
   var list = products.filter(function(p){
     return (!kw || p.name.toLowerCase().indexOf(kw)>=0) && (!st || p.status===st);
   });
+  function getCatName(catId){
+    var c = CATALOG.find(function(x){ return x.id===catId; });
+    return c ? c.cat : '—';
+  }
   var html = '<table class="ws-table"><thead><tr>'
-    + '<th style="width:36px;"><input type="checkbox" id="prodAll" onchange="toggleAllProd(this)" style="accent-color:var(--primary-color);"></th>'
-    + '<th>商品</th><th style="width:110px;">售价</th><th style="width:80px;">状态</th><th style="width:130px;text-align:right;">操作</th>'
+    + '<th>商品信息</th><th style="width:110px;">商品分类</th><th style="width:110px;">商城售价</th><th style="width:80px;">状态</th>'
     + '</tr></thead><tbody>';
   list.forEach(function(p){
     html += '<tr>'
-      + '<td><input type="checkbox" class="prod-ck" value="'+p.id+'" style="accent-color:var(--primary-color);"></td>'
       + '<td><div class="prod-goods"><div class="prod-goods__img">🖼</div><div><div style="font-weight:500;">'+esc(p.name)+'</div><div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">SKU ×1</div></div></div></td>'
+      + '<td>'+esc(getCatName(p.catId))+'</td>'
       + '<td>$'+esc(p.price)+'</td>'
       + '<td><span class="tag '+(p.status==='on'?'tag--success':'tag--default')+'">'+(p.status==='on'?'已上架':'已下架')+'</span></td>'
-      + '<td style="text-align:right;white-space:nowrap;">'
-      + '<a class="action-link" onclick="editPrice(\''+p.id+'\')">改价</a>'
-      + '<a class="action-link" onclick="toggleProd(\''+p.id+'\')">'+(p.status==='on'?'下架':'上架')+'</a>'
-      + '<a class="action-link action-link-danger" onclick="removeProd(\''+p.id+'\')">移除</a></td>'
       + '</tr>';
   });
   html += '</tbody></table>';
@@ -267,49 +263,6 @@ function renderProducts(){
     : '<div style="text-align:center;padding:40px 0;color:var(--text-tertiary);font-size:13px;">'
     + (products.length ? '没有符合筛选条件的商品' : '暂无商品，请点击右上角「选择商品」从总台授权商品中添加')
     + '</div>';
-}
-function toggleAllProd(ck){
-  document.querySelectorAll('#prodTable .prod-ck').forEach(function(c){ c.checked = ck.checked; });
-}
-function checkedProdIds(){
-  var ids = [];
-  document.querySelectorAll('#prodTable .prod-ck:checked').forEach(function(c){ ids.push(c.value); });
-  return ids;
-}
-function batchSet(status){
-  var ids = checkedProdIds();
-  if(!ids.length){ FuloMaToast.warning('请先勾选商品'); return; }
-  products.forEach(function(p){ if(ids.indexOf(p.id)>=0) p.status = status; });
-  persistProducts();
-  renderProducts();
-  toast('已批量'+(status==='on'?'上架':'下架')+' '+ids.length+' 件商品');
-}
-function toggleProd(id){
-  var p = products.find(function(x){ return x.id===id; });
-  if(p){ p.status = p.status==='on'?'off':'on'; persistProducts(); renderProducts(); toast('商品已'+(p.status==='on'?'上架':'下架')); }
-}
-function removeProd(id){
-  var p = products.find(function(x){ return x.id===id; });
-  if(!p) return;
-  FuloMaConfirm.show({
-    title:'移除商品', danger:true, okText:'确认移除',
-    content:'确定从本商城移除商品「'+esc(p.name)+'」？消费端将立即不可见，不影响总台商品。',
-    onOk:function(){
-      products = products.filter(function(x){ return x.id!==id; });
-      persistProducts(); renderProducts();
-      toast('商品已移除');
-    }
-  });
-}
-function editPrice(id){
-  var p = products.find(function(x){ return x.id===id; });
-  if(!p) return;
-  var v = window.prompt('修改「'+p.name+'」在本商城的零售价（美元）', p.price);
-  if(v===null) return;
-  var n = parseFloat(v);
-  if(isNaN(n) || n<0){ FuloMaToast.error('请输入有效的价格'); return; }
-  p.price = n.toFixed(2);
-  persistProducts(); renderProducts(); toast('售价已更新为 $'+p.price);
 }
 
 /* ── 选择商品弹窗 ── */

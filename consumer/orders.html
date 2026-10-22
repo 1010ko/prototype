@@ -822,7 +822,8 @@
   document.addEventListener('DOMContentLoaded', function () {
     /* 运行态保护：确保 demo 账号订单可见
      * — 浏览器缓存旧 tenant-db.js → 订单 userId 不匹配
-     * — localStorage.fuloma_site_id 残留 s002 → u009 在 s002 无 mall 订单 → 0 条
+     * — 站点缓存残留 s002 → u009 在 s002 无 mall 订单 → 0 条
+     * — sessionStorage.mockSiteId 在 reload 后残留 → 无限重载
      * — 旧 fuloma_order_v2 叠加层把订单全部 archived → allViews 过滤掉
      * — 残留旧登录态 (jwilson 等)，它们在新 TDB 中已无 mall 订单
      */
@@ -836,21 +837,24 @@
       FY.store.remove('fulomax_user');
       FY.store.remove('fuloma_order_v2');
       FY.store.remove('fuloma_order_f1_v1');
-      FY.store.remove('fuloma_site_id');
+      FY.store.remove(FY.tenant.SITE_KEY);
       location.href = 'login.html';
       return;
     }
 
-    /* 2. 当前站点订单为 0 → 自动切到 s001 并清理叠加层（覆盖站点残留 + 缓存旧数据） */
-    var siteOrders = ((window.TDB && window.TDB.orders) || []).filter(function (o) {
-      return o.type === 'mall' && o.siteId === FY.tenant.siteId();
-    });
-    if (!siteOrders.length) {
-      FY.store.remove('fuloma_site_id');
-      FY.store.remove('fuloma_order_v2');
-      FY.store.remove('fuloma_order_f1_v1');
-      location.reload();
-      return;
+    /* 2. 当前站点当前用户无订单 → 切回默认站点并清理叠加层 */
+    var myOrders = baseRows();
+    if (!myOrders.length) {
+      var defaultSid = FY.tenant.defaultSiteId();
+      var curSid = FY.tenant.siteId();
+      if (curSid !== defaultSid) {
+        FY.store.remove(FY.tenant.SITE_KEY);
+        FY.store.remove('fuloma_order_v2');
+        FY.store.remove('fuloma_order_f1_v1');
+        try { sessionStorage.removeItem('mockSiteId'); } catch (e) { /* ignore */ }
+        location.reload();
+        return;
+      }
     }
 
     /* 3. 叠加层自动清理：过期订单 id 丢弃；archived 标记丢弃（演示数据不做归档） */

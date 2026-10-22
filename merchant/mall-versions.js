@@ -191,3 +191,26 @@
     if (s && !s.tz && TZ_NEAR[s.id]) s.tz = TZ_NEAR[s.id];
   });
 })(window);
+
+/* ============================================================
+ * 2026-10-22 末尾纯追加：种子站点就近补证书状态（certStatus / certExpiry）
+ * - certStatus: verified=已校验 / unverified=未校验 / expired=已过期
+ * - certExpiry: 证书到期日 (YYYY-MM-DD)，unverified 时为空
+ * ============================================================ */
+(function (global) {
+  var seed = global.FuloMaSites && global.FuloMaSites.SEED;
+  if (!seed || !seed.length) return;
+  var CERT_MAP = {
+    s001: { certStatus: 'verified', certExpiry: '2027-06-15' },
+    s002: { certStatus: 'verified', certExpiry: '2027-03-20' },
+    s003: { certStatus: 'expired', certExpiry: '2026-09-01' },
+    s004: { certStatus: 'verified', certExpiry: '2027-08-10' },
+    s005: { certStatus: 'unverified', certExpiry: '' }
+  };
+  seed.forEach(function (s) {
+    if (s && CERT_MAP[s.id]) {
+      if (s.certStatus === undefined) s.certStatus = CERT_MAP[s.id].certStatus;
+      if (s.certExpiry === undefined) s.certExpiry = CERT_MAP[s.id].certExpiry;
+    }
+  });
+})(window);

@@ -342,17 +342,16 @@ var FULOMA_MENU = [
   ]},
   // ── 账号管理 ──
   { group: '账号管理', items: [
-    { key: 'account-overview', href: 'account-overview.html', label: '账户总览', svg: _ICON.acctOverview },
+    { key: 'account-overview', href: 'account-overview.html', label: '账户总览', svg: _ICON.acctOverview, modes: ['api'] },
     { key: 'account-info', href: 'account-info.html', label: '账号信息', svg: _ICON.accountInfo }
   ]},
   // ── 财务管理 ──
   { group: '财务管理', items: [
-    { key: 'reconciliation', href: 'reconciliation.html', label: '结算账单明细', svg: _ICON.reconciliation, modes: ['mall'] },
-    { key: 'fund-account', href: 'fund-account.html', label: '资金账户', svg: _ICON.fund }
+    { key: 'reconciliation', href: 'reconciliation.html', label: '结算管理', svg: _ICON.reconciliation, modes: ['mall'] },
+    { key: 'fund-account', href: 'fund-account.html', label: '资金账户', svg: _ICON.fund, modes: ['mall'] }
   ]},
   // ── 系统管理 ──
   { group: '系统管理', items: [
-    { key: 'customer-service', href: 'customer-service.html', label: '客服配置', svg: _ICON.service, modes: ['mall'] },
     { key: 'payment-settings', href: 'payment-settings.html', label: '支付配置', svg: _ICON.payment, modes: ['mall'] },
     // 2026-10-13 新增：商户级阈值与时限的集中配置（API / 商城双模式共用）
     { key: 'system-config', href: 'system-config.html', label: '系统配置', svg: _ICON.settings }
@@ -1314,6 +1313,18 @@ FuloMaTableScroll = {
         item.setAttribute('href', '#');
         // 移除原有 onclick 以免双重触发
         item.removeAttribute('onclick');
+      }
+      // 3. mall 模式「账户总览」改指资金账户（OQ-5：account-overview 仅 api 可见后的全局死链治理）
+      if (text === '账户总览') {
+        var __m = (typeof fulomaMerchantMode === 'function') ? fulomaMerchantMode() : 'mall';
+        if (__m === 'mall') {
+          item.setAttribute('href', 'fund-account.html');
+          Array.prototype.forEach.call(item.childNodes, function(n) {
+            if (n.nodeType === 3 && n.textContent.indexOf('账户总览') !== -1) {
+              n.textContent = n.textContent.replace('账户总览', '资金账户');
+            }
+          });
+        }
       }
     });
   }

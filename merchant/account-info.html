@@ -82,6 +82,15 @@
   .reset-warning { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 4px; padding: 10px 12px; font-size: 12px; color: #d48806; line-height: 1.6; margin-bottom: 12px; }
   .new-secret-display { background: var(--color-success-bg); border: 1px solid var(--color-success-border, #b7eb8f); border-radius: 4px; padding: 12px; font-family: monospace; font-size: 14px; color: var(--color-success); text-align: center; margin-bottom: 12px; word-break: break-all; }
 
+  .mall-only { display: none; }
+  body:not(.mode-api) .mall-only { display: block; }
+  body.mode-api .mall-only { display: none !important; }
+  .bank-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+  .bank-form .form-group { flex: 1; min-width: 200px; }
+  .bank-form .form-group label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+  .bank-form .form-group input { width: 100%; box-sizing: border-box; }
+  .bank-form .form-actions { display: flex; gap: 8px; align-items: flex-end; padding-top: 18px; }
+
   @media (max-width: 1200px) { .info-grid { grid-template-columns: 1fr; } }
   @media (max-width: 768px) { .info-grid { grid-template-columns: 1fr; } .info-row__label { width: 90px; } }
 </style>
@@ -200,6 +209,33 @@
             <button class="btn" onclick="openResetSecretModal()">重置密钥</button>
           </div>
         </div>
+      </div>
+
+      <!-- 结算收款账户 -->
+      <div class="card mall-only">
+        <h3 class="section-title"><span class="section-title__icon"></span>结算收款账户</h3>
+        <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:16px;">商户自行配置，保存后立即生效，无需平台审核</div>
+        <div class="bank-form" id="bankForm">
+          <div class="form-group">
+            <label>账户名称</label>
+            <input class="fl-input" id="bankHolder" placeholder="请输入银行账户持有人姓名">
+          </div>
+          <div class="form-group">
+            <label>开户银行</label>
+            <input class="fl-input" id="bankName" placeholder="请输入开户银行全称">
+          </div>
+          <div class="form-group">
+            <label>银行账号</label>
+            <input class="fl-input" id="bankAccount" placeholder="请输入银行账号">
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" onclick="saveBank()">保存</button>
+            <button class="btn" onclick="resetBankForm()">重置</button>
+          </div>
+        </div>
+        <div class="info-row"><span class="info-row__label">打款方式</span><span class="info-row__value">T+1 自动打款</span></div>
+        <div class="info-row"><span class="info-row__label">打款时效</span><span class="info-row__value">结算日后 1 个工作日内到账</span></div>
+        <div class="info-row"><span class="info-row__label">最近更新</span><span class="info-row__value" id="bankUpdateTime" style="font-size:12px;color:var(--text-tertiary);">—</span></div>
       </div>
 
       <!-- 安全设置 -->
@@ -428,6 +464,12 @@
   FuloMaTabs.register('account-info', '账号信息', '账号管理', 'account-info.html');
   FuloMaTabs.openTab('account-info');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'account-info');
+
+  /* [T5b] 面包屑「账号管理」mall 模式改指资金账户（account-overview 仅 api 可见） */
+  if (dMode === 'mall') {
+    var __crumb = document.querySelector('.breadcrumb a[href="account-overview.html"]');
+    if (__crumb) __crumb.setAttribute('href', 'fund-account.html');
+  }
 
   // ── 从 TDB 填充商户信息 ──
   (function initMerchantInfo(){
@@ -755,6 +797,50 @@
       try { document.execCommand('copy'); FuloMaToast.success(tip || '已复制'); } catch (e) {}
       document.body.removeChild(ta);
     }
+  }
+
+  // ── 结算收款账户 ──
+  var SETTLE_BANK_DEF = { holder: '', bankName: '', bankAccount: '', updatedAt: '' };
+  (function initSettleBank() {
+    var m = window.TDB && window.TDB.currentMerchant;
+    var seed = {
+      holder: (m && m.contactName) || '张盛',
+      bankName: '中国工商银行',
+      bankAccount: '6222021234567890123',
+      updatedAt: '2026-07-01 09:32:15'
+    };
+    FuloMaStore.init('settleBank', seed);
+    renderBankForm();
+  })();
+
+  function renderBankForm() {
+    var b = FuloMaStore.get('settleBank', 'default') || SETTLE_BANK_DEF;
+    document.getElementById('bankHolder').value = b.holder || '';
+    document.getElementById('bankName').value = b.bankName || '';
+    document.getElementById('bankAccount').value = b.bankAccount || '';
+    var el = document.getElementById('bankUpdateTime');
+    if (el) el.textContent = b.updatedAt || '—';
+  }
+
+  function saveBank() {
+    var holder = document.getElementById('bankHolder').value.trim();
+    var bankName = document.getElementById('bankName').value.trim();
+    var bankAccount = document.getElementById('bankAccount').value.trim();
+    if (!holder) { FuloMaToast.error('请输入账户名称'); return; }
+    if (!bankName) { FuloMaToast.error('请输入开户银行'); return; }
+    if (!bankAccount) { FuloMaToast.error('请输入银行账号'); return; }
+    var now = new Date();
+    var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+    var ts = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' +
+             pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    FuloMaStore.init('settleBank', { holder: holder, bankName: bankName, bankAccount: bankAccount, updatedAt: ts });
+    renderBankForm();
+    FuloMaToast.success('结算收款账户保存成功');
+  }
+
+  function resetBankForm() {
+    renderBankForm();
+    FuloMaToast.info('已重置为上次保存的内容');
   }
 </script>
 </body>

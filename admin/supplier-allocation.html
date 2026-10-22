@@ -163,19 +163,11 @@
         </div>
       </div>
 
-      <!-- Toolbar + Order Table -->
+      <!-- Order Table -->
       <div class="table-wrap">
-        <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
-          <button class="btn btn-primary" id="btnAdd">新建分配单</button>
-          <button class="btn" id="btnBatchAlloc">批量分配</button>
-          <button class="btn" id="btnExport">导出</button>
-          <div style="flex:1;"></div>
-          <span style="font-size:13px;color:var(--text-secondary);" id="selectedInfo">已选 0 项</span>
-        </div>
         <table class="fl-table fl-table--sticky-actions">
           <thead>
             <tr>
-              <th style="width:36px;"><input type="checkbox" class="select-all"></th>
               <th>订单号</th>
               <th>商品</th>
               <th>数量</th>
@@ -476,7 +468,7 @@
     var pageList = list.slice(start, start + PAGE.size);
     var tbody = document.getElementById('allocationTbody');
     if (!total) {
-      tbody.innerHTML = '<tr><td colspan="10" style="padding:40px 16px;text-align:center;color:var(--text-tertiary);">无匹配订单，请调整筛选条件</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="padding:40px 16px;text-align:center;color:var(--text-tertiary);">无匹配订单，请调整筛选条件</td></tr>';
     } else {
       tbody.innerHTML = pageList.map(function(o) {
         var allocLabel = o.status === '待分配' ? '分配' : ((o.status === '分配失败' || o.status === '已分配待发货') ? '重新分配' : '');
@@ -490,7 +482,6 @@
           supplierHtml = '<span class="cell-ellipsis" style="max-width:180px;" title="' + esc(o.supplier) + '">' + esc(o.supplier) + '</span>';
         }
         return '<tr data-id="' + o.id + '">'
-          + '<td><input type="checkbox" class="row-checkbox" data-id="' + o.id + '"></td>'
           + '<td class="cell-nowrap"><a class="action-link" data-act="view" data-id="' + o.id + '">' + esc(o.id) + '</a></td>'
           + '<td><span class="cell-ellipsis" title="' + esc(o.product) + '">' + esc(o.product) + '</span></td>'
           + '<td class="cell-nowrap">' + o.qty + '</td>'
@@ -501,12 +492,10 @@
           + '<td class="cell-nowrap">' + esc(o.time) + '</td>'
           + '<td class="table-actions">' + allocHtml
           + '<a class="action-link" data-act="view" data-id="' + o.id + '">详情</a>'
-          + '<a class="action-link" data-act="edit" data-id="' + o.id + '">编辑</a>'
           + '</td></tr>';
       }).join('');
     }
     renderAllocPager(total, pages);
-    updateSelected();
   }
 
   function renderAllocPager(total, pages) {
@@ -521,23 +510,6 @@
     document.getElementById('pageInfo').textContent = total === 0
       ? '共 0 条记录'
       : '共 ' + total + ' 条记录，当前显示第 ' + from + '–' + to + ' 条';
-  }
-
-  function updateSelected() {
-    var n = document.querySelectorAll('#allocationTbody .row-checkbox:checked').length;
-    document.getElementById('selectedInfo').textContent = '已选 ' + n + ' 项';
-  }
-
-  document.getElementById('allocationTbody').addEventListener('change', function(e) {
-    if (e.target.classList.contains('row-checkbox')) updateSelected();
-  });
-  var selectAllEl = document.querySelector('.select-all');
-  if (selectAllEl) {
-    selectAllEl.addEventListener('change', function() {
-      var checked = selectAllEl.checked;
-      document.querySelectorAll('#allocationTbody .row-checkbox').forEach(function(cb) { cb.checked = checked; });
-      updateSelected();
-    });
   }
 
   // ── 搜索/重置（筛选变化后回到第一页）──────────────
@@ -608,8 +580,16 @@
     modal.style.display = 'flex';
   }
 
-  document.getElementById('btnAdd').addEventListener('click', function() { openAllocModal('add'); });
+  // ── 行内操作（查看）──────────────
+  document.getElementById('allocationTbody').addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+    var id = btn.getAttribute('data-id');
+    if (act === 'view') openAllocModal('view', id);
+  });
 
+  // ── 分配弹窗：候选供应商选择（业务动作保留）──────────────
   document.getElementById('btnSave').addEventListener('click', function() {
     var form = document.getElementById('allocForm');
     if (form.querySelector('[disabled]')) return; // 详情(只读)模式直接忽略
@@ -638,44 +618,6 @@
     }
     document.getElementById('allocFormModal').style.display = 'none';
     renderAllocationTable();
-  });
-
-  // ── 行内操作（查看 / 编辑）──────────────
-  document.getElementById('allocationTbody').addEventListener('click', function(e) {
-    var btn = e.target.closest('[data-act]');
-    if (!btn) return;
-    var act = btn.getAttribute('data-act');
-    var id = btn.getAttribute('data-id');
-    if (act === 'view') openAllocModal('view', id);
-    else if (act === 'edit') openAllocModal('edit', id);
-  });
-
-  // ── 批量分配（业务动作保留）──────────────
-  document.getElementById('btnBatchAlloc').addEventListener('click', function() {
-    var ids = Array.prototype.map.call(document.querySelectorAll('#allocationTbody .row-checkbox:checked'), function(cb) {
-      return cb.getAttribute('data-id');
-    }).filter(Boolean);
-    if (!ids.length) { FuloMaToast.warning('请先勾选待分配的订单'); return; }
-    var allocatable = ids.filter(function(id) {
-      var o = FuloMaStore.get('allocations', id);
-      return o && (o.status === '待分配' || o.status === '分配失败');
-    });
-    if (!allocatable.length) { FuloMaToast.warning('所选订单均非待分配/分配失败状态'); return; }
-    FuloMaConfirm.show({
-      title: '批量分配',
-      content: '将对选中的 ' + allocatable.length + ' 条订单按供货映射优先级自动分配货源，确认继续？',
-      okText: '确认分配',
-      onOk: function() {
-        allocatable.forEach(function(id) {
-          FuloMaStore.update('allocations', id, { status: '已分配待发货', supplier: 'China Mobile Group' });
-        });
-        renderAllocationTable();
-        FuloMaToast.success('已按优先级分配 ' + allocatable.length + ' 条订单');
-      }
-    });
-  });
-  document.getElementById('btnExport').addEventListener('click', function() {
-    FuloMaToast.success('已导出 ' + getFilteredAllocations().length + ' 条分配单数据');
   });
 
   // ── 分配弹窗：候选供应商选择（业务动作保留）──────────────

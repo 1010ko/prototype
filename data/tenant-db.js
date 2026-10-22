@@ -379,16 +379,26 @@ window.TDB = {
    *     佣金比例不再挂在代理上，改为站点级 agentCommissionConfigs
    * ================================================================ */
   agents: [
-    { id: 'a001', merchantId: 'm002', siteId: 's001', name: 'Kevin Lee',   parentId: null,  depth: 1, commissionBalance: 1280.50, status: 'enabled' },
-    { id: 'a002', merchantId: 'm002', siteId: 's001', name: 'Sophia Tan',   parentId: 'a001', depth: 2, commissionBalance: 642.30,  status: 'enabled' },
-    { id: 'a003', merchantId: 'm002', siteId: 's002', name: 'James Chen',  parentId: null,  depth: 1, commissionBalance: 890.00,  status: 'enabled' },
-    { id: 'a004', merchantId: 'm002', siteId: 's001', name: 'Rachel Kim',   parentId: 'a001', depth: 2, commissionBalance: 0.00,    status: 'disabled' },
+    /* ── 站点 s001（Global Arcade - SEA）── */
+    { id: 'a001', merchantId: 'm002', siteId: 's001', name: 'Kevin Lee',     parentId: null,  depth: 1, commissionBalance: 1280.50, status: 'enabled' },
+    { id: 'a002', merchantId: 'm002', siteId: 's001', name: 'Sophia Tan',    parentId: 'a001', depth: 2, commissionBalance: 642.30,  status: 'enabled' },
+    { id: 'a004', merchantId: 'm002', siteId: 's001', name: 'Rachel Kim',    parentId: 'a001', depth: 2, commissionBalance: 0.00,    status: 'disabled' },
     /* OQ-6 清洗：原 parentId=a002/depth=3 超 2 级，最小破坏方案为上提到一级 a001 名下（depth 3→2），id 与订单快照（ao004 等）不动 */
-    { id: 'a005', merchantId: 'm002', siteId: 's001', name: 'Daniel Wong', parentId: 'a001', depth: 2, commissionBalance: 218.60,  status: 'enabled' },
-    { id: 'a006', merchantId: 'm002', siteId: 's002', name: 'Nora Sato',   parentId: 'a003', depth: 2, commissionBalance: 356.80,  status: 'enabled' },
-    { id: 'a007', merchantId: 'm002', siteId: 's002', name: 'Leo Ferreira',parentId: null,  depth: 1, commissionBalance: 74.20,   status: 'disabled' },
+    { id: 'a005', merchantId: 'm002', siteId: 's001', name: 'Daniel Wong',   parentId: 'a001', depth: 2, commissionBalance: 218.60,  status: 'enabled' },
     /* OQ-6 清洗：同 a005，上提到一级 a001，depth 3→2（ao005 快照 agentId=a008 不动） */
-    { id: 'a008', merchantId: 'm002', siteId: 's001', name: 'Mia Zhang',   parentId: 'a001', depth: 2, commissionBalance: 512.40,  status: 'enabled' }
+    { id: 'a008', merchantId: 'm002', siteId: 's001', name: 'Mia Zhang',     parentId: 'a001', depth: 2, commissionBalance: 512.40,  status: 'enabled' },
+    { id: 'a009', merchantId: 'm002', siteId: 's001', name: 'Lucas Park',    parentId: null,  depth: 1, commissionBalance: 1500.00, status: 'enabled' },
+    { id: 'a010', merchantId: 'm002', siteId: 's001', name: 'Grace Huang',   parentId: 'a009', depth: 2, commissionBalance: 430.90,  status: 'enabled' },
+    { id: 'a011', merchantId: 'm002', siteId: 's001', name: 'Henry Liu',     parentId: 'a009', depth: 2, commissionBalance: 85.50,   status: 'disabled' },
+    { id: 'a012', merchantId: 'm002', siteId: 's001', name: 'Zara Kwon',     parentId: null,  depth: 1, commissionBalance: 320.00,  status: 'enabled' },
+    /* ── 站点 s002（Global Arcade - NA）── */
+    { id: 'a003', merchantId: 'm002', siteId: 's002', name: 'James Chen',    parentId: null,  depth: 1, commissionBalance: 890.00,  status: 'enabled' },
+    { id: 'a006', merchantId: 'm002', siteId: 's002', name: 'Nora Sato',     parentId: 'a003', depth: 2, commissionBalance: 356.80,  status: 'enabled' },
+    { id: 'a007', merchantId: 'm002', siteId: 's002', name: 'Leo Ferreira',  parentId: null,  depth: 1, commissionBalance: 74.20,   status: 'disabled' },
+    { id: 'a013', merchantId: 'm002', siteId: 's002', name: 'Alice Yamamoto',parentId: null,  depth: 1, commissionBalance: 2450.30, status: 'enabled' },
+    { id: 'a014', merchantId: 'm002', siteId: 's002', name: 'Tommy Nguyen',  parentId: 'a003', depth: 2, commissionBalance: 176.50,  status: 'disabled' },
+    { id: 'a015', merchantId: 'm002', siteId: 's002', name: 'Priya Das',     parentId: 'a013', depth: 2, commissionBalance: 928.75,  status: 'enabled' },
+    { id: 'a016', merchantId: 'm002', siteId: 's002', name: 'Carlos Rivera', parentId: 'a013', depth: 2, commissionBalance: 189.20,  status: 'enabled' }
   ],
 
   /* ================================================================
