@@ -183,12 +183,13 @@
               <option value="paused">已暂停</option>
               <option value="ended">已结束</option>
             </select>
+            <select class="fl-select" id="countryFilter"><option value="">全部国家/地区</option></select>
             <div class="toolbar-spacer"></div>
             <button class="btn btn-primary" id="addBtn">新建活动</button>
           </div>
           <div class="table-scroll">
             <table class="fl-table fl-table-bordered">
-              <thead><tr><th>活动名称</th><th>网格</th><th>奖品配置</th><th>状态</th><th>参与人次</th><th>创建时间</th><th>操作</th></tr></thead>
+              <thead><tr><th>活动名称</th><th>国家/地区</th><th>网格</th><th>奖品配置</th><th>状态</th><th>参与人次</th><th>创建时间</th><th>操作</th></tr></thead>
               <tbody id="tableBody"></tbody>
             </table>
           </div>
@@ -202,6 +203,7 @@
         <div class="cfg-topbar">
           <button class="btn" id="cfgBack">← 返回活动列表</button>
           <input class="fl-input cfg-topbar__name" type="text" id="cfgName" placeholder="请输入活动名称">
+          <select class="fl-select" id="cfgCountry" style="width:140px;"></select>
           <span class="tag" id="cfgStatusTag">草稿</span>
           <div class="cfg-topbar__spacer"></div>
           <button class="btn" id="cfgPauseBtn" style="display:none;">暂停活动</button>
@@ -505,9 +507,11 @@
     $('statWin').textContent = fmt(all.reduce(function(s, t) { return s + (t.win || 0); }, 0));
 
     var st = $('statusFilter').value;
+    var ctry = $('countryFilter').value;
     var kw = $('searchInput').value.trim().toLowerCase();
     var list = all.filter(function(t) {
       if (st !== 'all' && t.status !== st) return false;
+      if (ctry && (t.country || '') !== ctry) return false;
       if (kw && t.name.toLowerCase().indexOf(kw) === -1) return false;
       return true;
     });
@@ -535,6 +539,7 @@
         }
         return '<tr>' +
           '<td>' + esc(t.name) + '</td>' +
+          '<td>' + FuloMaEnt.countryLabel(t.country || '') + '</td>' +
           '<td>3×3 · 9格</td>' +
           '<td>' + cfgd + '/9' + probTag + '</td>' +
           '<td><span class="tag ' + s.cls + '">' + s.text + '</span></td>' +
@@ -633,7 +638,7 @@
     var pad = function(n) { return (n < 10 ? '0' : '') + n; };
     var created = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
     var item = FuloMaStore.add('gridActivities', {
-      name: '新建九宫格抽奖活动', status: 'draft', join: 0, win: 0, created: created,
+      name: '新建九宫格抽奖活动', status: 'draft', country: '', join: 0, win: 0, created: created,
       grid: [
         cell('Apple Card USD 50 (US) $50', 50, 2),
         cell('Steam Wallet USD 10', 30, 5),
@@ -673,6 +678,7 @@
 
   function renderConfigHeader() {
     $('cfgName').value = editing.name;
+    $('cfgCountry').value = editing.country || '';
     var s = STATUS[editing.status] || STATUS.draft;
     var tag = $('cfgStatusTag');
     tag.textContent = s.text;
@@ -692,6 +698,7 @@
   }
 
   $('cfgName').addEventListener('input', function() { editing.name = this.value; });
+  $('cfgCountry').addEventListener('change', function() { editing.country = this.value; });
   $('cfgBack').addEventListener('click', showListView);
   $('cfgCancelBtn').addEventListener('click', showListView);
 
@@ -1131,7 +1138,7 @@
 
     editing.status = 'active';
     FuloMaStore.update('gridActivities', editing.id, {
-      name: editing.name,
+      name: editing.name, country: editing.country || '',
       grid: JSON.parse(JSON.stringify(editing.grid)),
       dailyLimit: editing.dailyLimit, totalLimit: editing.totalLimit,
       rules: editing.rules, status: 'active'
@@ -1144,6 +1151,12 @@
   $('cfgSaveTopBtn').addEventListener('click', saveConfig);
 
   /* ══════════ 初始化 ══════════ */
+  (function initCountrySelects() {
+    var opts = FuloMaEnt.countries().map(function(c){ return '<option value="'+c.code+'">'+c.label+'</option>'; }).join('');
+    $('countryFilter').innerHTML = '<option value="">全部国家/地区</option>' + opts;
+    var cc = $('cfgCountry'); if (cc) cc.innerHTML = opts;
+  })();
+  $('countryFilter').addEventListener('change', renderList);
   showListView();
 
   /* ════════════ H5 预览（模拟真实抽奖页面） ════════════ */

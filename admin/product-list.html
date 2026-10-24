@@ -14,6 +14,8 @@
     /* 不满足删除条件的行：链接置灰且不可点，悬浮 title 说明原因 */
     .action-link-disabled { color:var(--text-quaternary); cursor:not-allowed; }
     .action-link-disabled:hover { color:var(--text-quaternary); }
+    .action-link-success { color:var(--color-success); }
+    .action-link-success:hover { color:#389e0d; }
     .product-cell { display:flex; align-items:center; gap:10px; }
     /* 长商品名 / 长 SKU 编码自适应：单行省略 + title 悬浮全文 */
     .product-cell > div:not(.product-cell__img) { min-width:0; }
@@ -173,7 +175,7 @@
             <option value="draft">草稿</option>
             <option value="pending">待审核</option>
             <option value="approved">审核通过</option>
-            <option value="on_shelf">在售</option>
+            <option value="on_shelf">已上架</option>
             <option value="off_shelf">已下架</option>
           </select>
           <select class="fl-select" id="fRegion">
@@ -280,7 +282,7 @@
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'product-list');
 
   // ── 种子数据（12 行；draft / pending / approved / on_shelf / off_shelf 五态全覆盖）──
-  // 状态枚举对齐 PRD：draft 草稿 / pending 待审核 / approved 审核通过 / on_shelf 在售 / off_shelf 已下架
+  // 状态枚举对齐 PRD：draft 草稿 / pending 待审核 / approved 审核通过 / on_shelf 已上架 / off_shelf 已下架
   // prereq：上架前置＝四配齐(config) + 试单通过(trial) + ≥1 条 active 供货映射(mappings)
   // 边界样本：SPU008 超长中文名（19 汉字）· SPU010 超长 SKU 编码 + 大额价 13,888.00
   //           · SPU009 成本/零售双 0 · 创建时间跨 2025 / 2026 两年
@@ -357,7 +359,7 @@
     draft:     { label: '草稿',     color: 'var(--color-warning)' },
     pending:   { label: '待审核',   color: 'var(--color-info)' },
     approved:  { label: '审核通过', color: 'var(--primary-color)' },
-    on_shelf:  { label: '在售',     color: 'var(--color-success)' },
+    on_shelf:  { label: '已上架',   color: 'var(--color-success)' },
     off_shelf: { label: '已下架',   color: 'var(--text-tertiary)' }
   };
   function statusMeta(s) { return STATUS_META[s] || { label: s, color: 'var(--text-tertiary)' }; }
@@ -371,6 +373,90 @@
     return reasons;
   }
   function canDelete(p) { return getDeleteBlockers(p).length === 0; }
+
+  // ── 状态流转操作矩阵（对齐 PRD 场景一/三：draft→pending→approved→on_shelf→off_shelf）──
+  //  审核通过/驳回由平台审核员在 product-review.html 执行，本页负责运营侧流转：
+  //  draft    → 提交审核 → pending
+  //  approved → 上架     → on_shelf
+  //  on_shelf → 下架     → off_shelf
+  //  off_shelf→ 上架     → on_shelf（重新上架，授权自然恢复）
+  function statusActions(p) {
+    var html = '';
+    if (p.status === 'draft') {
+      html += '<a class="action-link" data-act="submit" data-id="' + p.id + '">提交审核</a>';
+    } else if (p.status === 'pending') {
+      html += '<span class="action-link action-link--disabled" title="审核中，请前往商品审核页处理">审核中</span>';
+    } else if (p.status === 'approved') {
+      html += '<a class="action-link action-link-success" data-act="shelf" data-id="' + p.id + '">上架</a>';
+    } else if (p.status === 'on_shelf') {
+      html += '<a class="action-link action-link-danger" data-act="unshelf" data-id="' + p.id + '">下架</a>';
+    } else if (p.status === 'off_shelf') {
+      html += '<a class="action-link action-link-success" data-act="shelf" data-id="' + p.id + '">上架</a>';
+    }
+    return html;
+  }
+  function submitForReview(id) {
+    var p = FuloMaStore.get('products', id);
+    if (!p || p.status !== 'draft') return;
+    FuloMaConfirm.show({
+      title: '提交审核',
+      content: '确定提交商品 <b>' + p.name + '</b>（' + p.id + '）进入审核流程吗？',
+      okText: '确认提交',
+      onOk: function() {
+        FuloMaStore.update('products', id, { status: 'pending' });
+        renderProductTable();
+        FuloMaToast.success('商品 ' + p.id + ' 已提交审核');
+      }
+    });
+  }
+  function shelfProduct(id) {
+    var p = FuloMaStore.get('products', id);
+    if (!p) return;
+    if (p.status !== 'approved' && p.status !== 'off_shelf') {
+      FuloMaToast.warning('当前状态不可上架'); return;
+    }
+    var ready = p.prereq && p.prereq.config && p.prereq.trial && (p.prereq.mappings || 0) > 0;
+    if (!ready) {
+      FuloMaConfirm.show({
+        title: '上架前置条件未满足',
+        danger: true, okText: '知道了', cancelText: '关闭',
+        content: '商品 <b>' + p.name + '</b> 暂不满足上架条件：'
+          + '<ul style="margin:8px 0 0;padding-left:18px;color:var(--color-error);">'
+          + (p.prereq && !p.prereq.config ? '<li>商品配置未完成</li>' : '')
+          + (p.prereq && !p.prereq.trial ? '<li>试单未通过</li>' : '')
+          + (!p.prereq || (p.prereq.mappings || 0) === 0 ? '<li>无有效供货映射</li>' : '')
+          + '</ul>'
+          + '<div style="margin-top:8px;color:var(--text-tertiary);font-size:12px;">上架前置＝四配齐(config) + 试单通过(trial) + ≥1 条 active 供货映射(mappings)</div>'
+      });
+      return;
+    }
+    FuloMaConfirm.show({
+      title: '上架商品',
+      content: '确定上架商品 <b>' + p.name + '</b>（' + p.id + '）吗？上架后商户端可见并可销售。',
+      okText: '确认上架',
+      onOk: function() {
+        FuloMaStore.update('products', id, { status: 'on_shelf' });
+        renderProductTable();
+        FuloMaToast.success('商品 ' + p.id + ' 已上架，商户端同步可见');
+      }
+    });
+  }
+  function unshelfProduct(id) {
+    var p = FuloMaStore.get('products', id);
+    if (!p || p.status !== 'on_shelf') return;
+    FuloMaConfirm.show({
+      title: '下架商品',
+      danger: true,
+      content: '确定下架商品 <b>' + p.name + '</b>（' + p.id + '）吗？<br>'
+        + '<span style="color:var(--text-tertiary);font-size:12px;">下架后商户端将同步下架并锁定操作，已授权记录不自动解除，重新上架后可恢复销售。</span>',
+      okText: '确认下架',
+      onOk: function() {
+        FuloMaStore.update('products', id, { status: 'off_shelf' });
+        renderProductTable();
+        FuloMaToast.success('商品 ' + p.id + ' 已下架，商户端已同步锁定');
+      }
+    });
+  }
 
   // ── 分页状态（真分页：页码可点，条数与筛选结果联动）──
   var PAGE = { page: 1, size: 10 };
@@ -405,7 +491,8 @@
       var deletable = canDelete(p);
       var blockers = getDeleteBlockers(p);
       var blockTip = deletable ? '' : blockers.join('；');
-      var actionHtml = '<a class="action-link" href="product-form.html?id=' + p.id + '">编辑</a>'
+      var actionHtml = statusActions(p)
+        + '<a class="action-link" href="product-form.html?id=' + p.id + '">编辑</a>'
         + '<a class="action-link" href="product-detail.html?id=' + p.id + '">查看详情</a>'
         + (deletable
           ? '<a class="action-link action-link-danger" onclick="deleteProduct(\'' + p.id + '\')">删除</a>'
@@ -578,6 +665,17 @@
       }
     });
   }
+
+  // ── 状态流转操作事件委托（提交审核 / 上架 / 下架）──
+  document.getElementById('productTbody').addEventListener('click', function(e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    var id = el.getAttribute('data-id');
+    if (act === 'submit') submitForReview(id);
+    else if (act === 'shelf') shelfProduct(id);
+    else if (act === 'unshelf') unshelfProduct(id);
+  });
 
   // ── 事件：筛选 / 重置（回到第 1 页）──
   function applyProductFilter() { PAGE.page = 1; renderProductTable(); }

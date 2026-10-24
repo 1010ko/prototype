@@ -191,7 +191,6 @@
           <button class="btn" id="btnReset">重置</button>
           <div style="flex:1;"></div>
           <button class="btn" id="btnBatchUrge">批量催单</button>
-          <button class="btn" id="btnBatchException">批量上报异常</button>
         </div>
       </div>
 
@@ -292,54 +291,6 @@
   </div>
 </div>
 
-<!-- ════════════ 上报异常弹窗 ════════════ -->
-<div class="modal-backdrop" id="exceptionModal" style="display:none;">
-  <div class="modal">
-    <div class="modal__header">
-      <span>上报履约异常</span>
-      <span class="tab-close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;">×</span>
-    </div>
-    <div class="modal__body">
-      <div class="field">
-        <label class="field-label">订单号</label>
-        <input class="fl-input" value="ORD20260728004" readonly style="background:var(--neutral-3);">
-      </div>
-      <div class="field">
-        <label class="field-label">当前状态</label>
-        <div><span class="tag tag--error">超时未履约</span></div>
-      </div>
-      <div class="field">
-        <label class="field-label field-required">异常类型</label>
-        <select class="fl-select" id="exType" style="width:100%;">
-          <option value="">请选择异常类型</option>
-          <option value="cancel">供应商取消履约</option>
-          <option value="unavailable">供应商暂不可售</option>
-          <option value="system">系统对接失败</option>
-          <option value="noresponse">供应商未响应</option>
-          <option value="other">其他异常</option>
-        </select>
-      </div>
-      <div class="field">
-        <label class="field-label field-required">异常描述</label>
-        <textarea class="fl-textarea" id="exDesc" placeholder="请详细描述异常情况…" style="min-height:80px;"></textarea>
-      </div>
-      <div class="field">
-        <label class="field-label field-required">处理优先级</label>
-        <select class="fl-select" id="exPriority" style="width:100%;">
-          <option value="">请选择优先级</option>
-          <option value="p0">P0 紧急</option>
-          <option value="p1">P1 高优先级</option>
-          <option value="p2">P2 普通</option>
-        </select>
-      </div>
-    </div>
-    <div class="modal__footer">
-      <button class="btn" data-modal-close>取消</button>
-      <button class="btn btn-primary" id="btnSubmitException">提交上报</button>
-    </div>
-  </div>
-</div>
-
 <script src="fuloma-design.js?v=20261013"></script>
 <script>
   FuloMaTabs.register('fulfillment-monitor', '履约监控', '供应商管理', 'fulfillment-monitor.html');
@@ -356,8 +307,6 @@
     completed:  { tag: 'tag--success',    label: '已完成' },
     abnormal:   { tag: 'tag--error',      label: '履约异常' }
   };
-  var FLOW_NEXT = { unassigned: 'assigned', assigned: 'delivering', delivering: 'completed' };
-  var FLOW_ACTION = { unassigned: '确认分配', assigned: '发货', delivering: '完成履约' };
 
   var SEED_FULFILLMENTS = [
     { id:1, orderId:'ORD20260728001', orderType:'商城订单', adapter:'g2a-api', product:'Steam 充值卡 $20', supplier:'G2A 全球数字商品', supplyMode:'直连API', status:'delivering', callback:'待回调', timeout:'12分30秒', progressPct:65, amount:138.00, time:'2026-07-28 09:15', rowClass:'row-warning' },
@@ -439,11 +388,10 @@
       tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:var(--text-tertiary);padding:32px 0;">暂无履约记录</td></tr>';
     } else {
       tbody.innerHTML = pageList.map(function(f) {
-        var isDirectApi = f.supplyMode === '直连API';
         var meta = FLOW_META[f.status] || FLOW_META.unassigned;
         var adapterHtml = '<span class="badge badge--info"' + (f.adapter === 'manual' ? ' style="background:var(--neutral-3);color:var(--text-secondary);"' : '') + '>' + escapeHtml(f.adapter) + '</span>';
         var cbStyle = CALLBACK_STYLE[f.callback];
-        var callbackHtml = (isDirectApi && cbStyle)
+        var callbackHtml = (f.supplyMode === '直连API' && cbStyle)
           ? '<span class="callback-badge" style="background:' + cbStyle[0] + ';color:' + cbStyle[1] + ';">' + escapeHtml(f.callback) + '</span>'
           : '<span style="color:var(--text-quaternary);">—</span>';
         var tColor = timeoutColorFor(f);
@@ -451,10 +399,7 @@
         var pColor = progressColorFor(f);
         var progressHtml = '<span class="progress-bar"><span class="progress-bar__fill" style="width:' + f.progressPct + '%;background:' + pColor + ';"></span></span><span style="font-size:12px;color:var(--text-secondary);margin-left:6px;">' + f.progressPct + '%</span>';
         var actions = '<a class="action-link" data-act="detail" data-id="' + f.id + '">查看</a>';
-        if (FLOW_NEXT[f.status]) actions += '<a class="action-link" data-act="advance" data-id="' + f.id + '">' + FLOW_ACTION[f.status] + '</a>';
-        if (f.status !== 'completed' && f.status !== 'abnormal') actions += '<a class="action-link" data-act="urge" data-id="' + f.id + '">催单</a>';
-        if (isDirectApi) actions += '<a class="action-link" data-act="recallback" data-id="' + f.id + '">重新回调</a>';
-        if (f.status === 'abnormal') actions += '<a class="action-link" data-act="exception" data-id="' + f.id + '">上报异常</a>';
+        if (f.status !== 'completed') actions += '<a class="action-link" data-act="urge" data-id="' + f.id + '">催单</a>';
         return '<tr class="' + f.rowClass + '" data-id="' + f.id + '">'
           + '<td><input type="checkbox" class="row-checkbox" data-id="' + f.id + '"></td>'
           + '<td class="cell-nowrap"><a class="action-link" data-act="detail" data-id="' + f.id + '">' + escapeHtml(f.orderId) + '</a></td>'
@@ -557,27 +502,8 @@
     openFulfillmentDetail(f);
   });
 
-  // ── 行级操作事件委托（advance 推进 / urge 催单 / recallback 重新回调 / exception 上报异常）──
+  // ── 行级操作事件委托（urge 催单）──
   document.addEventListener('click', function(e) {
-    var adv = e.target.closest('[data-act="advance"]');
-    if (adv) {
-      var f = FuloMaStore.get('fulfillments', parseInt(adv.getAttribute('data-id'), 10));
-      if (!f) return;
-      var next = FLOW_NEXT[f.status];
-      if (!next) return;
-      var meta = FLOW_META[next];
-      FuloMaConfirm.show({
-        title: '推进履约状态',
-        content: '确认将订单「' + f.orderId + '」状态推进为「' + meta.label + '」吗？',
-        okText: '确认',
-        onOk: function() {
-          FuloMaStore.update('fulfillments', f.id, { status: next });
-          renderFulfillmentTable();
-          FuloMaToast.success('订单「' + f.orderId + '」已更新为「' + meta.label + '」');
-        }
-      });
-      return;
-    }
     var link = e.target.closest('[data-act="urge"]');
     if (link) {
       var fu = FuloMaStore.get('fulfillments', parseInt(link.getAttribute('data-id'), 10));
@@ -588,26 +514,6 @@
         okText: '发送催单',
         onOk: function() { FuloMaToast.success('已发送催单通知'); }
       });
-      return;
-    }
-    var reLink = e.target.closest('[data-act="recallback"]');
-    if (reLink) {
-      var fr = FuloMaStore.get('fulfillments', parseInt(reLink.getAttribute('data-id'), 10));
-      FuloMaConfirm.show({
-        title: '重新回调',
-        content: '确定要对订单「' + (fr ? fr.orderId : '') + '」重新发起回调吗？',
-        okText: '确认回调',
-        onOk: function() { FuloMaToast.success('已重新发起回调'); }
-      });
-      return;
-    }
-    var exLink = e.target.closest('[data-act="exception"]');
-    if (exLink) {
-      var fe = FuloMaStore.get('fulfillments', parseInt(exLink.getAttribute('data-id'), 10));
-      window.__fmExceptionId = fe ? fe.id : null;
-      var exOrder = document.querySelector('#exceptionModal .field input');
-      if (exOrder && fe) exOrder.value = fe.orderId;
-      document.getElementById('exceptionModal').style.display = 'flex';
     }
   });
 
@@ -650,26 +556,6 @@
     FuloMaConfirm.show({ title: '批量催单', content: '确定对选中的 ' + list.length + ' 条订单发送催单通知吗？', okText: '发送催单',
       onOk: function() { FuloMaToast.success('已发送催单通知（' + list.length + ' 条）'); }
     });
-  });
-  document.getElementById('btnBatchException').addEventListener('click', function() {
-    var list = getCheckedFulfillments();
-    if (!list.length) { FuloMaToast.warning('请先勾选记录'); return; }
-    window.__fmExceptionId = list[0].id;
-    var exOrder = document.querySelector('#exceptionModal .field input');
-    if (exOrder) exOrder.value = list[0].orderId;
-    document.getElementById('exceptionModal').style.display = 'flex';
-  });
-  document.getElementById('btnSubmitException').addEventListener('click', function() {
-    var t = document.getElementById('exType');
-    var d = document.getElementById('exDesc');
-    var p = document.getElementById('exPriority');
-    if (t && !t.value) { FuloMaToast.error('请选择异常类型'); return; }
-    if (d && !d.value.trim()) { FuloMaToast.error('请填写异常描述'); return; }
-    if (p && !p.value) { FuloMaToast.error('请选择处理优先级'); return; }
-    if (window.__fmExceptionId) FuloMaStore.update('fulfillments', window.__fmExceptionId, { status: 'abnormal' });
-    renderFulfillmentTable();
-    document.getElementById('exceptionModal').style.display = 'none';
-    FuloMaToast.success('异常已上报');
   });
 </script>
 </body>

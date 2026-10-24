@@ -140,6 +140,7 @@
               <option value="in_use">使用中</option>
               <option value="fulfilled">已完成</option>
             </select>
+            <select class="fl-select" id="siteFilter"><option value="">全部站点</option></select>
             <input class="fl-input" style="width:220px;" type="text" id="filterKeyword" placeholder="搜索任务名称">
             <div class="toolbar-spacer"></div>
             <button class="btn btn-primary" id="btnNewTask"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>新建发放</button>
@@ -147,7 +148,7 @@
           <div class="table-scroll">
             <table class="fl-table fl-table-bordered">
               <thead>
-                <tr><th>到期时间</th><th>活动名称</th><th>类型</th><th>总份额</th><th>已领取</th><th>已使用</th><th>状态</th><th>操作</th></tr>
+                <tr><th>到期时间</th><th>活动名称</th><th>所属站点</th><th>类型</th><th>总份额</th><th>已领取</th><th>已使用</th><th>状态</th><th>操作</th></tr>
               </thead>
               <tbody id="listBody"></tbody>
             </table>
@@ -173,6 +174,10 @@
         <!-- ── 步骤1：选择商品 ── -->
         <div class="card wizard-panel" id="stepPanel1">
           <div class="card__header"><span class="card__title">选择发放商品</span><span style="font-size:12px;color:var(--text-tertiary);">从授权商品中勾选，至少选择 1 项</span></div>
+          <div class="form-item" style="max-width:320px;margin-bottom:12px;">
+            <label class="form-item__label form-item__label--required">选择站点</label>
+            <select class="fl-select" id="wzSiteSelect" style="width:100%;"></select>
+          </div>
           <div class="table-scroll">
             <table class="fl-table fl-table-bordered" id="productTable">
               <thead>
@@ -424,14 +429,33 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /* 站点名查找（站点级发放筛选/展示共用） */
+  function siteLabel(siteId) {
+    var list = FuloMaEnt.sites() || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === siteId) return list[i].name;
+    return siteId ? ('站点 ' + siteId) : '—';
+  }
+  function entSites() {
+    var all = FuloMaEnt.sites();
+    var eid = (FuloMaEnt.enterpriseId && FuloMaEnt.enterpriseId()) || '';
+    var db = window.TDB;
+    if (!eid || !db || !db.enterpriseWallet) return all;
+    var mine = all.filter(function (s) {
+      return db.enterpriseWallet.some(function (w) { return w.enterpriseId === eid && w.siteId === s.id; });
+    });
+    return mine.length ? mine : all;
+  }
+
   function renderList() {
     var kw = document.getElementById('filterKeyword').value.trim().toLowerCase();
     var st = document.getElementById('filterStatus').value;
+    var sid = document.getElementById('siteFilter').value;
     var ds = document.getElementById('filterDateStart').value;
     var de = document.getElementById('filterDateEnd').value;
     var list = allGrants().filter(function(g) {
       if (kw && String(g.title || '').toLowerCase().indexOf(kw) === -1) return false;
       if (st !== 'all' && g.status !== st) return false;
+      if (sid && (g.siteId || '') !== sid) return false;
       var exp = g.expireAt ? String(g.expireAt).slice(0, 10) : '';
       if (ds && exp && exp < ds) return false;
       if (de && exp && exp > de) return false;
@@ -449,6 +473,7 @@
         return '<tr>' +
           '<td style="white-space:nowrap;">' + escHtml(g.expireAt || '—') + '</td>' +
           '<td>' + escHtml(g.title || '—') + '</td>' +
+          '<td>' + siteLabel(g.siteId) + '</td>' +
           '<td>' + escHtml(GRANT_TYPE[g.type] || g.type || '—') + '</td>' +
           '<td>' + (g.totalQuota != null ? g.totalQuota : '—') + '</td>' +
           '<td>' + (g.claimedCount != null ? g.claimedCount : 0) + '</td>' +
@@ -471,6 +496,7 @@
     var body =
       '<div style="font-size:13px;line-height:1.6;">' +
         row('活动名称', escHtml(g.title || '—')) +
+        row('所属站点', siteLabel(g.siteId)) +
         row('类型', escHtml(GRANT_TYPE[g.type] || g.type || '—')) +
         row('状态', '<span class="tag ' + s.cls + '">' + s.text + '</span>') +
         row('所属商城', escHtml(ent('siteName') || '—')) +
@@ -498,6 +524,13 @@
     document.getElementById('filterKeyword').value = this.value;
     renderList();
   });
+
+  (function initSiteSelects() {
+    var opts = entSites().map(function(s){ return '<option value="'+s.id+'">'+s.name+'（'+s.currency+'）</option>'; }).join('');
+    var sf = document.getElementById('siteFilter'); if (sf) sf.innerHTML = '<option value="">全部站点</option>' + opts;
+    var wz = document.getElementById('wzSiteSelect'); if (wz) wz.innerHTML = opts;
+  })();
+  document.getElementById('siteFilter').addEventListener('change', renderList);
 
   renderList();
   /* ════════════════════ 向导状态 ════════════════════ */
@@ -1121,6 +1154,7 @@
       id: 'L' + Date.now(),
       title: subjectInput.value.trim() || '未命名发放活动',
       type: 'goods',
+      siteId: document.getElementById('wzSiteSelect').value || ent('siteId'),
       totalQuota: total,
       claimedCount: 0,
       usedCount: 0,
@@ -1154,6 +1188,7 @@
   /* ── 新建发放入口 ── */
   $('btnNewTask').addEventListener('click', function() {
     showView('wizard');
+    document.getElementById('wzSiteSelect').selectedIndex = 0;
     goToStep(0);
   });
 

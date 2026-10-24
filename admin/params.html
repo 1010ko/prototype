@@ -58,6 +58,16 @@
     .hist-item__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-tertiary); margin-top: 8px; }
 
     .btn[disabled], .btn:disabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
+
+    /* 标签（tags 类型参数） */
+    .val-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .val-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 3px; font-size: 13px; background: var(--neutral-3); color: var(--text-primary); line-height: 1.6; }
+    .val-tag--editable { background: var(--color-info-bg); border: 1px solid var(--color-info-border); }
+    .val-tag__remove { cursor: pointer; color: var(--text-tertiary); font-weight: 700; margin-left: 2px; }
+    .val-tag__remove:hover { color: var(--color-danger); }
+    .tag-editor { border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px; background: var(--bg-layout); }
+    .tag-editor__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; min-height: 24px; }
+    .tag-editor__input-row { display: flex; gap: 8px; align-items: center; }
   </style>
 </head>
 <body data-page="params">
@@ -210,7 +220,7 @@
   var PARAMS = [
     // —— 业务参数 ——
     { id:'p1', cat:'biz', key:'settlement.min.amount', name:'最低结算金额', type:'decimal', unit:'USD', range:'decimal(12,2)，≥0', min:0, step:'0.01', decimals:2, def:'1000.00', effect:'hot', scope:'供应商结算发起', value:'1000.00', status:'current', desc:'供应商可发起结算的最低金额（本位币 USD）', last:{ time:'2026-09-22 10:15', by:'张经理' } },
-    { id:'p2', cat:'biz', key:'settlement.cycle.days', name:'供应商结算周期', type:'int', unit:'天', range:'int，1–30', min:1, max:30, step:'1', def:'7', effect:'hot', scope:'供应商结算单生成', value:'7', status:'current', desc:'供应商结算单的生成周期（天）', last:{ time:'2026-09-22 10:15', by:'张经理' } },
+    { id:'p2', cat:'biz', key:'settlement.cycle.days', name:'供应商结算周期', type:'tags', unit:'', range:'多值，结算周期标识（如 T+30）', def:'T+30,T+60,T+90', effect:'hot', scope:'供应商结算单生成', value:['T+30','T+60','T+90'], status:'current', desc:'供应商结算单的结算周期，可配置多条（如 T+30、T+60、T+90）', last:{ time:'2026-09-22 10:15', by:'张经理' } },
     { id:'p3', cat:'biz', key:'order.timeout.minutes', name:'订单待支付自动取消时长', type:'int', unit:'分钟', range:'int，5–120', min:5, max:120, step:'1', def:'30', effect:'hot', scope:'订单管理', value:'30', pendingValue:'45', status:'new', desc:'订单创建后待支付的自动取消时长（分钟）', last:{ time:'2026-10-06 09:40', by:'李运维' },
       versions:[
         { state:'history', value:'60', by:'张经理', time:'2026-08-30 14:20', note:'自动取消时长由 60 分钟调整为 30 分钟（旧值归档）' },
@@ -226,6 +236,7 @@
         { state:'effective', value:'14', by:'系统', time:'2026-09-10 11:06', note:'热更新已推送全局生效（值状态 = effective）' }
       ] },
     { id:'p8', cat:'biz', key:'recon.tolerance.rate', name:'渠道对账容差比例', type:'decimal', unit:'', range:'decimal(6,4)，0–0.0100', min:0, max:0.0100, step:'0.0001', decimals:4, def:'0.0001', effect:'hot', scope:'支付 / 财务对账', value:'0.0001', status:'current', desc:'渠道对账允许的金额容差比例（本币）', last:{ time:'2026-09-22 10:15', by:'张经理' } },
+    { id:'p19', cat:'biz', key:'merchant.settlement.cycle.days', name:'商户结算周期', type:'tags', unit:'', range:'多值，结算周期标识（如 T+30）', def:'T+30,T+60,T+90', effect:'hot', scope:'商户结算单生成', value:['T+30','T+60','T+90'], status:'current', desc:'商户结算单的结算周期，可配置多条（如 T+30、T+60、T+90）', last:{ time:'2026-09-22 10:15', by:'张经理' } },
 
     // —— 系统配置 ——
     { id:'p9', cat:'sys', key:'system.name', name:'平台名称', type:'string', unit:'', range:'string，2–50', strMin:2, strMax:50, def:'FuloMax', effect:'restart', scope:'全局展示', value:'FuloMax', status:'current', desc:'平台对外展示名称', last:{ time:'2026-09-22 10:20', by:'张经理' } },
@@ -268,9 +279,17 @@
 
   function fmtValue(p, v) {
     if (v === undefined || v === null || v === '') return '—';
+    if (p.type === 'tags') return Array.isArray(v) ? v.join(', ') : String(v);
     if (p.type === 'enum') return (p.options && p.options[v]) ? p.options[v] : String(v);
     if (p.type === 'decimal') { var n = parseFloat(v); if (isNaN(n)) return String(v); return n.toFixed(p.decimals || 2) + (p.unit ? ' ' + p.unit : ''); }
     return String(v) + (p.unit ? ' ' + p.unit : '');
+  }
+
+  function renderValueHtml(p, v) {
+    if (p.type === 'tags' && Array.isArray(v)) {
+      return '<div class="val-tags">' + v.map(function(t) { return '<span class="val-tag">' + esc(t) + '</span>'; }).join('') + '</div>';
+    }
+    return esc(fmtValue(p, v));
   }
 
   function getFiltered(cat) {
@@ -294,11 +313,11 @@
 
     var valueCell;
     if (p.status === 'new' && p.pendingValue !== undefined) {
-      valueCell = '<td><div class="val"><span class="val-old">' + esc(fmtValue(p, p.value)) + '</span>' +
-        '<span class="val-arrow">→</span><span class="val-new">' + esc(fmtValue(p, p.pendingValue)) + '</span></div>' +
+      valueCell = '<td><div class="val"><span class="val-old">' + renderValueHtml(p, p.value) + '</span>' +
+        '<span class="val-arrow">→</span><span class="val-new">' + renderValueHtml(p, p.pendingValue) + '</span></div>' +
         '<span class="state-tag state-new">待生效</span></td>';
     } else {
-      valueCell = '<td><div class="val">' + esc(fmtValue(p, p.value)) + '</div>' +
+      valueCell = '<td><div class="val">' + renderValueHtml(p, p.value) + '</div>' +
         '<span class="state-tag ' + STATE_CLASS[p.status] + '">' + STATE_LABEL[p.status] + '</span></td>';
     }
 
@@ -452,6 +471,11 @@
       if (!p.options || !p.options[v]) return { ok:false, msg:'请选择合法选项' };
       return { ok:true };
     }
+    if (p.type === 'tags') {
+      var tags = v.split(',').map(function(t) { return t.trim(); }).filter(Boolean);
+      if (tags.length === 0) return { ok:false, msg:'至少需要一个结算周期' };
+      return { ok:true };
+    }
     if (p.strMin !== undefined && v.length < p.strMin) return { ok:false, msg:'至少 ' + p.strMin + ' 个字符' };
     if (p.strMax !== undefined && v.length > p.strMax) return { ok:false, msg:'最多 ' + p.strMax + ' 个字符' };
     return { ok:true };
@@ -459,6 +483,16 @@
 
   function valueControlHtml(p, isCreate) {
     var cur = isCreate ? '' : displayValue(p);
+    if (p.type === 'tags') {
+      var tags = isCreate ? [] : (Array.isArray(cur) ? cur : []);
+      var tagEls = tags.map(function(t) { return '<span class="val-tag val-tag--editable"><span>' + esc(t) + '</span><span class="val-tag__remove">×</span></span>'; }).join('');
+      return '<div class="tag-editor" id="tagEditor">' +
+        '<div class="tag-editor__tags">' + tagEls + '</div>' +
+        '<div class="tag-editor__input-row"><input class="fl-input" id="tagInput" placeholder="输入结算周期（如 T+30），回车添加" style="flex:1;">' +
+        '<button class="btn btn-sm" id="tagAddBtn">添加</button></div>' +
+        '<input type="hidden" id="pfValue" value="' + esc(tags.join(',')) + '">' +
+      '</div>';
+    }
     if (!isCreate && p.type === 'enum') {
       var opts = Object.keys(p.options || {}).map(function (k) {
         return '<option value="' + esc(k) + '"' + (String(cur) === k ? ' selected' : '') + '>' + esc(p.options[k]) + '</option>';
@@ -560,6 +594,40 @@
 
     cancelBtn.addEventListener('click', d.close);
 
+    // —— 标签编辑器（tags 类型） ——
+    if (p.type === 'tags') {
+      var tagInput = drawer.querySelector('#tagInput');
+      var tagAddBtn = drawer.querySelector('#tagAddBtn');
+      var tagContainer = drawer.querySelector('.tag-editor__tags');
+
+      function syncTags() {
+        var tags = Array.prototype.map.call(tagContainer.querySelectorAll('.val-tag--editable span:first-child'), function(el) { return el.textContent.trim(); });
+        valEl.value = tags.join(',');
+        validate();
+      }
+
+      function addTag(text) {
+        text = (text || '').trim().toUpperCase();
+        if (!text) return;
+        if (!/^T\+\d+$/.test(text)) { FuloMaToast.warning('请输入有效结算周期（如 T+30）'); return; }
+        var existing = Array.prototype.map.call(tagContainer.querySelectorAll('.val-tag--editable span:first-child'), function(el) { return el.textContent.trim(); });
+        if (existing.indexOf(text) !== -1) { FuloMaToast.warning('该结算周期已存在'); return; }
+        var tagEl = document.createElement('span');
+        tagEl.className = 'val-tag val-tag--editable';
+        tagEl.innerHTML = '<span>' + esc(text) + '</span><span class="val-tag__remove">×</span>';
+        tagContainer.appendChild(tagEl);
+        syncTags();
+        tagInput.value = '';
+      }
+
+      tagAddBtn.addEventListener('click', function() { addTag(tagInput.value); });
+      tagInput.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); addTag(tagInput.value); } });
+      tagContainer.addEventListener('click', function(e) {
+        var rm = e.target.closest('.val-tag__remove');
+        if (rm) { rm.closest('.val-tag--editable').remove(); syncTags(); }
+      });
+    }
+
     saveBtn.addEventListener('click', function () {
       if (!validate()) { FuloMaToast.error('请修正表单错误后再保存'); return; }
       var value = String(valEl.value).trim();
@@ -575,10 +643,11 @@
         });
         FuloMaToast.success('参数已新增，值状态为「待生效」，请点击「生效」');
       } else {
+        var savedValue = p.type === 'tags' ? value.split(',').map(function(t) { return t.trim(); }).filter(Boolean) : value;
         p.versions = p.versions || [];
         p.versions.push({ state:'history', value:p.value, by:(p.last && p.last.by) || CURRENT_USER,
           time:(p.last && p.last.time) || nowStr(), note:'编辑前值（归档）' });
-        p.pendingValue = value;
+        p.pendingValue = savedValue;
         p.status = 'new';
         p.name = nm;
         p.desc = desc;

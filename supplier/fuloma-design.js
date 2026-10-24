@@ -34,7 +34,7 @@ var FuloMaTabs = {
     'processing-orders': 'fulfillment',
     'completed-orders': 'fulfillment',
     'auto-fulfillment-rules': 'fulfillment',
-    'performance-evaluation': 'settlements',
+    'performance-evaluation': 'wallet',
     'dispute-list': 'refund-management',
     'api-callback-config': 'profile-settings'
   },
@@ -228,7 +228,7 @@ var FULOMA_SIDEBAR_MENU = [
   ]},
   { group: '财务管理', items: [
     { key:'wallet', href:'wallet.html', label:'我的钱包', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/></svg>' },
-    { key:'settlements', href:'settlements.html', label:'结算管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="2"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="2"/></svg>' },
+    
   ]},
   { group: '售后管理', items: [
     { key:'refund-management', href:'refund-management.html', label:'退款处理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="9 14 4 9 9 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-7a4 4 0 0 0-4-4H4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' },

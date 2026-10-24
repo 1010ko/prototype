@@ -1091,6 +1091,26 @@ var FuloMaEnt = {
     return null;
   },
   enterpriseName: function () { var e = this.enterprise(); return e ? e.name : 'FuloMax 企业'; },
+  /* 国家/地区列表（发放工具统一使用，memory 已确定 9 个地区） */
+  COUNTRIES: [
+    { code: '',   label: '不限' },
+    { code: 'SG', label: '新加坡' },
+    { code: 'MY', label: '马来西亚' },
+    { code: 'TH', label: '泰国' },
+    { code: 'VN', label: '越南' },
+    { code: 'ID', label: '印尼' },
+    { code: 'PH', label: '菲律宾' },
+    { code: 'JP', label: '日本' },
+    { code: 'KR', label: '韩国' },
+    { code: 'MO', label: '中国澳门' }
+  ],
+  countries: function () { return this.COUNTRIES; },
+  countryLabel: function (code) {
+    if (!code) return '不限';
+    var list = this.COUNTRIES;
+    for (var i = 0; i < list.length; i++) if (list[i].code === code) return list[i].label;
+    return code;
+  },
   /* 所属商户（企业归属，BR-25） */
   merchantId: function () { var e = this.enterprise(); return e ? e.merchantId : null; },
   merchant: function () {
