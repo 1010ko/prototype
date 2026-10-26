@@ -103,6 +103,10 @@
           </span>
           <div style="flex:1;"></div>
           <span class="form-item__help">商户线下对公账户充值由平台审核确认到账，线上支付自动到账；本页不含企业用户充值</span>
+          <button class="btn btn-primary" id="btnCreate">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            充值
+          </button>
           <button class="btn" id="btnExport">导出</button>
         </div>
         <table class="fl-table">
@@ -227,7 +231,7 @@
       tbody.innerHTML = list.map(function(r) {
         var s = STATUS_MAP[r.status];
         var actions = '<a class="action-link" data-act="view" data-id="' + r.id + '">详情</a>';
-        if (r.status === 'pending') {
+        if (r.status === 'pending' || r.status === 'processing') {
           actions += '<a class="action-link" style="color:var(--color-success);" data-act="confirm" data-id="' + r.id + '">确认到账</a>'
             + '<a class="action-link" style="color:var(--color-error);" data-act="reject" data-id="' + r.id + '">驳回</a>';
         }
@@ -257,7 +261,7 @@
       + '<div class="form-item full"><div class="form-item__label">备注</div><div style="padding:8px 0;">' + (r.remark || '无') + '</div></div>'
       + '</div>';
 
-    if (r.status === 'pending') {
+    if (r.status === 'pending' || r.status === 'processing') {
       html += '<div style="margin-top:16px;padding:16px;background:var(--color-warning-bg);border-radius:var(--radius-md);">'
         + '<div style="font-size:13px;font-weight:600;color:var(--color-warning);margin-bottom:12px;">审核操作</div>'
         + '<div style="display:flex;gap:12px;">'
@@ -291,7 +295,7 @@
 
   function confirmRecharge(id) {
     var r = FuloMaStore.get('recharges', id);
-    if (!r || r.status !== 'pending') return;
+    if (!r || (r.status !== 'pending' && r.status !== 'processing')) return;
     FuloMaConfirm.show({
       title: '确认到账',
       content: '确认充值单 ' + r.id + '（' + r.merchant + ' · ' + money(r.amount) + '）已到账？确认后资金将计入商户预付余额。',
@@ -311,7 +315,7 @@
 
   function showRejectModal(id) {
     var r = FuloMaStore.get('recharges', id);
-    if (!r || r.status !== 'pending') return;
+    if (!r || (r.status !== 'pending' && r.status !== 'processing')) return;
     var bodyHtml = '<div class="form-item"><div class="form-item__label">驳回原因 <span style="color:var(--color-error);">*</span></div>'
       + '<select class="fl-select" id="rejectReason" style="width:100%;">'
       + '<option value="">请选择</option>'
@@ -345,6 +349,70 @@
     });
   }
 
+  // ── 新增充值（平台代录）──────────────────────
+  function showCreateModal() {
+    var merchantOptions = MERCHANTS.map(function(m) {
+      return '<option value="' + m.id + '">' + m.name + '</option>';
+    }).join('');
+    var methodOptions = Object.keys(METHOD_MAP).map(function(k) {
+      return '<option value="' + k + '">' + METHOD_MAP[k] + '</option>';
+    }).join('');
+    var bodyHtml =
+      '<div class="form-item"><div class="form-item__label">商户 <span style="color:var(--color-error);">*</span></div>'
+        + '<select class="fl-select" id="crMerchant" style="width:100%;"><option value="">请选择商户</option>' + merchantOptions + '</select></div>'
+      + '<div class="form-item" style="margin-top:12px;"><div class="form-item__label">充值金额 (US$) <span style="color:var(--color-error);">*</span></div>'
+        + '<input class="fl-input" id="crAmount" type="number" min="0" step="0.01" placeholder="请输入充值金额" style="width:100%;"></div>'
+      + '<div class="form-item" style="margin-top:12px;"><div class="form-item__label">支付方式 <span style="color:var(--color-error);">*</span></div>'
+        + '<select class="fl-select" id="crMethod" style="width:100%;">' + methodOptions + '</select></div>'
+      + '<div class="form-item" style="margin-top:12px;"><div class="form-item__label">到账状态</div>'
+        + '<select class="fl-select" id="crStatus" style="width:100%;">'
+        + '<option value="pending">待审核（需后续确认到账）</option>'
+        + '<option value="success">已到账（直接入账）</option>'
+        + '</select></div>'
+      + '<div class="form-item" style="margin-top:12px;"><div class="form-item__label">备注</div>'
+        + '<textarea class="fl-textarea" id="crRemark" rows="3" style="width:100%;" placeholder="可选，如转账凭证号、到账说明等"></textarea></div>';
+    var footerHtml = '<button class="btn" data-cr-cancel>取消</button>'
+      + '<button class="btn btn-primary" data-cr-ok>确认创建</button>';
+    var d = FuloMaDrawer.open({ title: '新增商户充值', body: bodyHtml, footer: footerHtml });
+    d.drawer.querySelector('[data-cr-cancel]').addEventListener('click', d.close);
+    d.drawer.querySelector('[data-cr-ok]').addEventListener('click', function() {
+      var mid = document.getElementById('crMerchant').value;
+      var amt = parseFloat(document.getElementById('crAmount').value);
+      var method = document.getElementById('crMethod').value;
+      var status = document.getElementById('crStatus').value;
+      var remark = document.getElementById('crRemark').value.trim();
+      if (!mid) { FuloMaToast.warning('请选择商户'); return; }
+      if (!amt || amt <= 0) { FuloMaToast.warning('请输入有效的充值金额'); return; }
+      var merchant = MERCHANTS.find(function(m) { return m.id === mid; });
+      var now = new Date().toLocaleString('zh-CN');
+      var ts = now.replace(/\//g, '-');
+      var rec = {
+        id: 'RC' + Date.now(),
+        merchantId: mid,
+        merchant: merchant ? merchant.name : mid,
+        amount: amt,
+        method: method,
+        status: status,
+        createdAt: ts,
+        remark: remark
+      };
+      if (status === 'success') {
+        rec.successAt = ts;
+        rec.arriveTime = ts;
+        rec._credited = true;
+        if (!rec.remark) rec.remark = '平台代录充值，已到账';
+      } else {
+        rec.arriveTime = '-';
+        if (!rec.remark) rec.remark = '平台代录，待确认到账';
+      }
+      FuloMaStore.add('recharges', rec);
+      d.close();
+      renderKPI();
+      renderTable();
+      FuloMaToast.success('充值单 ' + rec.id + ' 已创建');
+    });
+  }
+
   // ── 表格操作 ──────────────────────────────
   document.getElementById('rechargeTbody').addEventListener('click', function(e) {
     var btn = e.target.closest('[data-act]'); if (!btn) return;
@@ -358,6 +426,8 @@
       showRejectModal(id);
     }
   });
+
+  document.getElementById('btnCreate').addEventListener('click', showCreateModal);
 
   document.getElementById('btnExport').addEventListener('click', function() {
     var list = getFiltered();
