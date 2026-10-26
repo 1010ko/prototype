@@ -89,30 +89,9 @@
           <select class="fl-select" id="fMerchant">
             <option value="">全部商户</option>
           </select>
-          <select class="fl-select" id="fMethod">
-            <option value="">全部方式</option>
-            <option value="visa">Visa</option>
-            <option value="mastercard">Mastercard</option>
-            <option value="paypal">PayPal</option>
-            <option value="stripe">Stripe</option>
-            <option value="wire">银行电汇</option>
-          </select>
-          <select class="fl-select" id="fStatus">
-            <option value="">全部状态</option>
-            <option value="success">已到账</option>
-            <option value="pending">待审核</option>
-            <option value="processing">处理中</option>
-            <option value="failed">失败</option>
-          </select>
           <button class="btn btn-primary" id="btnSearch">搜索</button>
           <button class="btn" id="btnReset">重置</button>
         </div>
-      </div>
-
-      <!-- 视图切换：API 充值监管 / 商户充值台账 -->
-      <div class="tabs-line" id="viewTabs">
-        <div class="tab-item active" data-view="monitor">API 充值监管</div>
-        <div class="tab-item" data-view="ledger">商户充值台账</div>
       </div>
 
       <!-- Table -->
@@ -120,10 +99,10 @@
         <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
           <span class="monitor-badge">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M7 4v3l2 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            商户 API 充值 · 跨商户聚合
+            商户充值审核 · 跨商户聚合
           </span>
           <div style="flex:1;"></div>
-          <span class="form-item__help">跨域只读监管：仅支持查看与导出，代充值/审核由商户端完成；本页不含企业用户充值</span>
+          <span class="form-item__help">商户线下对公账户充值由平台审核确认到账，线上支付自动到账；本页不含企业用户充值</span>
           <button class="btn" id="btnExport">导出</button>
         </div>
         <table class="fl-table">
@@ -159,12 +138,13 @@
   FuloMaTabs.openTab('recharge-management');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'recharge-management');
 
-  var METHOD_MAP = { visa: 'Visa', mastercard: 'Mastercard', paypal: 'PayPal', stripe: 'Stripe', wire: 'Wire Transfer' };
+  var METHOD_MAP = { visa: 'Visa', mastercard: 'Mastercard', paypal: 'PayPal', stripe: 'Stripe', wire: 'Wire Transfer', '对公转账': '对公转账' };
   var STATUS_MAP = {
     success: { text: '已到账', color: 'var(--color-success)' },
     pending: { text: '待审核', color: 'var(--color-warning)' },
     processing: { text: '处理中', color: 'var(--color-info)' },
-    failed: { text: '失败', color: 'var(--color-error)' }
+    failed: { text: '已驳回', color: 'var(--color-error)' },
+    cancelled: { text: '已取消', color: 'var(--text-tertiary)' }
   };
 
   var MERCHANTS = [
@@ -176,53 +156,18 @@
   ];
 
   var SEED_RECHARGES = [
-    { id: 'RC20260801001', merchantId: 'M1001', merchant: 'Shanghai Youyu Tech', amount: 50000, method: 'wire', status: 'success', createdAt: '2026-08-01 09:30', remark: '银行电汇到账' },
-    { id: 'RC20260730002', merchantId: 'M1005', merchant: 'Chengdu AggrePay', amount: 100000, method: 'wire', status: 'success', createdAt: '2026-07-30 10:15', remark: '' },
+    { id: 'RC20260801001', merchantId: 'M1001', merchant: 'Shanghai Youyu Tech', amount: 50000, method: 'wire', status: 'success', createdAt: '2026-08-01 09:30', remark: '银行电汇到账', _credited: true },
+    { id: 'RC20260730002', merchantId: 'M1005', merchant: 'Chengdu AggrePay', amount: 100000, method: 'wire', status: 'success', createdAt: '2026-07-30 10:15', remark: '', _credited: true },
     { id: 'RC20260729003', merchantId: 'M1007', merchant: 'Wuhan Aurora Digital', amount: 30000, method: 'paypal', status: 'pending', createdAt: '2026-07-29 14:20', remark: 'PayPal待确认' },
     { id: 'RC20260728004', merchantId: 'M1009', merchant: 'Nanjing StarSpark', amount: 80000, method: 'wire', status: 'processing', createdAt: '2026-07-28 11:08', remark: '电汇已发起' },
-    { id: 'RC20260727005', merchantId: 'M1011', merchant: 'XiAn Dinli Cloud', amount: 20000, method: 'stripe', status: 'success', createdAt: '2026-07-27 16:42', remark: '' },
-    { id: 'RC20260726006', merchantId: 'M1001', merchant: 'Shanghai Youyu Tech', amount: 15000, method: 'visa', status: 'failed', createdAt: '2026-07-26 08:55', remark: '银行卡拒绝' },
-    { id: 'RC20260725007', merchantId: 'M1005', merchant: 'Chengdu AggrePay', amount: 60000, method: 'wire', status: 'success', createdAt: '2026-07-25 13:20', remark: '' },
-    { id: 'RC20260724008', merchantId: 'M1007', merchant: 'Wuhan Aurora Digital', amount: 40000, method: 'mastercard', status: 'success', createdAt: '2026-07-24 19:30', remark: '' }
+    { id: 'RC20260727005', merchantId: 'M1011', merchant: 'XiAn Dinli Cloud', amount: 20000, method: 'stripe', status: 'success', createdAt: '2026-07-27 16:42', remark: '', _credited: true },
+    { id: 'RC20260726006', merchantId: 'M1001', merchant: 'Shanghai Youyu Tech', amount: 15000, method: 'visa', status: 'failed', createdAt: '2026-07-26 08:55', remark: '银行卡拒绝', rejectReason: '金额不符' },
+    { id: 'RC20260725007', merchantId: 'M1005', merchant: 'Chengdu AggrePay', amount: 60000, method: 'wire', status: 'success', createdAt: '2026-07-25 13:20', remark: '', _credited: true },
+    { id: 'RC20260724008', merchantId: 'M1007', merchant: 'Wuhan Aurora Digital', amount: 40000, method: 'mastercard', status: 'success', createdAt: '2026-07-24 19:30', remark: '', _credited: true }
   ];
-  FuloMaStore.init('recharges', SEED_RECHARGES);
+  FuloMaStore.init('recharges', SEED_RECHARGES, { persist: true });
 
-  // ── 视图：monitor=API充值监管（逐笔）｜ledger=商户充值台账（按商户聚合，只读）──
-  var CURRENT_VIEW = 'monitor';
-  var VIEW_COLS = {
-    monitor: ['Recharge ID', 'Merchant', 'Payment Method', 'Recharge Amount', 'Status', 'Created At', 'Actions'],
-    ledger: ['Merchant', 'Merchant Code', 'Recharge Count', 'Total Recharge', 'Pending Review', 'Last Recharge', 'Actions']
-  };
-  var VIEW_EMPTY = {
-    monitor: '暂无充值记录',
-    ledger: '暂无商户充值台账数据'
-  };
-
-  function switchView(view) {
-    CURRENT_VIEW = view;
-    document.getElementById('viewTabs').querySelectorAll('.tab-item').forEach(function(t) {
-      t.classList.toggle('active', t.getAttribute('data-view') === view);
-    });
-  }
-
-  function merchantName(mid) {
-    var m = MERCHANTS.filter(function(x) { return x.id === mid; })[0];
-    return m ? m.name : mid;
-  }
-
-  // 按商户聚合台账（跨商户只读汇总）
-  function getLedger() {
-    var map = {};
-    getFiltered().forEach(function(r) {
-      if (!map[r.merchantId]) map[r.merchantId] = { merchantId: r.merchantId, merchant: r.merchant, count: 0, amount: 0, pending: 0, last: '' };
-      var m = map[r.merchantId];
-      m.count++;
-      if (r.status === 'success') m.amount += r.amount;
-      if (r.status === 'pending') m.pending++;
-      if (!m.last || r.createdAt > m.last) m.last = r.createdAt;
-    });
-    return Object.keys(map).map(function(k) { return map[k]; });
-  }
+  var TABLE_COLS = ['Recharge ID', 'Merchant', 'Payment Method', 'Recharge Amount', 'Status', 'Created At', 'Actions'];
 
   function money(n) { return 'US$' + Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
@@ -258,20 +203,15 @@
   function getFiltered() {
     var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
     var mid = document.getElementById('fMerchant').value;
-    var mt = document.getElementById('fMethod').value;
-    var st = document.getElementById('fStatus').value;
     return FuloMaStore.list('recharges').filter(function(r) {
       if (kw && r.id.toLowerCase().indexOf(kw) === -1) return false;
       if (mid && r.merchantId !== mid) return false;
-      if (mt && r.method !== mt) return false;
-      if (st && r.status !== st) return false;
       return true;
     });
   }
 
   function renderHead() {
-    var cols = VIEW_COLS[CURRENT_VIEW];
-    document.getElementById('rechargeHead').innerHTML = '<tr>' + cols.map(function(c) { return '<th>' + c + '</th>'; }).join('') + '</tr>';
+    document.getElementById('rechargeHead').innerHTML = '<tr>' + TABLE_COLS.map(function(c) { return '<th>' + c + '</th>'; }).join('') + '</tr>';
   }
 
   function renderTable() {
@@ -280,42 +220,25 @@
     var tbody = document.getElementById('rechargeTbody');
     var empty = document.getElementById('emptyState');
     document.getElementById('errorState').style.display = 'none';
-    empty.querySelector('.empty-state__text').textContent = VIEW_EMPTY[CURRENT_VIEW];
-
-    if (CURRENT_VIEW === 'ledger') {
-      var ledger = getLedger();
-      if (ledger.length === 0) { tbody.innerHTML = ''; empty.style.display = 'flex'; }
-      else {
-        empty.style.display = 'none';
-        tbody.innerHTML = ledger.map(function(m) {
-          return '<tr data-id="' + m.merchantId + '">'
-            + '<td><strong>' + m.merchant + '</strong></td>'
-            + '<td>' + m.merchantId + '</td>'
-            + '<td>' + m.count + '</td>'
-            + '<td><strong style="color:var(--color-success);">' + money(m.amount) + '</strong></td>'
-            + '<td>' + m.pending + '</td>'
-            + '<td>' + (m.last || '—') + '</td>'
-            + '<td class="table-actions"><a class="action-link" data-act="ledger-detail" data-id="' + m.merchantId + '">查看充值明细</a></td>'
-            + '</tr>';
-        }).join('');
-      }
-      document.getElementById('pageInfo').textContent = '共 ' + ledger.length + ' 个商户';
-      return;
-    }
 
     if (list.length === 0) { tbody.innerHTML = ''; empty.style.display = 'flex'; }
     else {
       empty.style.display = 'none';
       tbody.innerHTML = list.map(function(r) {
         var s = STATUS_MAP[r.status];
+        var actions = '<a class="action-link" data-act="view" data-id="' + r.id + '">详情</a>';
+        if (r.status === 'pending') {
+          actions += '<a class="action-link" style="color:var(--color-success);" data-act="confirm" data-id="' + r.id + '">确认到账</a>'
+            + '<a class="action-link" style="color:var(--color-error);" data-act="reject" data-id="' + r.id + '">驳回</a>';
+        }
         return '<tr data-id="' + r.id + '">'
           + '<td><strong style="font-family:monospace;font-size:12px;">' + r.id + '</strong></td>'
           + '<td>' + r.merchant + '</td>'
           + '<td>' + (METHOD_MAP[r.method] || r.method) + '</td>'
           + '<td><strong style="color:var(--color-success);">' + money(r.amount) + '</strong></td>'
           + '<td><span class="status-dot" style="background:' + s.color + ';"></span><span style="color:' + s.color + ';">' + s.text + '</span></td>'
-          + '<td>' + r.createdAt + '</td>'
-          + '<td class="table-actions"><a class="action-link" data-act="view" data-id="' + r.id + '">详情</a></td>'
+          + '<td>' + (r.createdAt || r.createTime || '-') + '</td>'
+          + '<td class="table-actions">' + actions + '</td>'
           + '</tr>';
       }).join('');
     }
@@ -330,11 +253,96 @@
       + '<div class="form-item"><div class="form-item__label">支付方式</div><div style="padding:8px 0;">' + (METHOD_MAP[r.method] || r.method) + '</div></div>'
       + '<div class="form-item"><div class="form-item__label">充值金额</div><div style="padding:8px 0;color:var(--color-success);font-weight:var(--font-weight-semibold);">' + money(r.amount) + '</div></div>'
       + '<div class="form-item"><div class="form-item__label">状态</div><div style="padding:8px 0;"><span class="status-dot" style="background:' + s.color + ';"></span><span style="color:' + s.color + ';">' + s.text + '</span></div></div>'
-      + '<div class="form-item"><div class="form-item__label">创建时间</div><div style="padding:8px 0;">' + r.createdAt + '</div></div>'
+      + '<div class="form-item"><div class="form-item__label">创建时间</div><div style="padding:8px 0;">' + (r.createdAt || r.createTime || '-') + '</div></div>'
       + '<div class="form-item full"><div class="form-item__label">备注</div><div style="padding:8px 0;">' + (r.remark || '无') + '</div></div>'
-      + '</div>'
-      + '<div class="form-item__help">只读监管视图：平台不做代充值与审核，如有争议请跳转对应商户端处理。</div>';
-    FuloMaDrawer.open({ title: '充值详情 - ' + r.id, body: html });
+      + '</div>';
+
+    if (r.status === 'pending') {
+      html += '<div style="margin-top:16px;padding:16px;background:var(--color-warning-bg);border-radius:var(--radius-md);">'
+        + '<div style="font-size:13px;font-weight:600;color:var(--color-warning);margin-bottom:12px;">审核操作</div>'
+        + '<div style="display:flex;gap:12px;">'
+        + '<button class="btn btn-primary" data-act="confirm" data-id="' + r.id + '">确认到账</button>'
+        + '<button class="btn" style="color:var(--color-error);border-color:var(--color-error);" data-act="reject" data-id="' + r.id + '">驳回</button>'
+        + '</div>'
+        + '<div class="form-item__help" style="margin-top:8px;">线下对公账户充值需确认款项到账后入账；驳回需填写原因。</div>'
+        + '</div>';
+    } else if (r.status === 'success') {
+      html += '<div class="form-item__help" style="margin-top:12px;color:var(--color-success);">已到账，资金已计入商户预付余额。</div>';
+    } else if (r.status === 'failed') {
+      html += '<div class="form-item__help" style="margin-top:12px;color:var(--color-error);">未入账，驳回原因：' + (r.rejectReason || '无') + '</div>';
+    } else if (r.status === 'cancelled') {
+      html += '<div class="form-item__help" style="margin-top:12px;">商户已取消该充值申请。</div>';
+    } else {
+      html += '<div class="form-item__help" style="margin-top:12px;">处理中，请关注到账状态。</div>';
+    }
+
+    var d = FuloMaDrawer.open({ title: '充值详情 - ' + r.id, body: html });
+
+    // 绑定审核按钮
+    d.drawer.querySelectorAll('[data-act]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var act = btn.getAttribute('data-act');
+        var rid = btn.getAttribute('data-id');
+        if (act === 'confirm') { d.close(); confirmRecharge(rid); }
+        else if (act === 'reject') { d.close(); showRejectModal(rid); }
+      });
+    });
+  }
+
+  function confirmRecharge(id) {
+    var r = FuloMaStore.get('recharges', id);
+    if (!r || r.status !== 'pending') return;
+    FuloMaConfirm.show({
+      title: '确认到账',
+      content: '确认充值单 ' + r.id + '（' + r.merchant + ' · ' + money(r.amount) + '）已到账？确认后资金将计入商户预付余额。',
+      onOk: function() {
+        var now = new Date().toLocaleString('zh-CN');
+        r.status = 'success';
+        r.successAt = now;
+        r.arriveTime = now;
+        r.remark = '平台审核确认到账';
+        FuloMaStore.update('recharges', id, r);
+        renderKPI();
+        renderTable();
+        FuloMaToast.success('充值单 ' + id + ' 已确认到账');
+      }
+    });
+  }
+
+  function showRejectModal(id) {
+    var r = FuloMaStore.get('recharges', id);
+    if (!r || r.status !== 'pending') return;
+    var bodyHtml = '<div class="form-item"><div class="form-item__label">驳回原因 <span style="color:var(--color-error);">*</span></div>'
+      + '<select class="fl-select" id="rejectReason" style="width:100%;">'
+      + '<option value="">请选择</option>'
+      + '<option value="未到账">未到账</option>'
+      + '<option value="凭证无效">凭证无效</option>'
+      + '<option value="金额不符">金额不符</option>'
+      + '<option value="重复单">重复单</option>'
+      + '<option value="其他">其他</option>'
+      + '</select></div>'
+      + '<div class="form-item" style="margin-top:12px;"><div class="form-item__label">补充说明</div>'
+      + '<textarea class="fl-textarea" id="rejectRemark" rows="3" style="width:100%;" placeholder="可选"></textarea></div>';
+    var footerHtml = '<button class="btn" data-reject-cancel>取消</button>'
+      + '<button class="btn btn-danger" data-reject-ok>确认驳回</button>';
+    var d = FuloMaDrawer.open({
+      title: '驳回充值单 - ' + id,
+      body: bodyHtml,
+      footer: footerHtml
+    });
+    d.drawer.querySelector('[data-reject-cancel]').addEventListener('click', d.close);
+    d.drawer.querySelector('[data-reject-ok]').addEventListener('click', function() {
+      var reason = document.getElementById('rejectReason').value;
+      if (!reason) { FuloMaToast.warning('请选择驳回原因'); return; }
+      var remark = document.getElementById('rejectRemark').value.trim();
+      r.status = 'failed';
+      r.rejectReason = reason + (remark ? '（' + remark + '）' : '');
+      FuloMaStore.update('recharges', id, r);
+      renderKPI();
+      renderTable();
+      d.close();
+      FuloMaToast.success('充值单 ' + id + ' 已驳回');
+    });
   }
 
   // ── 表格操作 ──────────────────────────────
@@ -344,31 +352,14 @@
     if (act === 'view') {
       var r = FuloMaStore.get('recharges', id); if (!r) return;
       showDetail(r);
-      return;
+    } else if (act === 'confirm') {
+      confirmRecharge(id);
+    } else if (act === 'reject') {
+      showRejectModal(id);
     }
-    if (act === 'ledger-detail') {
-      document.getElementById('fMerchant').value = id;
-      switchView('monitor');
-      renderTable();
-      FuloMaToast.info('已切换至 API 充值监管，并筛选商户：' + merchantName(id));
-    }
-  });
-
-  document.getElementById('viewTabs').addEventListener('click', function(e) {
-    var tab = e.target.closest('.tab-item'); if (!tab) return;
-    var view = tab.getAttribute('data-view');
-    if (view === CURRENT_VIEW) return;
-    switchView(view);
-    renderTable();
   });
 
   document.getElementById('btnExport').addEventListener('click', function() {
-    if (CURRENT_VIEW === 'ledger') {
-      var ledger = getLedger();
-      if (!ledger.length) { FuloMaToast.warning('暂无数据可导出'); return; }
-      FuloMaToast.success('已导出 ' + ledger.length + ' 个商户的充值台账');
-      return;
-    }
     var list = getFiltered();
     if (!list.length) { FuloMaToast.warning('暂无数据可导出'); return; }
     FuloMaToast.success('已导出 ' + list.length + ' 条充值记录');
@@ -377,15 +368,13 @@
   document.getElementById('btnSearch').addEventListener('click', renderTable);
   document.getElementById('fKeyword').addEventListener('input', renderTable);
   document.getElementById('fMerchant').addEventListener('change', renderTable);
-  document.getElementById('fMethod').addEventListener('change', renderTable);
-  document.getElementById('fStatus').addEventListener('change', renderTable);
-  document.getElementById('btnReset').addEventListener('click', function() { ['fKeyword','fMerchant','fMethod','fStatus'].forEach(function(fid) { document.getElementById(fid).value = ''; }); renderTable(); });
+  document.getElementById('btnReset').addEventListener('click', function() { ['fKeyword','fMerchant'].forEach(function(fid) { document.getElementById(fid).value = ''; }); renderTable(); });
 
   // ── 加载态（骨架屏）/ 错误降级 ──────────────────────────────
   function renderSkeleton() {
     renderHead();
     var tbody = document.getElementById('rechargeTbody');
-    var colCount = VIEW_COLS[CURRENT_VIEW].length;
+    var colCount = TABLE_COLS.length;
     var html = '';
     for (var i = 0; i < 5; i++) {
       html += '<tr>';
