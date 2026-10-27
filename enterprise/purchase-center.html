@@ -289,6 +289,9 @@
         <div class="recharge-bank-row"><span>收款账户名</span><span>上海福禄网络科技有限公司<span class="recharge-copy-btn" data-copy="上海福禄网络科技有限公司">复制</span></span></div>
         <div class="recharge-bank-row"><span>收款账号</span><span>6225 8821 1234 5678<span class="recharge-copy-btn" data-copy="6225882112345678">复制</span></span></div>
         <div class="recharge-bank-row"><span>开户行</span><span>招商银行上海分行张江支行<span class="recharge-copy-btn" data-copy="招商银行上海分行张江支行">复制</span></span></div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-color);font-size:12px;color:var(--text-tertiary);line-height:1.6;">
+          请按上述账户完成公对公转账，转账后平台财务将在 1-2 个工作日内核对银行流水并确认到账，到账后余额自动增加。
+        </div>
       </div>
     </div>
     <div class="modal__footer">
@@ -382,13 +385,66 @@
     var v = (r.price != null) ? r.price : (p.sitePrice != null ? p.sitePrice : p.price);
     return { price: v, isCustom: !!r.isCustom };
   }
-  function imgHtml(p) {
-    var im = p.image || p.emoji;
-    if (!im) return '<span style="font-size:64px;">🎁</span>';
-    if (typeof im === 'string' && /^(https?:)?\/\//.test(im)) return '<img src="' + im + '" alt="">';
-    return '<span style="font-size:64px;">' + im + '</span>';
+  /* 商品图片解析：历史路径 /img/products/*.png 映射到本地 SVG，未命中生成彩色封面 */
+  var IMG_LOCAL_SVG = {
+    'mlbb':'prod-game-mlbb.svg','mobile-legends':'prod-game-mlbb.svg',
+    'freefire':'prod-game-ff.svg','free-fire':'prod-game-ff.svg','ff':'prod-game-ff.svg',
+    'pubg':'prod-game-pubg.svg',
+    'google-play':'prod-card-google.svg','google':'prod-card-google.svg',
+    'itunes':'prod-card-itunes.svg','apple-card':'prod-card-itunes.svg','apple':'prod-card-itunes.svg',
+    'psn':'prod-card-psn.svg','playstation':'prod-card-psn.svg',
+    'steam':'prod-card-steam.svg'
+  };
+  function imgKeyOf(image) {
+    return String(image || '').toLowerCase()
+      .replace(/^.*\//, '')
+      .replace(/\.(png|jpe?g|gif|webp|svg)$/i, '')
+      .replace(/[-_\s]*\d+([.-]\d+)*$/, '')
+      .replace(/_/g, '-');
   }
-  function catOf(p) { return p.cat || 'other'; }
+  function imgCover(name, category) {
+    var palettes = [['#3B2A6B','#7A5AF8'],['#0B3D91','#2E7CF6'],['#7A1F2B','#E5484D'],['#0B4F3C','#17A673'],['#5A3200','#F2A33C'],['#4A0B4F','#C247D6'],['#123A4A','#3AA7D8'],['#3A0F2B','#EC4899']];
+    var h = 0; for (var i = 0; i < String(name).length; i++) h = (h * 31 + String(name).charCodeAt(i)) >>> 0;
+    var pal = palettes[h % palettes.length];
+    var words = String(name || 'FM').replace(/[()（）]/g, ' ').split(/\s+/).filter(Boolean);
+    var init = words.length >= 2 ? ((words[0].charAt(0)||'')+(words[1].charAt(0)||'')).toUpperCase() : (words[0]||'FM').slice(0,2).toUpperCase();
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">'
+      + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0%" stop-color="' + pal[0] + '"/><stop offset="100%" stop-color="' + pal[1] + '"/>'
+      + '</linearGradient></defs>'
+      + '<rect width="200" height="200" rx="12" fill="url(#g)"/>'
+      + '<text x="100" y="100" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-size="56" font-weight="700" fill="#fff" opacity="0.92">' + init + '</text>'
+      + '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function resolveImgSrc(image, name, category) {
+    var im = image;
+    if (!im) return imgCover(name, category);
+    var s = String(im);
+    if (/^data:/i.test(s) || /^https?:\/\//i.test(s)) return s;
+    var key = imgKeyOf(s);
+    if (IMG_LOCAL_SVG[key]) return '../consumer/images/' + IMG_LOCAL_SVG[key];
+    if (/^(images|assets|\.)\//.test(s)) return s;
+    return imgCover(name, category);
+  }
+  function imgHtml(p) {
+    return '<img src="' + resolveImgSrc(p.image || p.emoji, p.name, catOf(p)) + '" alt="' + (p.name||'商品') + '" data-img-name="' + (p.name||'商品') + '" style="width:100%;height:100%;object-fit:cover;display:block;">';
+  }
+  function catOf(p) { return p.cat || p.category || 'other'; }
+  /* 购物车/订单行的小图渲染 */
+  function thumbImg(image, name) {
+    var src = resolveImgSrc(image, name, 'other');
+    return '<img src="' + src + '" alt="' + name + '" data-img-name="' + name + '" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0;display:block;">';
+  }
+
+  /* 图片加载失败兜底：替换为生成的彩色封面 */
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'IMG' || t.getAttribute('data-fm-fb') === '1') return;
+    t.setAttribute('data-fm-fb', '1');
+    var n = t.getAttribute('data-img-name') || t.alt || '商品';
+    t.src = imgCover(n, 'other');
+  }, true);
 
   FuloMaStore.init('cart', []);
 
@@ -489,10 +545,9 @@
     var p = PRODUCTS.filter(function(x){ return String(pidOf(x)) === String(pid); })[0];
     if (!p) return;
     var pr = priceOf(p).price;
-    var im = p.image || p.emoji || '🎁';
     var existing = FuloMaStore.list('cart', function(c){return String(c.id)===String(pid);})[0];
     if (existing) { FuloMaStore.update('cart', pid, { qty: existing.qty + qty }); }
-    else { FuloMaStore.add('cart', { id: pid, name: p.name, sku: p.sku, price: pr, emoji: (typeof im === 'string' && !/^(https?:)?\/\//.test(im)) ? im : '🎁', qty: qty, currency: FuloMaEnt.currency() }); }
+    else { FuloMaStore.add('cart', { id: pid, name: p.name, sku: p.sku, price: pr, image: p.image, qty: qty, currency: FuloMaEnt.currency() }); }
   }
 
   document.getElementById('prodGrid').addEventListener('click', function(e) {
@@ -523,8 +578,7 @@
       var bp = PRODUCTS.filter(function(x){ return String(pidOf(x)) === String(bpid); })[0];
       var bqty = getQty(bpid);
       if (bp) {
-        var bim = bp.image || bp.emoji || '🎁';
-        showOrderModal([{ id: bpid, name: bp.name, sku: bp.sku, price: priceOf(bp).price, emoji: (typeof bim === 'string' && !/^(https?:)?\/\//.test(bim)) ? bim : '🎁', qty: bqty, currency: FuloMaEnt.currency() }]);
+        showOrderModal([{ id: bpid, name: bp.name, sku: bp.sku, price: priceOf(bp).price, image: bp.image, qty: bqty, currency: FuloMaEnt.currency() }]);
       }
     }
   });
@@ -655,14 +709,26 @@
     var amt = parseFloat(document.getElementById('rechargeCustomAmt').value) || rechargeSelectedAmt;
     if (!amt || amt <= 0) { FuloMaToast.error('请输入充值金额'); return; }
     if (rechargePayMethod === 'bank') {
-      // 对公账户：原流程（银行信息 + 充值成功）
-      rechargeDone(amt);
+      // 线下公对公：提交充值申请，资金待平台财务核对银行流水后确认到账，不实时入账
+      submitBankRecharge(amt);
       return;
     }
-    // PayPal / Stripe / 第三方支付：弹出扫码支付，模拟真实充值流程
+    // PayPal / Stripe / 第三方支付：线上支付成功后自动到账
     openQrPay(rechargePayMethod, amt);
   });
-  // 充值完成出口（对公 / 扫码均走这里）；若来自购买流程则继续余额支付
+
+  // ── 线下公对公充值：提交申请，待到账确认（不实时增加余额） ──────────
+  function submitBankRecharge(amt) {
+    document.getElementById('rechargeModal').style.display = 'none';
+    document.getElementById('qrPayModal').style.display = 'none';
+    FuloMaToast.success('充值申请已提交，等待平台财务核对银行流水后确认到账（预计1-2个工作日）');
+    if (pendingOrder) {
+      var ord = pendingOrder;
+      pendingOrder = null;
+      FuloMaToast.warning('余额到账后请重新发起支付');
+    }
+  }
+  // 充值完成出口（线上支付成功后自动到账）；若来自购买流程则继续余额支付
   function rechargeDone(amt) {
     currentBalance += amt;
     document.getElementById('bannerBalance').textContent = money(currentBalance);
@@ -841,7 +907,7 @@
     var totalQty = cart.reduce(function(s, c){return s + c.qty;}, 0);
     var bodyHtml = '<div class="table-scroll"><table class="fl-table fl-table-small"><thead><tr><th>商品</th><th>单价</th><th>数量</th><th>小计</th><th>操作</th></tr></thead><tbody>' +
       cart.map(function(c) {
-        return '<tr><td><div style="display:flex;align-items:center;gap:8px;"><span style="font-size:20px;">' + c.emoji + '</span><div><div style="font-size:13px;">' + c.name + '</div><div class="cart-drawer-sku">SKU: ' + c.sku + '</div></div></div></td>' +
+        return '<tr><td><div style="display:flex;align-items:center;gap:8px;">' + thumbImg(c.image, c.name) + '<div><div style="font-size:13px;">' + c.name + '</div><div class="cart-drawer-sku">SKU: ' + c.sku + '</div></div></div></td>' +
           '<td>' + money(c.price) + '</td>' +
           '<td><div class="qty-ctrl" style="display:inline-flex;"><button data-dc="' + c.id + '">−</button><span style="width:36px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;">' + c.qty + '</span><button data-ic="' + c.id + '">+</button></div></td>' +
           '<td>' + money(c.price * c.qty) + '</td>' +
@@ -885,7 +951,7 @@
     });
     document.getElementById('checkoutBtn').addEventListener('click', function() {
       inst.close();
-      showOrderModal(FuloMaStore.list('cart').map(function(c){return {id:c.id,name:c.name,sku:c.sku,price:c.price,emoji:c.emoji,qty:c.qty,currency:c.currency};}));
+      showOrderModal(FuloMaStore.list('cart').map(function(c){return {id:c.id,name:c.name,sku:c.sku,price:c.price,image:c.image,qty:c.qty,currency:c.currency};}));
     });
   });
 
@@ -904,7 +970,7 @@
     document.getElementById('orderModalBody').innerHTML =
       '<div style="margin-bottom:12px;font-size:13px;color:var(--text-secondary);">请确认以下采购商品信息：</div>' +
       '<div class="table-scroll"><table class="fl-table fl-table-small fl-table-bordered"><thead><tr><th>商品</th><th>单价</th><th>数量</th><th>小计</th></tr></thead><tbody>' +
-      items.map(function(i){return '<tr><td>'+i.emoji+' '+i.name+(i.sku?'<div class="cart-drawer-sku">SKU: '+i.sku+'</div>':'')+'</td><td>'+money(i.price)+'</td><td>'+i.qty+'</td><td>'+money(i.price*i.qty)+'</td></tr>';}).join('') +
+      items.map(function(i){return '<tr><td><div style="display:flex;align-items:center;gap:8px;">'+thumbImg(i.image, i.name)+'<div>'+i.name+(i.sku?'<div class="cart-drawer-sku">SKU: '+i.sku+'</div>':'')+'</div></div></td><td>'+money(i.price)+'</td><td>'+i.qty+'</td><td>'+money(i.price*i.qty)+'</td></tr>';}).join('') +
       '</tbody></table></div>' +
       '<div style="display:flex;justify-content:space-between;margin-top:12px;font-size:15px;"><span>订单总金额：</span><span style="color:var(--color-error);font-weight:600;">'+money(total)+'</span></div>' +
       '<div style="display:flex;justify-content:space-between;margin-top:6px;font-size:13px;color:var(--text-tertiary);"><span>账户余额：</span><span>'+money(balance)+'</span></div>' +

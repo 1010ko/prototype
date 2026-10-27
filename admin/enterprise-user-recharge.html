@@ -116,11 +116,10 @@
     <!-- Main Content -->
     <div style="padding:24px;flex:1;">
 
-      <!-- 只读监管口径提示 -->
+      <!-- 资金监管口径提示 -->
       <div class="readonly-tip">
-        <span class="tag tag--info">只读监管</span>
-        <span>本页为跨域只读监管视图（跨商户聚合）：发起充值、审核到账、手动入账等写操作请在商户端「企业充值」执行。</span>
-        <a class="action-link" href="../merchant/enterprise-recharge.html">前往商户端企业充值</a>
+        <span class="tag tag--info">资金监管</span>
+        <span>平台端负责线下公对公充值的到账确认与驳回（线上充值由支付渠道自动到账）。企业充值资金统一进入平台监管账户，商户端仅可查看记录。</span>
       </div>
 
       <!-- KPI -->
@@ -173,7 +172,7 @@
         <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
           <button class="btn" id="btnExport">导出</button>
           <div style="flex:1;"></div>
-          <span style="font-size:12px;color:var(--text-tertiary);">平台端为只读监管视图，写操作请至商户端</span>
+          <span style="font-size:12px;color:var(--text-tertiary);">线下公对公充值由平台财务核对银行流水后确认到账</span>
         </div>
         <table class="fl-table">
           <thead>
@@ -229,28 +228,23 @@
 <script src="fuloma-design.js?v=20261013"></script>
 <script>
   FuloMaTabs.register('enterprise-user-recharge', '企业充值', '企业管理', 'enterprise-user-recharge.html');
-
-  // ── 跨域只读监管：写操作入口统一跳转商户端 ──────────────────────────
-  var MERCHANT_RECHARGE_URL = '../merchant/enterprise-recharge.html';
-
-  function gotoMerchant(url, content) {
-    FuloMaConfirm.show({
-      title: '跳转商户端',
-      content: content || 'This page is a cross-domain read-only view. Write operations must be performed in the Merchant Portal. Continue?',
-      okText: '跳转',
-      onOk: function() { window.location.href = url; }
-    });
-  }
   FuloMaTabs.openTab('enterprise-user-recharge');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'enterprise-user-recharge');
 
   // -- Constants Mapping --
   var STATUS_MAP = {
-    pending:    { text: '待审核', cls: 'status-pending' },
+    pending:    { text: '待确认', cls: 'status-pending' },
     processing: { text: '处理中', cls: 'status-processing' },
     success:    { text: '已到账', cls: 'status-success' },
-    failed:     { text: '失败',   cls: 'status-failed' }
+    failed:     { text: '已驳回', cls: 'status-failed' },
+    refunded:   { text: '已退款', cls: 'status-failed' }
   };
+
+  function nowStr() {
+    var d = new Date();
+    var p = function(n) { return n < 10 ? '0' + n : String(n); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
   var METHOD_MAP = {
     stripe:        { text: 'Stripe',     cls: 'pay-online', settlement: 'online' },
     paypal:        { text: 'PayPal',       cls: 'pay-online', settlement: 'online' },
@@ -302,9 +296,9 @@
     var totalAmount = list.filter(function(r) { return r.status === 'success'; }).reduce(function(s, r) { return s + r.amount; }, 0);
     document.getElementById('kpiGrid').innerHTML =
       kpiCard('到账笔数', successCount, '累计到账 ' + money(totalAmount), 'success', '<path d="M10 3v7M10 13v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/>')
-      + kpiCard('待审核', pendingCount, '等待平台审核', 'warning', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
-      + kpiCard('处理中', processingCount, '审核通过待到账', 'info', '<path d="M10 2a8 8 0 1 0 8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/>')
-      + kpiCard('失败记录', failedCount, '需要重新提交', 'primary', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M7 7l6 6M13 7l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>');
+      + kpiCard('待确认', pendingCount, '线下充值待到账确认', 'warning', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
+      + kpiCard('处理中', processingCount, '到账处理中', 'info', '<path d="M10 2a8 8 0 1 0 8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/>')
+      + kpiCard('已驳回', failedCount, '企业需重新发起', 'primary', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M7 7l6 6M13 7l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>');
   }
 
   // ── 图表 ──────────────────────────────
@@ -361,6 +355,15 @@
       tbody.innerHTML = list.map(function(r) {
         var s = STATUS_MAP[r.status];
         var sm = SETTLEMENT_MAP[r.settlement];
+        var isOffline = r.settlement === 'bank_transfer';
+        var ops = '<a class="action-link" data-act="view" data-id="' + r.id + '">详情</a>';
+        if (isOffline && r.status === 'pending') {
+          ops += '<a class="action-link" data-act="confirm" data-id="' + r.id + '" style="color:var(--color-success);">确认到账</a>';
+          ops += '<a class="action-link" data-act="reject" data-id="' + r.id + '" style="color:var(--color-error);">驳回</a>';
+        }
+        if (r.status === 'success') {
+          ops += '<a class="action-link" data-act="refund" data-id="' + r.id + '">退款</a>';
+        }
         return '<tr data-id="' + r.id + '">'
           + '<td><strong style="font-family:monospace;font-size:12px;">' + r.id + '</strong></td>'
           + '<td>' + (r.merchant || '-') + '</td>'
@@ -370,7 +373,7 @@
           + '<td>' + r.rechargeTime + '</td>'
           + '<td>' + (r.arrivalTime || '<span style="color:var(--text-tertiary);">-</span>') + '</td>'
           + '<td><span class="status-badge ' + s.cls + '">' + s.text + '</span></td>'
-          + '<td class="table-actions"><a class="action-link" data-act="view" data-id="' + r.id + '">详情</a></td>'
+          + '<td class="table-actions">' + ops + '</td>'
           + '</tr>';
       }).join('');
     }
@@ -387,7 +390,66 @@
     var id = btn.getAttribute('data-id'); var act = btn.getAttribute('data-act');
     var r = FuloMaStore.get('eu-recharges', id); if (!r) return;
     if (act === 'view') { showDetail(r); }
+    else if (act === 'confirm') { confirmArrival(r); }
+    else if (act === 'reject') { rejectRecharge(r); }
+    else if (act === 'refund') { refundRecharge(r); }
   });
+
+  // ── 平台财务：确认线下公对公到账 ──────────────────────────────
+  function confirmArrival(r) {
+    FuloMaConfirm.show({
+      title: '确认到账',
+      content: '充值单 ' + r.id + '（' + r.enterprise + '，金额 ' + money(r.amount) + '）已核对银行流水，确认到账？确认后将写入企业钱包余额。',
+      okText: '确认到账',
+      onOk: function() {
+        var t = nowStr();
+        r.status = 'success';
+        r.arrivalTime = t;
+        r.timeline.push({ t: t, text: '平台财务确认到账，金额已入企业钱包' });
+        FuloMaStore.update('eu-recharges', r.id, r);
+        renderKPI(); renderCharts(); renderTable();
+        FuloMaToast.success('已确认到账，企业余额已增加 ' + money(r.amount));
+      }
+    });
+  }
+
+  // ── 平台财务：驳回线下充值（银行流水不符/未收到款） ────────────
+  function rejectRecharge(r) {
+    FuloMaConfirm.show({
+      title: '驳回充值',
+      content: '充值单 ' + r.id + '（' + r.enterprise + '，金额 ' + money(r.amount) + '）银行流水核对未通过，确认驳回？驳回后企业需重新发起充值。',
+      okText: '确认驳回',
+      danger: true,
+      onOk: function() {
+        var t = nowStr();
+        r.status = 'failed';
+        r.failReason = '平台财务核对银行流水未通过，已驳回';
+        r.timeline.push({ t: t, text: '平台驳回，银行流水核对未通过' });
+        FuloMaStore.update('eu-recharges', r.id, r);
+        renderKPI(); renderCharts(); renderTable();
+        FuloMaToast.success('已驳回该充值申请');
+      }
+    });
+  }
+
+  // ── 平台财务：退款（已到账充值退回企业） ──────────────────────
+  function refundRecharge(r) {
+    FuloMaConfirm.show({
+      title: '退款处理',
+      content: '充值单 ' + r.id + '（' + r.enterprise + '，金额 ' + money(r.amount) + '）申请退款。退款将从平台监管账户原路退回企业，同时扣减企业钱包余额。确认处理？',
+      okText: '确认退款',
+      danger: true,
+      onOk: function() {
+        var t = nowStr();
+        r.status = 'refunded';
+        r.failReason = '已退款';
+        r.timeline.push({ t: t, text: '平台退款处理完成，金额已原路退回企业' });
+        FuloMaStore.update('eu-recharges', r.id, r);
+        renderKPI(); renderCharts(); renderTable();
+        FuloMaToast.success('退款已处理，金额 ' + money(r.amount) + ' 已退回企业');
+      }
+    });
+  }
 
   // ── 详情弹窗 ──────────────────────────────
   function showDetail(r) {
@@ -422,11 +484,27 @@
       + '</div></div>';
 
     var footer = document.getElementById('detailFooter');
-    footer.innerHTML = '<div style="flex:1;"></div><button class="btn" data-modal-close>关闭</button><button class="btn btn-primary" id="btnDetailGoMerchant">跳转商户端处理</button>';
+    var isOffline = r.settlement === 'bank_transfer';
+    var btns = '<div style="flex:1;"></div>';
+    if (isOffline && r.status === 'pending') {
+      btns += '<button class="btn btn-primary" data-detail-act="confirm" data-detail-id="' + r.id + '">确认到账</button>';
+      btns += '<button class="btn" style="color:var(--color-error);" data-detail-act="reject" data-detail-id="' + r.id + '">驳回</button>';
+    } else if (r.status === 'success') {
+      btns += '<button class="btn" style="color:var(--color-error);" data-detail-act="refund" data-detail-id="' + r.id + '">退款</button>';
+    }
+    btns += '<button class="btn" data-modal-close>关闭</button>';
+    footer.innerHTML = btns;
     document.getElementById('detailModal').style.display = 'flex';
-    footer.querySelector('#btnDetailGoMerchant').addEventListener('click', function() {
-      gotoMerchant(MERCHANT_RECHARGE_URL + '?id=' + encodeURIComponent(r.id),
-        '平台端不提供入账/审核能力，充值单 ' + r.id + ' 的处理请至商户端执行，是否跳转？');
+    footer.querySelectorAll('[data-detail-act]').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var id = b.getAttribute('data-detail-id');
+        var rec = FuloMaStore.get('eu-recharges', id); if (!rec) return;
+        var act = b.getAttribute('data-detail-act');
+        if (act === 'confirm') confirmArrival(rec);
+        else if (act === 'reject') rejectRecharge(rec);
+        else if (act === 'refund') refundRecharge(rec);
+        document.getElementById('detailModal').style.display = 'none';
+      });
     });
   }
 

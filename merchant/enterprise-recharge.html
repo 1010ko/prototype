@@ -69,7 +69,7 @@
         <span class="breadcrumb__separator">/</span>
         <span class="breadcrumb__item"><a class="breadcrumb__link">企业管理</a></span>
         <span class="breadcrumb__separator">/</span>
-        <span class="breadcrumb__item"><a class="breadcrumb__link">充值管理</a></span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">充值记录</a></span>
       </div>
       <div class="admin-header__right">
         <div class="dropdown">
@@ -161,9 +161,10 @@
       <div class="table-wrap">
         <div class="er-toolbar" style="padding:16px 20px;border-bottom:1px solid var(--border-color-split);margin-bottom:0;">
           <div class="er-toolbar__left">
-            <button class="btn btn-primary" id="btnAdd">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="margin-right:4px;"><line x1="8" y1="2" x2="8" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="2" y1="8" x2="14" y2="8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>新增充值
-            </button>
+            <span style="font-size:13px;color:var(--text-secondary);" id="recordCount">共 0 条充值记录</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <span class="tag tag--info" style="font-size:12px;">对账视图 · 只读</span>
             <button class="btn" id="btnExport">导出</button>
           </div>
         </div>
@@ -212,58 +213,7 @@
   </div>
 </div>
 
-<!-- ════════════ 新增充值弹窗 ════════════ -->
-<div class="modal-backdrop" id="addModal" style="display:none;">
-  <div class="modal" style="max-width:560px;width:92%;">
-    <div class="modal__header">
-      <span>新增企业充值</span>
-      <span class="drawer__close" data-modal-close>×</span>
-    </div>
-    <div class="modal__body">
-      <div class="form-grid">
-        <div class="form-item">
-          <label class="form-item__label">企业用户 <span style="color:var(--color-error);">*</span></label>
-          <select class="fl-select" id="addEnterprise" style="width:100%;"><option value="">请选择企业用户</option></select>
-        </div>
-        <div class="form-item full">
-          <label class="form-item__label">充值金额（USD） <span style="color:var(--color-error);">*</span></label>
-          <input type="number" class="fl-input" id="addAmount" min="1" step="0.01" placeholder="请输入充值金额" style="width:100%;">
-          <div class="quick-amount">
-            <button type="button" data-amt="1000">$1,000</button>
-            <button type="button" data-amt="5000">$5,000</button>
-            <button type="button" data-amt="10000">$10,000</button>
-            <button type="button" data-amt="50000">$50,000</button>
-          </div>
-          <div class="balance-tip" id="addBalanceTip" style="display:none;"></div>
-        </div>
-        <div class="form-item">
-          <label class="form-item__label">结算方式 <span style="color:var(--color-error);">*</span></label>
-          <select class="fl-select" id="addSettlement" style="width:100%;">
-            <option value="online">线上结算</option>
-            <option value="bank_transfer">线下公对公打账</option>
-          </select>
-        </div>
-        <div class="form-item">
-          <label class="form-item__label">支付方式</label>
-          <select class="fl-select" id="addMethod" style="width:100%;">
-            <option value="stripe">Stripe</option>
-            <option value="paypal">PayPal</option>
-            <option value="bank_transfer">对公转账</option>
-            <option value="manual">手动入账</option>
-          </select>
-        </div>
-        <div class="form-item full">
-          <label class="form-item__label">备注</label>
-          <input type="text" class="fl-input" id="addRemark" placeholder="选填，如：银行对公转账待确认" style="width:100%;">
-        </div>
-      </div>
-    </div>
-    <div class="modal__footer">
-      <button class="btn" data-modal-close>取消</button>
-      <button class="btn btn-primary" id="btnAddSubmit">提交充值</button>
-    </div>
-  </div>
-</div>
+<!-- 新增充值弹窗已移除：商户端不提供充值发起能力，充值由企业端发起 -->
 
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
@@ -281,10 +231,10 @@
 
   // -- Constants Mapping --
   var STATUS_MAP = {
-    pending:    { text: '待审核', cls: 'status-pending' },
+    pending:    { text: '待确认', cls: 'status-pending' },
     processing: { text: '处理中', cls: 'status-processing' },
     success:    { text: '已到账', cls: 'status-success' },
-    failed:     { text: '失败',   cls: 'status-failed' }
+    failed:     { text: '已驳回', cls: 'status-failed' }
   };
   var METHOD_MAP = {
     stripe:        { text: 'Stripe', cls: 'pay-online', settlement: 'online' },
@@ -332,13 +282,11 @@
     return FuloMaStore.list(STORE_KEY).filter(function(r) { return r.merchantId === mid; });
   }
 
-  // ── 下拉填充 ──────────────────────────────
+  // ── 下拉填充（仅筛选栏） ──────────────────────────────
   (function() {
     var fEnt = document.getElementById('fEnterprise');
-    var aEnt = document.getElementById('addEnterprise');
     getEnterprises().forEach(function(e) {
       fEnt.appendChild(new Option(e.name, e.id));
-      aEnt.appendChild(new Option(e.name, e.id));
     });
   })();
 
@@ -357,9 +305,9 @@
     var totalAmount = list.filter(function(r) { return r.status === 'success'; }).reduce(function(s, r) { return s + r.amount; }, 0);
     document.getElementById('kpiGrid').innerHTML =
       kpiCard('到账笔数', successCount, '累计到账 ' + money(totalAmount), 'success', '<path d="M10 3v7M10 13v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/>')
-      + kpiCard('待审核', pendingCount, '等待商户审核', 'warning', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
-      + kpiCard('处理中', processingCount, '审核通过待到账', 'info', '<path d="M10 2a8 8 0 1 0 8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/>')
-      + kpiCard('失败记录', failedCount, '需要重新提交', 'primary', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M7 7l6 6M13 7l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>');
+      + kpiCard('待确认', pendingCount, '等待平台确认到账', 'warning', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>')
+      + kpiCard('处理中', processingCount, '到账处理中', 'info', '<path d="M10 2a8 8 0 1 0 8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="2" fill="currentColor"/>')
+      + kpiCard('失败记录', failedCount, '已驳回或失败', 'primary', '<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M7 7l6 6M13 7l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>');
   }
 
   // ── 图表 ──────────────────────────────
@@ -424,15 +372,13 @@
           + '<td>' + r.rechargeTime + '</td>'
           + '<td>' + (r.arrivalTime || '<span style="color:var(--text-tertiary);">-</span>') + '</td>'
           + '<td><span class="status-badge ' + s.cls + '">' + s.text + '</span></td>'
-          + '<td class="table-actions"><a class="action-link" data-act="view" data-id="' + r.id + '">详情</a>'
-            + (r.status === 'pending' ? '<a class="action-link" data-act="approve" data-id="' + r.id + '">审核通过</a><a class="action-link" data-act="markFailed" data-id="' + r.id + '" style="color:var(--color-error);">标记失败</a>' : '')
-            + (r.status === 'processing' ? '<a class="action-link" data-act="confirmArrival" data-id="' + r.id + '">确认到账</a><a class="action-link" data-act="markFailed" data-id="' + r.id + '" style="color:var(--color-error);">标记失败</a>' : '')
-            + (r.status === 'failed' ? '<a class="action-link" data-act="resubmit" data-id="' + r.id + '">重新提交</a>' : '')
-            + '</td>'
+          + '<td class="table-actions"><a class="action-link" data-act="view" data-id="' + r.id + '">详情</a></td>'
           + '</tr>';
       }).join('');
     }
     document.getElementById('pageInfo').textContent = '共 ' + list.length + ' 条记录';
+    var rc = document.getElementById('recordCount');
+    if (rc) rc.textContent = '共 ' + list.length + ' 条充值记录';
   }
 
   // ── 表格操作 ──────────────────────────────
@@ -442,117 +388,10 @@
     var r = FuloMaStore.get(STORE_KEY, id); if (!r) return;
     var act = btn.getAttribute('data-act');
     if (act === 'view') showDetail(r);
-    else if (act === 'approve') approveRecharge(r);
-    else if (act === 'markFailed') markRechargeFailed(r);
-    else if (act === 'confirmArrival') confirmRechargeArrival(r);
-    else if (act === 'resubmit') resubmitRecharge(r);
   });
 
-  // ── 审核/流转操作 ──────────────────────────────
-  function approveRecharge(r) {
-    FuloMaConfirm.show({
-      title: '已通过',
-      content: '确认审核通过充值单 ' + r.id + '？金额：' + money(r.amount) + '，通过后将进入处理中状态。',
-      okText: '确认通过',
-      onOk: function() {
-        var t = nowStr();
-        r.status = 'processing';
-        r.timeline.push({ t: t, text: '审核通过，进入处理中' });
-        FuloMaStore.update(STORE_KEY, r.id, r);
-        renderKPI(); renderCharts(); renderTable();
-        FuloMaToast.success('审核已通过');
-      }
-    });
-  }
-
-  function markRechargeFailed(r) {
-    FuloMaConfirm.show({
-      title: '标记失败',
-      content: '确认将充值单 ' + r.id + ' 标记为失败？标记后企业需要重新提交。',
-      okText: '确认标记',
-      onOk: function() {
-        var t = nowStr();
-        r.status = 'failed';
-        r.failReason = '商户标记失败，请重新提交';
-        r.timeline.push({ t: t, text: '标记为失败' });
-        FuloMaStore.update(STORE_KEY, r.id, r);
-        renderKPI(); renderCharts(); renderTable();
-        FuloMaToast.success('已标记为失败');
-      }
-    });
-  }
-
-  function confirmRechargeArrival(r) {
-    FuloMaConfirm.show({
-      title: '确认到账',
-      content: '确认充值已到账？金额：' + money(r.amount) + '，确认后将写入企业钱包余额。',
-      okText: '确认到账',
-      onOk: function() {
-        var t = nowStr();
-        r.status = 'success';
-        r.arrivalTime = t;
-        r.timeline.push({ t: t, text: '确认到账，金额已入企业钱包' });
-        FuloMaStore.update(STORE_KEY, r.id, r);
-
-        /* ─── MER-13 回写 TDB.enterpriseWallet 余额 ─── */
-        var T = window.TDB;
-        if (T && T.enterpriseWallet) {
-          var mid = TDBH.merchantId();
-          /* 匹配规则：同 merchantId + enterpriseId，siteId 取 r.siteId（若有）否则取首条 */
-          var matched = null;
-          var fallbackFirst = null;
-          for (var i = 0; i < T.enterpriseWallet.length; i++) {
-            var w = T.enterpriseWallet[i];
-            if (w.merchantId !== mid || w.enterpriseId !== r.enterpriseId) continue;
-            if (!fallbackFirst) fallbackFirst = w;
-            if (r.siteId && w.siteId === r.siteId) { matched = w; break; }
-          }
-          if (!matched) matched = fallbackFirst;
-
-          var now = new Date().toISOString();
-          if (matched) {
-            matched.balance = Number(matched.balance || 0) + Number(r.amount || 0);
-            matched.lastUpdated = now;
-          } else {
-            /* 企业首次充值，创建钱包（默认挂站点 s001） */
-            matched = {
-              id: 'ew_' + r.id,
-              merchantId: mid,
-              enterpriseId: r.enterpriseId,
-              siteId: r.siteId || 's001',
-              balance: Number(r.amount || 0),
-              currency: 'USD',
-              status: 'active',
-              lastUpdated: now
-            };
-            T.enterpriseWallet.push(matched);
-          }
-          r._walletAfter = matched.balance; /* 仅用于 toast 展示 */
-        }
-
-        renderKPI(); renderCharts(); renderTable();
-        var after = r._walletAfter != null ? ' · 企业钱包余额 → ' + money(r._walletAfter) : '';
-        FuloMaToast.success('已确认到账' + after);
-      }
-    });
-  }
-
-  function resubmitRecharge(r) {
-    FuloMaConfirm.show({
-      title: '重新提交',
-      content: '将重新提交充值申请 ' + r.id + '，状态将回到待审核。',
-      okText: '确认提交',
-      onOk: function() {
-        var t = nowStr();
-        r.status = 'pending';
-        r.failReason = '';
-        r.timeline.push({ t: t, text: '重新提交，等待审核' });
-        FuloMaStore.update(STORE_KEY, r.id, r);
-        renderKPI(); renderCharts(); renderTable();
-        FuloMaToast.success('已重新提交，等待审核');
-      }
-    });
-  }
+  // ── 商户端为只读对账视图：充值发起与到账确认统一在企业端与平台端执行 ───
+  //    以下写操作函数已移除（审核通过/确认到账/标记失败/重新提交/新增充值）
 
   // ── 详情弹窗 ──────────────────────────────
   function showDetail(r) {
@@ -586,88 +425,13 @@
       + '</div></div>';
 
     var footer = document.getElementById('detailFooter');
-    var btns = '<div style="flex:1;"></div>';
-    if (r.status === 'pending') {
-      btns += '<button class="btn btn-primary" data-detail-act="approve" data-detail-id="' + r.id + '">审核通过</button>';
-      btns += '<button class="btn" style="color:var(--color-error);" data-detail-act="markFailed" data-detail-id="' + r.id + '">标记失败</button>';
-    } else if (r.status === 'processing') {
-      btns += '<button class="btn btn-primary" data-detail-act="confirmArrival" data-detail-id="' + r.id + '">确认到账</button>';
-      btns += '<button class="btn" style="color:var(--color-error);" data-detail-act="markFailed" data-detail-id="' + r.id + '">标记失败</button>';
-    } else if (r.status === 'failed') {
-      btns += '<button class="btn btn-primary" data-detail-act="resubmit" data-detail-id="' + r.id + '">重新提交</button>';
-    }
-    btns += '<button class="btn" data-modal-close>关闭</button>';
-    footer.innerHTML = btns;
+    footer.innerHTML = '<div style="flex:1;"></div>'
+      + '<span style="font-size:12px;color:var(--text-tertiary);align-self:center;">商户端为只读对账视图，到账确认请至平台端操作</span>'
+      + '<button class="btn" data-modal-close>关闭</button>';
     document.getElementById('detailModal').style.display = 'flex';
   }
 
-  // ── 新增充值 ──────────────────────────────
-  function openAddModal() {
-    document.getElementById('addEnterprise').value = '';
-    document.getElementById('addAmount').value = '';
-    document.getElementById('addSettlement').value = 'online';
-    document.getElementById('addMethod').value = 'stripe';
-    document.getElementById('addRemark').value = '';
-    document.getElementById('addBalanceTip').style.display = 'none';
-    document.getElementById('addModal').style.display = 'flex';
-  }
-
-  function refreshBalanceTip() {
-    var ent = entById(document.getElementById('addEnterprise').value);
-    var tip = document.getElementById('addBalanceTip');
-    if (!ent) { tip.style.display = 'none'; return; }
-    var wallets = TDBH.enterpriseWalletOf(ent.id);
-    if (wallets && wallets.length) {
-      var total = wallets.reduce(function(s, w) { return s + (w.balance || 0); }, 0);
-      tip.textContent = '当前企业钱包余额：' + money(total, wallets[0].currency || 'USD');
-    } else {
-      tip.textContent = '该企业暂无钱包余额';
-    }
-    tip.style.display = 'block';
-  }
-
-  document.getElementById('btnAdd').addEventListener('click', openAddModal);
-  document.getElementById('addEnterprise').addEventListener('change', refreshBalanceTip);
-
-  document.querySelectorAll('.quick-amount button').forEach(function(b) {
-    b.addEventListener('click', function() {
-      document.getElementById('addAmount').value = this.getAttribute('data-amt');
-    });
-  });
-
-  document.getElementById('btnAddSubmit').addEventListener('click', function() {
-    var ent = entById(document.getElementById('addEnterprise').value);
-    var amount = parseFloat(document.getElementById('addAmount').value);
-    var settlement = document.getElementById('addSettlement').value;
-    var method = document.getElementById('addMethod').value;
-    var remark = document.getElementById('addRemark').value.trim();
-
-    if (!ent) { FuloMaToast.warning('请选择企业用户'); return; }
-    if (!amount || amount <= 0) { FuloMaToast.warning('请输入有效的充值金额'); return; }
-
-    var t = nowStr();
-    var record = {
-      id: 'ER' + Date.now(),
-      merchantId: TDBH.merchantId(),
-      enterpriseId: ent.id,
-      enterprise: ent.name,
-      account: ent.contactEmail || '',
-      amount: amount,
-      method: method,
-      settlement: settlement,
-      status: 'pending',
-      operator: 'Global Game City',
-      rechargeTime: t,
-      arrivalTime: '',
-      remark: remark,
-      failReason: '',
-      timeline: [{ t: t, text: '充值申请创建，等待商户审核' }]
-    };
-    FuloMaStore.add(STORE_KEY, record);
-    document.getElementById('addModal').style.display = 'none';
-    FuloMaToast.success('充值申请已提交，等待审核');
-    renderKPI(); renderCharts(); renderTable();
-  });
+  // ── 新增充值功能已移除：商户端不提供充值发起与入账能力 ──────────────────
 
   // ── 筛选/导出 ──────────────────────────────
   document.getElementById('btnSearch').addEventListener('click', renderTable);
@@ -704,20 +468,10 @@
     bg.addEventListener('click', function(e) { if (e.target === bg) bg.style.display = 'none'; });
   });
 
-  // ── 详情弹窗 footer 操作（动态按钮用事件代理） ───
+  // ── 详情弹窗 footer 操作（仅关闭，写操作已移至平台端） ───
   document.getElementById('detailFooter').addEventListener('click', function(e) {
     var btn = e.target.closest('button');
-    if (!btn) return;
-    if (btn.hasAttribute('data-detail-act')) {
-      var id = btn.getAttribute('data-detail-id');
-      var r = FuloMaStore.get(STORE_KEY, id);
-      if (!r) return;
-      var act = btn.getAttribute('data-detail-act');
-      if (act === 'approve') { approveRecharge(r); document.getElementById('detailModal').style.display = 'none'; }
-      else if (act === 'markFailed') { markRechargeFailed(r); document.getElementById('detailModal').style.display = 'none'; }
-      else if (act === 'confirmArrival') { confirmRechargeArrival(r); document.getElementById('detailModal').style.display = 'none'; }
-      else if (act === 'resubmit') { resubmitRecharge(r); document.getElementById('detailModal').style.display = 'none'; }
-    } else if (btn.hasAttribute('data-modal-close')) {
+    if (btn && btn.hasAttribute('data-modal-close')) {
       document.getElementById('detailModal').style.display = 'none';
     }
   });
