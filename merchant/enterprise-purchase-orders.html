@@ -455,8 +455,8 @@
   // ── 行操作按钮（MER-15：按状态条件显示）─────────────────────────────
   function getActionButtons(o) {
     var h = '';
-    /* 未支付 → 催款 + 取消 */
-    if (o.payStatus === 'unpaid') {
+    /* 未支付 + 未取消 → 催款 + 取消 */
+    if (o.payStatus === 'unpaid' && o.fulfillStatus !== 'cancelled') {
       h += '<a class="action-link" data-act="remind" data-id="' + o.id + '">催款</a>';
       h += '<a class="action-link" style="color:var(--color-error);" data-act="cancel" data-id="' + o.id + '">取消</a>';
     }
@@ -465,13 +465,16 @@
       h += '<a class="action-link" data-act="triggerFulfill" data-id="' + o.id + '">触发履约</a>';
       h += '<a class="action-link" style="color:var(--color-error);" data-act="cancelPaid" data-id="' + o.id + '">取消</a>';
     }
-    /* 履约中 → 强制完成 */
+    /* 履约中 → 强制完成 + 模拟供应商回调（成功/失败） */
     if (o.fulfillStatus === 'fulfilling') {
       h += '<a class="action-link" data-act="forceComplete" data-id="' + o.id + '">强制完成</a>';
+      h += '<a class="action-link" data-act="mockSuccess" data-id="' + o.id + '">模拟成功</a>';
+      h += '<a class="action-link" style="color:var(--color-warning);" data-act="mockFail" data-id="' + o.id + '">模拟失败</a>';
     }
-    /* 履约失败 → 重试 */
+    /* 履约失败 → 重试 + 终止履约 */
     if (o.fulfillStatus === 'failed') {
       h += '<a class="action-link" data-act="retryFulfill" data-id="' + o.id + '">重试履约</a>';
+      h += '<a class="action-link" style="color:var(--color-error);" data-act="terminate" data-id="' + o.id + '">终止履约</a>';
     }
     h += '<a class="action-link" data-act="view" data-id="' + o.id + '">详情</a>';
     return h;
@@ -555,6 +558,53 @@
         patchPageOrder(id, { fulfillStatus: 'fulfilling', failReason: '', shareQty: Math.floor(o.qty * 0.3) });
         load(true);
         FuloMaToast.success('已重新触发履约');
+      }
+    });
+  }
+
+  /* 模拟供应商回调：履约成功 */
+  function mockFulfillSuccess(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '模拟供应商回调（成功）',
+      content: '模拟供应商对采购单 ' + o.id + ' 返回履约成功，份额将全部到账。',
+      okText: '确认',
+      onOk: function() {
+        var now = nowStr();
+        patchPageOrder(id, { fulfillStatus: 'completed', completeTime: now, shareQty: o.qty });
+        load(true);
+        FuloMaToast.success('供应商回调成功，履约已完成');
+      }
+    });
+  }
+
+  /* 模拟供应商回调：履约失败 */
+  function mockFulfillFail(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '模拟供应商回调（失败）',
+      content: '模拟供应商对采购单 ' + o.id + ' 返回履约失败，可稍后重试或终止履约。',
+      okText: '确认',
+      onOk: function() {
+        patchPageOrder(id, { fulfillStatus: 'failed', failReason: '供应商接口异常，份额发放中断（模拟）' });
+        load(true);
+        FuloMaToast.warning('供应商回调失败，可重试或终止履约');
+      }
+    });
+  }
+
+  /* 终止履约（从 failed 关闭订单，资金进入冻结池） */
+  function terminateFulfill(id) {
+    var o = findOrder(id); if (!o) return;
+    FuloMaConfirm.show({
+      title: '终止履约',
+      content: '采购单 ' + o.id + ' 履约失败且不再重试，确认终止？<b>注意：资金已支付，终止后进入冻结池待财务处理（不可退回企业钱包）</b>。',
+      okText: '确认终止',
+      okStyle: 'btn-danger',
+      onOk: function() {
+        patchPageOrder(id, { fulfillStatus: 'cancelled', cancelReason: '履约失败后终止，资金进入冻结池待财务处理' });
+        load(true);
+        FuloMaToast.warning('已终止履约，资金进入冻结池待财务处理');
       }
     });
   }
@@ -748,6 +798,9 @@
     else if (act === 'retryFulfill') retryFulfill(id);
     else if (act === 'cancel') cancelOrder(id);
     else if (act === 'cancelPaid') cancelPaidOrder(id);
+    else if (act === 'mockSuccess') mockFulfillSuccess(id);
+    else if (act === 'mockFail') mockFulfillFail(id);
+    else if (act === 'terminate') terminateFulfill(id);
   }
 
   // ── 表格事件 ──────────────────────────────

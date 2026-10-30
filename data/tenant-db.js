@@ -361,6 +361,17 @@ window.TDB = {
   ],
 
   /* ================================================================
+   * 9b. Payment Authorization Applications payAuthApps[]
+   *     商户支付方式开通申请记录
+   *     status: pending 待审核 | approved 已通过 | rejected 已驳回
+   * ================================================================ */
+  payAuthApps: [
+    { id: 'pa001', merchantId: 'm002', siteId: 's001', methodId: 'pm005', methodName: 'Stripe', reason: '东南亚站点消费者习惯使用 Stripe 支付，申请开通以提升转化率', status: 'pending',  createdAt: '2026-06-10 14:30', reviewedAt: null,             reviewer: null,       reviewRemark: null },
+    { id: 'pa002', merchantId: 'm002', siteId: 's002', methodId: 'pm004', methodName: 'PayPal', reason: '北美站点用户习惯使用 PayPal 支付',                                   status: 'approved', createdAt: '2026-06-08 09:15', reviewedAt: '2026-06-09 10:00', reviewer: '运营管理员', reviewRemark: '资质齐全，审核通过' },
+    { id: 'pa003', merchantId: 'm003', siteId: 's003', methodId: null,    methodName: 'Stripe', reason: '新站点上线需开通支付通道',                                             status: 'rejected', createdAt: '2026-06-05 16:20', reviewedAt: '2026-06-06 11:30', reviewer: '运营管理员', reviewRemark: '商户资质审核未通过，请补充银行账户材料后重新申请' }
+  ],
+
+  /* ================================================================
    * 10. Marketing Activities marketingActivities[]
    *     type: 'coupon' | 'invite' | 'distribution'
    * ================================================================ */
@@ -608,29 +619,45 @@ window.TDB = {
   /* ================================================================
    * 25. Agent Commissions agentCommissions[] (site-level, auto settle/refund by rule BR-69)
    * ================================================================ */
-  /* 代理佣金：系统按站点佣金规则自动结算（过售后期自动计入佣金余额）/ 自动回退（全额退款）
+  /* 代理佣金：系统按站点佣金规则自动结算（过售后期自动计入可提现佣金余额）/ 自动回退（全额退款）
      type: direct 直接佣金 | gap 间距佣金（仅向上传导一层）| referral 发展奖励
-     status: pending 待结算（售后期内，系统待自动结算）| settled 已结算（已计入佣金余额，待代理提现）| refunded 已回退（订单全额退款，系统自动回退） */
+     status: pending 待结算（售后期内）| settled 已结算（可提现）| withdraw_pending 提现冻结中（已发起提现，待双审）| withdrawn 已提现（提现单 paid）| refunded 已回退（订单全额退款）
+     withdrawOrderId: 回链提现单（status=withdraw_pending/withdrawn 时填写） */
   agentCommissions: [
-    { id: 'acm001', merchantId: 'm002', siteId: 's001', agentId: 'a002', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 1.40, currency: 'USD', status: 'pending',  payMethod: 'offline', createdAt: '2026-10-02T10:00:00Z' },
-    { id: 'acm002', merchantId: 'm002', siteId: 's002', agentId: 'a003', agentOrderId: 'ao002', accountId: 'acc001', type: 'direct',   amount: 1.95, currency: 'USD', status: 'settled',  payMethod: 'offline', createdAt: '2026-10-03T16:00:00Z' },
-    { id: 'acm003', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: 'ao003', accountId: 'acc003', type: 'gap',      amount: 0.09, currency: 'USD', status: 'pending',  payMethod: 'offline', createdAt: '2026-10-01T14:00:00Z' },
-    { id: 'acm004', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: '',      accountId: 'acc002', type: 'referral', amount: 50.00, currency: 'USD', status: 'settled',  payMethod: 'offline', createdAt: '2026-09-05T10:00:00Z' },
-    { id: 'acm005', merchantId: 'm002', siteId: 's001', agentId: 'a002', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 0.00, currency: 'USD', status: 'refunded', payMethod: 'offline', createdAt: '2026-10-02T10:00:00Z' },
-    { id: 'acm006', merchantId: 'm002', siteId: 's002', agentId: 'a006', agentOrderId: 'ao002', accountId: 'acc001', type: 'gap',      amount: 0.52, currency: 'USD', status: 'settled',  payMethod: 'offline', createdAt: '2026-10-03T16:00:00Z' },
-    { id: 'acm007', merchantId: 'm002', siteId: 's001', agentId: 'a005', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 2.10, currency: 'USD', status: 'pending',  payMethod: 'offline', createdAt: '2026-10-08T11:00:00Z' }
+    { id: 'acm001', merchantId: 'm002', siteId: 's001', agentId: 'a002', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 1.40, currency: 'USD', status: 'pending',         payMethod: 'offline', createdAt: '2026-10-02T10:00:00Z', withdrawOrderId: '' },
+    { id: 'acm002', merchantId: 'm002', siteId: 's002', agentId: 'a003', agentOrderId: 'ao002', accountId: 'acc001', type: 'direct',   amount: 1.95, currency: 'USD', status: 'settled',         payMethod: 'offline', createdAt: '2026-10-03T16:00:00Z', withdrawOrderId: '' },
+    { id: 'acm003', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: 'ao003', accountId: 'acc003', type: 'gap',      amount: 0.09, currency: 'USD', status: 'pending',         payMethod: 'offline', createdAt: '2026-10-01T14:00:00Z', withdrawOrderId: '' },
+    { id: 'acm004', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: '',      accountId: 'acc002', type: 'referral', amount: 50.00, currency: 'USD', status: 'settled',         payMethod: 'offline', createdAt: '2026-09-05T10:00:00Z', withdrawOrderId: '' },
+    { id: 'acm005', merchantId: 'm002', siteId: 's001', agentId: 'a002', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 0.00, currency: 'USD', status: 'refunded',        payMethod: 'offline', createdAt: '2026-10-02T10:00:00Z', withdrawOrderId: '' },
+    { id: 'acm006', merchantId: 'm002', siteId: 's002', agentId: 'a006', agentOrderId: 'ao002', accountId: 'acc001', type: 'gap',      amount: 0.52, currency: 'USD', status: 'settled',         payMethod: 'offline', createdAt: '2026-10-03T16:00:00Z', withdrawOrderId: '' },
+    { id: 'acm007', merchantId: 'm002', siteId: 's001', agentId: 'a005', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 2.10, currency: 'USD', status: 'pending',         payMethod: 'offline', createdAt: '2026-10-08T11:00:00Z', withdrawOrderId: '' },
+    { id: 'acm008', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: 'ao004', accountId: 'acc003', type: 'direct',   amount: 30.00, currency: 'USD', status: 'withdraw_pending', payMethod: 'offline', createdAt: '2026-09-28T09:00:00Z', withdrawOrderId: 'wd005' },
+    { id: 'acm009', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: 'ao005', accountId: 'acc003', type: 'direct',   amount: 20.00, currency: 'USD', status: 'withdrawn',       payMethod: 'offline', createdAt: '2026-09-15T10:00:00Z', withdrawOrderId: 'wd004' }
   ],
 
   /* ================================================================
-   * 25b. Agent Withdrawals agentWithdrawals[]（代理提现申请，商户审核线下公对公打款 BR-69）
-   *      status: pending 待审核 | approved 已通过（待打款）| rejected 已驳回 | paid 已打款（终态）
+   * 25b. Withdrawals withdrawals[]（统一提现单模型，跨端权威源）
+   *      覆盖来源：balance 储值余额提现 | commission 代理佣金提现
+   *      六态状态机：merchant_review（待商户初审）→ platform_review（待平台复审）→ payout_pending（待打款）→ paid（已打款，终态）
+   *                  异常：rejected（已驳回，终态）| failed（打款失败，可重试）
+   *      双审字段：merchantReviewer / merchantReviewAt / merchantSkip（小额免审）
+   *                platformReviewer / platformReviewAt / riskHits（命中风控规则）
+   *      出款字段：payoutMethod（card|paypal|offline）/ payoutBank / payoutProof / payoutAt / settledFlag（佣金核销标记）
+   *      佣金来源：commissionIds（回链 agentCommissions）/ agentId
+   *      收款信息：payAccount（卡号末四位或 PayPal 账号）
    * ================================================================ */
-  agentWithdrawals: [
-    { id: 'wd001', merchantId: 'm002', siteId: 's001', agentId: 'a001', accountId: 'acc003', amount: 80.00,  currency: 'USD', status: 'pending',  applyAt: '2026-10-11T09:00:00Z', reviewAt: null, paidAt: null, reviewer: '',       rejectReason: '' },
-    { id: 'wd002', merchantId: 'm002', siteId: 's001', agentId: 'a003', accountId: 'acc001', amount: 50.00,  currency: 'USD', status: 'approved', applyAt: '2026-10-09T14:20:00Z', reviewAt: '2026-10-10T10:00:00Z', paidAt: null, reviewer: '张经理', rejectReason: '' },
-    { id: 'wd003', merchantId: 'm002', siteId: 's002', agentId: 'a002', accountId: 'acc002', amount: 120.00, currency: 'USD', status: 'rejected', applyAt: '2026-10-08T11:30:00Z', reviewAt: '2026-10-08T15:00:00Z', paidAt: null, reviewer: '张经理', rejectReason: '提现金额超出可提现佣金余额' },
-    { id: 'wd004', merchantId: 'm002', siteId: 's001', agentId: 'a006', accountId: 'acc007', amount: 30.00,  currency: 'USD', status: 'paid',     applyAt: '2026-10-05T10:10:00Z', reviewAt: '2026-10-06T09:00:00Z', paidAt: '2026-10-07T09:30:00Z', reviewer: '张经理', rejectReason: '' }
+  withdrawals: [
+    /* source=commission 代理佣金提现 */
+    { id: 'wd001', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a001', accountId: 'acc003', commissionIds: ['acm008'], amount: 80.00,  currency: 'USD', status: 'merchant_review', applyAt: '2026-10-11T09:00:00Z', merchantReviewer: '', merchantReviewAt: null, merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'card', payAccount: '**** 4321', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd002', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a003', accountId: 'acc001', commissionIds: [],          amount: 50.00,  currency: 'USD', status: 'platform_review', applyAt: '2026-10-09T14:20:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-10T10:00:00Z', merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'paypal', payAccount: 'user@paypal.com', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd003', merchantId: 'm002', siteId: 's002', source: 'commission', agentId: 'a002', accountId: 'acc002', commissionIds: [],          amount: 120.00, currency: 'USD', status: 'rejected',        applyAt: '2026-10-08T11:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-08T15:00:00Z', merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'card', payAccount: '**** 8888', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '提现金额超出可提现佣金余额' },
+    { id: 'wd004', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a006', accountId: 'acc007', commissionIds: ['acm009'], amount: 30.00,  currency: 'USD', status: 'paid',            applyAt: '2026-10-05T10:10:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-06T09:00:00Z', merchantSkip: false, platformReviewer: '李平台', platformReviewAt: '2026-10-06T14:00:00Z', riskHits: [], payoutMethod: 'offline', payAccount: '招商银行 **** 6666', payoutAt: '2026-10-07T09:30:00Z', payoutProof: '转账凭证_20261007.png', settledFlag: true, rejectReason: '' },
+    /* source=balance 储值余额提现 */
+    { id: 'wd005', merchantId: 'm002', siteId: 's001', source: 'balance', agentId: '', accountId: 'acc002', commissionIds: [], amount: 200.00, currency: 'USD', status: 'payout_pending', applyAt: '2026-10-12T08:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-12T09:00:00Z', merchantSkip: true, platformReviewer: '李平台', platformReviewAt: '2026-10-12T10:00:00Z', riskHits: [], payoutMethod: 'card', payAccount: '**** 1234', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd006', merchantId: 'm002', siteId: 's001', source: 'balance', agentId: '', accountId: 'acc001', commissionIds: [], amount: 500.00, currency: 'USD', status: 'paid',             applyAt: '2026-10-01T11:00:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-01T12:00:00Z', merchantSkip: false, platformReviewer: '李平台', platformReviewAt: '2026-10-01T14:00:00Z', riskHits: [], payoutMethod: 'paypal', payAccount: 'acc001@paypal.com', payoutAt: '2026-10-02T09:00:00Z', payoutProof: '', settledFlag: false, rejectReason: '' }
   ],
+  /* 兼容旧调用：页面历史写法 agentWithdrawals 指向统一提现单 */
+  get agentWithdrawals() { return this.withdrawals; },
 
   /* ================================================================
    * 26. Guests guest[] (site-level)

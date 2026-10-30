@@ -301,6 +301,7 @@ var FULOMA_MENU = [
     { key: 'mall-orders', href: 'mall-orders.html', label: '商城订单', svg: _ICON.orders, modes: ['mall'] },
     { key: 'mall-recharge-orders', href: 'mall-recharge-orders.html', label: '充值订单', svg: _ICON.fund, modes: ['mall'] },
     { key: 'after-sales-review', href: 'after-sales-review.html', label: '售后审核', svg: _ICON.afterSale, modes: ['mall'] },
+    { key: 'withdraw-review', href: 'withdraw-review.html', label: '提现审核', svg: _ICON.commission, modes: ['mall'] },
     { key: 'distribution-orders', href: 'distribution-orders.html', label: '分销订单', svg: _ICON.distribution, modes: ['mall'] },
     { key: 'api-orders', href: 'api-orders.html', label: '订单列表', svg: _ICON.orders, modes: ['api'] }
   ]},
@@ -579,7 +580,7 @@ function fulomaCurrentMerchantId() { return FuloMaTenant.merchantId(); }
 // ── 菜单结构版本：新增 / 删除菜单项时必须 +1 ──
 // 旧登录会话的权限码快照（localStorage）不含新菜单 key，会被过滤导致新菜单不显示；
 // 版本不一致时自动补齐新增项，避免必须重新登录才能看到新菜单。
-var FULOMA_MENU_REV = 5;
+var FULOMA_MENU_REV = 6;
 
 // ── 模式默认权限码全集（登录写入、无权限码数据时兜底）──
 function fulomaDefaultCodes(mode) {

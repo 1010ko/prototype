@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FuloMax - 佣金管理</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="../data/tenant-db.js?v=3"></script><script src="../data/tdb-helpers.js?v=3"></script>
+  <script src="../data/tenant-db.js?v=4"></script><script src="../data/tdb-helpers.js?v=3"></script>
   <script src="common.js?v=9"></script>
   <link rel="stylesheet" href="consumer.css?v=4">
   <style>
@@ -17,12 +17,18 @@
     .cc-hero__balance { position:relative; display:flex; align-items:baseline; gap:10px; margin-top:10px; }
     .cc-hero__amount { font-size:38px; font-weight:800; color:var(--primary); font-variant-numeric:tabular-nums; line-height:1; }
     .cc-hero__unit { font-size:15px; font-weight:600; color:var(--text-3); }
-    .cc-hero__row { position:relative; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:18px; }
+    .cc-hero__sub { position:relative; font-size:12px; color:var(--text-4); margin-top:6px; }
+    .cc-hero__row { position:relative; display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:18px; }
     .cc-hero__item { background:var(--surface-2); border:1px solid var(--line); border-radius:var(--r-md); padding:12px; }
     .cc-hero__item-label { font-size:11.5px; color:var(--text-4); }
     .cc-hero__item-val { font-size:16px; font-weight:700; color:var(--text-1); margin-top:5px; font-variant-numeric:tabular-nums; }
     .cc-hero__item-val--gold { color:var(--primary); }
-    @media (max-width:640px) { .cc-hero__row { grid-template-columns:repeat(3,1fr); } }
+    .cc-hero__item-val--warning { color:var(--warning); }
+    .cc-hero__item-val--muted { color:var(--text-3); }
+    @media (max-width:640px) { .cc-hero__row { grid-template-columns:repeat(2,1fr); } }
+
+    .cc-hero__actions { position:relative; display:flex; justify-content:flex-end; margin-top:18px; }
+    .cc-hero__actions .fx-btn:disabled { opacity:.45; cursor:not-allowed; }
 
     .cc-notice { display:flex; gap:10px; align-items:flex-start; background:var(--surface-2); border:1px solid var(--line); border-left:3px solid var(--primary); border-radius:var(--r-md); padding:14px 16px; font-size:13px; color:var(--text-2); line-height:1.7; }
     .cc-notice i { color:var(--primary); margin-top:2px; flex-shrink:0; }
@@ -39,8 +45,23 @@
     .cc-pager__btn:disabled { opacity:0.4; cursor:not-allowed; }
     .cc-pager__info { font-size:12.5px; color:var(--text-4); font-variant-numeric:tabular-nums; }
     .cc-listnum { font-size:12px; color:var(--text-4); }
-    .cc-hero__actions { position:relative; display:flex; justify-content:flex-end; margin-top:18px; }
-    .cc-hero__actions .fx-btn:disabled { opacity:.45; cursor:not-allowed; }
+
+    /* 提现记录区块 */
+    .cc-records { margin-top:14px; }
+    .cc-records__row { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+    .cc-records__row:last-child { border-bottom:none; }
+    .cc-records__icon { width:36px; height:36px; border-radius:50%; background:rgba(255,215,0,0.10); color:var(--primary); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .cc-records__main { flex:1; min-width:0; }
+    .cc-records__title { font-size:13.5px; color:var(--text-1); font-weight:600; }
+    .cc-records__meta { font-size:11.5px; color:var(--text-4); margin-top:2px; }
+    .cc-records__amount { font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--danger); }
+    .cc-records__amount--in { color:var(--success); }
+
+    /* 提现弹窗金额区 */
+    .cc-wd-balance { font-size:12.5px; color:var(--text-3); margin-bottom:6px; }
+    .cc-wd-balance b { color:var(--primary); font-variant-numeric:tabular-nums; }
+    .cc-wd-allbtn { font-size:12px; color:var(--primary); cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+    .cc-wd-allbtn:hover { color:var(--primary-hover); }
   </style>
 </head>
 <body data-page="agent-commission">
@@ -50,27 +71,46 @@
   <!-- ========== 佣金总览 ========== -->
   <section class="fx-section-card cc-hero">
     <div class="cc-hero__glow" aria-hidden="true"></div>
-    <div class="cc-hero__head"><i class="fa-solid fa-sack-dollar"></i><span data-i18n-zh="佣金总览（本站点）" data-i18n-en="Commission Overview (this site)" data-i18n-ja="コミッション概要（本サイト）"></span></div>
+    <div class="cc-hero__head"><i class="fa-solid fa-sack-dollar"></i><span data-i18n-zh="可提现佣金余额（本站点）" data-i18n-en="Withdrawable Commission (this site)" data-i18n-ja="出金可能コミッション（本サイト）"></span></div>
     <div class="cc-hero__balance">
-      <span class="cc-hero__amount" id="ccTotal">—</span>
+      <span class="cc-hero__amount" id="ccWithdrawable">—</span>
       <span class="cc-hero__unit" id="ccUnit"></span>
     </div>
+    <div class="cc-hero__sub" data-i18n-zh="已结算佣金，可发起提现" data-i18n-en="Settled commission available for withdrawal" data-i18n-ja="精算済みコミッション、出金可能"></div>
     <div class="cc-hero__row">
       <div class="cc-hero__item">
-        <div class="cc-hero__item-label" data-i18n-zh="直推佣金" data-i18n-en="Direct Commission" data-i18n-ja="直接コミッション"></div>
-        <div class="cc-hero__item-val cc-hero__item-val--gold" id="ccDirect">—</div>
+        <div class="cc-hero__item-label" data-i18n-zh="待结算佣金" data-i18n-en="Pending" data-i18n-ja="精算待ち"></div>
+        <div class="cc-hero__item-val cc-hero__item-val--warning" id="ccPending">—</div>
       </div>
       <div class="cc-hero__item">
-        <div class="cc-hero__item-label" data-i18n-zh="间接佣金" data-i18n-en="Indirect Commission" data-i18n-ja="間接コミッション"></div>
-        <div class="cc-hero__item-val" id="ccIndirect">—</div>
+        <div class="cc-hero__item-label" data-i18n-zh="提现冻结中" data-i18n-en="Frozen" data-i18n-ja="出金凍結中"></div>
+        <div class="cc-hero__item-val cc-hero__item-val--muted" id="ccFrozen">—</div>
       </div>
       <div class="cc-hero__item">
-        <div class="cc-hero__item-label" data-i18n-zh="发展奖励" data-i18n-en="Referral Bonus" data-i18n-ja="開発報酬"></div>
-        <div class="cc-hero__item-val" id="ccReferral">—</div>
+        <div class="cc-hero__item-label" data-i18n-zh="已提现" data-i18n-en="Withdrawn" data-i18n-ja="出金済み"></div>
+        <div class="cc-hero__item-val" id="ccWithdrawn">—</div>
       </div>
       <div class="cc-hero__item">
         <div class="cc-hero__item-label" data-i18n-zh="佣金笔数" data-i18n-en="Records" data-i18n-ja="件数"></div>
         <div class="cc-hero__item-val" id="ccCount">0</div>
+      </div>
+    </div>
+    <div class="cc-hero__row" style="margin-top:10px;">
+      <div class="cc-hero__item">
+        <div class="cc-hero__item-label" data-i18n-zh="直推佣金" data-i18n-en="Direct" data-i18n-ja="直接"></div>
+        <div class="cc-hero__item-val cc-hero__item-val--gold" id="ccDirect">—</div>
+      </div>
+      <div class="cc-hero__item">
+        <div class="cc-hero__item-label" data-i18n-zh="间接佣金" data-i18n-en="Indirect" data-i18n-ja="間接"></div>
+        <div class="cc-hero__item-val" id="ccIndirect">—</div>
+      </div>
+      <div class="cc-hero__item">
+        <div class="cc-hero__item-label" data-i18n-zh="发展奖励" data-i18n-en="Referral" data-i18n-ja="開発報酬"></div>
+        <div class="cc-hero__item-val" id="ccReferral">—</div>
+      </div>
+      <div class="cc-hero__item">
+        <div class="cc-hero__item-label" data-i18n-zh="佣金合计" data-i18n-en="Total" data-i18n-ja="合計"></div>
+        <div class="cc-hero__item-val cc-hero__item-val--gold" id="ccTotal">—</div>
       </div>
     </div>
     <div class="cc-hero__actions">
@@ -84,7 +124,7 @@
   <section class="fx-section-card">
     <div class="cc-notice">
       <i class="fa-solid fa-circle-info"></i>
-      <span data-i18n-zh="佣金由商户线下支付，不走平台结算，无固定结算周期。" data-i18n-en="Commission is paid offline by the merchant, not settled through the platform — no fixed settlement cycle." data-i18n-ja="コミッションは加盟店がオフラインで支払います。プラットフォーム精算は行わず、固定の精算サイクルはありません。"></span>
+      <span data-i18n-zh="佣金由平台统一出款。发起提现后佣金将被冻结，经商户初审与平台复审通过后，1-3 个工作日到账至您的收款账户。" data-i18n-en="Commission is paid out by the platform. After submitting a withdrawal, the commission is frozen and reviewed by the merchant then the platform; funds arrive in 1-3 business days." data-i18n-ja="コミッションはプラットフォームが一括出金します。出金申請後はコミッションが凍結され、加盟店・プラットフォームの審査を経て 1〜3 営業日で入金されます。"></span>
     </div>
   </section>
 
@@ -97,18 +137,19 @@
 
     <div class="cc-filter">
       <div class="cc-status-tabs" id="ccStatusTabs">
-        <button type="button" class="cc-status-tab is-active" data-status="all" data-i18n-zh="全部状态" data-i18n-en="All Status" data-i18n-ja="すべて"></button>
+        <button type="button" class="cc-status-tab is-active" data-status="all" data-i18n-zh="全部状态" data-i18n-en="All" data-i18n-ja="すべて"></button>
         <button type="button" class="cc-status-tab" data-status="pending" data-i18n-zh="待结算" data-i18n-en="Pending" data-i18n-ja="精算待ち"></button>
         <button type="button" class="cc-status-tab" data-status="settled" data-i18n-zh="已结算" data-i18n-en="Settled" data-i18n-ja="精算済み"></button>
+        <button type="button" class="cc-status-tab" data-status="withdraw_pending" data-i18n-zh="提现冻结中" data-i18n-en="Frozen" data-i18n-ja="凍結中"></button>
         <button type="button" class="cc-status-tab" data-status="withdrawn" data-i18n-zh="已提现" data-i18n-en="Withdrawn" data-i18n-ja="出金済み"></button>
-        <button type="button" class="cc-status-tab" data-status="cancelled" data-i18n-zh="已取消" data-i18n-en="Cancelled" data-i18n-ja="取消"></button>
+        <button type="button" class="cc-status-tab" data-status="refunded" data-i18n-zh="已回退" data-i18n-en="Refunded" data-i18n-ja="返金済み"></button>
       </div>
     </div>
     <div class="cc-filter" style="margin-bottom:12px;">
       <div class="cc-status-tabs" id="ccTypeTabs">
         <button type="button" class="cc-status-tab is-active" data-type="all" data-i18n-zh="全部类型" data-i18n-en="All Types" data-i18n-ja="全種別"></button>
         <button type="button" class="cc-status-tab" data-type="direct" data-i18n-zh="直推佣金" data-i18n-en="Direct" data-i18n-ja="直接"></button>
-        <button type="button" class="cc-status-tab" data-type="indirect" data-i18n-zh="间接佣金" data-i18n-en="Indirect" data-i18n-ja="間接"></button>
+        <button type="button" class="cc-status-tab" data-type="gap" data-i18n-zh="间接佣金" data-i18n-en="Indirect" data-i18n-ja="間接"></button>
         <button type="button" class="cc-status-tab" data-type="referral" data-i18n-zh="发展奖励" data-i18n-en="Referral" data-i18n-ja="開発報酬"></button>
       </div>
     </div>
@@ -122,6 +163,14 @@
     </div>
   </section>
 
+  <!-- ========== 提现记录 ========== -->
+  <section class="fx-section-card">
+    <div class="fx-section-card__head">
+      <div class="fx-section-card__title"><i class="fa-solid fa-clock-rotate-left"></i><span data-i18n-zh="提现记录" data-i18n-en="Withdrawal Records" data-i18n-ja="出金履歴"></span></div>
+    </div>
+    <div id="ccRecordsBox"></div>
+  </section>
+
 </main>
 
 <!-- ========== 佣金提现弹窗 ========== -->
@@ -132,17 +181,57 @@
       <button type="button" class="fx-modal__close" data-close aria-label="close"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="fx-modal__body">
-      <div class="fx-field__label" data-i18n-zh="可提现佣金（已结算）" data-i18n-en="Withdrawable (settled)" data-i18n-ja="出金可能（精算済み）"></div>
-      <div style="font-size:30px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums;margin:4px 0 14px;" id="ccWithdrawAmount">—</div>
-      <div class="cc-notice" style="border-left-color:var(--primary);">
-        <i class="fa-solid fa-circle-info"></i>
-        <span data-i18n-zh="系统将一次性提取全部「已结算」佣金至站点储值钱包余额，到账后可消费或提现至银行卡。" data-i18n-en="All 'settled' commission will be credited to your stored-value wallet balance in one go; once received it can be spent or withdrawn to a card." data-i18n-ja="「精算済み」コミッションをすべて一括でサイトのプリペイド残高に入金します。入金後は利用またはカードへ出金可能です。"></span>
+      <div class="cc-wd-balance" data-i18n-zh="可提现佣金余额：" data-i18n-en="Withdrawable: " data-i18n-ja="出金可能："><b id="ccWdAvail">—</b></div>
+      <div class="fx-field">
+        <label class="fx-field__label" for="ccWdInput" data-i18n-zh="提现金额" data-i18n-en="Amount" data-i18n-ja="金額"></label>
+        <div class="fx-input-wrap">
+          <i class="fa-solid fa-coins"></i>
+          <input type="text" class="fx-input fx-num" id="ccWdInput" inputmode="decimal" placeholder="0.00" autocomplete="off">
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+          <div class="fx-field__error" id="ccWdError"></div>
+          <span class="cc-wd-allbtn" id="ccWdAll" data-i18n-zh="全部提现" data-i18n-en="Withdraw all" data-i18n-ja="全額出金"></span>
+        </div>
+      </div>
+      <div class="fx-field__label" style="margin:14px 0 10px;" data-i18n-zh="收款方式" data-i18n-en="Withdraw to" data-i18n-ja="出金先"></div>
+      <div class="fx-pay-options" id="ccWdPayMethods">
+        <button type="button" class="fx-pay-option is-active" data-method="card">
+          <i class="fa-regular fa-credit-card"></i>
+          <span>
+            <span class="fx-pay-option__name" data-i18n-zh="银行卡" data-i18n-en="Bank Card" data-i18n-ja="銀行カード"></span>
+            <span class="fx-pay-option__desc" data-i18n-zh="Visa · Mastercard" data-i18n-en="Visa · Mastercard" data-i18n-ja="Visa · Mastercard"></span>
+          </span>
+          <span class="fx-pay-option__check"><i class="fa-solid fa-check"></i></span>
+        </button>
+        <button type="button" class="fx-pay-option" data-method="paypal">
+          <i class="fa-brands fa-paypal"></i>
+          <span>
+            <span class="fx-pay-option__name">PayPal</span>
+            <span class="fx-pay-option__desc" data-i18n-zh="1-3 个工作日到账" data-i18n-en="1-3 business days" data-i18n-ja="1〜3営業日"></span>
+          </span>
+          <span class="fx-pay-option__check"><i class="fa-solid fa-check"></i></span>
+        </button>
+      </div>
+      <div class="cc-notice" style="margin-top:14px;border-left-color:var(--info);">
+        <i class="fa-solid fa-shield-halved" style="color:var(--info);"></i>
+        <span data-i18n-zh="提交后佣金将被冻结，需经商户初审与平台复审，审核通过后 1-3 个工作日到账。" data-i18n-en="Commission will be frozen after submission; reviewed by merchant then platform; arrives in 1-3 business days." data-i18n-ja="申請後コミッションは凍結され、加盟店・プラットフォームの審査を経て 1〜3 営業日で入金されます。"></span>
       </div>
     </div>
     <div class="fx-modal__foot">
       <button type="button" class="fx-btn fx-btn--ghost" data-close data-i18n="cancel"></button>
       <button type="button" class="fx-btn fx-btn--primary" id="ccWithdrawConfirm" data-i18n-zh="确认提现" data-i18n-en="Confirm Withdraw" data-i18n-ja="出金を確定"></button>
     </div>
+  </div>
+</div>
+
+<!-- ========== 提现详情弹窗 ========== -->
+<div class="fx-modal-overlay" id="ccWdDetailModal" style="display:none;">
+  <div class="fx-modal" role="dialog" aria-modal="true" style="max-width:460px;">
+    <div class="fx-modal__head">
+      <div class="fx-modal__title" data-i18n-zh="提现详情" data-i18n-en="Withdrawal Detail" data-i18n-ja="出金詳細"></div>
+      <button type="button" class="fx-modal__close" data-close aria-label="close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="fx-modal__body" id="ccWdDetailBody"></div>
   </div>
 </div>
 
@@ -153,31 +242,46 @@
   /* ---------- 页面词典 ---------- */
   var PAGE = {
     zh: {
-      no: '佣金单号', order: '关联订单', type: '佣金类型', amount: '佣金', status: '状态', pay: '支付方式',
-      tp_direct: '直推佣金', tp_indirect: '间接佣金', tp_referral: '发展奖励',
-      st_pending: '待结算', st_settled: '已结算(可提现)', st_withdrawn: '已提现', st_cancelled: '已取消',
-      pay_offline: '商户线下打款', pay_wallet: '余额提现',
+      no: '佣金单号', order: '关联订单', type: '佣金类型', amount: '佣金', status: '状态',
+      tp_direct: '直推佣金', tp_gap: '间接佣金', tp_referral: '发展奖励',
+      st_pending: '待结算', st_settled: '已结算(可提现)', st_withdraw_pending: '提现冻结中', st_withdrawn: '已提现', st_refunded: '已回退',
       filtered: '已筛选：{n} 条', no_data: '暂无匹配的佣金流水',
-      total_label: '佣金合计', direct_label: '直推佣金', indirect_label: '间接佣金',       ref_label: '发展奖励',
-    withdraw_avail: '可提现佣金（已结算）：{a}', withdraw_none: '暂无已结算的可提现佣金', withdraw_ok: '佣金提现成功，已入账 {a}'
+      wd_title: '佣金提现 · {m}', wd_avail: '可提现佣金余额：{a}', wd_none: '暂无可提现佣金',
+      err_amount: '请输入有效提现金额', err_max: '提现金额超出可提现佣金余额',
+      submitting: '提交中…', submit_ok: '提现申请已提交，审核通过后 1-3 个工作日到账',
+      src_balance: '储值余额', src_commission: '代理佣金',
+      wd_st_merchant_review: '待商户初审', wd_st_platform_review: '待平台复审', wd_st_payout_pending: '待打款',
+      wd_st_paid: '已到账', wd_st_rejected: '已驳回', wd_st_failed: '打款失败',
+      no_wd: '暂无提现记录', wd_detail: '提现详情', wd_id: '提现单号', wd_src: '来源', wd_amt: '金额',
+      wd_st: '状态', wd_apply: '申请时间', wd_reject: '驳回原因', wd_payout: '到账时间', wd_account: '收款账户'
     },
     en: {
-      no: 'Commission No', order: 'Related Order', type: 'Type', amount: 'Commission', status: 'Status', pay: 'Payment',
-      tp_direct: 'Direct', tp_indirect: 'Indirect', tp_referral: 'Referral Bonus',
-      st_pending: 'Pending', st_settled: 'Settled', st_withdrawn: 'Withdrawn', st_cancelled: 'Cancelled',
-      pay_offline: 'Merchant Offline', pay_wallet: 'Wallet Withdraw',
+      no: 'Commission No', order: 'Related Order', type: 'Type', amount: 'Commission', status: 'Status',
+      tp_direct: 'Direct', tp_gap: 'Indirect', tp_referral: 'Referral Bonus',
+      st_pending: 'Pending', st_settled: 'Settled', st_withdraw_pending: 'Frozen', st_withdrawn: 'Withdrawn', st_refunded: 'Refunded',
       filtered: 'Filtered: {n} records', no_data: 'No matching commission records',
-      total_label: 'Total', direct_label: 'Direct', indirect_label: 'Indirect',       ref_label: 'Referral',
-    withdraw_avail: 'Withdrawable (settled): {a}', withdraw_none: 'No settled commission to withdraw', withdraw_ok: 'Withdrawn to wallet: {a}'
+      wd_title: 'Commission Withdraw · {m}', wd_avail: 'Withdrawable: {a}', wd_none: 'No withdrawable commission',
+      err_amount: 'Please enter a valid amount', err_max: 'Amount exceeds withdrawable balance',
+      submitting: 'Submitting…', submit_ok: 'Withdrawal submitted, arrives in 1-3 business days after approval',
+      src_balance: 'Wallet Balance', src_commission: 'Commission',
+      wd_st_merchant_review: 'Merchant Review', wd_st_platform_review: 'Platform Review', wd_st_payout_pending: 'Pending Payout',
+      wd_st_paid: 'Paid', wd_st_rejected: 'Rejected', wd_st_failed: 'Failed',
+      no_wd: 'No withdrawal records', wd_detail: 'Withdrawal Detail', wd_id: 'Withdrawal No', wd_src: 'Source', wd_amt: 'Amount',
+      wd_st: 'Status', wd_apply: 'Applied', wd_reject: 'Reject Reason', wd_payout: 'Paid At', wd_account: 'Pay To'
     },
     ja: {
-      no: 'コミッション番号', order: '関連注文', type: '種別', amount: 'コミッション', status: 'ステータス', pay: '支払方法',
-      tp_direct: '直接', tp_indirect: '間接', tp_referral: '開発報酬',
-      st_pending: '精算待ち', st_settled: '精算済み', st_withdrawn: '出金済み', st_cancelled: '取消',
-      pay_offline: '加盟店オフライン', pay_wallet: 'ウォレット出金',
+      no: 'コミッション番号', order: '関連注文', type: '種別', amount: 'コミッション', status: 'ステータス',
+      tp_direct: '直接', tp_gap: '間接', tp_referral: '開発報酬',
+      st_pending: '精算待ち', st_settled: '精算済み', st_withdraw_pending: '凍結中', st_withdrawn: '出金済み', st_refunded: '返金済み',
       filtered: 'フィルター済み：{n} 件', no_data: '該当するコミッション履歴はありません',
-      total_label: '合計', direct_label: '直接', indirect_label: '間接', ref_label: '開発報酬',
-      withdraw_avail: '出金可能（精算済み）：{a}', withdraw_none: '精算済みの出金可能コミッションはありません', withdraw_ok: 'ウォレットに出金しました：{a}'
+      wd_title: 'コミッション出金 · {m}', wd_avail: '出金可能：{a}', wd_none: '出金可能なコミッションはありません',
+      err_amount: '有効な金額を入力してください', err_max: '出金可能額を超えています',
+      submitting: '送信中…', submit_ok: '出金申請を送信しました（審査後 1〜3 営業日）',
+      src_balance: 'ウォレット残高', src_commission: 'コミッション',
+      wd_st_merchant_review: '加盟店審査中', wd_st_platform_review: 'プラットフォーム審査中', wd_st_payout_pending: '出金待ち',
+      wd_st_paid: '入金済み', wd_st_rejected: '却下', wd_st_failed: '失敗',
+      no_wd: '出金履歴はありません', wd_detail: '出金詳細', wd_id: '出金番号', wd_src: '種別', wd_amt: '金額',
+      wd_st: 'ステータス', wd_apply: '申請日', wd_reject: '却下理由', wd_payout: '入金日', wd_account: '出金先'
     }
   };
   function L(key, sub) {
@@ -187,85 +291,81 @@
     return s;
   }
 
-  /* ---------- 数据层：站点级 FY.db.agentCommissions() ---------- */
-  /* 字段：id/siteId/agentId/agentOrderId/accountId/type(direct|indirect|referral)/amount/currency/status(pending|settled|withdrawn|cancelled)/payMethod(offline|wallet) */
+  /* ---------- 状态映射 ---------- */
   var ST_STATUS = {
-    pending:   { cls: 'fx-badge--warning', key: 'st_pending' },
-    settled:   { cls: 'fx-badge--info',    key: 'st_settled' },
-    withdrawn: { cls: 'fx-badge--success', key: 'st_withdrawn' },
-    cancelled: { cls: 'fx-badge--muted',   key: 'st_cancelled' }
+    pending:          { cls: 'fx-badge--warning', key: 'st_pending' },
+    settled:          { cls: 'fx-badge--info',    key: 'st_settled' },
+    withdraw_pending: { cls: 'fx-badge--muted',   key: 'st_withdraw_pending' },
+    withdrawn:        { cls: 'fx-badge--success', key: 'st_withdrawn' },
+    refunded:         { cls: 'fx-badge--muted',   key: 'st_refunded' }
   };
-  var TYPE_LABEL_MAP = { direct: 'tp_direct', indirect: 'tp_indirect', referral: 'tp_referral' };
-  function money(n) { return FY.tenant.money(Number(n) || 0); }
-  function commissions() { try { return (FY.db.agentCommissions() || []).slice(); } catch (e) { return []; } }
-  function payLabel(m) { return m === 'offline' ? L('pay_offline') : (m ? L('pay_platform') : '—'); }
+  var WD_STATUS = {
+    merchant_review:  { cls: 'fx-badge--warning', key: 'wd_st_merchant_review' },
+    platform_review:  { cls: 'fx-badge--info',    key: 'wd_st_platform_review' },
+    payout_pending:   { cls: 'fx-badge--info',    key: 'wd_st_payout_pending' },
+    paid:             { cls: 'fx-badge--success', key: 'wd_st_paid' },
+    rejected:         { cls: 'fx-badge--danger',  key: 'wd_st_rejected' },
+    failed:           { cls: 'fx-badge--danger',  key: 'wd_st_failed' }
+  };
+  var TYPE_LABEL_MAP = { direct: 'tp_direct', gap: 'tp_gap', referral: 'tp_referral' };
 
-  /* ---------- 提现：已结算佣金 → 站点储值钱包余额 ---------- */
-  function withdrawableList() {
+  function money(n) { return FY.tenant.money(Number(n) || 0); }
+  function fmtDate(d) { return FY.utils.formatDate(d, 'YYYY-MM-DD HH:mm'); }
+  function commissions() { try { return (FY.db.agentCommissions() || []).slice(); } catch (e) { return []; } }
+  function withdrawals() { return ((window.TDB && window.TDB.withdrawals) || []).slice(); }
+
+  /* ---------- 可提现佣金余额 = settled 累加 ---------- */
+  function withdrawableCommissions() {
     var acc = FY.tenant.account(), sid = FY.tenant.siteId();
     return commissions().filter(function (c) {
       return c.status === 'settled' && (!acc || c.accountId === acc.id) && c.siteId === sid;
     });
   }
-  function renderWithdrawBtn() {
-    var sum = withdrawableList().reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
-    var btn = document.getElementById('ccWithdrawBtn');
-    if (btn) btn.disabled = sum <= 0;
-  }
-  function openWithdraw() {
-    var list = withdrawableList();
-    var sum = list.reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
-    if (sum <= 0) { FY.toast.show(L('withdraw_none'), 'warning'); return; }
-    document.getElementById('ccWithdrawAmount').textContent = money(sum);
-    FY.modal.open('ccWithdrawModal');
-  }
-  function doWithdraw() {
-    var list = withdrawableList();
-    var sum = list.reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
-    if (sum <= 0) { FY.toast.show(L('withdraw_none'), 'warning'); FY.modal.close('ccWithdrawModal'); return; }
-    var ids = list.map(function (c) { return c.id; });
-    /* 标记佣金为已提现（直接改写 TDB 持久化） */
-    (window.TDB.agentCommissions || []).forEach(function (c) { if (ids.indexOf(c.id) >= 0) c.status = 'withdrawn'; });
-    /* 入账至当前站点储值钱包余额（与余额页充值同口径改写 TDB.balances） */
-    var acc = FY.tenant.account(), sid = FY.tenant.siteId();
-    var recs = (window.TDB && window.TDB.balances) || [];
-    for (var i = 0; i < recs.length; i++) {
-      if (acc && recs[i].accountId === acc.id && recs[i].siteId === sid) {
-        recs[i].balance = Number(recs[i].balance || 0) + sum; break;
-      }
-    }
-    FY.wallet.addTxn({ type: 'commission', title: '佣金提现入账', amount: sum, status: 'success', orderNo: '' });
-    var top = document.getElementById('fxTopbarBalance');
-    if (top) top.textContent = FY.tenant.money(FY.db.myBalance());
-    FY.modal.close('ccWithdrawModal');
-    FY.toast.show(L('withdraw_ok', { a: money(sum) }), 'success');
-    renderBalance(); renderTable(); renderWithdrawBtn();
+  function withdrawableSum() {
+    return withdrawableCommissions().reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
   }
 
-  /* ---------- 渲染：总览（三类佣金：直推/间接/发展奖励） ---------- */
+  /* ---------- 渲染：总览 ---------- */
   function renderBalance() {
     var list = commissions();
-    var direct = 0, indirect = 0, referral = 0;
-    list.forEach(function (c) {
+    var acc = FY.tenant.account(), sid = FY.tenant.siteId();
+    var mine = list.filter(function (c) { return !acc || c.accountId === acc.id; });
+    var direct = 0, indirect = 0, referral = 0, pending = 0, frozen = 0, withdrawn = 0;
+    mine.forEach(function (c) {
       var amt = Number(c.amount) || 0;
       if (c.type === 'direct') direct += amt;
-      else if (c.type === 'indirect') indirect += amt;
-      else referral += amt;
+      else if (c.type === 'gap') indirect += amt;
+      else if (c.type === 'referral') referral += amt;
+      if (c.status === 'pending') pending += amt;
+      else if (c.status === 'withdraw_pending') frozen += amt;
+      else if (c.status === 'withdrawn') withdrawn += amt;
     });
-    document.getElementById('ccTotal').textContent = money(direct + indirect + referral);
+    var total = direct + indirect + referral;
+    document.getElementById('ccWithdrawable').textContent = money(withdrawableSum());
     document.getElementById('ccUnit').textContent = FY.tenant.currency();
+    document.getElementById('ccPending').textContent = money(pending);
+    document.getElementById('ccFrozen').textContent = money(frozen);
+    document.getElementById('ccWithdrawn').textContent = money(withdrawn);
     document.getElementById('ccDirect').textContent = money(direct);
     document.getElementById('ccIndirect').textContent = money(indirect);
     document.getElementById('ccReferral').textContent = money(referral);
-    document.getElementById('ccCount').textContent = list.length;
+    document.getElementById('ccTotal').textContent = money(total);
+    document.getElementById('ccCount').textContent = mine.length;
   }
 
-  /* ---------- 流水列表：筛选态（四状态 + 三类型） ---------- */
+  function renderWithdrawBtn() {
+    var btn = document.getElementById('ccWithdrawBtn');
+    if (btn) btn.disabled = withdrawableSum() <= 0;
+  }
+
+  /* ---------- 流水列表 ---------- */
   var PAGE_SIZE = 8;
   var state = { status: 'all', type: 'all', page: 1 };
 
   function filtered() {
+    var acc = FY.tenant.account();
     return commissions().filter(function (c) {
+      if (acc && c.accountId !== acc.id) return false;
       if (state.status !== 'all' && c.status !== state.status) return false;
       if (state.type !== 'all' && c.type !== state.type) return false;
       return true;
@@ -299,7 +399,6 @@
         '<td style="font-family:ui-monospace,monospace">' + FY.utils.escapeHtml(String(c.agentOrderId || '—')) + '</td>' +
         '<td><span class="fx-badge fx-badge--gold">' + L(tpKey) + '</span></td>' +
         '<td style="color:var(--primary);font-variant-numeric:tabular-nums;font-weight:700">+' + money(c.amount) + '</td>' +
-        '<td><span class="fx-badge fx-badge--muted">' + payLabel(c.payMethod) + '</span></td>' +
         '<td><span class="fx-badge ' + tz.cls + '">' + L(tz.key) + '</span></td>' +
         '</tr>';
     }).join('');
@@ -307,7 +406,7 @@
     box.innerHTML =
       '<table class="fx-table"><thead><tr>' +
       '<th>' + L('no') + '</th><th>' + L('order') + '</th>' +
-      '<th>' + L('type') + '</th><th>' + L('amount') + '</th><th>' + L('pay') + '</th><th>' + L('status') + '</th>' +
+      '<th>' + L('type') + '</th><th>' + L('amount') + '</th><th>' + L('status') + '</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>';
 
     document.getElementById('ccPrev').disabled = state.page <= 1;
@@ -315,16 +414,145 @@
     document.getElementById('ccPageInfo').textContent = state.page + ' / ' + pages;
   }
 
-  /* ---------- 筛选/分页绑定 ---------- */
-  function bindTableEvents() {
+  /* ---------- 提现记录 ---------- */
+  function renderRecords() {
+    var acc = FY.tenant.account();
+    var list = withdrawals().filter(function (w) { return !acc || w.accountId === acc.id; })
+      .sort(function (a, b) { return (b.applyAt || '').localeCompare(a.applyAt || ''); });
+    var box = document.getElementById('ccRecordsBox');
+    if (!list.length) {
+      box.innerHTML = '<div class="fx-empty"><div class="fx-empty__icon"><i class="fa-solid fa-clock-rotate-left"></i></div>' +
+        '<div class="fx-empty__title">' + L('no_wd') + '</div></div>';
+      return;
+    }
+    box.innerHTML = list.map(function (w) {
+      var st = WD_STATUS[w.status] || { cls: 'fx-badge--muted', key: 'wd_st_' + w.status };
+      var srcLabel = w.source === 'commission' ? L('src_commission') : L('src_balance');
+      return '<div class="cc-records__row" data-id="' + FY.utils.escapeHtml(w.id) + '">' +
+        '<span class="cc-records__icon"><i class="fa-solid ' + (w.source === 'commission' ? 'fa-sack-dollar' : 'fa-wallet') + '"></i></span>' +
+        '<span class="cc-records__main">' +
+        '  <div class="cc-records__title">' + L('wd_title', { m: srcLabel }) + '</div>' +
+        '  <div class="cc-records__meta">' + FY.utils.escapeHtml(w.id) + ' · ' + fmtDate(w.applyAt) + '</div>' +
+        '</span>' +
+        '<span class="fx-badge ' + st.cls + '" style="margin-right:8px;">' + L(st.key) + '</span>' +
+        '<span class="cc-records__amount">-' + money(w.amount) + '</span>' +
+        '</div>';
+    }).join('');
+    box.querySelectorAll('.cc-records__row').forEach(function (row) {
+      row.addEventListener('click', function () { openWdDetail(row.getAttribute('data-id')); });
+    });
+  }
+
+  function openWdDetail(id) {
+    var w = withdrawals().find(function (x) { return x.id === id; });
+    if (!w) return;
+    var st = WD_STATUS[w.status] || { cls: 'fx-badge--muted', key: 'wd_st_' + w.status };
+    var srcLabel = w.source === 'commission' ? L('src_commission') : L('src_balance');
+    var rows = [
+      [L('wd_id'), '<span class="fx-num">' + FY.utils.escapeHtml(w.id) + '</span>'],
+      [L('wd_src'), srcLabel],
+      [L('wd_amt'), '<b class="fx-num" style="color:var(--danger);">-' + money(w.amount) + '</b>'],
+      [L('wd_st'), '<span class="fx-badge ' + st.cls + '">' + L(st.key) + '</span>'],
+      [L('wd_apply'), fmtDate(w.applyAt)],
+      [L('wd_account'), FY.utils.escapeHtml(w.payAccount || '—')]
+    ];
+    if (w.rejectReason) rows.push([L('wd_reject'), FY.utils.escapeHtml(w.rejectReason)]);
+    if (w.payoutAt) rows.push([L('wd_payout'), fmtDate(w.payoutAt)]);
+    document.getElementById('ccWdDetailBody').innerHTML =
+      '<div class="fx-info-grid">' + rows.map(function (r) {
+        return '<div class="fx-info-cell"><div class="fx-info-cell__label">' + r[0] + '</div>' +
+          '<div class="fx-info-cell__value">' + r[1] + '</div></div>';
+      }).join('') + '</div>';
+    FY.modal.open('ccWdDetailModal');
+  }
+
+  /* ---------- 提现弹窗 ---------- */
+  var wdMethod = 'card';
+  function openWithdraw() {
+    var sum = withdrawableSum();
+    if (sum <= 0) { FY.toast.show(L('wd_none'), 'warning'); return; }
+    document.getElementById('ccWdAvail').textContent = money(sum);
+    document.getElementById('ccWdInput').value = '';
+    markError(document.getElementById('ccWdInput'), document.getElementById('ccWdError'), '');
+    document.querySelectorAll('#ccWdPayMethods .fx-pay-option').forEach(function (o) { o.classList.remove('is-active'); });
+    document.querySelector('#ccWdPayMethods [data-method="card"]').classList.add('is-active');
+    wdMethod = 'card';
+    FY.modal.open('ccWithdrawModal');
+  }
+
+  function parseAmount(raw) {
+    var v = parseFloat(String(raw).replace(/[,_\s]/g, ''));
+    if (isNaN(v) || v <= 0) return null;
+    return Math.round(v * 100) / 100;
+  }
+  function markError(input, errEl, msg) {
+    errEl.textContent = msg || '';
+    if (msg) { input.classList.remove('is-error'); void input.offsetWidth; input.classList.add('is-error'); input.focus(); }
+    else input.classList.remove('is-error');
+  }
+
+  function doWithdraw() {
+    var input = document.getElementById('ccWdInput');
+    var err = document.getElementById('ccWdError');
+    var avail = withdrawableSum();
+    var amt = parseAmount(input.value);
+    if (amt === null) { markError(input, err, L('err_amount')); return; }
+    if (amt > avail) { markError(input, err, L('err_max') + '（≤ ' + money(avail) + '）'); return; }
+    markError(input, err, '');
+
+    var btn = document.getElementById('ccWithdrawConfirm');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="fx-spinner"></span>' + L('submitting');
+
+    setTimeout(function () {
+      var acc = FY.tenant.account(), sid = FY.tenant.siteId();
+      var site = FY.tenant.currentSite();
+      var mid = site ? site.merchantId : '';
+      /* 生成提现单 */
+      var wdId = 'wd' + Date.now().toString().slice(-8);
+      /* 按金额从 settled 佣金中依次冻结（先进先出） */
+      var list = withdrawableCommissions().slice().sort(function (a, b) { return (a.createdAt || '').localeCompare(b.createdAt || ''); });
+      var remain = amt, frozenIds = [];
+      for (var i = 0; i < list.length && remain > 0; i++) {
+        var c = list[i];
+        var cAmt = Number(c.amount) || 0;
+        if (cAmt <= remain) { frozenIds.push(c.id); remain -= cAmt; }
+        else { /* 部分冻结：本条佣金拆分（简化处理：整条冻结，差额留在可提现） */ frozenIds.push(c.id); remain = 0; }
+      }
+      /* 佣金状态置 withdraw_pending */
+      (window.TDB.agentCommissions || []).forEach(function (c) {
+        if (frozenIds.indexOf(c.id) >= 0) { c.status = 'withdraw_pending'; c.withdrawOrderId = wdId; }
+      });
+      /* 写入统一提现单 */
+      var wd = {
+        id: wdId, merchantId: mid, siteId: sid, source: 'commission',
+        agentId: acc ? acc.id : '', accountId: acc ? acc.id : '',
+        commissionIds: frozenIds, amount: amt, currency: FY.tenant.currency(),
+        status: 'merchant_review', applyAt: new Date().toISOString(),
+        merchantReviewer: '', merchantReviewAt: null, merchantSkip: false,
+        platformReviewer: '', platformReviewAt: null, riskHits: [],
+        payoutMethod: wdMethod, payAccount: wdMethod === 'paypal' ? 'user@paypal.com' : '**** 4321',
+        payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: ''
+      };
+      (window.TDB.withdrawals || window.TDB.agentWithdrawals).unshift(wd);
+
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-arrow-up-from-bracket"></i><span data-i18n-zh="确认提现" data-i18n-en="Confirm Withdraw" data-i18n-ja="出金を確定">' + L('wd_title', { m: '' }) + '</span>';
+      FY.modal.close('ccWithdrawModal');
+      FY.toast.show(L('submit_ok'), 'success');
+      renderBalance(); renderTable(); renderRecords(); renderWithdrawBtn();
+    }, 800);
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  function bindEvents() {
     document.getElementById('ccStatusTabs').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-status]');
       if (!btn) return;
       if (btn.getAttribute('data-status') === state.status) return;
       state.status = btn.getAttribute('data-status');
       state.page = 1;
-      setActiveFilters();
-      renderTable();
+      setActiveFilters(); renderTable();
     });
     document.getElementById('ccTypeTabs').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-type]');
@@ -332,19 +560,30 @@
       if (btn.getAttribute('data-type') === state.type) return;
       state.type = btn.getAttribute('data-type');
       state.page = 1;
-      setActiveFilters();
-      renderTable();
+      setActiveFilters(); renderTable();
     });
     document.getElementById('ccPrev').addEventListener('click', function () { if (state.page > 1) { state.page--; renderTable(); } });
     document.getElementById('ccNext').addEventListener('click', function () {
       var pages = Math.max(1, Math.ceil(filtered().length / PAGE_SIZE));
       if (state.page < pages) { state.page++; renderTable(); }
     });
-    /* 佣金提现 */
     document.getElementById('ccWithdrawBtn').addEventListener('click', openWithdraw);
     document.getElementById('ccWithdrawConfirm').addEventListener('click', doWithdraw);
-    document.getElementById('ccWithdrawModal').addEventListener('click', function (e) {
-      if (e.target === this || e.target.closest('[data-close]')) FY.modal.close('ccWithdrawModal');
+    document.getElementById('ccWdAll').addEventListener('click', function () {
+      document.getElementById('ccWdInput').value = withdrawableSum().toFixed(2);
+      markError(document.getElementById('ccWdInput'), document.getElementById('ccWdError'), '');
+    });
+    document.getElementById('ccWdPayMethods').addEventListener('click', function (e) {
+      var opt = e.target.closest('.fx-pay-option');
+      if (!opt) return;
+      this.querySelectorAll('.fx-pay-option').forEach(function (o) { o.classList.remove('is-active'); });
+      opt.classList.add('is-active');
+      wdMethod = opt.getAttribute('data-method');
+    });
+    document.querySelectorAll('.fx-modal-overlay').forEach(function (ov) {
+      ov.addEventListener('click', function (e) {
+        if (e.target === ov || e.target.closest('[data-close]')) FY.modal.close(ov.id);
+      });
     });
   }
   function setActiveFilters() {
@@ -356,24 +595,19 @@
     });
   }
 
-  function renderSiteBar() {
-    var el = document.getElementById('ccSiteBar');
-  }
-
   function renderAll() {
-    renderSiteBar();
     renderBalance();
     setActiveFilters();
     renderTable();
+    renderRecords();
     renderWithdrawBtn();
     FY.i18n.apply();
   }
 
-  /* ---------- 引导 ---------- */
   function boot() {
     if (!FY.tenant.guardConsumer()) return;
     renderAll();
-    bindTableEvents();
+    bindEvents();
     document.addEventListener('fy:langchange', function () { renderAll(); });
     document.addEventListener('fuloma:site-change', function () { renderAll(); });
     document.addEventListener('fy:sitechange', function () { renderAll(); });

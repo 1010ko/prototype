@@ -47,9 +47,12 @@
       </button>
     </div>
     <div class="fx-wallet-card__value fx-num" id="balanceValue">—</div>
-    <div style="display:flex;gap:20px;margin-top:4px;font-size:12.5px;" id="balanceSub">
+    <div style="display:flex;gap:20px;margin-top:4px;font-size:12.5px;flex-wrap:wrap;" id="balanceSub">
       <span style="color:var(--text-4);" data-i18n-zh="可用余额" data-i18n-en="Available" data-i18n-ja="利用可能">可用余额</span>
       <b class="fx-num" style="color:var(--success);" id="balAvailable">—</b>
+      <span style="margin:0 2px;color:var(--text-4);">|</span>
+      <span style="color:#FFD700;" data-i18n-zh="佣金余额" data-i18n-en="Commission" data-i18n-ja="コミッション">佣金余额</span>
+      <b class="fx-num" style="color:#FFD700;" id="balCommission">—</b>
       <span style="margin:0 2px;color:var(--text-4);">|</span>
       <span style="color:var(--text-4);" data-i18n-zh="待结算" data-i18n-en="Pending" data-i18n-ja="清算待ち">待结算</span>
       <b class="fx-num" style="color:var(--warning);" id="balPending">—</b>
@@ -246,9 +249,10 @@
       recharge_ok: '充值成功，余额已到账',
       err_amount: '请输入有效金额', err_amount_max: '单笔充值金额超出上限',
       paying: '支付处理中…', pay_label: '确认支付',
-      withdraw_ok: '提现申请已提交，预计到账 1-3 个工作日', withdraw_to_label: '提现至',
+      withdraw_ok: '提现申请已提交，审核通过后 1-3 个工作日到账', withdraw_to_label: '提现至',
       wd_avail: '可用余额', err_wd_amount: '请输入有效提现金额', err_wd_max: '提现金额超出可用余额',
-      wd_card: '银行卡（Visa / Mastercard）', wd_paypal: 'PayPal 账户'
+      wd_card: '银行卡（Visa / Mastercard）', wd_paypal: 'PayPal 账户',
+      wd_account: '收款账户', wd_reject: '驳回原因', wd_payout: '到账时间'
     },
     en: {
       month_spend: 'Spent (MTD)', month_income: 'Income (MTD)', frozen: 'Frozen', total_spent: 'Total Spent',
@@ -258,9 +262,10 @@
       recharge_ok: 'Top-up successful, balance updated',
       err_amount: 'Please enter a valid amount', err_amount_max: 'Amount exceeds the single top-up limit',
       paying: 'Processing…', pay_label: 'Confirm Payment',
-      withdraw_ok: 'Withdrawal submitted, expected in 1-3 business days', withdraw_to_label: 'To',
+      withdraw_ok: 'Withdrawal submitted, arrives in 1-3 business days after approval', withdraw_to_label: 'To',
       wd_avail: 'Available', err_wd_amount: 'Please enter a valid amount', err_wd_max: 'Amount exceeds available balance',
-      wd_card: 'Bank Card (Visa / Mastercard)', wd_paypal: 'PayPal Account'
+      wd_card: 'Bank Card (Visa / Mastercard)', wd_paypal: 'PayPal Account',
+      wd_account: 'Pay To', wd_reject: 'Reject Reason', wd_payout: 'Paid At'
     },
     ja: {
       month_spend: '今月の支出', month_income: '今月の収入', frozen: '凍結金額', total_spent: '累計消費',
@@ -270,9 +275,10 @@
       recharge_ok: 'チャージが完了しました',
       err_amount: '有効な金額を入力してください', err_amount_max: '1回のチャージ上限を超えています',
       paying: '処理中…', pay_label: '支払いを確定',
-      withdraw_ok: '出金申請を送信しました（1〜3営業日到着予定）', withdraw_to_label: '宛先',
+      withdraw_ok: '出金申請を送信しました（審査後 1〜3 営業日）', withdraw_to_label: '宛先',
       wd_avail: '利用可能残高', err_wd_amount: '有効な金額を入力してください', err_wd_max: '利用可能残高を超えています',
-      wd_card: '銀行カード（Visa / Mastercard）', wd_paypal: 'PayPal アカウント'
+      wd_card: '銀行カード（Visa / Mastercard）', wd_paypal: 'PayPal アカウント',
+      wd_account: '出金先', wd_reject: '却下理由', wd_payout: '入金日'
     }
   };
   function L(key) {
@@ -288,20 +294,54 @@
     withdraw: { icon: 'fa-arrow-up', i18n: 'tx_withdraw' }
   };
 
+  /* 提现单六态映射（消费端展示） */
+  var WD_STATUS = {
+    merchant_review:  { text: '审核中', tone: 'warning' },
+    platform_review:  { text: '平台复审中', tone: 'info' },
+    payout_pending:   { text: '待打款', tone: 'info' },
+    paid:             { text: '已到账', tone: 'success' },
+    rejected:         { text: '已驳回', tone: 'danger' },
+    failed:           { text: '打款失败', tone: 'danger' }
+  };
+  function withdrawals() { return ((window.TDB && window.TDB.withdrawals) || []).slice(); }
+  function userWithdrawals() {
+    var acc = FY.tenant.account();
+    return withdrawals().filter(function (w) { return w.source === 'balance' && (!acc || w.accountId === acc.id); });
+  }
+  /* 在途提现冻结金额 = 非终态提现单金额合计 */
+  function withdrawFrozen() {
+    return userWithdrawals().filter(function (w) {
+      return w.status !== 'paid' && w.status !== 'rejected' && w.status !== 'failed';
+    }).reduce(function (s, w) { return s + (Number(w.amount) || 0); }, 0);
+  }
+  /* 可用余额 = 储值余额 − 在途提现冻结 */
+  function availableBalance() { return Math.max(0, FY.tenant.balance() - withdrawFrozen()); }
+
+  /* 可提现佣金余额 = settled 累加（对齐 agent-commission.html 口径） */
+  function commissionAvailable() {
+    var acc = FY.tenant.account(), sid = FY.tenant.siteId();
+    return ((window.TDB && window.TDB.agentCommissions) || []).filter(function (c) {
+      return c.status === 'settled' && (!acc || c.accountId === acc.id) && c.siteId === sid;
+    }).reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
+  }
+
   /* ---------- 状态 ---------- */
   var balanceHidden = false;
   var curFilter = 'all';
   var rechargeMethod = 'card';
   var withdrawMethod = 'card';
 
-  /* ---------- 渲染：余额（三值口径：可用/待结算/合计） ---------- */
+  /* ---------- 渲染：余额（可用/佣金/待结算/合计） ---------- */
   function renderBalance() {
     var el = document.getElementById('balanceValue');
     var bd = FY.tenant.balanceBreakdown();
-    el.textContent = balanceHidden ? '••••••' : FY.tenant.money(bd.total);
+    var avail = availableBalance();
+    var comm = commissionAvailable();
+    el.textContent = balanceHidden ? '••••••' : FY.tenant.money(avail + comm);
     var icon = document.querySelector('#eyeBtn i');
     icon.className = balanceHidden ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
-    document.getElementById('balAvailable').textContent = balanceHidden ? '••••••' : FY.tenant.money(bd.available);
+    document.getElementById('balAvailable').textContent = balanceHidden ? '••••••' : FY.tenant.money(avail);
+    document.getElementById('balCommission').textContent = balanceHidden ? '••••••' : FY.tenant.money(comm);
     document.getElementById('balPending').textContent = balanceHidden ? '••••••' : FY.tenant.money(bd.pending);
   }
 
@@ -321,14 +361,27 @@
     });
     document.getElementById('statSpend').textContent = '-' + FY.tenant.money(spend);
     document.getElementById('statIncome').textContent = '+' + FY.tenant.money(income);
-    /* 冻结金额 = 待结算佣金（settled 未提现） */
-    document.getElementById('statFrozen').textContent = FY.tenant.money(bd.pending);
+    /* 冻结金额 = 待结算佣金 + 在途提现冻结 */
+    document.getElementById('statFrozen').textContent = FY.tenant.money(bd.pending + withdrawFrozen());
     document.getElementById('statTotal').textContent = FY.tenant.money(total);
   }
 
   /* ---------- 渲染：交易明细 ---------- */
   function renderTxns() {
-    var list = FY.wallet.txns().filter(function (t) {
+    /* 合并 wallet 流水与提现单（balance 来源） */
+    var walletTxns = FY.wallet.txns();
+    var wdTxns = userWithdrawals().map(function (w) {
+      var method = w.payoutMethod === 'paypal' ? 'PayPal' : (w.payoutMethod === 'offline' ? '线下打款' : 'Bank Card');
+      return {
+        type: 'withdraw', title: '余额提现 · ' + method, amount: -Number(w.amount || 0),
+        status: w.status, time: FY.utils.formatDate(w.applyAt, 'YYYY-MM-DD HH:mm'),
+        txnNo: w.id, orderNo: '', _wd: w
+      };
+    });
+    var all = walletTxns.concat(wdTxns).sort(function (a, b) {
+      return (b.time || '').localeCompare(a.time || '');
+    });
+    var list = all.filter(function (t) {
       return curFilter === 'all' || t.type === curFilter;
     });
     var box = document.getElementById('txnList');
@@ -337,10 +390,12 @@
     box.innerHTML = list.map(function (t, i) {
       var meta = TXN_META[t.type] || TXN_META.consume;
       var amt = Number(t.amount);
-      var amtCls = t.status === 'processing' ? 'is-pending' : (amt > 0 ? 'is-in' : 'is-out');
+      var isWd = !!t._wd;
+      var wdSt = isWd ? (WD_STATUS[t.status] || { text: t.status, tone: 'muted' }) : null;
+      var amtCls = isWd ? (wdSt.tone === 'success' ? 'is-out' : 'is-pending') : (t.status === 'processing' ? 'is-pending' : (amt > 0 ? 'is-in' : 'is-out'));
       var amtStr = (amt > 0 ? '+' : '-') + FY.tenant.money(Math.abs(amt));
-      var stTxt = t.status === 'processing' ? L('st_processing') : L('st_success');
-      var stCls = t.status === 'processing' ? 'warning' : 'success';
+      var stTxt = isWd ? wdSt.text : (t.status === 'processing' ? L('st_processing') : L('st_success'));
+      var stCls = isWd ? wdSt.tone : (t.status === 'processing' ? 'warning' : 'success');
       return '<div class="fx-txn-row" data-idx="' + i + '">' +
         '<span class="fx-txn-row__icon fx-txn-row__icon--' + t.type + '"><i class="fa-solid ' + meta.icon + '"></i></span>' +
         '<span class="fx-txn-row__info">' +
@@ -370,15 +425,23 @@
     if (!t) return;
     var meta = TXN_META[t.type] || TXN_META.consume;
     var amt = Number(t.amount);
+    var isWd = !!t._wd;
+    var wdSt = isWd ? (WD_STATUS[t.status] || { text: t.status, tone: 'muted' }) : null;
+    var stTxt = isWd ? wdSt.text : (t.status === 'processing' ? L('st_processing') : L('st_success'));
     var rows = [
       [L('detail_title'), FY.utils.escapeHtml(t.title || FY.t((TXN_META[t.type] || TXN_META.consume).i18n))],
       [L('detail_type'), FY.t(meta.i18n)],
-      [L('detail_status'), t.status === 'processing' ? L('st_processing') : L('st_success')],
+      [L('detail_status'), stTxt],
       [L('detail_amount'), '<b class="fx-num" style="color:' + (amt > 0 ? 'var(--success)' : 'var(--text-1)') + ';">' +
         (amt > 0 ? '+' : '-') + FY.tenant.money(Math.abs(amt)) + '</b>'],
       [L('detail_time'), FY.utils.escapeHtml(t.time || '—')],
       [L('detail_txnno'), '<span class="fx-num">' + FY.utils.escapeHtml(t.txnNo || '—') + '</span>']
     ];
+    if (isWd) {
+      rows.push([L('wd_account'), FY.utils.escapeHtml(t._wd.payAccount || '—')]);
+      if (t._wd.rejectReason) rows.push([L('wd_reject'), FY.utils.escapeHtml(t._wd.rejectReason)]);
+      if (t._wd.payoutAt) rows.push([L('wd_payout'), FY.utils.formatDate(t._wd.payoutAt, 'YYYY-MM-DD HH:mm')]);
+    }
     if (t.orderNo) {
       rows.push([L('detail_order'), '<span class="fx-num">' + FY.utils.escapeHtml(t.orderNo) + '</span>' +
         '<button type="button" class="fx-copy-btn" data-copy="' + FY.utils.escapeHtml(t.orderNo) + '"><i class="fa-regular fa-copy"></i></button>']);
@@ -451,7 +514,7 @@
 
   /* ---------- 提现 ---------- */
   function openWithdraw() {
-    var avail = FY.tenant.balance();
+    var avail = availableBalance();
     document.getElementById('wdAvail').textContent = FY.tenant.money(avail);
     document.getElementById('wdInput').value = '';
     markError(document.getElementById('wdInput'), document.getElementById('wdError'), '');
@@ -461,7 +524,7 @@
   function doWithdraw() {
     var input = document.getElementById('wdInput');
     var err = document.getElementById('wdError');
-    var avail = FY.tenant.balance();
+    var avail = availableBalance();
     var amt = parseAmount(input.value);
     if (amt === null) { markError(input, err, L('err_wd_amount')); return; }
     if (amt > avail) { markError(input, err, L('err_wd_max') + '（≤ ' + FY.tenant.money(avail) + '）'); return; }
@@ -469,26 +532,32 @@
     var btn = document.getElementById('wdConfirm');
     btn.disabled = true;
     btn.innerHTML = '<span class="fx-spinner"></span>' + L('paying');
-    /* 模拟提现处理 1.2s：从站点储值钱包余额扣减（直接改写 TDB.balances） */
+    /* 提交即冻结：生成提现单，状态 merchant_review，金额从可用余额中冻结（不直接扣减 TDB.balances） */
     setTimeout(function () {
       var acc = FY.tenant.account(), sid = FY.tenant.siteId();
-      var recs = (window.TDB && window.TDB.balances) || [];
-      for (var ri = 0; ri < recs.length; ri++) {
-        if (acc && recs[ri].accountId === acc.id && recs[ri].siteId === sid) {
-          recs[ri].balance = Math.max(0, Number(recs[ri].balance || 0) - amt);
-          break;
-        }
-      }
+      var site = FY.tenant.currentSite();
+      var mid = site ? site.merchantId : '';
+      var wdId = 'wd' + Date.now().toString().slice(-8);
       var method = withdrawMethod === 'paypal' ? 'PayPal' : 'Bank Card';
-      FY.wallet.addTxn({ type: 'withdraw', title: '余额提现 · ' + method, amount: -amt, status: 'success', orderNo: '' });
+      var wd = {
+        id: wdId, merchantId: mid, siteId: sid, source: 'balance',
+        agentId: '', accountId: acc ? acc.id : '', commissionIds: [],
+        amount: amt, currency: FY.tenant.currency(), status: 'merchant_review',
+        applyAt: new Date().toISOString(),
+        merchantReviewer: '', merchantReviewAt: null, merchantSkip: false,
+        platformReviewer: '', platformReviewAt: null, riskHits: [],
+        payoutMethod: withdrawMethod, payAccount: withdrawMethod === 'paypal' ? 'user@paypal.com' : '**** 4321',
+        payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: ''
+      };
+      (window.TDB.withdrawals || window.TDB.agentWithdrawals).unshift(wd);
       btn.disabled = false;
       btn.innerHTML = '<span data-i18n-zh="确认提现" data-i18n-en="Confirm Withdraw" data-i18n-ja="出金を確定">' + L('tx_withdraw') + '</span>';
       var top = document.getElementById('fxTopbarBalance');
       if (top) top.textContent = FY.tenant.money(FY.db.myBalance());
       renderAll();
       FY.modal.close('withdrawModal');
-      FY.toast.show(L('withdraw_ok') + ' -' + FY.tenant.money(amt), 'success');
-    }, 1200);
+      FY.toast.show(L('withdraw_ok'), 'success');
+    }, 800);
   }
 
   /* ---------- 事件绑定 ---------- */

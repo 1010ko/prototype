@@ -20,8 +20,7 @@
     .product-cell__name { font-weight:500; font-size:13px; }
     .product-cell__sku { font-size:12px; color:var(--text-tertiary); }
     .status-tag { display:inline-flex; align-items:center; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:500; border:1px solid transparent; white-space:nowrap; }
-    .st-pending_pay { background:#FEF3C7; color:#92400E; border-color:#FCD34D; }
-    .st-paid { background:#DBEAFE; color:#1D4ED8; border-color:#93C5FD; }
+    .st-pending { background:#FEF3C7; color:#92400E; border-color:#FCD34D; }
     .st-fulfilling { background:#EDE9FE; color:#5B21B6; border-color:#C4B5FD; }
     .st-completed { background:#DCFCE7; color:#166534; border-color:#86EFAC; }
     .st-failed { background:#FEE2E2; color:#991B1B; border-color:#FCA5A5; }
@@ -33,10 +32,6 @@
     .ct-card-key { background:#ECFDF5; color:#059669; }
     .ct-activation { background:#DBEAFE; color:#2563EB; }
     .ct-recharge { background:#FEF3C7; color:#D97706; }
-    .progress-wrap { margin-top:4px; width:120px; }
-    .progress-bar { height:4px; background:var(--border-color-split); border-radius:2px; overflow:hidden; }
-    .progress-fill { height:100%; background:var(--primary-color); border-radius:2px; transition:width .3s; }
-    .progress-text { font-size:11px; color:var(--text-tertiary); margin-top:2px; }
     .error-state { display:none; flex-direction:column; align-items:center; justify-content:center; padding:48px 24px; color:var(--text-tertiary); }
     .error-state__icon { width:56px; height:56px; color:var(--color-warning); margin-bottom:16px; }
     .error-state__text { font-size:14px; margin-bottom:16px; }
@@ -120,10 +115,14 @@
         <div class="filter-bar">
           <input class="fl-input" id="fKeyword" type="text" placeholder="关键词：企业 / 商品 / 采购单号">
           <input class="fl-input" id="fOrderNo" type="text" placeholder="采购单号">
-          <select class="fl-select" id="fStatus">
-            <option value="">全部状态</option>
-            <option value="pending_pay">待支付</option>
+          <select class="fl-select" id="fPayStatus">
+            <option value="">全部支付状态</option>
+            <option value="unpaid">未支付</option>
             <option value="paid">已支付</option>
+          </select>
+          <select class="fl-select" id="fFulfillStatus">
+            <option value="">全部履约状态</option>
+            <option value="pending">待履约</option>
             <option value="fulfilling">履约中</option>
             <option value="completed">已完成</option>
             <option value="failed">履约失败</option>
@@ -152,7 +151,7 @@
               <th>数量</th>
               <th>金额</th>
               <th>支付状态</th>
-              <th>状态</th>
+              <th>履约状态</th>
               <th>提交时间</th>
               <th>操作</th>
             </tr>
@@ -221,14 +220,13 @@
   FuloMaTabs.openTab('enterprise-purchase-orders');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'enterprise-purchase-orders');
 
-  // -- Constants Mapping --
-  var STATUS_MAP = {
-    pending_pay: { text: '待支付',     cls: 'st-pending_pay' },
-    paid:        { text: '已支付',     cls: 'st-paid' },
-    fulfilling:  { text: '履约中',     cls: 'st-fulfilling' },
-    completed:   { text: '已完成',     cls: 'st-completed' },
-    failed:      { text: '履约失败',   cls: 'st-failed' },
-    cancelled:   { text: '已取消',     cls: 'st-cancelled' }
+  // -- Constants Mapping（与商户端 enterprise-purchase-orders 对齐：支付状态 + 履约状态双字段）--
+  var FULFILL_MAP = {
+    pending:    { text: '待履约',   cls: 'st-pending' },
+    fulfilling: { text: '履约中',   cls: 'st-fulfilling' },
+    completed:  { text: '已完成',   cls: 'st-completed' },
+    failed:     { text: '履约失败', cls: 'st-failed' },
+    cancelled:  { text: '已取消',   cls: 'st-cancelled' }
   };
   var PAY_MAP = {
     unpaid: { text: '未支付', cls: 'pt-unpaid' },
@@ -245,24 +243,24 @@
     { key: 'recharge', text: '充值额度' }
   ];
 
-  // -- Seed data (16 records, covering 6 status values) --
+  // -- Seed data (16 records, covering payStatus × fulfillStatus combos) --
   var SEED_ORDERS = [
-    { id: 'PO20261006001', merchant: 'FuloMax香港站', enterpriseId: 'EU001', enterprise: 'Beijing Huaxia Welfare Tech', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 200, unitPrice: 94, totalAmount: 18800, payStatus: 'paid', status: 'paid', shareQty: 0, supplier: '', submitTime: '2026-10-06 09:15:33', payTime: '2026-10-06 09:20:11', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006002', merchant: 'FuloMax香港站', enterpriseId: 'EU002', enterprise: 'Shanghai Julli Group', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 500, unitPrice: 24, totalAmount: 12000, payStatus: 'paid', status: 'completed', shareQty: 500, supplier: 'Supplier B - Membership Service', submitTime: '2026-10-05 16:42:10', payTime: '2026-10-05 16:45:00', fulfillTime: '2026-10-05 17:00:00', completeTime: '2026-10-05 17:30:00', cancelReason: '', failReason: '' },
-    { id: 'PO20261006003', merchant: 'FuloMax新加坡站', enterpriseId: 'EU003', enterprise: 'Shenzhen Pengcheng Electronics', productName: '游戏点卡1000点', sku: '1000点·通用', cardType: 'recharge', qty: 1000, unitPrice: 9.8, totalAmount: 9800, payStatus: 'paid', status: 'completed', shareQty: 1000, supplier: 'Supplier C - Game Top-up', submitTime: '2026-10-05 11:28:45', payTime: '2026-10-05 11:30:00', fulfillTime: '2026-10-05 12:00:00', completeTime: '2026-10-05 13:15:00', cancelReason: '', failReason: '' },
-    { id: 'PO20261006004', merchant: 'FuloMax日本站', enterpriseId: 'EU001', enterprise: 'Beijing Huaxia Welfare Tech', productName: '办公软件激活码', sku: '专业版·1年授权', cardType: 'activation', qty: 50, unitPrice: 280, totalAmount: 14000, payStatus: 'unpaid', status: 'pending_pay', shareQty: 0, supplier: '', submitTime: '2026-10-06 10:05:18', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006005', merchant: 'FuloMax新加坡站', enterpriseId: 'EU005', enterprise: 'Hangzhou Yunduan Network', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 100, unitPrice: 96, totalAmount: 9600, payStatus: 'paid', status: 'fulfilling', shareQty: 40, supplier: 'Supplier A - Digital Content', submitTime: '2026-10-06 08:30:00', payTime: '2026-10-06 08:35:00', fulfillTime: '2026-10-06 09:00:00', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006006', merchant: 'FuloMax香港站', enterpriseId: 'EU002', enterprise: 'Shanghai Julli Group', productName: '话费充值$50', sku: '手机话费·$50面额', cardType: 'recharge', qty: 300, unitPrice: 48.5, totalAmount: 14550, payStatus: 'paid', status: 'fulfilling', shareQty: 120, supplier: 'Supplier D - Airtime Top-up', submitTime: '2026-10-04 14:20:33', payTime: '2026-10-04 14:25:00', fulfillTime: '2026-10-04 14:50:00', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006007', merchant: 'FuloMax日本站', enterpriseId: 'EU003', enterprise: 'Shenzhen Pengcheng Electronics', productName: '云存储空间1TB', sku: '1TB·年度订阅', cardType: 'activation', qty: 60, unitPrice: 180, totalAmount: 10800, payStatus: 'paid', status: 'failed', shareQty: 35, supplier: 'Supplier E - Cloud Service', submitTime: '2026-10-01 17:10:55', payTime: '2026-10-01 17:15:00', fulfillTime: '2026-10-01 17:40:00', completeTime: '', cancelReason: '', failReason: '供应商接口异常，部分卡密未返回' },
-    { id: 'PO20261006008', merchant: 'FuloMax新加坡站', enterpriseId: 'EU006', enterprise: 'Chengdu Rongcheng Trading', productName: '视频VIP月卡', sku: 'VIP月度·1个月', cardType: 'activation', qty: 80, unitPrice: 12, totalAmount: 960, payStatus: 'unpaid', status: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-10-02 09:00:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '30分钟未支付，系统自动取消', failReason: '' },
-    { id: 'PO20261006009', merchant: 'FuloMax香港站', enterpriseId: 'EU005', enterprise: 'Hangzhou Yunduan Network', productName: '音乐会员年卡', sku: '年度会员·12个月', cardType: 'card-key', qty: 150, unitPrice: 88, totalAmount: 13200, payStatus: 'paid', status: 'completed', shareQty: 150, supplier: 'Supplier B - Membership Service', submitTime: '2026-09-30 10:12:00', payTime: '2026-09-30 10:15:00', fulfillTime: '2026-09-30 10:40:00', completeTime: '2026-09-30 11:20:00', cancelReason: '', failReason: '' },
-    { id: 'PO20261006010', merchant: 'FuloMax日本站', enterpriseId: 'EU004', enterprise: 'Guangzhou Xinrui Media', productName: '电商购物卡$500', sku: '购物卡·$500面额', cardType: 'recharge', qty: 40, unitPrice: 480, totalAmount: 19200, payStatus: 'unpaid', status: 'pending_pay', shareQty: 0, supplier: '', submitTime: '2026-10-06 11:40:22', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006011', merchant: 'FuloMax新加坡站', enterpriseId: 'EU007', enterprise: 'Wuhan Jiuzhou Tech', productName: '视频VIP季卡', sku: 'VIP季度·3个月', cardType: 'activation', qty: 120, unitPrice: 26, totalAmount: 3120, payStatus: 'paid', status: 'fulfilling', shareQty: 90, supplier: 'Supplier A - Digital Content', submitTime: '2026-10-03 15:05:10', payTime: '2026-10-03 15:08:00', fulfillTime: '2026-10-03 15:30:00', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006012', merchant: 'FuloMax新加坡站', enterpriseId: 'EU002', enterprise: 'Shanghai Julli Group', productName: '游戏点卡500点', sku: '500点·通用', cardType: 'recharge', qty: 800, unitPrice: 4.9, totalAmount: 3920, payStatus: 'paid', status: 'failed', shareQty: 500, supplier: 'Supplier C - Game Top-up', submitTime: '2026-09-29 13:22:41', payTime: '2026-09-29 13:25:00', fulfillTime: '2026-09-29 13:50:00', completeTime: '', cancelReason: '', failReason: '上游供货商份额不足，履约中断' },
-    { id: 'PO20261006013', merchant: 'FuloMax香港站', enterpriseId: 'EU001', enterprise: 'Beijing Huaxia Welfare Tech', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 300, unitPrice: 24, totalAmount: 7200, payStatus: 'paid', status: 'completed', shareQty: 300, supplier: 'Supplier B - Membership Service', submitTime: '2026-09-28 09:48:00', payTime: '2026-09-28 09:52:00', fulfillTime: '2026-09-28 10:10:00', completeTime: '2026-09-28 10:55:00', cancelReason: '', failReason: '' },
-    { id: 'PO20261006014', merchant: 'FuloMax日本站', enterpriseId: 'EU006', enterprise: 'Chengdu Rongcheng Trading', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 60, unitPrice: 92, totalAmount: 5520, payStatus: 'unpaid', status: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-09-27 16:30:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '企业主动取消，暂不采购', failReason: '' },
-    { id: 'PO20261006015', merchant: 'FuloMax香港站', enterpriseId: 'EU005', enterprise: 'Hangzhou Yunduan Network', productName: '云存储空间2TB', sku: '2TB·年度订阅', cardType: 'activation', qty: 30, unitPrice: 320, totalAmount: 9600, payStatus: 'paid', status: 'paid', shareQty: 0, supplier: '', submitTime: '2026-10-06 07:55:00', payTime: '2026-10-06 07:58:00', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006016', merchant: 'FuloMax日本站', enterpriseId: 'EU007', enterprise: 'Wuhan Jiuzhou Tech', productName: '电商购物卡$200', sku: '购物卡·$200面额', cardType: 'recharge', qty: 100, unitPrice: 190, totalAmount: 19000, payStatus: 'paid', status: 'cancelled', shareQty: 0, supplier: 'Supplier F - E-commerce Voucher', submitTime: '2026-09-26 11:15:00', payTime: '2026-09-26 11:18:00', fulfillTime: '', completeTime: '', cancelReason: '运营取消：采购单信息有误，已退回余额', failReason: '' }
+    { id: 'PO20261006001', merchant: 'FuloMax香港站', enterpriseId: 'EU001', enterprise: 'Beijing Huaxia Welfare Tech', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 200, unitPrice: 94, totalAmount: 18800, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 09:15:33', payTime: '2026-10-06 09:20:11', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006002', merchant: 'FuloMax香港站', enterpriseId: 'EU002', enterprise: 'Shanghai Julli Group', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 500, unitPrice: 24, totalAmount: 12000, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 500, supplier: 'Supplier B - Membership Service', submitTime: '2026-10-05 16:42:10', payTime: '2026-10-05 16:45:00', fulfillTime: '2026-10-05 17:00:00', completeTime: '2026-10-05 17:30:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006003', merchant: 'FuloMax新加坡站', enterpriseId: 'EU003', enterprise: 'Shenzhen Pengcheng Electronics', productName: '游戏点卡1000点', sku: '1000点·通用', cardType: 'recharge', qty: 1000, unitPrice: 9.8, totalAmount: 9800, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 1000, supplier: 'Supplier C - Game Top-up', submitTime: '2026-10-05 11:28:45', payTime: '2026-10-05 11:30:00', fulfillTime: '2026-10-05 12:00:00', completeTime: '2026-10-05 13:15:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006004', merchant: 'FuloMax日本站', enterpriseId: 'EU001', enterprise: 'Beijing Huaxia Welfare Tech', productName: '办公软件激活码', sku: '专业版·1年授权', cardType: 'activation', qty: 50, unitPrice: 280, totalAmount: 14000, payStatus: 'unpaid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 10:05:18', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006005', merchant: 'FuloMax新加坡站', enterpriseId: 'EU005', enterprise: 'Hangzhou Yunduan Network', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 100, unitPrice: 96, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 40, supplier: 'Supplier A - Digital Content', submitTime: '2026-10-06 08:30:00', payTime: '2026-10-06 08:35:00', fulfillTime: '2026-10-06 09:00:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006006', merchant: 'FuloMax香港站', enterpriseId: 'EU002', enterprise: 'Shanghai Julli Group', productName: '话费充值$50', sku: '手机话费·$50面额', cardType: 'recharge', qty: 300, unitPrice: 48.5, totalAmount: 14550, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 120, supplier: 'Supplier D - Airtime Top-up', submitTime: '2026-10-04 14:20:33', payTime: '2026-10-04 14:25:00', fulfillTime: '2026-10-04 14:50:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006007', merchant: 'FuloMax日本站', enterpriseId: 'EU003', enterprise: 'Shenzhen Pengcheng Electronics', productName: '云存储空间1TB', sku: '1TB·年度订阅', cardType: 'activation', qty: 60, unitPrice: 180, totalAmount: 10800, payStatus: 'paid', fulfillStatus: 'failed', shareQty: 35, supplier: 'Supplier E - Cloud Service', submitTime: '2026-10-01 17:10:55', payTime: '2026-10-01 17:15:00', fulfillTime: '2026-10-01 17:40:00', completeTime: '', cancelReason: '', failReason: '供应商接口异常，部分卡密未返回' },
+    { id: 'PO20261006008', merchant: 'FuloMax新加坡站', enterpriseId: 'EU006', enterprise: 'Chengdu Rongcheng Trading', productName: '视频VIP月卡', sku: 'VIP月度·1个月', cardType: 'activation', qty: 80, unitPrice: 12, totalAmount: 960, payStatus: 'unpaid', fulfillStatus: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-10-02 09:00:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '30分钟未支付，系统自动取消', failReason: '' },
+    { id: 'PO20261006009', merchant: 'FuloMax香港站', enterpriseId: 'EU005', enterprise: 'Hangzhou Yunduan Network', productName: '音乐会员年卡', sku: '年度会员·12个月', cardType: 'card-key', qty: 150, unitPrice: 88, totalAmount: 13200, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 150, supplier: 'Supplier B - Membership Service', submitTime: '2026-09-30 10:12:00', payTime: '2026-09-30 10:15:00', fulfillTime: '2026-09-30 10:40:00', completeTime: '2026-09-30 11:20:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006010', merchant: 'FuloMax日本站', enterpriseId: 'EU004', enterprise: 'Guangzhou Xinrui Media', productName: '电商购物卡$500', sku: '购物卡·$500面额', cardType: 'recharge', qty: 40, unitPrice: 480, totalAmount: 19200, payStatus: 'unpaid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 11:40:22', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006011', merchant: 'FuloMax新加坡站', enterpriseId: 'EU007', enterprise: 'Wuhan Jiuzhou Tech', productName: '视频VIP季卡', sku: 'VIP季度·3个月', cardType: 'activation', qty: 120, unitPrice: 26, totalAmount: 3120, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 90, supplier: 'Supplier A - Digital Content', submitTime: '2026-10-03 15:05:10', payTime: '2026-10-03 15:08:00', fulfillTime: '2026-10-03 15:30:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006012', merchant: 'FuloMax新加坡站', enterpriseId: 'EU002', enterprise: 'Shanghai Julli Group', productName: '游戏点卡500点', sku: '500点·通用', cardType: 'recharge', qty: 800, unitPrice: 4.9, totalAmount: 3920, payStatus: 'paid', fulfillStatus: 'failed', shareQty: 500, supplier: 'Supplier C - Game Top-up', submitTime: '2026-09-29 13:22:41', payTime: '2026-09-29 13:25:00', fulfillTime: '2026-09-29 13:50:00', completeTime: '', cancelReason: '', failReason: '上游供货商份额不足，履约中断' },
+    { id: 'PO20261006013', merchant: 'FuloMax香港站', enterpriseId: 'EU001', enterprise: 'Beijing Huaxia Welfare Tech', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 300, unitPrice: 24, totalAmount: 7200, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 300, supplier: 'Supplier B - Membership Service', submitTime: '2026-09-28 09:48:00', payTime: '2026-09-28 09:52:00', fulfillTime: '2026-09-28 10:10:00', completeTime: '2026-09-28 10:55:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006014', merchant: 'FuloMax日本站', enterpriseId: 'EU006', enterprise: 'Chengdu Rongcheng Trading', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 60, unitPrice: 92, totalAmount: 5520, payStatus: 'unpaid', fulfillStatus: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-09-27 16:30:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '企业主动取消，暂不采购', failReason: '' },
+    { id: 'PO20261006015', merchant: 'FuloMax香港站', enterpriseId: 'EU005', enterprise: 'Hangzhou Yunduan Network', productName: '云存储空间2TB', sku: '2TB·年度订阅', cardType: 'activation', qty: 30, unitPrice: 320, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 07:55:00', payTime: '2026-10-06 07:58:00', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006016', merchant: 'FuloMax日本站', enterpriseId: 'EU007', enterprise: 'Wuhan Jiuzhou Tech', productName: '电商购物卡$200', sku: '购物卡·$200面额', cardType: 'recharge', qty: 100, unitPrice: 190, totalAmount: 19000, payStatus: 'paid', fulfillStatus: 'cancelled', shareQty: 0, supplier: 'Supplier F - E-commerce Voucher', submitTime: '2026-09-26 11:15:00', payTime: '2026-09-26 11:18:00', fulfillTime: '', completeTime: '', cancelReason: '运营取消：采购单信息有误，已退回余额', failReason: '' }
   ];
   FuloMaStore.init('enterprisePurchaseOrders', SEED_ORDERS);
 
@@ -319,11 +317,13 @@
   function getFiltered() {
     var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
     var no = document.getElementById('fOrderNo').value.trim().toLowerCase();
-    var st = document.getElementById('fStatus').value;
+    var ps = document.getElementById('fPayStatus').value;
+    var fs = document.getElementById('fFulfillStatus').value;
     return FuloMaStore.list('enterprisePurchaseOrders').filter(function (o) {
       if (kw && !(o.enterprise.toLowerCase().indexOf(kw) > -1 || o.productName.toLowerCase().indexOf(kw) > -1 || o.id.toLowerCase().indexOf(kw) > -1)) return false;
       if (no && o.id.toLowerCase().indexOf(no) === -1) return false;
-      if (st && o.status !== st) return false;
+      if (ps && o.payStatus !== ps) return false;
+      if (fs && o.fulfillStatus !== fs) return false;
       return true;
     });
   }
@@ -354,19 +354,10 @@
     } else {
       empty.style.display = 'none';
       tbody.innerHTML = pageList.map(function (o) {
-        var s = STATUS_MAP[o.status];
+        var s = FULFILL_MAP[o.fulfillStatus];
         var ps = PAY_MAP[o.payStatus];
         var ct = CARD_TYPE_MAP[o.cardType];
         var thumb = o.productName.slice(0, 2);
-        var progressHtml = '';
-        if (o.status === 'fulfilling') {
-          var pct = Math.round(o.shareQty / o.qty * 100);
-          progressHtml = '<div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%;"></div></div><div class="progress-text">已到份额 ' + o.shareQty + ' / ' + o.qty + ' · ' + pct + '%</div></div>';
-        } else if (o.status === 'completed') {
-          progressHtml = '<div class="progress-text">已到份额 ' + o.shareQty + ' / ' + o.qty + '</div>';
-        } else if (o.status === 'failed') {
-          progressHtml = '<div class="progress-text">已到份额 ' + o.shareQty + ' / ' + o.qty + '</div>';
-        }
         return '<tr data-id="' + o.id + '">'
           + '<td><strong style="font-family:monospace;font-size:12px;">' + o.id + '</strong></td>'
           + '<td><span class="status-tag" style="background:#F3F4F6;color:#6B7280;border-color:#D1D5DB;">' + (o.merchant || '—') + '</span></td>'
@@ -375,7 +366,7 @@
           + '<td>' + o.qty + '</td>'
           + '<td><strong>' + money(o.totalAmount) + '</strong><div style="font-size:12px;color:var(--text-tertiary);">US$' + o.unitPrice + ' × ' + o.qty + '</div></td>'
           + '<td><span class="pay-tag ' + ps.cls + '">' + ps.text + '</span></td>'
-          + '<td><span class="status-tag ' + s.cls + '">' + s.text + '</span>' + progressHtml + '</td>'
+          + '<td><span class="status-tag ' + s.cls + '">' + s.text + '</span></td>'
           + '<td style="font-size:12px;">' + o.submitTime + '</td>'
           + '<td class="table-actions">' + getActionButtons(o) + '</td>'
           + '</tr>';
@@ -400,26 +391,26 @@
   // ── 详情弹窗 ──────────────────────────────
   function buildTimeline(o) {
     var steps = [];
-    if (o.status === 'cancelled') {
+    if (o.fulfillStatus === 'cancelled') {
       steps.push({ t: o.submitTime, text: '采购单已创建', cls: 'done' });
       steps.push({ t: o.payTime || o.submitTime, text: '订单已取消 — ' + (o.cancelReason || '原因未记录'), cls: 'error' });
       return steps;
     }
     steps.push({ t: o.submitTime, text: '采购单已创建', cls: 'done' });
-    if (o.status === 'pending_pay') { steps.push({ t: '', text: '待支付', cls: 'current' }); return steps; }
+    if (o.payStatus === 'unpaid') { steps.push({ t: '', text: '待支付', cls: 'current' }); return steps; }
     steps.push({ t: o.payTime, text: '余额支付成功', cls: 'done' });
-    if (o.status === 'paid') { steps.push({ t: '', text: '待触发履约', cls: 'current' }); return steps; }
+    if (o.fulfillStatus === 'pending') { steps.push({ t: '', text: '待触发履约', cls: 'current' }); return steps; }
     steps.push({ t: o.fulfillTime, text: '已分配供应商：' + (o.supplier || '-'), cls: 'done' });
-    if (o.status === 'fulfilling') { steps.push({ t: '', text: '份额发放中（' + o.shareQty + '/' + o.qty + '）', cls: 'current' }); return steps; }
-    if (o.status === 'completed') { steps.push({ t: o.completeTime, text: '履约完成，采购份额已全部到账', cls: 'done' }); return steps; }
-    if (o.status === 'failed') { steps.push({ t: o.fulfillTime, text: '履约失败 — ' + (o.failReason || '供应商履约异常'), cls: 'error' }); return steps; }
+    if (o.fulfillStatus === 'fulfilling') { steps.push({ t: '', text: '份额发放中', cls: 'current' }); return steps; }
+    if (o.fulfillStatus === 'completed') { steps.push({ t: o.completeTime, text: '履约完成，采购份额已全部到账', cls: 'done' }); return steps; }
+    if (o.fulfillStatus === 'failed') { steps.push({ t: o.fulfillTime, text: '履约失败 — ' + (o.failReason || '供应商履约异常'), cls: 'error' }); return steps; }
     return steps;
   }
 
   function openDetail(id) {
     var o = FuloMaStore.get('enterprisePurchaseOrders', id);
     if (!o) return;
-    var s = STATUS_MAP[o.status];
+    var s = FULFILL_MAP[o.fulfillStatus];
     var ps = PAY_MAP[o.payStatus];
     var ct = CARD_TYPE_MAP[o.cardType];
     document.getElementById('detailTitle').innerHTML = '采购详情 <span class="status-tag ' + s.cls + '" style="margin-left:8px;">' + s.text + '</span>';
@@ -429,12 +420,6 @@
       var dotCls = st.cls === 'error' ? ' timeline-item__dot--error' : (st.cls === 'current' ? ' timeline-item__dot--current' : '');
       return '<div class="timeline-item"><div class="timeline-item__dot' + dotCls + '"></div><div class="timeline-item__time">' + (st.t || '进行中') + '</div><div class="timeline-item__text">' + st.text + '</div></div>';
     }).join('');
-
-    var progressHtml = '';
-    if (o.status === 'fulfilling') {
-      var pct = Math.round(o.shareQty / o.qty * 100);
-      progressHtml = '<div class="progress-wrap" style="width:100%;"><div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%;"></div></div><div class="progress-text">已到份额 ' + o.shareQty + ' / ' + o.qty + ' · ' + pct + '%</div></div>';
-    }
 
     document.getElementById('detailBody').innerHTML =
       '<div class="detail-section"><div class="detail-section__title">订单摘要</div><div class="detail-grid">'
@@ -459,10 +444,9 @@
       + '</div></div>'
       + '<div class="detail-section"><div class="detail-section__title">履约与份额</div><div class="detail-grid">'
       + '<div class="detail-item"><span class="detail-item__label">供应商</span><span class="detail-item__value">' + (o.supplier || '—') + '</span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">已采购份额</span><span class="detail-item__value">' + o.shareQty + ' / ' + o.qty + '</span></div>'
       + '<div class="detail-item"><span class="detail-item__label">分配时间</span><span class="detail-item__value">' + (o.fulfillTime || '—') + '</span></div>'
       + '<div class="detail-item"><span class="detail-item__label">完成时间</span><span class="detail-item__value">' + (o.completeTime || '—') + '</span></div>'
-      + '</div>' + progressHtml + '</div>'
+      + '</div></div>'
       + '<div class="detail-section" style="margin-bottom:0;"><div class="detail-section__title">处理进度时间线</div><div class="timeline">' + timelineHtml + '</div></div>';
 
     var footer = document.getElementById('detailFooter');
@@ -497,9 +481,9 @@
   function exportData() {
     var list = getFiltered();
     if (!list.length) { FuloMaToast.warning('没有可导出的数据'); return; }
-    var rows = [['采购单号', '所属商户', '企业用户', '企业编号', '商品名称', 'SKU', '卡密类型', '数量', '单价', 'Amount', '支付状态', 'Status', '已采购份额', '采购总数', '提交时间']];
+    var rows = [['采购单号', '所属商户', '企业用户', '企业编号', '商品名称', 'SKU', '卡密类型', '数量', '单价', 'Amount', '支付状态', '履约状态', '采购总数', '提交时间']];
     list.forEach(function (o) {
-      rows.push([o.id, o.merchant || '', o.enterprise, o.enterpriseId, o.productName, o.sku, CARD_TYPE_MAP[o.cardType].text, o.qty, o.unitPrice, o.totalAmount, PAY_MAP[o.payStatus].text, STATUS_MAP[o.status].text, o.shareQty, o.qty, o.submitTime]);
+      rows.push([o.id, o.merchant || '', o.enterprise, o.enterpriseId, o.productName, o.sku, CARD_TYPE_MAP[o.cardType].text, o.qty, o.unitPrice, o.totalAmount, PAY_MAP[o.payStatus].text, FULFILL_MAP[o.fulfillStatus].text, o.qty, o.submitTime]);
     });
     var csv = '\ufeff' + rows.map(function (row) { return row.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -520,7 +504,7 @@
     FuloMaToast.info('已按当前条件刷新列表');
   });
   document.getElementById('btnReset').addEventListener('click', function () {
-    ['fKeyword', 'fOrderNo', 'fStatus'].forEach(function (fid) { document.getElementById(fid).value = ''; });
+    ['fKeyword', 'fOrderNo', 'fPayStatus', 'fFulfillStatus'].forEach(function (fid) { document.getElementById(fid).value = ''; });
     state.page = 1;
     load(true);
     FuloMaToast.info('筛选条件已重置');

@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分销活动监控 - FuloMa管理平台</title>
+  <link rel="stylesheet" href="fuloma-design.css?v=20261014">
+  <style>
+    /* 页内补充类，统一 da- 前缀；其余复用 fuloma-design.css 既有类 */
+    .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
+    .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; }
+    .kpi-card__label { font-size:13px; color:var(--text-secondary); }
+    .kpi-card__value { font-size:28px; font-weight:600; color:var(--text-primary); line-height:1.2; }
+    .kpi-card__sub { font-size:12px; color:var(--text-tertiary); }
+    .da-notice { display:flex; align-items:flex-start; gap:8px; background:var(--color-info-bg); border:1px solid var(--color-info-border); color:var(--color-info); border-radius:var(--radius-md); padding:10px 14px; font-size:13px; line-height:1.6; margin-bottom:16px; }
+    .da-num { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+    .da-center { text-align:center; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .da-mono { font-family:monospace; font-size:12px; white-space:nowrap; }
+    .da-weak { font-size:12px; color:var(--text-tertiary); white-space:nowrap; }
+    .da-exposure { font-weight:600; color:var(--color-warning); }
+    .da-act { display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+    .da-act .action-link { margin-right:0; white-space:nowrap; }
+    .da-cell-activity { display:flex; flex-direction:column; gap:4px; min-width:170px; }
+    .da-cell-activity__name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px; font-weight:500; }
+    .da-cell-time { display:flex; flex-direction:column; gap:2px; }
+    .da-kpi-sub { color:var(--text-tertiary); }
+    .da-filter-label { font-size:12px; color:var(--text-tertiary); white-space:nowrap; }
+    .da-term-impact { background:var(--color-error-bg); border:1px solid var(--color-error-border); border-radius:var(--radius-md); padding:8px 12px; margin:12px 0 4px; font-size:13px; color:var(--color-error); line-height:1.6; }
+    .da-term-count { text-align:right; font-size:12px; color:var(--text-tertiary); margin-top:6px; }
+    .da-term-count.is-error { color:var(--color-error); }
+    .da-term-confirm[disabled] { opacity:.5; cursor:not-allowed; }
+    .detail-item__value .tag { margin-right:6px; }
+    /* 详情弹窗（居中模态，替代右侧抽屉） */
+    .da-modal-mask { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:2000; display:flex; align-items:center; justify-content:center; }
+    .da-modal { background:var(--bg-modal); border-radius:var(--radius-lg); box-shadow:var(--shadow-dropdown); width:760px; max-width:92vw; max-height:86vh; display:flex; flex-direction:column; overflow:hidden; }
+    .da-modal__header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 24px 14px; border-bottom:1px solid var(--border-color-secondary); font-size:var(--font-size-lg); font-weight:var(--font-weight-medium); color:var(--text-primary); }
+    .da-modal__title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .da-modal__close { cursor:pointer; font-size:20px; line-height:1; color:var(--text-tertiary); background:none; border:none; padding:0 4px; }
+    .da-modal__close:hover { color:var(--text-primary); }
+    .da-modal__body { flex:1; overflow-y:auto; padding:20px 24px; }
+    .da-modal__footer { display:flex; justify-content:flex-end; gap:8px; padding:12px 24px 18px; border-top:1px solid var(--border-color-secondary); }
+    @media (max-width:1280px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } }
+  </style>
+</head>
+<body data-page="distribution-activities">
+
+<div class="layout">
+  <!-- ════════════ SIDEBAR ════════════ -->
+  <aside class="sidebar" data-active="distribution-activities"></aside>
+
+  <!-- ════════════ MAIN ════════════ -->
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">订单风控</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">分销活动监控</a></span>
+      </div>
+      <div class="admin-header__right">
+        <input class="admin-header__search" type="text" placeholder="搜索菜单、活动、订单…">
+        <a class="admin-header__icon-btn" href="notification.html" title="消息通知" style="position:relative;text-decoration:none;color:inherit;">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="badge" style="position:absolute;top:2px;right:2px;">3</span>
+        </a>
+        <div class="admin-header__icon-btn" title="帮助">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="14.5" r="0.8" fill="currentColor"/></svg>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">张</div>
+            <span style="font-size:14px;color:var(--text-secondary);">张经理</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="operators.html">账户设置</a>
+            <div class="dropdown__divider"></div>
+            <a class="dropdown__item dropdown__item--danger" href="login.html" onclick="FuloMaLogout('login.html');">退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新当前页">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="nav-bar__action nav-bar__action--close-others" title="关闭其他">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:24px;flex:1;">
+
+      <!-- 口径提示条 -->
+      <div class="da-notice">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:2px;"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.3"/><path d="M8 7v3.5M8 5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span>本页为跨商户分销活动监控与分析视图：按活动维度聚合分销订单，监控活动有效态与在途佣金敞口；违规活动可由风控在此强制终止，终止不影响在途佣金结算。订单逐笔明细请见「分销订单」页。</span>
+      </div>
+
+      <!-- KPI -->
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <!-- 筛选 -->
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="filter-bar">
+          <select class="fl-select" id="fMerchant" style="width:180px;">
+            <option value="">全部商户</option>
+          </select>
+          <select class="fl-select" id="fSite" style="width:200px;">
+            <option value="">全部站点</option>
+          </select>
+          <select class="fl-select" id="fStatus" style="width:150px;">
+            <option value="">全部活动状态</option>
+            <option value="active">进行中</option>
+            <option value="paused">已暂停</option>
+            <option value="ended">已结束</option>
+            <option value="terminated">平台终止</option>
+          </select>
+          <input class="fl-input" id="fKeyword" type="text" maxlength="40" placeholder="活动名称 / 活动ID" style="width:230px;">
+          <span class="da-filter-label">下单时间</span>
+          <input class="fl-input" id="fStart" type="date" style="width:150px;" title="按活动下首末单时间区间筛选">
+          <span class="da-filter-label">至</span>
+          <input class="fl-input" id="fEnd" type="date" style="width:150px;">
+          <button class="btn btn-primary" id="btnQuery">查询</button>
+          <button class="btn" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <!-- 列表 -->
+      <div class="table-wrap">
+        <div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid var(--border-color-split);flex-wrap:wrap;">
+          <button class="btn" id="btnExport">导出</button>
+          <a class="btn" href="distribution-orders.html">分销订单</a>
+          <div style="flex:1;"></div>
+          <span class="da-weak" id="totalInfo">共 0 条</span>
+        </div>
+        <table class="fl-table fl-table--sticky-actions">
+          <thead>
+            <tr>
+              <th style="min-width:200px;">活动名称</th>
+              <th style="min-width:150px;">所属商户</th>
+              <th style="min-width:150px;">所属站点</th>
+              <th style="min-width:100px;">活动状态</th>
+              <th style="min-width:100px;">佣金比例</th>
+              <th style="min-width:90px;">分销订单</th>
+              <th style="min-width:120px;">订单金额合计</th>
+              <th style="min-width:120px;">待结算佣金</th>
+              <th style="min-width:120px;">已结算佣金</th>
+              <th style="min-width:120px;">已失效佣金</th>
+              <th style="min-width:90px;">分销用户</th>
+              <th style="min-width:160px;">首单 / 末单</th>
+              <th style="width:120px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="daTbody"></tbody>
+        </table>
+        <div id="emptyState" class="empty-state" style="display:none;"></div>
+        <div id="errorState" class="empty-state" style="display:none;">
+          <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="2"/><path d="M32 20v16M32 44v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <div class="empty-state__text">数据加载失败，请稍后重试</div>
+          <button class="btn" id="btnRetry" style="margin-top:12px;">重试</button>
+        </div>
+        <div class="pager-bar">
+          <div class="da-weak" id="pageInfo">共 0 条记录</div>
+          <div class="pager-bar__right">
+            <div class="pagination" id="pagerList" style="padding:0;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="fuloma-design.js?v=20261014"></script>
+<script src="../data/tenant-db.js?v=20261014"></script>
+<script src="../data/tdb-helpers.js?v=20261014"></script>
+<script>
+  FuloMaTabs.register('distribution-activities', '分销活动监控', '订单风控', 'distribution-activities.html');
+  FuloMaTabs.openTab('distribution-activities');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'distribution-activities');
+
+  /* ============================================================
+   * 数据与字典
+   * 活动维度不建独立集合：由 TDB.distributionOrders 行内活动快照
+   * 按 activityId 聚合派生（OQ-10：活动态以行内快照＋终止覆盖层为准）
+   * ============================================================ */
+  var TERM_KEY = 'fuloma:admin-activity-term'; /* 平台终止活动覆盖层：activityId → {activityId,reason,at,by} */
+  var PAGE_SIZE = 10;
+  var page = 1;
+  var ROWS = null;   /* 分销订单原始行 */
+  var ACTS = null;   /* 活动聚合结果 */
+
+  var AC_STATUS = {
+    active:     { text: '进行中', cls: 'tag--success' },
+    paused:     { text: '已暂停', cls: 'tag--warning' },
+    ended:      { text: '已结束', cls: 'tag--info' },
+    terminated: { text: '平台终止', cls: 'tag--error' }
+  };
+  var AC_WEIGHT = { active: 0, paused: 1, ended: 2, terminated: 3 };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function num(n) { var v = Number(n); return isNaN(v) ? 0 : v; }
+  function money(n, cur) { return TDBH.money(num(n), cur || 'USD'); }
+  function rateText(r) { return (Math.round(num(r) * 10000) / 100) + '%'; }
+  function commission(o) { return num(o.amount) * num(o.rate); }
+  function fmtTime(iso) { return iso ? String(iso).replace('T', ' ').replace(/Z$/, '') : '—'; }
+  function ymd() { var d = new Date(); return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+
+  function loadRows() {
+    if (!window.TDB || !Array.isArray(TDB.distributionOrders)) return null;
+    return TDB.distributionOrders.slice();
+  }
+
+  var merchantMap = {}, siteMap = {}, productMap = {}, supplierMap = {}, spMap = {};
+  function buildMaps() {
+    (TDB.merchants || []).forEach(function (m) { merchantMap[m.id] = m; });
+    (TDB.sites || []).forEach(function (s) { siteMap[s.id] = s; });
+    (TDB.products || []).forEach(function (p) { productMap[p.id] = p; });
+    (TDB.suppliers || []).forEach(function (s) { supplierMap[s.id] = s; });
+    (TDB.siteProducts || []).forEach(function (sp) { spMap[sp.siteId + '|' + sp.productId] = sp; });
+  }
+
+  /* 雷蛇不可退派生：siteProducts→suppliers（source='Razer Gold' 且 supplyMode='Direct API'，OQ-8）；兜底种子 razerFlag */
+  function isRazer(o) {
+    var supplierId = null;
+    if (o.siteId && spMap[o.siteId + '|' + o.productId]) supplierId = spMap[o.siteId + '|' + o.productId].supplierId;
+    if (!supplierId && productMap[o.productId]) supplierId = productMap[o.productId].supplierId;
+    if (supplierId && supplierMap[supplierId]) {
+      return supplierMap[supplierId].source === 'Razer Gold' && supplierMap[supplierId].supplyMode === 'Direct API';
+    }
+    return !!o.razerFlag;
+  }
+
+  function merchantName(id) { var m = merchantMap[id]; return m ? m.name : (id || '—'); }
+  function merchantDisabled(id) { var m = merchantMap[id]; return !!m && m.status === 'disabled'; }
+  function siteName(id) { if (!id) return '—'; var s = siteMap[id]; return s ? s.name : id; }
+
+  /* 平台终止覆盖层读写（try/catch 容错） */
+  function termMap() {
+    try {
+      var v = JSON.parse(localStorage.getItem(TERM_KEY) || '{}');
+      return v && typeof v === 'object' ? v : {};
+    } catch (e) { return {}; }
+  }
+  function effActivity(a) { return termMap()[a.activityId] ? 'terminated' : a.snapshot; }
+  function canTerminate(a) { var s = effActivity(a); return s === 'active' || s === 'paused'; }
+
+  /* ============================================================
+   * 活动聚合（按 activityId 去重合并订单行）
+   * ============================================================ */
+  function buildActivities() {
+    var map = {}, order = [];
+    (ROWS || []).forEach(function (o) {
+      var k = o.activityId;
+      if (!k) return;
+      if (!map[k]) {
+        map[k] = {
+          activityId: k, activityName: o.activityName || k,
+          merchantIds: {}, siteIds: {}, rates: {}, users: {},
+          snapshot: o.activityStatus,
+          count: 0, amountSum: 0,
+          pendingSum: 0, pendingCount: 0,
+          settledSum: 0, settledCount: 0,
+          invalidSum: 0, invalidCount: 0,
+          razerCount: 0, refundCount: 0,
+          firstTime: o.createTime || null, lastTime: o.createTime || null
+        };
+        order.push(k);
+      }
+      var a = map[k];
+      a.count++;
+      a.amountSum += num(o.amount);
+      a.rates[String(num(o.rate))] = true;
+      if (o.merchantId) a.merchantIds[o.merchantId] = true;
+      if (o.siteId) a.siteIds[o.siteId] = true;
+      if (o.distributorCode) a.users[o.distributorCode] = true;
+      if (o.status === 'pending') { a.pendingSum += commission(o); a.pendingCount++; }
+      else if (o.status === 'settled') { a.settledSum += commission(o); a.settledCount++; }
+      else if (o.status === 'invalid') { a.invalidSum += commission(o); a.invalidCount++; }
+      if (isRazer(o)) a.razerCount++;
+      if (o.refundFlag) a.refundCount++;
+      var t = String(o.createTime || '');
+      if (t) {
+        if (!a.firstTime || t < String(a.firstTime)) a.firstTime = o.createTime;
+        if (!a.lastTime || t > String(a.lastTime)) a.lastTime = o.createTime;
+      }
+    });
+    var list = order.map(function (k) { return map[k]; });
+    /* 监控默认排序：有效态（进行中→已暂停→已结束→平台终止）→ 待结算敞口降序 → 订单数降序 */
+    list.sort(function (x, y) {
+      var wx = AC_WEIGHT[effActivity(x)], wy = AC_WEIGHT[effActivity(y)];
+      wx = wx == null ? 9 : wx; wy = wy == null ? 9 : wy;
+      if (wx !== wy) return wx - wy;
+      if (y.pendingSum !== x.pendingSum) return y.pendingSum - x.pendingSum;
+      return y.count - x.count;
+    });
+    return list;
+  }
+
+  function keys(obj) { return Object.keys(obj || {}); }
+  function rateRange(a) {
+    var rs = keys(a.rates).map(Number).sort(function (x, y) { return x - y; });
+    if (!rs.length) return '—';
+    if (rs.length === 1) return rateText(rs[0]);
+    return rateText(rs[0]) + ' ~ ' + rateText(rs[rs.length - 1]);
+  }
+  function merchantsText(a) {
+    var ids = keys(a.merchantIds);
+    if (!ids.length) return '—';
+    if (ids.length > 2) return esc(merchantName(ids[0])) + ' 等 ' + ids.length + ' 个商户';
+    return ids.map(function (i) { return esc(merchantName(i)); }).join('、');
+  }
+  function sitesText(a) {
+    var ids = keys(a.siteIds);
+    if (!ids.length) return '—';
+    if (ids.length > 2) return esc(siteName(ids[0])) + ' 等 ' + ids.length + ' 个站点';
+    return ids.map(function (i) { return esc(siteName(i)); }).join('、');
+  }
+  function hasDisabledMerchant(a) {
+    return keys(a.merchantIds).some(function (i) { return merchantDisabled(i); });
+  }
+  function byId(activityId) {
+    var found = null;
+    (ACTS || []).forEach(function (a) { if (a.activityId === activityId) found = a; });
+    return found;
+  }
+
+  /* ============================================================
+   * KPI（全量口径，不受筛选影响）
+   * ============================================================ */
+  function renderKPI() {
+    var list = ACTS || [];
+    var activeCount = 0, pausedCount = 0, terminatedCount = 0, pendingSum = 0;
+    list.forEach(function (a) {
+      var s = effActivity(a);
+      if (s === 'active') activeCount++;
+      else if (s === 'paused') pausedCount++;
+      else if (s === 'terminated') terminatedCount++;
+      pendingSum += a.pendingSum;
+    });
+    var cards = [
+      { label: '分销活动数', value: list.length, sub: '按活动ID去重 · 跨商户全量' },
+      { label: '进行中活动', value: activeCount, sub: '另有已暂停 ' + pausedCount + ' 个，均可风控终止' },
+      { label: '平台已终止', value: terminatedCount, sub: '含快照终止态与运行时终止' },
+      { label: '待结算佣金敞口', value: money(pendingSum, 'USD'), sub: 'pending 行 金额×比例' }
+    ];
+    document.getElementById('kpiGrid').innerHTML = cards.map(function (c) {
+      return '<div class="kpi-card"><div class="kpi-card__label">' + esc(c.label) + '</div>'
+        + '<div class="kpi-card__value">' + esc(c.value) + '</div>'
+        + '<div class="kpi-card__sub da-kpi-sub">' + esc(c.sub) + '</div></div>';
+    }).join('');
+  }
+
+  /* ============================================================
+   * 筛选器
+   * ============================================================ */
+  function populateMerchants() {
+    var sel = document.getElementById('fMerchant');
+    sel.innerHTML = '<option value="">全部商户</option>' + (TDB.merchants || []).map(function (m) {
+      return '<option value="' + esc(m.id) + '">' + esc(m.name + (m.status === 'disabled' ? '（已禁用）' : '')) + '</option>';
+    }).join('');
+  }
+  function populateSites(merchantId) {
+    var list = (TDB.sites || []).filter(function (s) { return !merchantId || s.merchantId === merchantId; });
+    document.getElementById('fSite').innerHTML = '<option value="">全部站点</option>' + list.map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>';
+    }).join('');
+  }
+
+  function datesValid() {
+    var start = document.getElementById('fStart').value;
+    var end = document.getElementById('fEnd').value;
+    if (start && end && end < start) {
+      FuloMaToast.warning('结束日期不能早于开始日期');
+      return false;
+    }
+    return true;
+  }
+
+  /* 时间区间命中口径：活动的 [首单, 末单] 与筛选区间有交集即命中 */
+  function inRange(a, start, end) {
+    if (!start && !end) return true;
+    var from = a.firstTime ? String(a.firstTime).substring(0, 10) : '';
+    var to = a.lastTime ? String(a.lastTime).substring(0, 10) : from;
+    if (!from) return false;
+    if (start && to < start) return false;
+    if (end && from > end) return false;
+    return true;
+  }
+
+  function getFiltered() {
+    var mid = document.getElementById('fMerchant').value;
+    var sid = document.getElementById('fSite').value;
+    var st = document.getElementById('fStatus').value;
+    var kw = (document.getElementById('fKeyword').value || '').trim().toUpperCase();
+    var start = document.getElementById('fStart').value;
+    var end = document.getElementById('fEnd').value;
+    return (ACTS || []).filter(function (a) {
+      if (mid && !keys(a.merchantIds).some(function (i) { return i === mid; })) return false;
+      if (sid && !keys(a.siteIds).some(function (i) { return i === sid; })) return false;
+      if (st && effActivity(a) !== st) return false;
+      if (kw) {
+        var hay = [a.activityId, a.activityName].join(' ').toUpperCase();
+        if (hay.indexOf(kw) < 0) return false;
+      }
+      if (!inRange(a, start, end)) return false;
+      return true;
+    });
+  }
+
+  function resetFilters(silent) {
+    ['fStatus', 'fKeyword', 'fStart', 'fEnd'].forEach(function (id) { document.getElementById(id).value = ''; });
+    document.getElementById('fMerchant').value = '';
+    populateSites('');
+    page = 1;
+    renderTable();
+    if (!silent) FuloMaToast.info('筛选条件已重置');
+  }
+
+  /* ============================================================
+   * 表格
+   * ============================================================ */
+  function tagHtml(map, key) {
+    var t = map[key] || { text: key, cls: 'tag--default' };
+    return '<span class="tag ' + t.cls + '">' + esc(t.text) + '</span>';
+  }
+
+  function renderTable() {
+    var tbody = document.getElementById('daTbody');
+    var empty = document.getElementById('emptyState');
+    document.getElementById('errorState').style.display = 'none';
+    if (!ACTS) { tbody.innerHTML = ''; empty.style.display = 'none'; document.getElementById('errorState').style.display = 'flex'; renderPager(0, 1); return; }
+
+    var list = getFiltered();
+    var total = list.length;
+    var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (page > pages) page = pages;
+    if (page < 1) page = 1;
+
+    if (total === 0) {
+      tbody.innerHTML = '';
+      if (ACTS.length === 0) {
+        empty.innerHTML = '<svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><path d="M12 20h40M12 32h40M12 44h24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="46" cy="44" r="8" stroke="currentColor" stroke-width="2"/></svg>'
+          + '<div class="empty-state__text">暂无分销活动</div>';
+      } else {
+        empty.innerHTML = '<svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><path d="M12 20h40M12 32h40M12 44h24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="46" cy="44" r="8" stroke="currentColor" stroke-width="2"/></svg>'
+          + '<div class="empty-state__text">暂无符合条件的分销活动</div>'
+          + '<button class="btn" id="btnClearFilter" style="margin-top:12px;">清空筛选</button>';
+      }
+      empty.style.display = 'flex';
+    } else {
+      empty.style.display = 'none';
+      var pd = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+      tbody.innerHTML = pd.map(function (a) {
+        var eff = effActivity(a);
+        var activityCell = '<div class="da-cell-activity">'
+          + '<span class="da-cell-activity__name" title="' + esc(a.activityName) + '">' + esc(a.activityName) + '</span>'
+          + '<span class="da-mono">' + esc(a.activityId) + '</span></div>';
+        var merchantCell = merchantsText(a)
+          + (hasDisabledMerchant(a) ? '<div class="da-weak">含已禁用商户 · 历史单</div>' : '');
+        var statusCell = tagHtml(AC_STATUS, eff)
+          + (eff === 'terminated' && a.snapshot !== 'terminated' ? '<div class="da-weak" style="margin-top:4px;">快照：' + esc((AC_STATUS[a.snapshot] || { text: a.snapshot }).text) + '</div>' : '');
+        var pendingCell = a.pendingCount
+          ? '<span class="da-exposure">' + esc(money(a.pendingSum, 'USD')) + '</span><div class="da-weak">' + a.pendingCount + ' 笔在途</div>'
+          : '<span class="da-weak">—</span>';
+        var invalidCell = a.invalidCount
+          ? esc(money(a.invalidSum, 'USD')) + '<div class="da-weak">' + a.invalidCount + ' 笔退款</div>'
+          : '<span class="da-weak">—</span>';
+        var timeCell = '<div class="da-cell-time"><span class="da-weak">' + esc(fmtTime(a.firstTime)) + '</span>'
+          + '<span class="da-weak">' + esc(fmtTime(a.lastTime)) + '</span></div>';
+        var ops = '<div class="da-act"><a class="action-link" data-act="detail" data-aid="' + esc(a.activityId) + '">详情</a>'
+          + '<a class="action-link" data-act="orders" data-aid="' + esc(a.activityId) + '">查看订单</a>'
+          + (canTerminate(a) ? '<a class="action-link action-link-danger" data-act="terminate" data-aid="' + esc(a.activityId) + '">终止活动</a>' : '')
+          + '</div>';
+        return '<tr>'
+          + '<td>' + activityCell + '</td>'
+          + '<td>' + merchantCell + '</td>'
+          + '<td>' + sitesText(a) + '</td>'
+          + '<td>' + statusCell + '</td>'
+          + '<td class="da-center">' + esc(rateRange(a)) + '</td>'
+          + '<td class="da-num">' + a.count + '</td>'
+          + '<td class="da-num">' + esc(money(a.amountSum, 'USD')) + '</td>'
+          + '<td class="da-num">' + pendingCell + '</td>'
+          + '<td class="da-num">' + esc(money(a.settledSum, 'USD')) + '</td>'
+          + '<td class="da-num">' + invalidCell + '</td>'
+          + '<td class="da-center">' + keys(a.users).length + '</td>'
+          + '<td>' + timeCell + '</td>'
+          + '<td class="table-actions">' + ops + '</td>'
+          + '</tr>';
+      }).join('');
+    }
+    renderPager(total, pages);
+  }
+
+  function renderPager(total, pages) {
+    document.getElementById('totalInfo').textContent = '共 ' + total + ' 条';
+    var from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+    var to = Math.min(page * PAGE_SIZE, total);
+    document.getElementById('pageInfo').textContent = total === 0 ? '共 0 条记录' : '共 ' + total + ' 条记录，当前显示第 ' + from + '–' + to + ' 条';
+    var h = '<span class="page-item' + (page === 1 ? ' disabled' : '') + '" data-page="prev">‹</span>';
+    for (var i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || (i >= page - 1 && i <= page + 1)) {
+        h += '<span class="page-item' + (i === page ? ' active' : '') + '" data-page="' + i + '">' + i + '</span>';
+      } else if (i === page - 2 || i === page + 2) {
+        h += '<span class="page-item disabled">…</span>';
+      }
+    }
+    h += '<span class="page-item' + (page === pages ? ' disabled' : '') + '" data-page="next">›</span>';
+    document.getElementById('pagerList').innerHTML = h;
+  }
+
+  function renderSkeleton() {
+    var html = '';
+    for (var i = 0; i < 5; i++) {
+      html += '<tr>';
+      for (var c = 0; c < 13; c++) html += '<td><div class="skeleton" style="height:14px;width:' + (55 + ((i * 7 + c * 9) % 40)) + '%;"></div></td>';
+      html += '</tr>';
+    }
+    document.getElementById('daTbody').innerHTML = html;
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorState').style.display = 'none';
+  }
+  function reload() {
+    ROWS = loadRows();
+    if (!ROWS) throw new Error('distributionOrders missing');
+    buildMaps();
+    ACTS = buildActivities();
+  }
+  function loadList() {
+    renderSkeleton();
+    setTimeout(function () {
+      try {
+        reload();
+        renderKPI();
+        renderTable();
+      } catch (e) {
+        ROWS = null; ACTS = null;
+        renderTable();
+      }
+    }, 200);
+  }
+
+  /* ============================================================
+   * 终止活动（页内自绘 danger 二确，覆盖层 localStorage）
+   * 由分销订单页迁入：订单页只做只读监管，管控动作收口本页
+   * ============================================================ */
+  function openTermDialog(activityId) {
+    var a = byId(activityId);
+    var snap = a ? a.snapshot : null;
+    /* 幂等：已结束 / 已终止 / 已有覆盖层 → 提示刷新 */
+    if (!a || termMap()[activityId] || (snap !== 'active' && snap !== 'paused')) {
+      FuloMaToast.warning('活动状态已变更，请刷新');
+      renderTable();
+      return;
+    }
+    var activityName = a.activityName;
+
+    var backdrop = document.createElement('div');
+    backdrop.className = 'confirm-backdrop';
+    backdrop.innerHTML =
+      '<div class="confirm-dialog">'
+      + '<div class="confirm-dialog__header"><svg class="confirm-dialog__icon confirm-dialog__icon--danger" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M12 7v6M12 16v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>终止分销活动</span></div>'
+      + '<div class="confirm-dialog__body">'
+      +   '<div>确定终止活动「<strong>' + esc(activityName) + '</strong>」吗？终止后新分享不再计佣。</div>'
+      +   '<div class="da-term-impact">活动立即失效，在途佣金不受影响继续结算。</div>'
+      +   '<textarea class="fl-textarea da-term-reason" rows="3" maxlength="100" placeholder="请输入终止原因（5–100 字，必填）" style="width:100%;margin-top:12px;resize:vertical;"></textarea>'
+      +   '<div class="da-term-count"><span class="da-term-num">0</span>/100（必填，5–100 字）</div>'
+      + '</div>'
+      + '<div class="confirm-dialog__footer">'
+      +   '<button class="btn" data-term-cancel>取消</button>'
+      +   '<button class="btn btn-danger da-term-confirm" data-term-ok disabled>确认终止</button>'
+      + '</div>'
+      + '</div>';
+    document.body.appendChild(backdrop); /* overlay 兄弟节点挂在 body 下，复用 confirm-backdrop/dialog 样式 */
+
+    var reasonEl = backdrop.querySelector('.da-term-reason');
+    var okBtn = backdrop.querySelector('[data-term-ok]');
+    var numEl = backdrop.querySelector('.da-term-num');
+    var countEl = backdrop.querySelector('.da-term-count');
+
+    function syncOk() {
+      var len = (reasonEl.value || '').trim().length;
+      numEl.textContent = String(len);
+      var valid = len >= 5 && len <= 100;
+      okBtn.disabled = !valid;
+      countEl.classList.toggle('is-error', len > 100);
+    }
+    reasonEl.addEventListener('input', syncOk);
+    setTimeout(function () { reasonEl.focus(); }, 0);
+
+    function close() { backdrop.remove(); }
+    backdrop.querySelector('[data-term-cancel]').addEventListener('click', function () {
+      close();
+      FuloMaToast.info('已取消终止操作');
+    });
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop) { close(); FuloMaToast.info('已取消终止操作'); }
+    });
+    okBtn.addEventListener('click', function () {
+      var reason = (reasonEl.value || '').trim();
+      if (reason.length < 5 || reason.length > 100) { FuloMaToast.warning('终止原因需为 5–100 字'); return; }
+      /* 提交前重读：并发陈旧拦截 */
+      if (termMap()[activityId] || (snap !== 'active' && snap !== 'paused')) {
+        close();
+        FuloMaToast.warning('活动状态已变更，请刷新');
+        renderTable();
+        return;
+      }
+      var map = termMap();
+      map[activityId] = { activityId: activityId, reason: reason, at: new Date().toISOString(), by: '平台运营（静态模拟）' };
+      try {
+        localStorage.setItem(TERM_KEY, JSON.stringify(map));
+      } catch (e) {
+        FuloMaToast.error('终止记录写入失败，请重试');
+        return;
+      }
+      close();
+      FuloMaToast.success('活动已终止，操作已记入操作日志（静态模拟）');
+      /* 终止后重排：该活动沉到「平台终止」分组，KPI 同步刷新 */
+      ACTS = buildActivities();
+      renderKPI();
+      renderTable();
+    });
+  }
+
+  /* ============================================================
+   * 详情弹窗（只读）
+   * ============================================================ */
+  function detailItem(label, valueHtml) {
+    return '<div class="detail-item"><span class="detail-item__label">' + esc(label) + '</span>'
+      + '<span class="detail-item__value">' + valueHtml + '</span></div>';
+  }
+  function tlNode(state, title, time, desc) {
+    var dot = state === 'error' ? 'timeline__dot timeline__dot--error'
+      : state === 'success' ? 'timeline__dot timeline__dot--success' : 'timeline__dot';
+    return '<li class="timeline__item"><span class="' + dot + '"></span><div class="timeline__content">'
+      + '<p class="timeline__title">' + esc(title) + '</p>'
+      + (time ? '<span class="timeline__time">' + esc(time) + '</span>' : '')
+      + '<p class="timeline__desc">' + desc + '</p></div></li>';
+  }
+
+  function openDetail(activityId) {
+    var a = byId(activityId);
+    if (!a) { FuloMaToast.warning('活动不存在或数据已变更'); return; }
+    var eff = effActivity(a);
+    var term = termMap()[a.activityId] || null;
+
+    var base =
+      detailItem('活动ID', '<span class="da-mono">' + esc(a.activityId) + '</span>')
+      + detailItem('活动名称', esc(a.activityName))
+      + detailItem('所属商户', merchantsText(a) + (hasDisabledMerchant(a) ? ' <span class="tag tag--default">含已禁用</span>' : ''))
+      + detailItem('所属站点', sitesText(a))
+      + detailItem('活动状态', tagHtml(AC_STATUS, eff))
+      + detailItem('下单快照状态', tagHtml(AC_STATUS, a.snapshot))
+      + detailItem('佣金比例', esc(rateRange(a)))
+      + detailItem('分销订单数', a.count + ' 单')
+      + detailItem('分销用户数', keys(a.users).length + ' 人')
+      + detailItem('订单金额合计', '<span class="da-num">' + esc(money(a.amountSum, 'USD')) + '</span>')
+      + detailItem('雷蛇直充订单', a.razerCount ? '<span class="tag tag--error">不可退 ' + a.razerCount + ' 单</span>' : '—')
+      + detailItem('全额退款订单', a.refundCount ? a.refundCount + ' 单' : '0 单')
+      + detailItem('首单时间', esc(fmtTime(a.firstTime)))
+      + detailItem('末单时间', esc(fmtTime(a.lastTime)));
+
+    var compose =
+      detailItem('待结算佣金', a.pendingCount ? '<strong class="da-num">' + esc(money(a.pendingSum, 'USD')) + '</strong>（' + a.pendingCount + ' 笔）' : '—')
+      + detailItem('已结算佣金', a.settledCount ? '<span class="da-num">' + esc(money(a.settledSum, 'USD')) + '</span>（' + a.settledCount + ' 笔）' : '—')
+      + detailItem('已失效佣金', a.invalidCount ? '<span class="da-num">' + esc(money(a.invalidSum, 'USD')) + '</span>（' + a.invalidCount + ' 笔）' : '—');
+
+    var termBlock = term
+      ? '<div class="detail-section"><div class="detail-section__title">终止记录</div><div class="detail-grid">'
+        + detailItem('终止原因', esc(term.reason))
+        + detailItem('终止时间', esc(fmtTime(term.at)))
+        + detailItem('操作人', esc(term.by || '—'))
+        + '</div></div>'
+      : '';
+
+    /* 活动监管时间线：首单 → 末单 → 佣金敞口 → 失效 → 平台终止（无值节点不渲染，不虚构时分） */
+    var tl = '';
+    tl += tlNode('normal', '活动首单产生', fmtTime(a.firstTime),
+      '活动「' + esc(a.activityName) + '」下累计产生 ' + a.count + ' 笔分销订单，覆盖 ' + keys(a.users).length + ' 名分销用户');
+    if (a.lastTime && String(a.lastTime) !== String(a.firstTime)) {
+      tl += tlNode('normal', '活动末单产生', fmtTime(a.lastTime), '最近一笔分销订单下单时间');
+    }
+    if (a.pendingCount) {
+      tl += tlNode('normal', '在途佣金敞口', '', a.pendingCount + ' 笔待结算佣金合计 ' + esc(money(a.pendingSum, 'USD')) + '，售后期满且未全额退款将由系统自动结算');
+    }
+    if (a.settledCount) {
+      tl += tlNode('success', '佣金已结算', '', a.settledCount + ' 笔已自动结算，合计 ' + esc(money(a.settledSum, 'USD')));
+    }
+    if (a.invalidCount) {
+      tl += tlNode('error', '订单退款，佣金已失效', '', a.invalidCount + ' 笔订单全额退款，佣金随之失效，合计 ' + esc(money(a.invalidSum, 'USD')));
+    }
+    if (term) {
+      tl += tlNode('error', '平台终止活动', fmtTime(term.at), '终止原因：' + esc(term.reason) + '；操作人：' + esc(term.by || '—') + '；在途佣金继续按规则结算');
+    } else if (eff === 'ended') {
+      tl += tlNode('normal', '活动已结束', '', '下单快照为已结束态，不再产生新的分销订单；在途佣金继续结算');
+    }
+
+    var body = '<div class="detail-section"><div class="detail-section__title">活动信息</div><div class="detail-grid">' + base + '</div></div>'
+      + '<div class="detail-section"><div class="detail-section__title">佣金构成</div><div class="detail-grid">' + compose + '</div></div>'
+      + termBlock
+      + '<div class="detail-section"><div class="detail-section__title">活动监管</div><ul class="timeline">' + tl + '</ul></div>';
+    /* 弹窗骨架：居中模态，body 区滚动，头部/底部固定 */
+    var mask = document.createElement('div');
+    mask.className = 'da-modal-mask';
+    mask.innerHTML = '<div class="da-modal">'
+      + '<div class="da-modal__header"><span class="da-modal__title">分销活动详情 · ' + esc(a.activityName) + '</span>'
+      + '<button class="da-modal__close" data-detail-close title="关闭">×</button></div>'
+      + '<div class="da-modal__body">' + body + '</div>'
+      + '<div class="da-modal__footer"><button class="btn" data-detail-orders>查看订单</button>'
+      + '<button class="btn btn-primary" data-detail-close>关闭</button></div>'
+      + '</div>';
+    document.body.appendChild(mask);
+
+    function closeDetail() { mask.remove(); document.removeEventListener('keydown', onEsc); }
+    function onEsc(e) { if (e.key === 'Escape') closeDetail(); }
+    Array.prototype.forEach.call(mask.querySelectorAll('[data-detail-close]'), function (el) {
+      el.addEventListener('click', closeDetail);
+    });
+    mask.querySelector('[data-detail-orders]').addEventListener('click', function () { closeDetail(); gotoOrders(a.activityId); });
+    mask.addEventListener('click', function (e) { if (e.target === mask) closeDetail(); });
+    document.addEventListener('keydown', onEsc);
+  }
+
+  /* ============================================================
+   * 跳转分销订单（带活动预筛）
+   * ============================================================ */
+  function gotoOrders(activityId) {
+    location.href = 'distribution-orders.html?activityId=' + encodeURIComponent(activityId);
+  }
+
+  /* ============================================================
+   * 导出（二确，空集拦截，静态模拟）
+   * ============================================================ */
+  function onExport() {
+    var n = getFiltered().length;
+    if (n === 0) { FuloMaToast.warning('当前筛选结果为空，无法导出'); return; }
+    FuloMaConfirm.show({
+      title: '导出分销活动监控',
+      content: '将按当前筛选条件导出 ' + n + ' 个分销活动（CSV，静态模拟不产生文件），是否继续？',
+      okText: '确认导出',
+      danger: false,
+      onOk: function () {
+        FuloMaToast.success('已导出 分销活动监控_' + ymd() + '.csv（' + n + ' 行，静态模拟）');
+      },
+      onCancel: function () { FuloMaToast.info('已取消导出'); }
+    });
+  }
+
+  /* ============================================================
+   * 事件
+   * ============================================================ */
+  document.getElementById('fMerchant').addEventListener('change', function () {
+    populateSites(this.value); /* 切商户站点重置并级联 */
+    page = 1;
+    renderTable();
+  });
+  ['fSite', 'fStatus'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function () { page = 1; renderTable(); });
+  });
+  document.getElementById('fKeyword').addEventListener('input', function () { page = 1; renderTable(); });
+  document.getElementById('fStart').addEventListener('change', function () { if (datesValid()) { page = 1; renderTable(); } });
+  document.getElementById('fEnd').addEventListener('change', function () { if (datesValid()) { page = 1; renderTable(); } });
+  document.getElementById('btnQuery').addEventListener('click', function () {
+    if (!datesValid()) return;
+    page = 1;
+    renderTable();
+    FuloMaToast.info('已按筛选条件查询，共 ' + getFiltered().length + ' 条');
+  });
+  document.getElementById('btnReset').addEventListener('click', function () { resetFilters(false); });
+  document.getElementById('pagerList').addEventListener('click', function (e) {
+    var el = e.target.closest('.page-item');
+    if (!el || el.classList.contains('disabled')) return;
+    var p = el.getAttribute('data-page');
+    var pages = Math.max(1, Math.ceil(getFiltered().length / PAGE_SIZE));
+    if (p === 'prev') { if (page > 1) page--; }
+    else if (p === 'next') { if (page < pages) page++; }
+    else { p = Number(p); if (!isNaN(p)) page = p; }
+    renderTable();
+  });
+  document.getElementById('daTbody').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    var aid = el.getAttribute('data-aid');
+    if (act === 'detail') openDetail(aid);
+    if (act === 'orders') gotoOrders(aid);
+    if (act === 'terminate') openTermDialog(aid);
+  });
+  document.getElementById('emptyState').addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'btnClearFilter') resetFilters(false);
+  });
+  document.getElementById('btnExport').addEventListener('click', onExport);
+  document.getElementById('btnRetry').addEventListener('click', loadList);
+
+  /* ============================================================
+   * 启动
+   * ============================================================ */
+  populateMerchants();
+  populateSites('');
+  try {
+    reload();
+  } catch (e) {
+    ROWS = null; ACTS = null;
+  }
+  loadList(); /* 内部重读并走骨架/错误态 */
+</script>
+</body>
+</html>

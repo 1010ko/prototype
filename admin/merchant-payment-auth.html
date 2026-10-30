@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商户支付授权 - FuloMa平台端</title>
+<link rel="stylesheet" href="fuloma-design.css?v=20261015">
+<style>
+  .auth-stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .auth-stat-card { background: var(--bg-container); border: 1px solid var(--border-color-secondary); border-radius: 10px; padding: 16px 20px; }
+  .auth-stat-card__label { font-size: 13px; color: var(--text-tertiary); margin-bottom: 8px; }
+  .auth-stat-card__value { font-size: 28px; font-weight: 700; color: var(--text-primary); }
+  .auth-stat-card--pending .auth-stat-card__value { color: var(--color-warning); }
+  .auth-stat-card--approved .auth-stat-card__value { color: var(--color-success); }
+  .auth-stat-card--rejected .auth-stat-card__value { color: var(--color-error); }
+
+  .auth-filter-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .auth-filter-bar .fl-input, .auth-filter-bar .fl-select { height: 34px; }
+
+  .auth-method-cell { display: flex; align-items: center; gap: 10px; }
+  .auth-method-icon { width: 32px; height: 32px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; flex-shrink: 0; }
+  .auth-method-icon--stripe { background: #f5f0ff; color: #635bff; }
+  .auth-method-icon--paypal { background: #e6f4ff; color: #003087; }
+  .auth-method-icon--visa { background: #eef0fb; color: #1a1f71; }
+  .auth-method-icon--mastercard { background: #fff0f0; color: #eb001b; }
+  .auth-method-icon--applepay { background: #f2f2f2; color: #000; }
+
+  .auth-detail-grid { display: grid; grid-template-columns: 120px 1fr; gap: 10px 16px; font-size: 13px; }
+  .auth-detail-grid dt { color: var(--text-tertiary); }
+  .auth-detail-grid dd { color: var(--text-primary); margin: 0; }
+
+  @media (max-width: 900px) {
+    .auth-stat-cards { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body data-page="merchant-payment-auth">
+<div class="layout">
+  <aside class="sidebar" data-active="merchant-payment-auth"></aside>
+  <div class="main-content">
+    <header class="admin-header">
+      <div class="breadcrumb">
+        <span class="breadcrumb__item"><a class="breadcrumb__link" href="dashboard.html">首页</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">支付管理</a></span>
+        <span class="breadcrumb__separator">/</span>
+        <span class="breadcrumb__item"><a class="breadcrumb__link">商户支付授权</a></span>
+      </div>
+      <div class="admin-header__right">
+        <div class="dropdown">
+          <div class="admin-header__icon-btn" data-dropdown-trigger title="消息通知" style="position:relative;">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a6 6 0 0 0-6 6v3l-1.5 2h15L16 11V8a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.5"/><path d="M8 16a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span class="badge" style="position:absolute;top:2px;right:2px;">1</span>
+          </div>
+          <div class="dropdown__menu notify-menu">
+            <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)">全部已读</a></div>
+            <div class="notify-item"><span class="notify-item__dot"></span><div><div class="notify-item__text">商户 Global Arcade 提交了 Stripe 支付方式开通申请</div><div class="notify-item__time">10 分钟前</div></div></div>
+            <div class="dropdown__divider" style="margin:0;"></div>
+            <a class="dropdown__item" style="justify-content:center;color:var(--primary-color);" href="notification.html">查看全部通知</a>
+          </div>
+        </div>
+        <div class="dropdown">
+          <div data-dropdown-trigger style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0 4px;">
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-color);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;">管</div>
+            <span style="font-size:14px;color:var(--text-secondary);">平台管理员</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.5;"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="dropdown__menu">
+            <a class="dropdown__item" href="login.html" onclick="FuloMaLogout('login.html');"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8 3v8M5 5.5L2 8l3 2.5M2 8h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1" y="1.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>退出登录</a>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="nav-bar">
+      <div class="nav-bar__tabs tabs-card" style="padding:0;border-bottom:none;"></div>
+      <div class="nav-bar__actions">
+        <div class="nav-bar__action nav-bar__action--refresh" title="刷新" onclick="location.reload();"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 0 1 10.243-4.243L14 5M14 2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 8a6 6 0 0 1-10.243 4.243L2 11M2 14v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      </div>
+    </div>
+    <div class="admin-content">
+
+      <div class="ps-toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+        <div>
+          <h2 class="card__title" style="margin:0;">商户支付授权</h2>
+          <span style="font-size:12px;color:var(--text-tertiary);">审核商户支付方式开通申请，管理各商户站点的支付方式授权状态</span>
+        </div>
+      </div>
+
+      <div class="tabs-line" style="margin-bottom:16px;">
+        <div class="tab-item active" data-tab-target="tab-apps">授权申请审核</div>
+        <div class="tab-item" data-tab-target="tab-matrix">授权管理</div>
+      </div>
+
+      <!-- ════════════ Tab: 授权申请审核 ════════════ -->
+      <div data-tab-panel="tab-apps">
+        <div class="auth-stat-cards">
+          <div class="auth-stat-card"><div class="auth-stat-card__label">待审核申请</div><div class="auth-stat-card__value" id="statPending">0</div></div>
+          <div class="auth-stat-card auth-stat-card--approved"><div class="auth-stat-card__label">已通过</div><div class="auth-stat-card__value" id="statApproved">0</div></div>
+          <div class="auth-stat-card auth-stat-card--rejected"><div class="auth-stat-card__label">已驳回</div><div class="auth-stat-card__value" id="statRejected">0</div></div>
+          <div class="auth-stat-card"><div class="auth-stat-card__label">申请总数</div><div class="auth-stat-card__value" id="statTotal">0</div></div>
+        </div>
+
+        <div class="auth-filter-bar">
+          <input class="fl-input" id="appSearch" type="text" placeholder="搜索商户/支付方式" style="width:200px;">
+          <select class="fl-select" id="appStatusFilter" style="width:140px;">
+            <option value="">全部状态</option>
+            <option value="pending">待审核</option>
+            <option value="approved">已通过</option>
+            <option value="rejected">已驳回</option>
+          </select>
+          <button class="btn" id="btnAppReset">重置</button>
+          <div style="flex:1;"></div>
+          <span style="font-size:13px;color:var(--text-secondary);">共 <strong id="appTotal" style="color:var(--text-primary);">0</strong> 条申请</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="fl-table fl-table--sticky-actions">
+            <thead>
+              <tr>
+                <th style="width:160px;">申请编号</th>
+                <th>商户</th>
+                <th>站点</th>
+                <th>支付方式</th>
+                <th>申请原因</th>
+                <th style="width:100px;">状态</th>
+                <th style="width:150px;">申请时间</th>
+                <th style="width:150px;">审核时间</th>
+                <th style="width:180px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="appTbody"></tbody>
+          </table>
+          <div id="appEmpty" class="empty-state" style="display:none;">
+            <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><path d="M16 20h32M16 32h32M16 44h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="48" cy="46" r="10" stroke="currentColor" stroke-width="2"/><path d="m45 46 2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="empty-state__text">暂无支付授权申请</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════════════ Tab: 授权管理 ════════════ -->
+      <div data-tab-panel="tab-matrix" style="display:none;">
+        <div class="auth-filter-bar">
+          <input class="fl-input" id="mxSearch" type="text" placeholder="搜索商户/站点/支付方式" style="width:220px;">
+          <select class="fl-select" id="mxStatusFilter" style="width:140px;">
+            <option value="">全部状态</option>
+            <option value="active">已开通</option>
+            <option value="inactive">已关闭</option>
+            <option value="unauthorized">未授权</option>
+          </select>
+          <button class="btn" id="btnMxReset">重置</button>
+          <div style="flex:1;"></div>
+          <span style="font-size:13px;color:var(--text-secondary);">共 <strong id="mxTotal" style="color:var(--text-primary);">0</strong> 条授权记录</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="fl-table fl-table--sticky-actions">
+            <thead>
+              <tr>
+                <th>商户</th>
+                <th>站点</th>
+                <th>支付方式</th>
+                <th>支持币种</th>
+                <th style="width:100px;">授权状态</th>
+                <th style="width:200px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="mxTbody"></tbody>
+          </table>
+          <div id="mxEmpty" class="empty-state" style="display:none;">
+            <svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><path d="M16 20h32M16 32h32M16 44h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <div class="empty-state__text">暂无授权记录</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 审核模态框 ════════════ -->
+<div class="modal-backdrop" id="reviewModal" style="display:none;">
+  <div class="modal" style="width:520px;">
+    <div class="modal__header">
+      <span id="reviewModalTitle">审核申请</span>
+      <span class="modal__close" data-close-modal="reviewModal">×</span>
+    </div>
+    <div class="modal__body">
+      <div id="reviewAppInfo" style="background:var(--neutral-1);border-radius:8px;padding:14px;margin-bottom:16px;"></div>
+      <div class="form-item">
+        <label class="form-item__label" id="reviewRemarkLabel">审核备注</label>
+        <textarea class="fl-input" id="reviewRemark" placeholder="请输入审核备注（驳回时必填）" style="width:100%;min-height:80px;resize:vertical;"></textarea>
+      </div>
+      <input type="hidden" id="reviewAppId">
+      <input type="hidden" id="reviewAction">
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-close-modal="reviewModal">取消</button>
+      <button class="btn btn-primary" id="btnReviewConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ 授权操作确认模态框 ════════════ -->
+<div class="modal-backdrop" id="authModal" style="display:none;">
+  <div class="modal" style="width:440px;">
+    <div class="modal__header">
+      <span id="authModalTitle">授权确认</span>
+      <span class="modal__close" data-close-modal="authModal">×</span>
+    </div>
+    <div class="modal__body">
+      <div id="authModalBody" style="font-size:14px;color:var(--text-primary);line-height:1.8;"></div>
+      <input type="hidden" id="authMethodId">
+      <input type="hidden" id="authAction">
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-close-modal="authModal">取消</button>
+      <button class="btn btn-primary" id="btnAuthConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<script src="../data/tenant-db.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="fuloma-design.js?v=20261015"></script>
+<script>
+  // ── Tab 注册 ──
+  FuloMaTabs.register('merchant-payment-auth', '商户支付授权', '支付管理', 'merchant-payment-auth.html');
+  FuloMaTabs.openTab('merchant-payment-auth');
+  FuloMaTabs.renderTabs('.nav-bar__tabs', 'merchant-payment-auth');
+
+  // ── 数据初始化 ──
+  FuloMaStore.init('payAuthApps', (window.TDB && TDB.payAuthApps) || []);
+  FuloMaStore.init('merchantPayMethods', (window.TDB && TDB.paymentMethods) || []);
+
+  // ── 查找辅助 ──
+  function findMerchant(id) {
+    var ms = (window.TDB && TDB.merchants) || [];
+    for (var i = 0; i < ms.length; i++) if (ms[i].id === id) return ms[i];
+    return null;
+  }
+  function findSite(id) {
+    var ss = (window.TDB && TDB.sites) || [];
+    for (var i = 0; i < ss.length; i++) if (ss[i].id === id) return ss[i];
+    return null;
+  }
+  function merchantName(id) { var m = findMerchant(id); return m ? m.name : id; }
+  function siteName(id) { var s = findSite(id); return s ? s.name : id; }
+
+  // ── 支付方式图标 ──
+  function methodIcon(name) {
+    var map = { 'Stripe': 'auth-method-icon--stripe', 'PayPal': 'auth-method-icon--paypal', 'Visa': 'auth-method-icon--visa', 'Mastercard': 'auth-method-icon--mastercard', 'Apple Pay': 'auth-method-icon--applepay' };
+    var cls = map[name] || 'auth-method-icon--stripe';
+    var initial = (name || '?').charAt(0).toUpperCase();
+    return '<div class="auth-method-icon ' + cls + '">' + initial + '</div>';
+  }
+
+  // ── 申请状态标签 ──
+  function appStatusTag(status) {
+    var map = {
+      pending:  '<span class="tag tag--warning">待审核</span>',
+      approved: '<span class="tag tag--success">已通过</span>',
+      rejected: '<span class="tag tag--danger">已驳回</span>'
+    };
+    return map[status] || status;
+  }
+
+  // ── 授权状态标签 ──
+  function authStatusTag(status) {
+    var map = {
+      active:       '<span class="tag tag--success">已开通</span>',
+      inactive:     '<span class="tag tag--default">已关闭</span>',
+      unauthorized: '<span class="tag tag--warning">未授权</span>'
+    };
+    return map[status] || status;
+  }
+
+  // ══════════════════════════════════════════
+  //  Tab 1: 授权申请审核
+  // ══════════════════════════════════════════
+  function getFilteredApps() {
+    var kw = (document.getElementById('appSearch').value || '').trim().toLowerCase();
+    var sf = document.getElementById('appStatusFilter').value;
+    return FuloMaStore.list('payAuthApps', function(a) {
+      var mk = !kw || merchantName(a.merchantId).toLowerCase().indexOf(kw) > -1 || (a.methodName || '').toLowerCase().indexOf(kw) > -1;
+      var ms = !sf || a.status === sf;
+      return mk && ms;
+    });
+  }
+
+  function renderApps() {
+    var list = getFilteredApps();
+    var tbody = document.getElementById('appTbody');
+    var empty = document.getElementById('appEmpty');
+    document.getElementById('appTotal').textContent = list.length;
+    if (list.length === 0) { tbody.innerHTML = ''; empty.style.display = 'flex'; return; }
+    empty.style.display = 'none';
+    tbody.innerHTML = list.map(function(a) {
+      var ops = '';
+      if (a.status === 'pending') {
+        ops = '<a class="action-link" data-app-approve="' + a.id + '">通过</a>'
+            + '<a class="action-link action-link-danger" data-app-reject="' + a.id + '">驳回</a>';
+      } else {
+        ops = '<a class="action-link" data-app-view="' + a.id + '">查看</a>';
+      }
+      return '<tr data-id="' + a.id + '">' +
+        '<td><code style="font-size:12px;background:var(--neutral-3);padding:2px 6px;border-radius:3px;">' + a.id + '</code></td>' +
+        '<td>' + merchantName(a.merchantId) + '</td>' +
+        '<td>' + siteName(a.siteId) + '</td>' +
+        '<td><div class="auth-method-cell">' + methodIcon(a.methodName) + '<span>' + a.methodName + '</span></div></td>' +
+        '<td style="max-width:240px;font-size:12px;color:var(--text-secondary);">' + (a.reason || '-') + '</td>' +
+        '<td>' + appStatusTag(a.status) + '</td>' +
+        '<td style="font-size:12px;color:var(--text-tertiary);">' + (a.createdAt || '-') + '</td>' +
+        '<td style="font-size:12px;color:var(--text-tertiary);">' + (a.reviewedAt || '-') + '</td>' +
+        '<td style="white-space:nowrap;">' + ops + '</td>' +
+        '</tr>';
+    }).join('');
+    updateAppStats();
+  }
+
+  function updateAppStats() {
+    var all = FuloMaStore.list('payAuthApps');
+    document.getElementById('statPending').textContent = all.filter(function(a){ return a.status === 'pending'; }).length;
+    document.getElementById('statApproved').textContent = all.filter(function(a){ return a.status === 'approved'; }).length;
+    document.getElementById('statRejected').textContent = all.filter(function(a){ return a.status === 'rejected'; }).length;
+    document.getElementById('statTotal').textContent = all.length;
+  }
+
+  // ── 打开审核模态框 ──
+  function openReviewModal(appId, action) {
+    var a = FuloMaStore.get('payAuthApps', appId);
+    if (!a) return;
+    document.getElementById('reviewAppId').value = appId;
+    document.getElementById('reviewAction').value = action;
+    document.getElementById('reviewRemark').value = '';
+    document.getElementById('reviewModalTitle').textContent = action === 'approve' ? '通过申请' : '驳回申请';
+    document.getElementById('reviewRemarkLabel').textContent = action === 'approve' ? '审核备注（选填）' : '驳回原因（必填）';
+    document.getElementById('reviewAppInfo').innerHTML =
+      '<dl class="auth-detail-grid">' +
+      '<dt>申请编号</dt><dd><code>' + a.id + '</code></dd>' +
+      '<dt>商户</dt><dd>' + merchantName(a.merchantId) + '</dd>' +
+      '<dt>站点</dt><dd>' + siteName(a.siteId) + '</dd>' +
+      '<dt>支付方式</dt><dd>' + a.methodName + '</dd>' +
+      '<dt>申请原因</dt><dd>' + (a.reason || '无') + '</dd>' +
+      '<dt>申请时间</dt><dd>' + (a.createdAt || '-') + '</dd>' +
+      '</dl>';
+    document.getElementById('reviewModal').style.display = 'flex';
+  }
+
+  // ── 查看申请详情 ──
+  function openAppViewModal(appId) {
+    var a = FuloMaStore.get('payAuthApps', appId);
+    if (!a) return;
+    document.getElementById('reviewModalTitle').textContent = '申请详情';
+    document.getElementById('reviewAppId').value = appId;
+    document.getElementById('reviewAction').value = 'view';
+    document.getElementById('reviewRemark').value = a.reviewRemark || '';
+    document.getElementById('reviewRemark').readOnly = true;
+    document.getElementById('reviewRemarkLabel').textContent = '审核备注';
+    document.getElementById('reviewAppInfo').innerHTML =
+      '<dl class="auth-detail-grid">' +
+      '<dt>申请编号</dt><dd><code>' + a.id + '</code></dd>' +
+      '<dt>商户</dt><dd>' + merchantName(a.merchantId) + '</dd>' +
+      '<dt>站点</dt><dd>' + siteName(a.siteId) + '</dd>' +
+      '<dt>支付方式</dt><dd>' + a.methodName + '</dd>' +
+      '<dt>申请原因</dt><dd>' + (a.reason || '无') + '</dd>' +
+      '<dt>申请时间</dt><dd>' + (a.createdAt || '-') + '</dd>' +
+      '<dt>状态</dt><dd>' + appStatusTag(a.status) + '</dd>' +
+      '<dt>审核人</dt><dd>' + (a.reviewer || '-') + '</dd>' +
+      '<dt>审核时间</dt><dd>' + (a.reviewedAt || '-') + '</dd>' +
+      '</dl>';
+    document.getElementById('btnReviewConfirm').style.display = 'none';
+    document.getElementById('reviewModal').style.display = 'flex';
+  }
+
+  // ══════════════════════════════════════════
+  //  Tab 2: 授权管理
+  // ══════════════════════════════════════════
+  function getFilteredMatrix() {
+    var kw = (document.getElementById('mxSearch').value || '').trim().toLowerCase();
+    var sf = document.getElementById('mxStatusFilter').value;
+    return FuloMaStore.list('merchantPayMethods', function(m) {
+      var mk = !kw || merchantName(m.merchantId).toLowerCase().indexOf(kw) > -1 || siteName(m.siteId).toLowerCase().indexOf(kw) > -1 || (m.name || '').toLowerCase().indexOf(kw) > -1;
+      var ms = !sf || m.status === sf;
+      return mk && ms;
+    });
+  }
+
+  function renderMatrix() {
+    var list = getFilteredMatrix();
+    var tbody = document.getElementById('mxTbody');
+    var empty = document.getElementById('mxEmpty');
+    document.getElementById('mxTotal').textContent = list.length;
+    if (list.length === 0) { tbody.innerHTML = ''; empty.style.display = 'flex'; return; }
+    empty.style.display = 'none';
+    tbody.innerHTML = list.map(function(m) {
+      var ops = '';
+      if (m.status === 'unauthorized') {
+        ops = '<a class="action-link" data-mx-grant="' + m.id + '">授权开通</a>';
+      } else if (m.status === 'active') {
+        ops = '<a class="action-link action-link-danger" data-mx-disable="' + m.id + '">停用</a>'
+            + '<a class="action-link action-link-danger" data-mx-revoke="' + m.id + '">取消授权</a>';
+      } else { // inactive
+        ops = '<a class="action-link" data-mx-enable="' + m.id + '">启用</a>'
+            + '<a class="action-link action-link-danger" data-mx-revoke="' + m.id + '">取消授权</a>';
+      }
+      return '<tr data-id="' + m.id + '">' +
+        '<td>' + merchantName(m.merchantId) + '</td>' +
+        '<td>' + siteName(m.siteId) + '</td>' +
+        '<td><div class="auth-method-cell">' + methodIcon(m.name) + '<span>' + m.name + '</span></div></td>' +
+        '<td>' + ((m.currencies || []).join(', ') || '-') + '</td>' +
+        '<td>' + authStatusTag(m.status) + '</td>' +
+        '<td style="white-space:nowrap;">' + ops + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  // ── 打开授权操作确认模态框 ──
+  function openAuthModal(methodId, action) {
+    var m = FuloMaStore.get('merchantPayMethods', methodId);
+    if (!m) return;
+    document.getElementById('authMethodId').value = methodId;
+    document.getElementById('authAction').value = action;
+    var titleMap = { grant: '授权开通', revoke: '取消授权', enable: '启用支付方式', disable: '停用支付方式' };
+    var descMap = {
+      grant:   '确定为商户「' + merchantName(m.merchantId) + '」站点「' + siteName(m.siteId) + '」授权开通「' + m.name + '」支付方式吗？<br>授权后商户可在支付配置中开启使用。',
+      revoke:  '确定取消商户「' + merchantName(m.merchantId) + '」站点「' + siteName(m.siteId) + '」的「' + m.name + '」支付方式授权吗？<br>取消后该支付方式将变为未授权状态，商户需重新申请。',
+      enable:  '确定启用「' + m.name + '」支付方式吗？',
+      disable: '确定停用「' + m.name + '」支付方式吗？停用后商户端该支付方式将关闭。'
+    };
+    document.getElementById('authModalTitle').textContent = titleMap[action];
+    document.getElementById('authModalBody').innerHTML = descMap[action];
+    document.getElementById('authModal').style.display = 'flex';
+  }
+
+  // ══════════════════════════════════════════
+  //  事件绑定
+  // ══════════════════════════════════════════
+  // Tab 切换
+  document.querySelectorAll('.tabs-line .tab-item').forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      var target = this.getAttribute('data-tab-target');
+      document.querySelectorAll('.tabs-line .tab-item').forEach(function(t) { t.classList.remove('active'); });
+      this.classList.add('active');
+      document.querySelectorAll('[data-tab-panel]').forEach(function(p) { p.style.display = p.getAttribute('data-tab-panel') === target ? '' : 'none'; });
+    });
+  });
+
+  // 申请筛选
+  document.getElementById('appSearch').addEventListener('input', renderApps);
+  document.getElementById('appStatusFilter').addEventListener('change', renderApps);
+  document.getElementById('btnAppReset').addEventListener('click', function() {
+    document.getElementById('appSearch').value = '';
+    document.getElementById('appStatusFilter').value = '';
+    renderApps();
+  });
+
+  // 授权管理筛选
+  document.getElementById('mxSearch').addEventListener('input', renderMatrix);
+  document.getElementById('mxStatusFilter').addEventListener('change', renderMatrix);
+  document.getElementById('btnMxReset').addEventListener('click', function() {
+    document.getElementById('mxSearch').value = '';
+    document.getElementById('mxStatusFilter').value = '';
+    renderMatrix();
+  });
+
+  // 申请操作（事件委托）
+  document.getElementById('appTbody').addEventListener('click', function(e) {
+    var approveBtn = e.target.closest('[data-app-approve]');
+    var rejectBtn = e.target.closest('[data-app-reject]');
+    var viewBtn = e.target.closest('[data-app-view]');
+    if (approveBtn) { openReviewModal(approveBtn.getAttribute('data-app-approve'), 'approve'); }
+    else if (rejectBtn) { openReviewModal(rejectBtn.getAttribute('data-app-reject'), 'reject'); }
+    else if (viewBtn) { openAppViewModal(viewBtn.getAttribute('data-app-view')); }
+  });
+
+  // 授权管理操作（事件委托）
+  document.getElementById('mxTbody').addEventListener('click', function(e) {
+    var grant = e.target.closest('[data-mx-grant]');
+    var revoke = e.target.closest('[data-mx-revoke]');
+    var enable = e.target.closest('[data-mx-enable]');
+    var disable = e.target.closest('[data-mx-disable]');
+    if (grant) { openAuthModal(grant.getAttribute('data-mx-grant'), 'grant'); }
+    else if (revoke) { openAuthModal(revoke.getAttribute('data-mx-revoke'), 'revoke'); }
+    else if (enable) { openAuthModal(enable.getAttribute('data-mx-enable'), 'enable'); }
+    else if (disable) { openAuthModal(disable.getAttribute('data-mx-disable'), 'disable'); }
+  });
+
+  // 审核确认
+  document.getElementById('btnReviewConfirm').addEventListener('click', function() {
+    var appId = document.getElementById('reviewAppId').value;
+    var action = document.getElementById('reviewAction').value;
+    var remark = document.getElementById('reviewRemark').value.trim();
+    if (action === 'reject' && !remark) { FuloMaToast.error('请填写驳回原因'); return; }
+
+    var a = FuloMaStore.get('payAuthApps', appId);
+    if (!a) return;
+    var now = new Date();
+    var ts = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+
+    FuloMaStore.update('payAuthApps', appId, {
+      status: action === 'approve' ? 'approved' : 'rejected',
+      reviewedAt: ts,
+      reviewer: '运营管理员',
+      reviewRemark: remark
+    });
+
+    // 通过申请时，同步将对应支付方式授权状态改为 active
+    if (action === 'approve' && a.methodId) {
+      FuloMaStore.update('merchantPayMethods', a.methodId, { status: 'active' });
+    }
+
+    document.getElementById('reviewModal').style.display = 'none';
+    renderApps();
+    renderMatrix();
+    FuloMaToast.success(action === 'approve' ? '已通过申请，支付方式已授权开通' : '已驳回申请');
+  });
+
+  // 授权操作确认
+  document.getElementById('btnAuthConfirm').addEventListener('click', function() {
+    var methodId = document.getElementById('authMethodId').value;
+    var action = document.getElementById('authAction').value;
+    var statusMap = { grant: 'active', revoke: 'unauthorized', enable: 'active', disable: 'inactive' };
+    var newStatus = statusMap[action];
+    if (!newStatus) return;
+
+    FuloMaStore.update('merchantPayMethods', methodId, { status: newStatus });
+    document.getElementById('authModal').style.display = 'none';
+    renderMatrix();
+    var msgMap = { grant: '已授权开通', revoke: '已取消授权', enable: '已启用', disable: '已停用' };
+    FuloMaToast.success(msgMap[action]);
+  });
+
+  // 模态框关闭
+  document.querySelectorAll('[data-close-modal]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var id = this.getAttribute('data-close-modal');
+      document.getElementById(id).style.display = 'none';
+      // 重置查看态
+      if (id === 'reviewModal') {
+        document.getElementById('reviewRemark').readOnly = false;
+        document.getElementById('btnReviewConfirm').style.display = '';
+      }
+    });
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(function(bd) {
+    bd.addEventListener('click', function(e) {
+      if (e.target === this) {
+        this.style.display = 'none';
+        if (this.id === 'reviewModal') {
+          document.getElementById('reviewRemark').readOnly = false;
+          document.getElementById('btnReviewConfirm').style.display = '';
+        }
+      }
+    });
+  });
+
+  // ── 首屏渲染 ──
+  renderApps();
+  renderMatrix();
+</script>
+</body>
+</html>
