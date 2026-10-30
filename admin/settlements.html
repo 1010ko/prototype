@@ -66,7 +66,7 @@
       <div class="card" style="margin-bottom:16px;">
         <div class="filter-bar">
           <input class="fl-input" id="fKeyword" style="width:220px;" type="text" placeholder="搜索结算单号/供应商">
-          <select class="fl-select" id="fStatus"><option value="">全部状态</option><option>待提交</option><option>已受理</option><option>财务复核</option><option>待打款</option><option>已打款</option><option>已作废</option><option>争议中</option><option>打款失败</option></select>
+          <select class="fl-select" id="fStatus"><option value="">全部状态</option><option>待审核</option><option>审核中</option><option>待打款</option><option>已打款</option><option>已驳回</option><option>已关闭</option></select>
           <select class="fl-select" id="fPeriod"><option value="">全部账期</option><option>2026-09</option><option>2026-08</option><option>2026-07</option><option>2026-06</option></select>
           <select class="fl-select" id="fCurrency" style="min-width:120px;"><option value="">全部币种</option><option>CNY</option><option>VND</option><option>PHP</option><option>HKD</option></select>
           <button class="btn btn-primary" id="btnSearch">查询</button>
@@ -74,8 +74,8 @@
           <div class="toolbar-spacer"></div>
           <button class="btn" id="btnExport">导出</button>
         </div>
-        <div class="flow-hint">结算方式：<code>财务线下公对公打款</code>——线上仅做 <code>受理</code>、<code>复核</code> 与 <code>标记已打款</code>，系统不执行资金出款；标记打款须登记打款银行、银行流水号与打款日期并留存凭证。</div>
-        <div class="flow-hint" style="margin-top:8px;">状态机（八值）：主链 <code>待提交</code> → <code>已受理</code> → <code>财务复核</code> → <code>待打款</code> → <code>已打款</code>（终态）；异常分支 <code>已作废</code>（待提交/已受理/财务复核可作废），<code>争议中</code>（复核未通过驳回，可重新提交或强制作废），<code>打款失败</code>（可重新标记打款）。</div>
+        <div class="flow-hint">结算方式：<code>财务线下公对公打款</code>——线上仅做 <code>受理审核</code>、<code>审核</code> 与 <code>标记已打款</code>，系统不执行资金出款；标记打款须登记打款银行、银行流水号与打款日期并留存凭证。</div>
+        <div class="flow-hint" style="margin-top:8px;">状态机（六值）：主链 <code>待审核</code> → <code>审核中</code> → <code>待打款</code> → <code>已打款</code> → <code>已关闭</code>（<b>唯一终态</b>）；异常分支 <code>已驳回</code>（审核驳回，可重新提交回「待审核」或强制关闭）；<code>待打款</code> 可退回复审回「审核中」；线下打款失败<b>不新增状态</b>，保持「待打款」并登记失败说明后可重试。</div>
         <div class="flow-hint" style="margin-top:8px;">多币种规则（D31）：结算单币种 = 供应商档案 <code>settlement_currency</code>；生成时按启用汇率对订单行级折算，任一行无可用汇率则整单阻断；<b>跨币种金额不可加总</b>，KPI 与汇总按币种分组展示。</div>
       </div>
 
@@ -84,7 +84,7 @@
           <span class="table-toolbar__info">共 <span id="totalRecords">0</span> 条</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-primary" id="btnCreate">生成结算单</button>
-            <button class="btn" id="btnBatchApprove">批量复核通过</button>
+            <button class="btn" id="btnBatchApprove">批量审核通过</button>
             <button class="btn" id="btnBatchReject">批量驳回</button>
             <button class="btn" id="btnBatchPay">批量标记打款</button>
           </div>
@@ -142,7 +142,7 @@
           <select class="fl-select" id="cPeriod" data-rule="required" style="width:100%;"><option value="">请选择</option><option>2026-09</option><option>2026-08</option><option>2026-07</option><option>2026-06</option></select>
           <div class="form-item__error"></div>
         </div>
-        <div class="flow-hint">按账期汇总该供应商已完成履约（COMPLETED）订单生成结算单，初始状态为「待提交」；同一供应商同一账期仅可生成一张。</div>
+        <div class="flow-hint">按账期汇总该供应商已完成履约（COMPLETED）订单生成结算单，初始状态为「待审核」；同一供应商同一账期仅可生成一张。</div>
         <div class="flow-hint" style="margin-top:8px;">多币种规则（D31）：结算币种 = 供应商档案 <code>settlement_currency</code>（NetEase/Tencent/miHoYo=CNY，MoMo=VND，GCash=PHP，Small Supplier=HKD）；生成时按启用汇率对订单行级折算，任一行无可用汇率则整单阻断并提示补录汇率。</div>
       </form>
     </div>
@@ -153,20 +153,20 @@
   </div>
 </div>
 
-<!-- 复核弹窗（单笔/批量复用） -->
+<!-- 审核弹窗（单笔/批量复用） -->
 <div class="modal-backdrop" id="auditModal" style="display:none;">
   <div class="modal">
-    <div class="modal__header"><span id="auditTitle">财务复核</span><span class="drawer__close" data-modal-close>×</span></div>
+    <div class="modal__header"><span id="auditTitle">审核</span><span class="drawer__close" data-modal-close>×</span></div>
     <div class="modal__body">
       <div style="margin-bottom:16px;padding:12px;background:var(--bg-layout);border-radius:var(--radius-md);font-size:13px;" id="auditSummary"></div>
       <form id="auditForm">
         <div class="form-item">
-          <label class="form-item__label form-item__label--required">复核结果</label>
-          <select class="fl-select" id="aResult" data-rule="required" style="width:100%;"><option value="">请选择</option><option>复核通过</option><option>复核驳回</option></select>
+          <label class="form-item__label form-item__label--required">审核结果</label>
+          <select class="fl-select" id="aResult" data-rule="required" style="width:100%;"><option value="">请选择</option><option>通过</option><option>驳回</option></select>
           <div class="form-item__error"></div>
         </div>
         <div class="form-item">
-          <label class="form-item__label" id="aOpinionLabel">复核意见</label>
+          <label class="form-item__label" id="aOpinionLabel">审核意见</label>
           <textarea class="fl-textarea" id="aOpinion" placeholder="通过时选填；驳回时必填，至少 4 个字"></textarea>
           <div class="form-item__error"></div>
         </div>
@@ -174,7 +174,7 @@
     </div>
     <div class="modal__footer">
       <button class="btn" data-modal-close>取消</button>
-      <button class="btn btn-primary" id="btnConfirmAudit">提交复核</button>
+      <button class="btn btn-primary" id="btnConfirmAudit">提交审核</button>
     </div>
   </div>
 </div>
@@ -218,13 +218,13 @@
   </div>
 </div>
 
-<!-- 退回复核弹窗 -->
+<!-- 退回复审弹窗 -->
 <div class="modal-backdrop" id="returnModal" style="display:none;">
   <div class="modal">
-    <div class="modal__header"><span>退回复核 · <span id="rNo"></span></span><span class="drawer__close" data-modal-close>×</span></div>
+    <div class="modal__header"><span>退回复审 · <span id="rNo"></span></span><span class="drawer__close" data-modal-close>×</span></div>
     <div class="modal__body">
       <form id="returnForm">
-        <div class="flow-hint" style="margin-bottom:12px;">收款信息或结算金额有误时，可将结算单退回「财务复核」重新核对。</div>
+        <div class="flow-hint" style="margin-bottom:12px;">收款信息或结算金额有误时，可将结算单退回「审核中」重新核对。</div>
         <div class="form-item">
           <label class="form-item__label form-item__label--required">退回说明</label>
           <textarea class="fl-textarea" id="rReason" data-rule="required|min:4" placeholder="请说明退回原因，至少 4 个字"></textarea>
@@ -251,18 +251,18 @@
 <script src="fuloma-design.js?v=20261013"></script>
 <script>
   FuloMaStore.init('settlements', [
-    { id:'s1', no:'JS202609001', supplier:'NetEase Game Top-up Center', currency:'CNY', period:'2026-09', orderCount:1256, supplyAmount:2412000, deductAmount:55200, amount:2356800, status:'待提交', bank:'ICBC Shenzhen Branch (HK)', account:'6222 **** **** 8821', accountName:'网易(杭州)网络有限公司', creator:'系统自动', createTime:'2026-09-05 09:00' },
-    { id:'s2', no:'JS202609002', supplier:'Tencent Games', currency:'CNY', period:'2026-09', orderCount:568, supplyAmount:1240800, deductAmount:35200, amount:1205600, status:'财务复核', bank:'China Merchants Bank Shenzhen Branch', account:'6225 **** **** 3344', accountName:'深圳市腾讯计算机系统有限公司', creator:'系统自动', createTime:'2026-09-05 09:00' },
+    { id:'s1', no:'JS202609001', supplier:'NetEase Game Top-up Center', currency:'CNY', period:'2026-09', orderCount:1256, supplyAmount:2412000, deductAmount:55200, amount:2356800, status:'待审核', bank:'ICBC Shenzhen Branch (HK)', account:'6222 **** **** 8821', accountName:'网易(杭州)网络有限公司', creator:'系统自动', createTime:'2026-09-05 09:00' },
+    { id:'s2', no:'JS202609002', supplier:'Tencent Games', currency:'CNY', period:'2026-09', orderCount:568, supplyAmount:1240800, deductAmount:35200, amount:1205600, status:'审核中', bank:'China Merchants Bank Shenzhen Branch', account:'6225 **** **** 3344', accountName:'深圳市腾讯计算机系统有限公司', creator:'系统自动', createTime:'2026-09-05 09:00' },
     { id:'s3', no:'JS202609003', supplier:'miHoYo', currency:'CNY', period:'2026-09', orderCount:892, supplyAmount:1896500, deductAmount:40200, amount:1856300, status:'待打款', bank:'Bank of China Shanghai Branch', account:'6217 **** **** 5566', accountName:'上海米哈游网络科技股份有限公司', creator:'系统自动', createTime:'2026-09-05 09:02' },
     { id:'s4', no:'JS202609004', supplier:'MoMo (Vietnam)', currency:'VND', period:'2026-09', orderCount:120, supplyAmount:884500000, deductAmount:28300000, amount:856200000, status:'已打款', bank:'Vietcombank', account:'0071 **** **** 99', accountName:'MoMo JSC', creator:'系统自动', createTime:'2026-09-05 09:02', payBank:'HSBC Hong Kong', payVoucher:'HSBC2026091000881', payDate:'2026-09-10', payProof:'回单 HSBC-0910-01' },
-    { id:'s5', no:'JS202609005', supplier:'GCash Partner', currency:'PHP', period:'2026-09', orderCount:456, supplyAmount:1058200, deductAmount:29700, amount:1028500, status:'争议中', bank:'BPI', account:'1234 **** **** 00', accountName:'GCash Inc.', creator:'系统自动', createTime:'2026-09-05 09:03', rejectReason:'结算金额与订单汇总不符，请核对后重新提交' },
-    { id:'s6', no:'JS202608006', supplier:'Small Supplier', currency:'HKD', period:'2026-08', orderCount:78, supplyAmount:468000, deductAmount:11200, amount:456800, status:'已作废', bank:'Agricultural Bank of China Hong Kong', account:'6228 **** **** 1122', accountName:'小型供应商有限公司', creator:'系统自动', createTime:'2026-08-05 09:00', closedFrom:'已打款' },
+    { id:'s5', no:'JS202609005', supplier:'GCash Partner', currency:'PHP', period:'2026-09', orderCount:456, supplyAmount:1058200, deductAmount:29700, amount:1028500, status:'已驳回', bank:'BPI', account:'1234 **** **** 00', accountName:'GCash Inc.', creator:'系统自动', createTime:'2026-09-05 09:03', rejectReason:'结算金额与订单汇总不符，请核对后重新提交' },
+    { id:'s6', no:'JS202608006', supplier:'Small Supplier', currency:'HKD', period:'2026-08', orderCount:78, supplyAmount:468000, deductAmount:11200, amount:456800, status:'已关闭', bank:'Agricultural Bank of China Hong Kong', account:'6228 **** **** 1122', accountName:'小型供应商有限公司', creator:'系统自动', createTime:'2026-08-05 09:00', closedFrom:'已打款' },
     { id:'s7', no:'JS202608007', supplier:'NetEase Game Top-up Center', currency:'CNY', period:'2026-08', orderCount:1024, supplyAmount:1986000, deductAmount:48600, amount:1937400, status:'已打款', bank:'ICBC Shenzhen Branch (HK)', account:'6222 **** **** 8821', accountName:'网易(杭州)网络有限公司', creator:'系统自动', createTime:'2026-08-05 09:00', payBank:'Citibank N.A.', payVoucher:'CITI2026081100912', payDate:'2026-08-11' },
     { id:'s8', no:'JS202608008', supplier:'Tencent Games', currency:'CNY', period:'2026-08', orderCount:640, supplyAmount:1320000, deductAmount:32800, amount:1287200, status:'待打款', bank:'China Merchants Bank Shenzhen Branch', account:'6225 **** **** 3344', accountName:'深圳市腾讯计算机系统有限公司', creator:'系统自动', createTime:'2026-08-05 09:01' },
-    { id:'s9', no:'JS202608009', supplier:'miHoYo', currency:'CNY', period:'2026-08', orderCount:733, supplyAmount:1472000, deductAmount:36400, amount:1435600, status:'已受理', bank:'Bank of China Shanghai Branch', account:'6217 **** **** 5566', accountName:'上海米哈游网络科技股份有限公司', creator:'系统自动', createTime:'2026-08-05 09:01' },
+    { id:'s9', no:'JS202608009', supplier:'miHoYo', currency:'CNY', period:'2026-08', orderCount:733, supplyAmount:1472000, deductAmount:36400, amount:1435600, status:'审核中', bank:'Bank of China Shanghai Branch', account:'6217 **** **** 5566', accountName:'上海米哈游网络科技股份有限公司', creator:'系统自动', createTime:'2026-08-05 09:01' },
     { id:'s10', no:'JS202607010', supplier:'GCash Partner', currency:'PHP', period:'2026-07', orderCount:389, supplyAmount:912000, deductAmount:24800, amount:887200, status:'已打款', bank:'BPI', account:'1234 **** **** 00', accountName:'GCash Inc.', creator:'系统自动', createTime:'2026-07-05 09:00', payBank:'Standard Chartered', payVoucher:'SCB2026071000321', payDate:'2026-07-10' },
-    { id:'s11', no:'JS202609011', supplier:'Small Supplier', currency:'HKD', period:'2026-09', orderCount:96, supplyAmount:523400, deductAmount:12600, amount:510800, status:'已受理', bank:'Agricultural Bank of China Hong Kong', account:'6228 **** **** 1122', accountName:'小型供应商有限公司', creator:'系统自动', createTime:'2026-09-05 09:04' },
-    { id:'s12', no:'JS202609012', supplier:'MoMo (Vietnam)', currency:'VND', period:'2026-08', orderCount:108, supplyAmount:742000000, deductAmount:18400000, amount:723600000, status:'打款失败', bank:'Vietcombank', account:'0071 **** **** 99', accountName:'MoMo JSC', creator:'系统自动', createTime:'2026-08-05 09:02', payFailReason:'收款行退回：账户名与银行预留信息不一致，请核对后重新登记打款' }
+    { id:'s11', no:'JS202609011', supplier:'Small Supplier', currency:'HKD', period:'2026-09', orderCount:96, supplyAmount:523400, deductAmount:12600, amount:510800, status:'审核中', bank:'Agricultural Bank of China Hong Kong', account:'6228 **** **** 1122', accountName:'小型供应商有限公司', creator:'系统自动', createTime:'2026-09-05 09:04' },
+    { id:'s12', no:'JS202609012', supplier:'MoMo (Vietnam)', currency:'VND', period:'2026-08', orderCount:108, supplyAmount:742000000, deductAmount:18400000, amount:723600000, status:'待打款', bank:'Vietcombank', account:'0071 **** **** 99', accountName:'MoMo JSC', creator:'系统自动', createTime:'2026-08-05 09:02', payFailReason:'收款行退回：账户名与银行预留信息不一致，请核对后重新登记打款' }
   ]);
 
   var CUR_SYMBOL = { CNY:'¥', VND:'₫', PHP:'₱', HKD:'HK$', USD:'$' };
@@ -271,7 +271,7 @@
     var frac = currency === 'VND' ? 0 : 2;
     return sym + Number(amount).toLocaleString('zh-CN', { minimumFractionDigits: frac, maximumFractionDigits: frac });
   }
-  var statusTagMap = { '待提交':'tag--default', '已受理':'tag--processing', '财务复核':'tag--processing', '待打款':'tag--warning', '已打款':'tag--success', '已作废':'tag--default', '争议中':'tag--error', '打款失败':'tag--error' };
+  var statusTagMap = { '待审核':'tag--default', '审核中':'tag--processing', '待打款':'tag--warning', '已打款':'tag--success', '已驳回':'tag--error', '已关闭':'tag--default' };
   var auditIds = [];
   var payIds = [];
   var returnId = null;
@@ -289,16 +289,16 @@
 
   function renderKpi() {
     var data = FuloMaStore.list('settlements');
-    var reviewing = data.filter(function(s){return ['待提交','已受理','财务复核'].indexOf(s.status)>=0;}).length;
-    var paying = data.filter(function(s){return s.status==='待打款'||s.status==='打款失败';}).length;
+    var reviewing = data.filter(function(s){return ['待审核','审核中'].indexOf(s.status)>=0;}).length;
+    var paying = data.filter(function(s){return s.status==='待打款';}).length;
     var paidRows = data.filter(function(s){return s.status==='已打款';});
     // 多币种不可加总：按币种分组求和
     var byCur = {};
     paidRows.forEach(function(s){ byCur[s.currency] = (byCur[s.currency]||0) + s.amount; });
     var paidStr = Object.keys(byCur).map(function(c){ return fmtMoney(byCur[c], c); }).join(' + ');
     document.getElementById('kpiGrid').innerHTML = ''
-      + kpiCard('待处理（待提交/已受理/财务复核）', reviewing, 'var(--color-warning)')
-      + kpiCard('待打款（含打款失败）', paying, 'var(--color-info)')
+      + kpiCard('待审核（含审核中）', reviewing, 'var(--color-warning)')
+      + kpiCard('待打款', paying, 'var(--color-info)')
       + kpiCard('已打款笔数', paidRows.length, 'var(--color-success)')
       + kpiCard('已打款金额（按币种）', paidStr, 'var(--primary-color)');
   }
@@ -363,27 +363,22 @@
 
   function opsHtml(s) {
     var ops = '<a class="action-link" data-action="detail" data-id="'+s.id+'">详情</a>';
-    if (s.status==='待提交') {
-      ops += '<a class="action-link" data-action="accept" data-id="'+s.id+'">受理</a>'
-           + '<a class="action-link" data-action="void" data-id="'+s.id+'">作废</a>';
-    } else if (s.status==='已受理') {
-      ops += '<a class="action-link" data-action="toaudit" data-id="'+s.id+'">提交复核</a>'
-           + '<a class="action-link" data-action="void" data-id="'+s.id+'">作废</a>';
-    } else if (s.status==='财务复核') {
-      ops += '<a class="action-link" data-action="audit" data-id="'+s.id+'">复核</a>'
-           + '<a class="action-link" data-action="void" data-id="'+s.id+'">作废</a>';
+    if (s.status==='待审核') {
+      ops += '<a class="action-link" data-action="accept" data-id="'+s.id+'">受理审核</a>'
+           + '<a class="action-link" data-action="close" data-id="'+s.id+'">关闭</a>';
+    } else if (s.status==='审核中') {
+      ops += '<a class="action-link" data-action="audit" data-id="'+s.id+'">审核</a>'
+           + '<a class="action-link" data-action="close" data-id="'+s.id+'">关闭</a>';
     } else if (s.status==='待打款') {
       ops += '<a class="action-link" data-action="pay" data-id="'+s.id+'">标记打款</a>'
-           + '<a class="action-link" data-action="return" data-id="'+s.id+'">退回复核</a>'
-           + '<a class="action-link" data-action="void" data-id="'+s.id+'">作废</a>';
-    } else if (s.status==='打款失败') {
-      ops += '<a class="action-link" data-action="pay" data-id="'+s.id+'">重新标记打款</a>'
-           + '<a class="action-link" data-action="return" data-id="'+s.id+'">退回复核</a>';
+           + '<a class="action-link" data-action="return" data-id="'+s.id+'">退回复审</a>'
+           + '<a class="action-link" data-action="close" data-id="'+s.id+'">关闭</a>';
     } else if (s.status==='已打款') {
-      ops += '<a class="action-link" data-action="voucher" data-id="'+s.id+'">凭证</a>';
-    } else if (s.status==='争议中') {
+      ops += '<a class="action-link" data-action="voucher" data-id="'+s.id+'">凭证</a>'
+           + '<a class="action-link" data-action="archive" data-id="'+s.id+'">关闭归档</a>';
+    } else if (s.status==='已驳回') {
       ops += '<a class="action-link" data-action="resubmit" data-id="'+s.id+'">重新提交</a>'
-           + '<a class="action-link" data-action="forcevoid" data-id="'+s.id+'">强制作废</a>';
+           + '<a class="action-link" data-action="forcevoid" data-id="'+s.id+'">强制关闭</a>';
     }
     return ops;
   }
@@ -427,7 +422,7 @@
     var supplier = document.getElementById('cSupplier').value;
     var period = document.getElementById('cPeriod').value;
     var dup = FuloMaStore.list('settlements', function(s){ return s.supplier===supplier && s.period===period; });
-    if (dup.length) { FuloMaToast.error('该供应商该账期结算单已存在'); return; }
+    if (dup.length) { FuloMaToast.error('该供应商该周期结算单已存在'); return; }
     var currency = SUPPLIER_CURRENCY[supplier] || 'USD';
     var seed = FuloMaStore.list('settlements').filter(function(s){ return s.supplier===supplier; })[0];
     var scale = currency === 'VND' ? 100 : 1;
@@ -441,42 +436,42 @@
       supplier:supplier, currency:currency, period:period, orderCount:orderCount,
       supplyAmount:supplyAmount, deductAmount:deductAmount,
       amount:supplyAmount - deductAmount,
-      status:'待提交',
+      status:'待审核',
       bank: seed ? seed.bank : 'HSBC Hong Kong',
       account: seed ? seed.account : '0000 **** **** 0000',
       accountName: seed ? seed.accountName : supplier,
       creator:'财务管理员 张经理', createTime:new Date().toLocaleString('zh-CN',{hour12:false})
     });
     document.getElementById('createModal').style.display = 'none';
-    FuloMaToast.success('结算单已生成（' + currency + '），状态：待提交');
+    FuloMaToast.success('结算单已生成（' + currency + '），状态：待审核');
     currentPage = 1; refresh();
   });
 
-  // ── 财务复核（单笔/批量）────────────────────────────────────
+  // ── 审核（单笔/批量）─────────────────────────────────────
   function openAudit(ids) {
     auditIds = ids;
     var rows = ids.map(function(id){ return FuloMaStore.get('settlements', id); }).filter(Boolean);
     var curSet = {}; rows.forEach(function(r){ curSet[r.currency] = (curSet[r.currency]||0) + r.amount; });
     var totalStr = Object.keys(curSet).map(function(c){ return fmtMoney(curSet[c], c); }).join(' + ');
-    document.getElementById('auditTitle').textContent = rows.length > 1 ? '批量财务复核（' + rows.length + ' 笔）' : '财务复核 · ' + rows[0].no;
+    document.getElementById('auditTitle').textContent = rows.length > 1 ? '批量审核（' + rows.length + ' 笔）' : '审核 · ' + rows[0].no;
     document.getElementById('auditSummary').innerHTML = rows.length > 1
       ? '<div>已选 <b>' + rows.length + '</b> 笔，应付金额合计 <b style="color:var(--color-error);">' + totalStr + '</b>（跨币种不可加总，按币种分组）</div>'
       : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div>供应商：<b>' + esc(rows[0].supplier) + '</b></div><div>结算币种：<b>' + rows[0].currency + '</b></div><div>应付金额：<b style="color:var(--color-error);">' + fmtMoney(rows[0].amount, rows[0].currency) + '</b></div></div>';
     document.getElementById('aResult').value = '';
     document.getElementById('aOpinion').value = '';
     document.getElementById('aOpinion').removeAttribute('data-rule');
-    document.getElementById('aOpinionLabel').textContent = '复核意见';
+    document.getElementById('aOpinionLabel').textContent = '审核意见';
     FuloMaForm.reset(document.getElementById('auditForm'));
     document.getElementById('auditModal').style.display = 'flex';
   }
   document.getElementById('aResult').addEventListener('change', function(){
     var el = document.getElementById('aOpinion');
-    if (this.value === '复核驳回') {
+    if (this.value === '驳回') {
       el.setAttribute('data-rule', 'required|min:4');
       document.getElementById('aOpinionLabel').innerHTML = '驳回原因 <span style="color:var(--color-error);">*</span>';
     } else {
       el.removeAttribute('data-rule');
-      document.getElementById('aOpinionLabel').textContent = '复核意见';
+      document.getElementById('aOpinionLabel').textContent = '审核意见';
     }
     FuloMaForm.reset(document.getElementById('auditForm'));
   });
@@ -487,18 +482,18 @@
     var opinion = document.getElementById('aOpinion').value.trim();
     var ids = auditIds.slice();
     FuloMaConfirm.show({
-      title: result === '复核通过' ? '确认复核通过' : '确认复核驳回',
-      danger: result !== '复核通过',
-      content: result === '复核通过'
-        ? '确认对已选 ' + ids.length + ' 笔结算单复核通过（状态→待打款）？复核通过后由财务执行线下打款。'
-        : '确认驳回已选 ' + ids.length + ' 笔结算单（状态→争议中）？驳回后可重新提交或强制作废。',
+      title: result === '通过' ? '确认审核通过' : '确认驳回',
+      danger: result !== '通过',
+      content: result === '通过'
+        ? '确认对已选 ' + ids.length + ' 笔结算单审核通过（状态→待打款）？审核通过后由财务执行线下打款。'
+        : '确认驳回已选 ' + ids.length + ' 笔结算单（状态→已驳回）？驳回后可重新提交或强制关闭。',
       onOk: function(){
         ids.forEach(function(id){
-          if (result === '复核通过') setStatus(id, { status:'待打款', auditOpinion:opinion }, null);
-          else setStatus(id, { status:'争议中', rejectReason:opinion }, null);
+          if (result === '通过') setStatus(id, { status:'待打款', auditOpinion:opinion }, null);
+          else setStatus(id, { status:'已驳回', rejectReason:opinion }, null);
         });
         document.getElementById('auditModal').style.display = 'none';
-        FuloMaToast.success(result === '复核通过' ? '复核通过，状态：待打款' : '已驳回，状态：争议中');
+        FuloMaToast.success(result === '通过' ? '审核通过，状态：待打款' : '已驳回，状态：已驳回');
         refresh();
       }
     });
@@ -549,7 +544,7 @@
     });
   });
 
-  // ── 退回复核 ─────────────────────────────────────────────
+  // ── 退回复审 ─────────────────────────────────────────────
   function openReturn(id) {
     returnId = id;
     var s = FuloMaStore.get('settlements', id);
@@ -563,7 +558,7 @@
     if (!FuloMaForm.validate(form)) { FuloMaToast.error('请填写退回说明（至少 4 个字）'); return; }
     var reason = document.getElementById('rReason').value.trim();
     var id = returnId;
-    setStatus(id, { status:'财务复核', returnReason:reason }, '已退回财务复核，状态：财务复核');
+    setStatus(id, { status:'审核中', returnReason:reason }, '已退回复审，状态：审核中');
     document.getElementById('returnModal').style.display = 'none';
   });
 
@@ -571,25 +566,22 @@
   function timelineHtml(s) {
     var items = [];
     items.push('<li class="timeline__item"><span class="timeline__dot"></span><div class="timeline__content"><div class="timeline__title">生成结算单</div><div class="timeline__time">'+esc(s.createTime)+' · '+esc(s.creator)+'</div></div></li>');
-    if (['待提交'].indexOf(s.status) < 0) {
-      items.push('<li class="timeline__item"><span class="timeline__dot"></span><div class="timeline__content"><div class="timeline__title">已受理</div><div class="timeline__time">'+esc(s.createTime)+' +2h · 财务</div></div></li>');
+    if (s.status !== '待审核') {
+      items.push('<li class="timeline__item"><span class="timeline__dot"></span><div class="timeline__content"><div class="timeline__title">受理审核</div><div class="timeline__time">'+esc(s.createTime)+' +2h · 财务</div></div></li>');
     }
-    if (['财务复核','待打款','已打款','打款失败'].indexOf(s.status) >= 0 || (s.status==='已作废' && s.closedFrom==='待打款') || s.status==='争议中') {
-      items.push('<li class="timeline__item"><span class="timeline__dot"></span><div class="timeline__content"><div class="timeline__title">提交财务复核</div><div class="timeline__time">'+esc(s.createTime)+' +4h · 财务</div></div></li>');
+    if (s.status === '已驳回' || (s.status === '已关闭' && s.closedFrom === '已驳回')) {
+      items.push('<li class="timeline__item"><span class="timeline__dot timeline__dot--error"></span><div class="timeline__content"><div class="timeline__title">审核驳回 · 已驳回</div><div class="timeline__time">'+esc(s.createTime)+' +1d · 财务 李财务</div></div></li>');
+    } else if (['待打款','已打款'].indexOf(s.status) >= 0 || (s.status === '已关闭' && ['待打款','已打款'].indexOf(s.closedFrom) >= 0)) {
+      items.push('<li class="timeline__item"><span class="timeline__dot timeline__dot--success"></span><div class="timeline__content"><div class="timeline__title">审核通过 · 待打款</div><div class="timeline__time">'+esc(s.createTime)+' +1d · 财务 李财务</div></div></li>');
     }
-    if (s.status === '争议中' || (s.status === '已作废' && s.closedFrom === '争议中')) {
-      items.push('<li class="timeline__item"><span class="timeline__dot timeline__dot--error"></span><div class="timeline__content"><div class="timeline__title">复核驳回 · 争议中</div><div class="timeline__time">'+esc(s.createTime)+' +1d · 财务 李财务</div></div></li>');
-    } else if (['待打款','已打款','打款失败'].indexOf(s.status) >= 0 || (s.status==='已作废' && s.closedFrom==='待打款')) {
-      items.push('<li class="timeline__item"><span class="timeline__dot timeline__dot--success"></span><div class="timeline__content"><div class="timeline__title">复核通过 · 待打款</div><div class="timeline__time">'+esc(s.createTime)+' +1d · 财务 李财务</div></div></li>');
+    if (s.payFailReason) {
+      items.push('<li class="timeline__item"><span class="timeline__dot timeline__dot--error"></span><div class="timeline__content"><div class="timeline__title">打款失败</div><div class="timeline__time">'+esc(s.payFailReason)+'</div></div></li>');
     }
-    if (s.status === '打款失败') {
-      items.push('<li class="timeline__item"><span class="timeline__dot timeline__dot--error"></span><div class="timeline__content"><div class="timeline__title">打款失败</div><div class="timeline__time">'+esc(s.payFailReason||'')+'</div></div></li>');
-    }
-    if (s.status === '已打款') {
+    if (s.status === '已打款' || (s.status === '已关闭' && s.closedFrom === '已打款')) {
       items.push('<li class="timeline__item"><span class="timeline__dot timeline__dot--success"></span><div class="timeline__content"><div class="timeline__title">财务线下打款已标记</div><div class="timeline__time">'+esc(s.payDate||'')+' · '+esc(s.payBank||'')+' · '+esc(s.payVoucher||'')+'</div></div></li>');
     }
-    if (s.status === '已作废') {
-      items.push('<li class="timeline__item"><span class="timeline__dot"></span><div class="timeline__content"><div class="timeline__title">'+(s.closedFrom === '争议中' ? '强制作废' : '结算单作废')+'</div><div class="timeline__time">'+esc(s.createTime)+' +3d · 财务 张经理</div></div></li>');
+    if (s.status === '已关闭') {
+      items.push('<li class="timeline__item"><span class="timeline__dot"></span><div class="timeline__content"><div class="timeline__title">'+(s.closedFrom === '已驳回' ? '强制关闭' : '结算单归档')+'</div><div class="timeline__time">'+esc(s.createTime)+' +3d · 财务 张经理</div></div></li>');
     }
     return '<ul class="timeline" style="margin:0;">' + items.join('') + '</ul>';
   }
@@ -695,10 +687,14 @@
       + '<div><div style="font-weight:600;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border-color-secondary);">流转历史</div>'
       + timelineHtml(s) + '</div>';
     var footer = '<button class="btn" id="dClose">关闭</button>';
-    if (s.status==='待提交') footer += '<button class="btn btn-primary" id="dAccept">受理</button>';
-    if (s.status==='已受理') footer += '<button class="btn btn-primary" id="dToAudit">提交复核</button>';
-    if (s.status==='财务复核') footer += '<button class="btn btn-primary" id="dAudit">复核</button>';
-    if (s.status==='待打款' || s.status==='打款失败') footer += '<button class="btn btn-primary" id="dPay">标记打款</button>';
+    if (s.status==='待审核') footer += '<button class="btn btn-primary" id="dAccept">受理审核</button>';
+    if (s.status==='审核中') footer += '<button class="btn btn-primary" id="dAudit">审核</button>';
+    if (s.status==='待打款') footer += '<button class="btn btn-primary" id="dPay">标记打款</button>'
+      + '<button class="btn" id="dReturn">退回复审</button>';
+    if (s.status==='已打款') footer += '<button class="btn" id="dVoucher">凭证</button>'
+      + '<button class="btn btn-primary" id="dArchive">关闭归档</button>';
+    if (s.status==='已驳回') footer += '<button class="btn btn-primary" id="dResubmit">重新提交</button>'
+      + '<button class="btn" id="dForceVoid">强制关闭</button>';
     var dm = document.getElementById('detailModal');
     document.getElementById('detailTitle').textContent = '结算详情 · ' + s.no;
     document.getElementById('detailBody').innerHTML = body;
@@ -710,13 +706,39 @@
     var ded = document.getElementById('dExportDetail');
     if (ded) ded.addEventListener('click', function(){ FuloMaToast.success('已导出结算单 '+s.no+' 全部 '+s.orderCount+' 笔订单明细（结算币种 '+s.currency+' 原值，不做跨币种加总）'); });
     var da = document.getElementById('dAccept');
-    if (da) da.addEventListener('click', function(){ closeDetail(); setStatus(id, { status:'已受理' }, '已受理，状态：已受理'); });
-    var dt = document.getElementById('dToAudit');
-    if (dt) dt.addEventListener('click', function(){ closeDetail(); setStatus(id, { status:'财务复核' }, '已提交财务复核，状态：财务复核'); });
+    if (da) da.addEventListener('click', function(){ closeDetail(); setStatus(id, { status:'审核中' }, '已受理审核，状态：审核中'); });
     var du = document.getElementById('dAudit');
     if (du) du.addEventListener('click', function(){ closeDetail(); openAudit([id]); });
     var dp = document.getElementById('dPay');
     if (dp) dp.addEventListener('click', function(){ closeDetail(); openPay([id]); });
+    var dr = document.getElementById('dReturn');
+    if (dr) dr.addEventListener('click', function(){ closeDetail(); openReturn(id); });
+    var dv = document.getElementById('dVoucher');
+    if (dv) dv.addEventListener('click', function(){ FuloMaToast.success('打款凭证导出任务已创建'); });
+    var da2 = document.getElementById('dArchive');
+    if (da2) da2.addEventListener('click', function(){
+      FuloMaConfirm.show({
+        title:'归档结算单',
+        content:'确认将「' + s.no + '」归档（状态→已关闭）？归档后不可恢复。',
+        onOk: function(){ closeDetail(); setStatus(id, { status:'已关闭', closedFrom:s.status }, '结算单已归档，状态：已关闭'); }
+      });
+    });
+    var drs = document.getElementById('dResubmit');
+    if (drs) drs.addEventListener('click', function(){
+      FuloMaConfirm.show({
+        title:'重新提交结算单',
+        content:'确认将「' + s.no + '」重新提交（状态→待审核）？重新提交后需重走受理审核与审核流程。',
+        onOk: function(){ closeDetail(); setStatus(id, { status:'待审核', rejectReason:'' }, '已重新提交，状态：待审核'); }
+      });
+    });
+    var dfv = document.getElementById('dForceVoid');
+    if (dfv) dfv.addEventListener('click', function(){
+      FuloMaConfirm.show({
+        title:'强制关闭结算单', danger:true,
+        content:'「' + s.no + '」当前处于已驳回，确认强制关闭？强制关闭后本周期不再重开结算单。',
+        onOk: function(){ closeDetail(); setStatus(id, { status:'已关闭', closedFrom:'已驳回' }, '已强制关闭，状态：已关闭'); }
+      });
+    });
   }
 
   // ── 筛选与导出 ────────────────────────────────────────────
@@ -725,38 +747,45 @@
   document.getElementById('btnReset').addEventListener('click', function(){
     ['fKeyword','fStatus','fPeriod','fCurrency'].forEach(function(id){ document.getElementById(id).value = ''; });
     currentPage = 1; renderTable();
+    FuloMaToast.success('筛选已重置');
   });
   document.getElementById('btnExport').addEventListener('click', function(){
     var list = getFiltered();
     if (!list.length) { FuloMaToast.warning('没有可导出的数据'); return; }
-    FuloMaToast.success('已导出 ' + list.length + ' 条结算记录（金额按结算币种原值导出，不做跨币种加总）');
+    FuloMaToast.success('结算数据导出任务已创建');
   });
 
   // ── 批量操作 ─────────────────────────────────────────────
   document.getElementById('btnBatchApprove').addEventListener('click', function(){
-    var ids = eligible(selectedIds(), ['财务复核']);
-    if (!ids.length) { FuloMaToast.warning('请先勾选处于「财务复核」状态的结算单'); return; }
+    var sel = selectedIds();
+    if (!sel.length) { FuloMaToast.warning('请先选择记录'); return; }
+    var ids = eligible(sel, ['审核中']);
+    if (!ids.length) { FuloMaToast.warning('请先勾选处于「审核中」状态的结算单'); return; }
     FuloMaConfirm.show({
-      title:'批量复核通过',
-      content:'确认对已选 ' + ids.length + ' 笔结算单复核通过（状态→待打款）？复核通过后由财务执行线下公对公打款。',
+      title:'批量审核通过',
+      content:'确认对已选 ' + ids.length + ' 笔结算单审核通过（状态→待打款）？审核通过后由财务执行线下公对公打款。',
       onOk: function(){
-        ids.forEach(function(id){ setStatus(id, { status:'待打款', auditOpinion:'批量复核通过' }, null); });
-        FuloMaToast.success('已复核通过 ' + ids.length + ' 笔，状态：待打款');
+        ids.forEach(function(id){ setStatus(id, { status:'待打款', auditOpinion:'批量审核通过' }, null); });
+        FuloMaToast.success('已审核通过 ' + ids.length + ' 笔，状态：待打款');
         refresh();
       }
     });
   });
   document.getElementById('btnBatchReject').addEventListener('click', function(){
-    var ids = eligible(selectedIds(), ['财务复核']);
-    if (!ids.length) { FuloMaToast.warning('请先勾选处于「财务复核」状态的结算单'); return; }
+    var sel = selectedIds();
+    if (!sel.length) { FuloMaToast.warning('请先选择记录'); return; }
+    var ids = eligible(sel, ['审核中']);
+    if (!ids.length) { FuloMaToast.warning('请先勾选处于「审核中」状态的结算单'); return; }
     openAudit(ids);
     var sel = document.getElementById('aResult');
-    sel.value = '复核驳回';
+    sel.value = '驳回';
     sel.dispatchEvent(new Event('change'));
   });
   document.getElementById('btnBatchPay').addEventListener('click', function(){
-    var ids = eligible(selectedIds(), ['待打款','打款失败']);
-    if (!ids.length) { FuloMaToast.warning('请先勾选处于「待打款」或「打款失败」状态的结算单'); return; }
+    var sel = selectedIds();
+    if (!sel.length) { FuloMaToast.warning('请先选择记录'); return; }
+    var ids = eligible(sel, ['待打款']);
+    if (!ids.length) { FuloMaToast.warning('请先勾选处于「待打款」状态的结算单'); return; }
     openPay(ids);
   });
 
@@ -768,33 +797,41 @@
     var id = el.getAttribute('data-id');
     var s = FuloMaStore.get('settlements', id);
     if (!s) return;
-    if (action === 'detail' || action === 'voucher') { openDetail(id); return; }
-    if (action === 'accept') { setStatus(id, { status:'已受理' }, '已受理，状态：已受理'); return; }
-    if (action === 'toaudit') { setStatus(id, { status:'财务复核' }, '已提交财务复核，状态：财务复核'); return; }
+    if (action === 'detail') { openDetail(id); return; }
+    if (action === 'voucher') { FuloMaToast.success('打款凭证导出任务已创建'); return; }
+    if (action === 'accept') { setStatus(id, { status:'审核中' }, '已受理审核，状态：审核中'); return; }
     if (action === 'audit') { openAudit([id]); return; }
     if (action === 'pay') { openPay([id]); return; }
     if (action === 'return') { openReturn(id); return; }
     if (action === 'resubmit') {
       FuloMaConfirm.show({
         title:'重新提交结算单',
-        content:'确认将「' + s.no + '」重新提交（状态→待提交）？重新提交后需重走受理与财务复核流程。',
-        onOk: function(){ setStatus(id, { status:'待提交', rejectReason:'' }, '已重新提交，状态：待提交'); }
+        content:'确认将「' + s.no + '」重新提交（状态→待审核）？重新提交后需重走受理审核与审核流程。',
+        onOk: function(){ setStatus(id, { status:'待审核', rejectReason:'' }, '已重新提交，状态：待审核'); }
       });
       return;
     }
-    if (action === 'void') {
+    if (action === 'close') {
       FuloMaConfirm.show({
-        title:'作废结算单', danger:true,
-        content:'确认作废「' + s.no + '」？作废后本账期需重新生成结算单，操作不可撤销。',
-        onOk: function(){ setStatus(id, { status:'已作废', closedFrom:s.status }, '结算单已作废'); }
+        title:'关闭结算单', danger:true,
+        content:'确认关闭「' + s.no + '」？关闭后本周期需重新生成结算单，操作不可撤销。',
+        onOk: function(){ setStatus(id, { status:'已关闭', closedFrom:s.status }, '结算单已关闭，状态：已关闭'); }
+      });
+      return;
+    }
+    if (action === 'archive') {
+      FuloMaConfirm.show({
+        title:'归档结算单',
+        content:'确认将「' + s.no + '」归档（状态→已关闭）？归档后不可恢复。',
+        onOk: function(){ setStatus(id, { status:'已关闭', closedFrom:s.status }, '结算单已归档，状态：已关闭'); }
       });
       return;
     }
     if (action === 'forcevoid') {
       FuloMaConfirm.show({
-        title:'强制作废争议结算单', danger:true,
-        content:'「' + s.no + '」当前处于争议中，确认强制作废？强制作废后本账期不再重开结算单。',
-        onOk: function(){ setStatus(id, { status:'已作废', closedFrom:'争议中' }, '已强制作废'); }
+        title:'强制关闭结算单', danger:true,
+        content:'「' + s.no + '」当前处于已驳回，确认强制关闭？强制关闭后本周期不再重开结算单。',
+        onOk: function(){ setStatus(id, { status:'已关闭', closedFrom:'已驳回' }, '已强制关闭，状态：已关闭'); }
       });
       return;
     }

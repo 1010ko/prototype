@@ -12,23 +12,8 @@
     <script src="common.js?v=9"></script>
     <link rel="stylesheet" href="consumer.css?v=5">
     <style>
-        /* ===== page: order-detail —— F1 状态时间线 + 卡密 L0/L1/L2 ===== */
+        /* ===== page: order-detail —— 卡密 L0/L1/L2 ===== */
         .fx-order-card__foot { flex-wrap: wrap; }
-        /* 纵向完整状态时间线（八态 + 终态） */
-        .od-tl { border-left: 2px solid var(--line); padding-left: 18px; margin-left: 6px; }
-        .od-tl__item { position: relative; padding-bottom: 16px; }
-        .od-tl__item:last-child { padding-bottom: 0; }
-        .od-tl__item::before {
-            content: ''; position: absolute; left: -25px; top: 3px; width: 12px; height: 12px;
-            border-radius: 50%; background: var(--surface-3); border: 2px solid var(--line);
-        }
-        .od-tl__item.is-done::before { background: var(--primary); border-color: var(--primary); }
-        .od-tl__item.is-current::before { background: var(--surface-1); border-color: var(--primary); box-shadow: 0 0 0 4px rgba(255, 215, 0, 0.15); }
-        .od-tl__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .od-tl__name { font-size: 13.5px; font-weight: 600; color: var(--text-3); }
-        .od-tl__item.is-done .od-tl__name, .od-tl__item.is-current .od-tl__name { color: var(--text-1); }
-        .od-tl__time { font-size: 11.5px; color: var(--text-4); margin-top: 3px; font-variant-numeric: tabular-nums; }
-        .od-tl__note { font-size: 12px; color: var(--text-4); margin-top: 3px; }
         /* 卡密安全分级 */
         .od-code-mask {
             user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
@@ -51,7 +36,6 @@
         }
         .od-supplier__name { font-size: 13px; font-weight: 600; color: var(--text-1); }
         .od-supplier__meta { font-size: 11.5px; color: var(--text-4); margin-top: 2px; }
-        @media (max-width: 480px) { .od-tl { padding-left: 14px; } }
     </style>
 </head>
 <body data-page="order-detail">
@@ -77,14 +61,6 @@
     <div class="od-layout" id="fyLayout">
 
         <div class="od-col-main">
-
-            <!-- 完整状态时间线（八态 / 终态） -->
-            <section class="fx-section-card">
-                <div class="fx-section-card__head">
-                    <div class="fx-section-card__title"><i class="fa-solid fa-timeline"></i><span id="fyTlLabel">状态时间线</span></div>
-                </div>
-                <div class="od-tl" id="fyTimeline"></div>
-            </section>
 
             <!-- 商品与交付：商品清单 + 供应商 + 电子卡密（L0/L1/L2） -->
             <section class="fx-section-card">
@@ -146,7 +122,7 @@
 
 <script>
 /* ============================================================
- * 订单详情（消费端）— F1 状态机 + 完整状态时间线 + 卡密 L0/L1/L2
+ * 订单详情（消费端）— F1 状态机 + 卡密 L0/L1/L2
  * 口径：01-产品文档/04-执行方案/20261013-消费端对齐商户端/02-PRD.md §2.7
  * 数据源：TDB.orders（amount / status / currency / createdAt）
  *        + localStorage fuloma_order_f1_v1（状态叠加层，与 orders/aftersale 共用）
@@ -188,7 +164,6 @@
     REFUNDED:         {},
     CANCELLED:        {}
   };
-  var PATH = ['PENDING_PAY', 'PENDING_ALLOC', 'PENDING_DELIVERY', 'DELIVERING', 'COMPLETED'];
   var TERMINAL = ['COMPLETED', 'CANCELLED', 'REFUNDED'];
   /* 卡密已发放的状态（分配后交付阶段起） */
   var CODED = ['DELIVERING', 'COMPLETED', 'REFUNDING', 'REFUNDED'];
@@ -234,25 +209,6 @@
     if (ov && ov.status) return ov.status;
     return LEGACY[row.status] || (F1[row.status] ? row.status : 'PENDING_PAY');
   }
-  function nodesFor(s) {
-    var i = PATH.indexOf(s);
-    if (i >= 0) return PATH.slice(0, i + 1);
-    if (s === 'ALLOC_FAILED') return ['PENDING_PAY', 'PENDING_ALLOC', 'ALLOC_FAILED'];
-    if (s === 'FAILED') return ['PENDING_PAY', 'PENDING_ALLOC', 'PENDING_DELIVERY', 'DELIVERING', 'FAILED'];
-    if (s === 'CANCELLED') return ['PENDING_PAY', 'CANCELLED'];
-    if (s === 'REFUNDING') return PATH.concat(['REFUNDING']);
-    if (s === 'REFUNDED') return PATH.concat(['REFUNDING', 'REFUNDED']);
-    return [s];
-  }
-  function timelineOf(row, status) {
-    var ov = ovOf(row.id);
-    if (ov && ov.timeline && ov.timeline.length) return ov.timeline;
-    var base = new Date(row.createdAt).getTime();
-    if (isNaN(base)) base = Date.now();
-    return nodesFor(status).map(function (s, i) {
-      return { status: s, time: FY.utils.formatDate(base + i * 7 * 60000, 'YYYY-MM-DD HH:mm'), desc: '' };
-    });
-  }
   /* 供应商：站点副本 supplierId → TDB.suppliers（displayStrategy anonymous 时匿名展示） */
   function supplierOf(v) {
     var sid = v.supplierId;
@@ -282,7 +238,6 @@
       spec: (p && (p.detail || p.category)) || '',
       supplierId: (p && p.supplierId) || '',
       supplierName: (p && p.supplierName) || '',
-      timeline: timelineOf(row, status),
       cardCodes: ov.cardCodes || null,
       afterSaleId: ov.afterSaleId || ''
     };
@@ -297,10 +252,8 @@
     if (!to) return { ok: false, msg: L('err_transition') };
     var all = ovAll();
     var ov = all[id] || {};
-    if (!ov.timeline || !ov.timeline.length) ov.timeline = timelineOf(row, from);
     ov.status = to;
     ov.updatedAt = nowStr();
-    ov.timeline = ov.timeline.concat([{ status: to, time: nowStr(), desc: act }]);
     all[id] = ov;
     ovSave(all);
     return { ok: true, msg: L('toast_' + to) || L('act_ok'), to: to };
@@ -372,8 +325,8 @@
   /* ============================ i18n ============================ */
   var DICT = {
     zh: {
-      back: '返回订单列表', timeline: '状态时间线', goods: '商品清单', price: '价格明细', info: '订单信息',
-      tl_reached: '已完成', tl_current: '进行中', tl_future: '未开始', tl_terminal: '终态（已闭合）',
+      back: '返回订单列表', goods: '商品清单', price: '价格明细', info: '订单信息',
+      tl_terminal: '终态（已闭合）',
       code_title: '电子卡密', code_view: '查看卡密', code_reveal: '二次验证查看', code_copy: '复制',
       code_l0_tip: '为保障资产安全，卡密默认隐藏；点击「查看卡密」可查看脱敏卡密。',
       code_l1_badge: '脱敏展示 · 不可复制', code_l1_tip: '已脱敏展示，完整卡密需二次验证后查看（60 秒后自动隐藏）。',
@@ -416,8 +369,8 @@
       no_order: '未找到该订单', no_order_desc: '订单可能已被删除或不属于当前商城', empty_btn: '返回订单列表'
     },
     en: {
-      back: 'Back to orders', timeline: 'Status Timeline', goods: 'Items', price: 'Price details', info: 'Order Info',
-      tl_reached: 'Done', tl_current: 'In progress', tl_future: 'Not started', tl_terminal: 'Terminal (closed)',
+      back: 'Back to orders', goods: 'Items', price: 'Price details', info: 'Order Info',
+      tl_terminal: 'Terminal (closed)',
       code_title: 'E-PIN Codes', code_view: 'View Codes', code_reveal: 'Verify to Reveal', code_copy: 'Copy',
       code_l0_tip: 'Codes are hidden by default. Click "View Codes" to see the masked version.',
       code_l1_badge: 'Masked · copy disabled', code_l1_tip: 'Masked view only. Full codes require verification (auto-hides in 60s).',
@@ -460,8 +413,8 @@
       no_order: 'Order not found', no_order_desc: 'It may be deleted or belongs to another store', empty_btn: 'Back to orders'
     },
     ja: {
-      back: '注文一覧へ', timeline: 'ステータス履歴', goods: '商品', price: '金額明細', info: '注文情報',
-      tl_reached: '完了', tl_current: '処理中', tl_future: '未開始', tl_terminal: '終状態（クローズ）',
+      back: '注文一覧へ', goods: '商品', price: '金額明細', info: '注文情報',
+      tl_terminal: '終状態（クローズ）',
       code_title: 'E-PIN コード', code_view: 'コードを見る', code_reveal: '認証して表示', code_copy: 'コピー',
       code_l0_tip: '資産保護のためコードは非表示です。「コードを見る」でマスク表示できます。',
       code_l1_badge: 'マスク表示 · コピー不可', code_l1_tip: 'マスク表示のみ。完全表示には二次認証が必要です（60 秒で自動非表示）。',
@@ -582,41 +535,6 @@
     bar.innerHTML = acts;
     bar.classList.toggle('is-empty', !acts);
     document.body.classList.toggle('od-bar-on', !!acts);
-  }
-
-  /* ============================ 渲染：完整状态时间线 ============================ */
-  function futureNodes(s) {
-    if (isTerminal(s)) return [];
-    var i = PATH.indexOf(s);
-    if (i >= 0) return PATH.slice(i + 1);
-    if (s === 'ALLOC_FAILED') return PATH.slice(PATH.indexOf('PENDING_ALLOC') + 1);
-    if (s === 'FAILED') return ['REFUNDING', 'REFUNDED'];
-    if (s === 'REFUNDING') return ['REFUNDED'];
-    return [];
-  }
-  function renderTimeline() {
-    var v = view;
-    var map = {};
-    v.timeline.forEach(function (n) { map[n.status] = n.time; });
-    var seq = v.timeline.map(function (n) {
-      return { status: n.status, time: n.time, state: 'done' };
-    });
-    /* 末节点标记为进行中（非终态） */
-    if (!v.terminal && seq.length) seq[seq.length - 1].state = 'current';
-    var fut = futureNodes(v.status).map(function (s) {
-      return { status: s, time: '', state: 'future' };
-    });
-    document.getElementById('fyTimeline').innerHTML = seq.concat(fut).map(function (n) {
-      var note = n.state === 'done' ? L('tl_reached')
-        : (n.state === 'current' ? L('tl_current') : L('tl_future'));
-      return '<div class="od-tl__item is-' + n.state + '">' +
-        '<div class="od-tl__row"><span class="od-tl__name">' +
-        '<i class="fa-solid ' + (F1[n.status] || {}).icon + '" style="color:' +
-        (n.state === 'future' ? 'var(--text-4)' : 'var(--primary)') + ';font-size:11px;margin-right:6px"></i>' +
-        esc(stLabel(n.status)) + '</span>' +
-        '<span class="fx-pill fx-pill--' + (n.state === 'future' ? 'muted' : stTone(n.status)) + '" style="font-size:11px">' + esc(note) + '</span></div>' +
-        '<div class="od-tl__time">' + esc(n.time || '—') + '</div></div>';
-    }).join('');
   }
 
   /* ============================ 渲染：商品 / 供应商 ============================ */
@@ -816,7 +734,6 @@
   /* ============================ 渲染：静态文案 ============================ */
   function renderStatic() {
     document.getElementById('fyBackLabel').textContent = L('back');
-    document.getElementById('fyTlLabel').textContent = L('timeline');
     document.getElementById('fyGoodsLabel').textContent = L('goods');
     document.getElementById('fySumPrice').textContent = L('price');
     document.getElementById('fySumInfo').textContent = L('info');
@@ -844,7 +761,6 @@
     document.getElementById('fyLayout').style.display = '';
     document.getElementById('fyEmpty').style.display = 'none';
     renderHeader();
-    renderTimeline();
     renderGoods();
     renderSupplier();
     renderDelivery();

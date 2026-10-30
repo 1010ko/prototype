@@ -59,6 +59,17 @@
     .radio-inline { display:inline-flex; align-items:center; gap:6px; margin-right:16px; font-size:13px; cursor:pointer; }
     .site-list { display:grid; grid-template-columns:repeat(2,1fr); gap:8px 16px; margin-top:8px; }
     .site-item { display:flex; align-items:center; gap:8px; font-size:13px; }
+    /* 字段权限：按页面归属 + 三态可见性 */
+    .fp-page { border:1px solid var(--border-color-split); border-radius:6px; margin-bottom:12px; overflow:hidden; }
+    .fp-page__header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; background:var(--neutral-3); flex-wrap:wrap; }
+    .fp-page__title { font-size:13px; font-weight:600; color:var(--text-primary); }
+    .fp-page__module { font-size:12px; color:var(--text-tertiary); margin-left:6px; font-weight:400; }
+    .fp-page__quick { display:flex; gap:6px; }
+    .fp-field-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 14px; border-top:1px solid var(--border-color-secondary); }
+    .fp-field-name { font-size:13px; color:var(--text-primary); }
+    .fp-field-code { font-size:12px; color:var(--text-tertiary); font-family:monospace; margin-left:6px; }
+    .fp-vis { display:flex; gap:14px; flex-wrap:wrap; }
+    .fp-vis__item { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--text-secondary); cursor:pointer; }
     .skeleton-block { padding:20px; }
     /* 三态弹窗：基础信息栅格 + 权限勾选区 */
     .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
@@ -104,10 +115,10 @@
     <div style="padding:24px;flex:1;display:flex;flex-direction:column;">
       <!-- 统计概览 -->
       <div class="stat-bar">
-        <div class="stat-pill"><div class="stat-pill__label">权限分组</div><div class="stat-pill__value" id="groupCount">8</div></div>
+        <div class="stat-pill"><div class="stat-pill__label">权限分组</div><div class="stat-pill__value" id="groupCount">0</div></div>
         <div class="stat-pill"><div class="stat-pill__label">权限点总数</div><div class="stat-pill__value" id="permTotal">0</div></div>
-        <div class="stat-pill"><div class="stat-pill__label">已分配</div><div class="stat-pill__value" style="color:var(--color-success);" id="assignedCount">0</div></div>
-        <div class="stat-pill"><div class="stat-pill__label">未分配</div><div class="stat-pill__value" style="color:var(--color-warning);" id="unassignedCount">0</div></div>
+        <div class="stat-pill"><div class="stat-pill__label">当前角色已授权</div><div class="stat-pill__value" style="color:var(--color-success);" id="assignedCount">0</div></div>
+        <div class="stat-pill"><div class="stat-pill__label">当前角色未授权</div><div class="stat-pill__value" style="color:var(--color-warning);" id="unassignedCount">0</div></div>
       </div>
 
       <div class="layout-flex">
@@ -279,48 +290,87 @@
 </div>
 
 <script src="fuloma-design.js?v=20261013"></script>
+<script src="../data/tenant-db.js"></script>
 <script>
   FuloMaTabs.register('roles', '角色管理', '权限管理', 'roles.html');
   FuloMaTabs.openTab('roles');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'roles');
 
-  // 权限树数据：模块 / 页面 / 操作 三级
+  // 权限树：与平台端侧边栏菜单 FULOMA_SIDEBAR_MENU 完全对齐（11 模块 / 51 页）
+  // 权限码使用菜单稳定 key（英文），不再用中文「模块-页面」拼接，避免菜单改名导致已授权权限失配
   var PERM_TREE = [
-    { module: '工作台', pages: [{ name: '工作台', actions: ['查看'] }] },
-    { module: '供应商管理', pages: [
-      { name: '供应商列表', actions: ['查看','新增','编辑','删除'] },
-      { name: '供应商详情', actions: ['查看'] },
-      { name: '分配订单', actions: ['查看','分配'] },
-      { name: '履约监控', actions: ['查看'] },
-      { name: '熔断机制', actions: ['查看','操作'] }
+    { module: '工作台', pages: [
+      { key: 'dashboard', name: '工作台', actions: ['查看'] }
     ]},
     { module: '商品管理', pages: [
-      { name: '商品列表', actions: ['查看','新增','编辑','上下架'] },
-      { name: '商品表单', actions: ['查看','新增','编辑'] },
-      { name: '分类管理', actions: ['查看','新增','编辑','删除'] }
+      { key: 'product-list', name: '商品列表', actions: ['查看','新增','编辑','删除','上下架','导出'] },
+      { key: 'product-review', name: '商品审核', actions: ['查看','审核'] },
+      { key: 'product-category', name: '分类管理', actions: ['查看','新增','编辑','删除'] },
+      { key: 'product-sales', name: '商品销售', actions: ['查看','导出'] },
+      { key: 'supply-mapping', name: '供货映射', actions: ['查看','新增','编辑','删除'] },
+      { key: 'games', name: '下拉字典', actions: ['查看','新增','编辑','删除'] }
     ]},
-    { module: '商城运营', pages: [
-      { name: '商城商品', actions: ['查看','编辑'] },
-      { name: '商城订单', actions: ['查看','处理'] },
-      { name: '用户管理', actions: ['查看','编辑','禁用'] }
+    { module: '供应商管理', pages: [
+      { key: 'suppliers', name: '供应商管理', actions: ['查看','新增','编辑','删除','启停'] },
+      { key: 'supply-catalog', name: '供货目录', actions: ['查看','新增','编辑','删除'] },
+      { key: 'product-audit', name: '供货变更审核', actions: ['查看','审核'] },
+      { key: 'supplier-allocation', name: '分配订单', actions: ['查看','分配'] },
+      { key: 'fulfillment-monitor', name: '履约监控', actions: ['查看','导出'] },
+      { key: 'supplier-circuit-breaker', name: '供应商熔断', actions: ['查看','操作'] }
+    ]},
+    { module: '商户管理', pages: [
+      { key: 'merchant-management', name: '商户列表', actions: ['查看','新增','编辑','停用'] },
+      { key: 'merchant-plan', name: '商户版本', actions: ['查看','新增','编辑'] },
+      { key: 'merchant-product-auth', name: '商品授权', actions: ['查看','授权'] },
+      { key: 'merchant-orders', name: '商户订单', actions: ['查看','处理','导出'] },
+      { key: 'recharge-management', name: '充值管理', actions: ['查看','审核','导出'] },
+      { key: 'merchant-user-recharge-orders', name: '用户充值订单', actions: ['查看','导出'] },
+      { key: 'mall-sites', name: '商城站点', actions: ['查看','新增','编辑'] },
+      { key: 'mall-templates', name: '商城模版管理', actions: ['查看','新增','编辑','删除'] }
+    ]},
+    { module: '企业管理', pages: [
+      { key: 'enterprise-user-management', name: '企业列表', actions: ['查看','新增','编辑'] },
+      { key: 'enterprise-purchase-orders', name: '企业订单', actions: ['查看','处理','导出'] },
+      { key: 'enterprise-user-recharge', name: '企业充值', actions: ['查看','审核','导出'] }
+    ]},
+    { module: '用户管理', pages: [
+      { key: 'user-management', name: '用户列表', actions: ['查看','编辑','禁用','导出'] },
+      { key: 'visitor-management', name: '游客列表', actions: ['查看','导出'] },
+      { key: 'agent-management', name: '代理列表', actions: ['查看','编辑','审核'] }
     ]},
     { module: '支付管理', pages: [
-      { name: '路由总台', actions: ['查看','配置'] },
-      { name: '支付渠道', actions: ['查看','新增','编辑'] },
-      { name: '支付风控', actions: ['查看','操作'] }
+      { key: 'payment-routing', name: '路由总台', actions: ['查看','配置'] },
+      { key: 'routing-monitor', name: '路由监控', actions: ['查看'] },
+      { key: 'payment-methods', name: '支付方式', actions: ['查看','新增','编辑'] },
+      { key: 'payment-channels', name: '支付渠道', actions: ['查看','新增','编辑','停用'] },
+      { key: 'payment-promotions', name: '支付活动', actions: ['查看','新增','编辑','终止'] },
+      { key: 'merchant-payment-auth', name: '商户支付授权', actions: ['查看','审核'] }
     ]},
-    { module: '订单风控', pages: [
-      { name: '订单管理', actions: ['查看','审核','取消'] },
-      { name: '退款监控', actions: ['查看','处理'] }
+    { module: '交易风控', pages: [
+      { key: 'order-management', name: '订单管理', actions: ['查看','处理','取消','导出'] },
+      { key: 'withdraw-management', name: '提现管理', actions: ['查看','复审','打款','导出'] },
+      { key: 'refund-monitor', name: '售后监控', actions: ['查看','处理'] },
+      { key: 'allocation-rule-list', name: '分配规则', actions: ['查看','新增','编辑','删除'] },
+      { key: 'allocation-log', name: '分配日志', actions: ['查看','导出'] },
+      { key: 'distribution-activities', name: '分销活动监控', actions: ['查看','终止'] },
+      { key: 'distribution-orders', name: '分销订单', actions: ['查看','导出'] },
+      { key: 'agent-orders', name: '代理订单', actions: ['查看','导出'] },
+      { key: 'verify-orders', name: '核销订单', actions: ['查看','核销'] }
     ]},
     { module: '财务结算', pages: [
-      { name: '供应商结算', actions: ['查看','审核','标记打款','导出'] },
-      { name: '商户结算', actions: ['查看','审核','标记打款','导出'] }
+      { key: 'settlements', name: '供应商结算', actions: ['查看','审核','标记打款','导出'] },
+      { key: 'merchant-settlements', name: '商户结算', actions: ['查看','审核','标记打款','导出'] }
+    ]},
+    { module: '权限管理', pages: [
+      { key: 'roles', name: '角色管理', actions: ['查看','新增','编辑','删除','授权'] },
+      { key: 'operators', name: '操作员列表', actions: ['查看','新增','编辑','停用'] }
     ]},
     { module: '系统管理', pages: [
-      { name: '通知管理', actions: ['查看','新增','发送'] },
-      { name: '操作日志', actions: ['查看','导出'] },
-      { name: '全球化配置', actions: ['查看','编辑'] }
+      { key: 'globalization-config', name: '全球化配置', actions: ['查看','编辑'] },
+      { key: 'notification-template', name: '通知模版', actions: ['查看','新增','编辑'] },
+      { key: 'notification', name: '通知管理', actions: ['查看','发送'] },
+      { key: 'params', name: '系统配置', actions: ['查看','编辑'] },
+      { key: 'operation-log', name: '操作日志', actions: ['查看','导出'] }
     ]}
   ];
   // 权限点总数按权限树实际枚举计算
@@ -328,26 +378,47 @@
     return sum + g.pages.reduce(function(s, p){ return s + p.actions.length; }, 0);
   }, 0);
 
-  // 站点清单（用于数据权限·站点隔离维度）
-  var SITES = ['官网主站', '商城站点 A', '商城站点 B', '游戏充值站', '企业采购站', '东南亚站点'];
+  // 商户清单（数据权限·商户维度）：优先取全局 TDB，保证与「商户列表」一致
+  var MERCHANTS = (function() {
+    var list = (window.TDB && Array.isArray(window.TDB.merchants)) ? window.TDB.merchants : [];
+    if (!list.length) {
+      list = [
+        { id: 'm001', name: 'RapidGame Recharge' },
+        { id: 'm002', name: 'Global Arcade' },
+        { id: 'm003', name: 'Stellar Digital' }
+      ];
+    }
+    return list.map(function(m) { return { id: m.id, name: m.name }; });
+  })();
 
-  // 敏感字段（字段权限 P1）
-  var SENSITIVE_FIELDS = ['手机号', '邮箱', '银行账号', '身份证号'];
+  // 站点清单（数据权限·站点维度）：优先取全局 TDB，保证与「商城站点」一致
+  var SITES = (function() {
+    var list = (window.TDB && Array.isArray(window.TDB.sites)) ? window.TDB.sites : [];
+    if (!list.length) {
+      list = [
+        { id: 's001', name: 'Global Arcade - Southeast Asia', merchantId: 'm002' },
+        { id: 's002', name: 'Global Arcade - North America', merchantId: 'm002' },
+        { id: 's003', name: 'Stellar Digital - Main', merchantId: 'm003' }
+      ];
+    }
+    return list.map(function(s) { return { id: s.id, name: s.name, merchantId: s.merchantId } });
+  })();
 
   // ── 种子数据（12 个角色；状态 启用/停用；含内置角色与长名称）──────────
+  // perms 键为菜单稳定 key，值为允许的动作数组；fieldPerm 键为「pageKey.fieldKey」→ 可见性三态
   FuloMaStore.init('roles:list', [
-    { id: 1, name: '超级管理员', code: 'SUPER_ADMIN', desc: '拥有系统全部权限', status: '启用', memberCount: 2, isSystem: true, perms: {} },
-    { id: 2, name: '商务管理员', code: 'BIZ_ADMIN', desc: '负责供应商与商品管理', status: '启用', memberCount: 5, perms: { '商品管理-商品列表': ['查看'], '供应商管理-供应商列表': ['查看','新增','编辑'] } },
-    { id: 3, name: '商城运营管理员', code: 'MALL_ADMIN', desc: '负责商城日常运营', status: '启用', memberCount: 8, perms: { '商城运营-商城商品': ['查看','编辑'], '商城运营-商城订单': ['查看','处理'] } },
-    { id: 4, name: '财务管理员', code: 'FINANCE_ADMIN', desc: '负责供应商与商户结算的审核与线下打款标记', status: '启用', memberCount: 3, perms: { '财务结算-供应商结算': ['查看','审核','标记打款'], '财务结算-商户结算': ['查看','审核','标记打款'] } },
-    { id: 5, name: '风控管理员', code: 'RISK_ADMIN', desc: '负责订单风控与支付风控', status: '启用', memberCount: 2, dataRef: true, perms: { '订单风控-订单管理': ['查看','审核'] } },
-    { id: 6, name: '只读访客', code: 'VIEWER', desc: '仅可查看数据，无操作权限', status: '停用', memberCount: 0, perms: {} },
-    { id: 7, name: '供应商运营专员', code: 'SUPPLIER_OPS', desc: '负责供应商入驻与资质审核', status: '启用', memberCount: 4, perms: { '供应商管理-供应商列表': ['查看','新增'], '供应商管理-供应商详情': ['查看'] } },
-    { id: 8, name: '商品上架专员', code: 'PRODUCT_EDITOR', desc: '负责商品资料维护与上下架', status: '启用', memberCount: 6, perms: { '商品管理-商品列表': ['查看','新增','编辑','上下架'] } },
-    { id: 9, name: '客服主管', code: 'CS_LEAD', desc: '负责商城订单处理与用户管理', status: '启用', memberCount: 7, perms: { '商城运营-商城订单': ['查看','处理'], '商城运营-用户管理': ['查看','编辑'] } },
-    { id: 10, name: '结算复核员', code: 'SETTLEMENT_AUDITOR', desc: '负责供应商结算复核', status: '停用', memberCount: 1, perms: { '财务结算-供应商结算': ['查看','审核'] } },
-    { id: 11, name: '数据分析师', code: 'DATA_ANALYST', desc: '只读访问经营数据看板', status: '启用', memberCount: 0, perms: { '工作台-工作台': ['查看'] } },
-    { id: 12, name: '跨境结算与外汇合规财务复核主管', code: 'CROSS_BORDER_FINANCE_AUDITOR', desc: '负责跨境结算、外汇合规与季度复核材料归档', status: '启用', memberCount: 1, dataRef: true, perms: { '财务结算-供应商结算': ['查看','审核','导出'], '财务结算-商户结算': ['查看','审核','导出'] } }
+    { id: 1, name: '超级管理员', code: 'SUPER_ADMIN', desc: '拥有系统全部权限', status: '启用', memberCount: 2, isSystem: true, perms: {}, fieldPerm: {}, dataPerm: { scope: 'all' } },
+    { id: 2, name: '商务管理员', code: 'BIZ_ADMIN', desc: '负责供应商与商品管理', status: '启用', memberCount: 5, dataPerm: { scope: 'merchant', merchants: ['m002'] }, fieldPerm: { 'suppliers.bankAccount': 'masked' }, perms: { 'product-list': ['查看','编辑'], 'suppliers': ['查看','新增','编辑'], 'supply-catalog': ['查看'] } },
+    { id: 3, name: '商城运营管理员', code: 'MALL_ADMIN', desc: '负责商户商城日常运营与订单处理（商城运营能力已下沉至商户端）', status: '启用', memberCount: 8, dataPerm: { scope: 'merchant', merchants: ['m002','m003'] }, fieldPerm: {}, perms: { 'merchant-orders': ['查看','处理'], 'merchant-product-auth': ['查看','授权'], 'user-management': ['查看','编辑'], 'mall-sites': ['查看','编辑'] } },
+    { id: 4, name: '财务管理员', code: 'FINANCE_ADMIN', desc: '负责供应商与商户结算的审核与线下打款标记', status: '启用', memberCount: 3, dataPerm: { scope: 'all' }, fieldPerm: { 'settlements.bankAccount': 'plain', 'settlements.supplyPrice': 'plain' }, perms: { 'settlements': ['查看','审核','标记打款'], 'merchant-settlements': ['查看','审核','标记打款'], 'recharge-management': ['查看','审核'] } },
+    { id: 5, name: '风控管理员', code: 'RISK_ADMIN', desc: '负责交易风控：订单、提现与售后处理', status: '启用', memberCount: 2, dataRef: true, dataPerm: { scope: 'all' }, fieldPerm: {}, perms: { 'order-management': ['查看','处理'], 'withdraw-management': ['查看','复审'], 'refund-monitor': ['查看','处理'] } },
+    { id: 6, name: '只读访客', code: 'VIEWER', desc: '仅可查看数据，无任何操作权限', status: '停用', memberCount: 0, dataPerm: { scope: 'all' }, fieldPerm: {}, perms: { 'product-list': ['查看'], 'order-management': ['查看'], 'merchant-management': ['查看'], 'settlements': ['查看'] } },
+    { id: 7, name: '供应商运营专员', code: 'SUPPLIER_OPS', desc: '负责供应商入驻与资质审核', status: '启用', memberCount: 4, dataPerm: { scope: 'all' }, fieldPerm: {}, perms: { 'suppliers': ['查看','新增'], 'supply-catalog': ['查看'], 'product-audit': ['查看'] } },
+    { id: 8, name: '商品上架专员', code: 'PRODUCT_EDITOR', desc: '负责商品资料维护与上下架', status: '启用', memberCount: 6, dataPerm: { scope: 'all' }, fieldPerm: { 'product-list.retailPrice': 'plain' }, perms: { 'product-list': ['查看','新增','编辑','上下架'], 'product-category': ['查看'], 'supply-mapping': ['查看'] } },
+    { id: 9, name: '客服主管', code: 'CS_LEAD', desc: '负责订单处理、售后与用户管理', status: '启用', memberCount: 7, dataPerm: { scope: 'merchant', merchants: ['m002'] }, fieldPerm: { 'user-management.phone': 'masked', 'user-management.email': 'plain', 'order-management.receiveEmail': 'plain' }, perms: { 'order-management': ['查看','处理'], 'refund-monitor': ['查看','处理'], 'user-management': ['查看','编辑'] } },
+    { id: 10, name: '结算复核员', code: 'SETTLEMENT_AUDITOR', desc: '负责供应商结算复核', status: '停用', memberCount: 1, dataPerm: { scope: 'all' }, fieldPerm: {}, perms: { 'settlements': ['查看','审核'] } },
+    { id: 11, name: '数据分析师', code: 'DATA_ANALYST', desc: '只读访问经营数据看板与商品销售数据', status: '启用', memberCount: 0, dataPerm: { scope: 'all' }, fieldPerm: {}, perms: { 'dashboard': ['查看'], 'product-sales': ['查看'], 'operation-log': ['查看'] } },
+    { id: 12, name: '跨境结算与外汇合规财务复核主管', code: 'CROSS_BORDER_FINANCE_AUDITOR', desc: '负责跨境结算、外汇合规与季度复核材料归档', status: '启用', memberCount: 1, dataRef: true, dataPerm: { scope: 'merchant_site', merchants: ['m002'], sites: ['s001','s002'] }, fieldPerm: { 'settlements.bankAccount': 'plain', 'settlements.supplyPrice': 'masked' }, perms: { 'settlements': ['查看','审核','导出'], 'merchant-settlements': ['查看','审核','导出'] } }
   ]);
 
   var currentRoleId = null;
@@ -361,7 +432,7 @@
         '<div class="perm-box__title">' + esc(g.module) + '</div>' +
         '<div class="perm-box__items">' +
           g.pages.map(function(p) {
-            var key = g.module + '-' + p.name;
+            var key = p.key;
             return p.actions.map(function(a) {
               var checked = isSuper ? true : !!(perms && perms[key] && perms[key].indexOf(a) > -1);
               return '<label class="perm-action"><input type="checkbox" class="rf-perm-cb" data-key="' + esc(key) + '" data-action="' + esc(a) + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '> ' + esc(p.name) + '·' + esc(a) + '</label>';
@@ -421,7 +492,9 @@
       return !kw || (r.name && r.name.toLowerCase().indexOf(kw) > -1) || (r.code && r.code.toLowerCase().indexOf(kw) > -1);
     });
     document.getElementById('roleList').innerHTML = list.map(function(r) {
-      var permCount = Object.keys(r.perms || {}).length;
+      var permCount = r.code === 'SUPER_ADMIN' ? PERM_TOTAL : Object.keys(r.perms || {}).reduce(function(s, k) {
+        return s + (r.perms[k] || []).length;
+      }, 0);
       var statusTag = r.status === '启用' ? '<span class="tag tag--success">启用</span>' : '<span class="tag tag--default">停用</span>';
       var active = r.id === currentRoleId ? ' active' : '';
       return '<div class="role-item' + active + '" data-role-id="' + r.id + '">' +
@@ -480,18 +553,18 @@
         '</div>' +
         '<div class="perm-group__body">' +
           g.pages.map(function(p, pi) {
-            var pageKey = g.module + '-' + p.name;
+            var pageKey = p.key;
             var pageChecked = isSuper ? 'checked' : '';
             var pageDisabled = isSuper ? 'disabled' : '';
             var actionsHtml = p.actions.map(function(a) {
               var actChecked = isSuper ? 'checked' : '';
               var actDisabled = isSuper ? 'disabled' : '';
               if (!isSuper && role.perms && role.perms[pageKey] && role.perms[pageKey].indexOf(a) > -1) actChecked = 'checked';
-              return '<label class="perm-action"><input type="checkbox" class="perm-cb" data-key="' + pageKey + '" data-action="' + a + '" ' + actChecked + ' ' + actDisabled + '> ' + a + '</label>';
+              return '<label class="perm-action"><input type="checkbox" class="perm-cb" data-key="' + esc(pageKey) + '" data-action="' + esc(a) + '" ' + actChecked + ' ' + actDisabled + '> ' + esc(a) + '</label>';
             }).join('');
             return '<div class="perm-page">' +
               '<div class="perm-page__title">' +
-                '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="page-cb" data-group="' + gi + '" data-page="' + pi + '" ' + pageChecked + ' ' + pageDisabled + ' style="cursor:pointer;"> ' + p.name + '</label>' +
+                '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="page-cb" data-group="' + gi + '" data-page="' + pi + '" ' + pageChecked + ' ' + pageDisabled + ' style="cursor:pointer;"> ' + esc(p.name) + ' <span style="font-size:11px;color:var(--text-tertiary);font-family:monospace;font-weight:400;">' + esc(pageKey) + '</span></label>' +
               '</div>' +
               '<div class="perm-actions">' + actionsHtml + '</div>' +
             '</div>';
@@ -543,25 +616,77 @@
   }
 
   function updateSelectedTip() {
+    var assignedEl = document.getElementById('assignedCount');
+    var unassignedEl = document.getElementById('unassignedCount');
     if (!currentRoleId) {
       document.getElementById('selectedTip').textContent = '未选择任何权限';
-      document.getElementById('assignedCount').textContent = '0';
-      document.getElementById('unassignedCount').textContent = PERM_TOTAL;
+      assignedEl.textContent = '0';
+      unassignedEl.textContent = PERM_TOTAL;
       return;
     }
+    var role = FuloMaStore.get('roles:list', currentRoleId);
     var checked = document.querySelectorAll('.perm-cb:checked').length;
     document.getElementById('selectedTip').textContent = '已勾选 ' + checked + ' 个权限点';
-    if (currentRoleId === 1) {
-      document.getElementById('assignedCount').textContent = PERM_TOTAL;
-      document.getElementById('unassignedCount').textContent = '0';
+    if (role && role.code === 'SUPER_ADMIN') {
+      assignedEl.textContent = PERM_TOTAL;
+      unassignedEl.textContent = '0';
     } else {
-      document.getElementById('assignedCount').textContent = checked;
-      document.getElementById('unassignedCount').textContent = (PERM_TOTAL - checked);
+      assignedEl.textContent = checked;
+      unassignedEl.textContent = (PERM_TOTAL - checked);
     }
   }
 
   // ── 字段权限：勾选矩阵（行=敏感字段，列=动作，动作取自权限树 actions 枚举）────────
-  var FIELD_PERM_ACTIONS = ['查看', '编辑', '导出'];
+  // ── 字段权限（P1）：敏感字段按所属页面归属，可见性为「不可见 / 脱敏 / 明文」三态 ────────
+  var FIELD_PAGES = [
+    { key: 'user-management', module: '用户管理', page: '用户列表', fields: [
+      { key: 'phone', name: '手机号' }, { key: 'email', name: '邮箱' }, { key: 'regIp', name: '注册 IP' }
+    ]},
+    { key: 'visitor-management', module: '用户管理', page: '游客列表', fields: [
+      { key: 'phone', name: '手机号' }, { key: 'deviceId', name: '设备标识' }
+    ]},
+    { key: 'agent-management', module: '用户管理', page: '代理列表', fields: [
+      { key: 'phone', name: '手机号' }, { key: 'email', name: '邮箱' }, { key: 'commissionRate', name: '佣金比例' }
+    ]},
+    { key: 'merchant-management', module: '商户管理', page: '商户列表', fields: [
+      { key: 'email', name: '联系邮箱' }, { key: 'phone', name: '联系电话' },
+      { key: 'settleAccount', name: '结算收款账户' }, { key: 'loginPassword', name: '登录密码' }
+    ]},
+    { key: 'merchant-payment-auth', module: '支付管理', page: '商户支付授权', fields: [
+      { key: 'appKey', name: 'AppKey' }, { key: 'appSecret', name: 'AppSecret' }, { key: 'ipWhitelist', name: 'IP 白名单' }
+    ]},
+    { key: 'enterprise-user-management', module: '企业管理', page: '企业列表', fields: [
+      { key: 'email', name: '联系邮箱' }, { key: 'phone', name: '联系电话' }, { key: 'purchasePrice', name: '企业采购价' }
+    ]},
+    { key: 'suppliers', module: '供应商管理', page: '供应商管理', fields: [
+      { key: 'phone', name: '联系人手机号' }, { key: 'email', name: '联系人邮箱' },
+      { key: 'bankAccount', name: '银行账号' }, { key: 'bankName', name: '开户行' }
+    ]},
+    { key: 'supply-catalog', module: '供应商管理', page: '供货目录', fields: [
+      { key: 'supplyPrice', name: '供货价' }, { key: 'cost', name: '结算成本价' }
+    ]},
+    { key: 'product-list', module: '商品管理', page: '商品列表', fields: [
+      { key: 'supplyPrice', name: '供货价' }, { key: 'retailPrice', name: '建议零售价' }
+    ]},
+    { key: 'order-management', module: '交易风控', page: '订单管理', fields: [
+      { key: 'receiveEmail', name: '收货邮箱' }, { key: 'receivePhone', name: '收货手机号' }
+    ]},
+    { key: 'withdraw-management', module: '交易风控', page: '提现管理', fields: [
+      { key: 'bankAccount', name: '提现银行账号' }, { key: 'realName', name: '收款人姓名' }
+    ]},
+    { key: 'settlements', module: '财务结算', page: '供应商结算', fields: [
+      { key: 'bankAccount', name: '结算银行账号' }, { key: 'supplyPrice', name: '供货结算价' }
+    ]},
+    { key: 'operators', module: '权限管理', page: '操作员列表', fields: [
+      { key: 'loginPassword', name: '登录密码' }, { key: 'phone', name: '绑定手机号' }
+    ]}
+  ];
+  var FIELD_VISIBILITY = [
+    { value: 'none', label: '不可见' },
+    { value: 'masked', label: '脱敏' },
+    { value: 'plain', label: '明文' }
+  ];
+  // 存储：role.fieldPerm = { "pageKey.fieldKey": "none|masked|plain" }；未设置默认「不可见」
 
   function renderFieldPerm() {
     var wrap = document.getElementById('fieldPermWrap');
@@ -571,49 +696,60 @@
       return;
     }
     var saved = role.fieldPerm || {};
+    var isSuper = role.code === 'SUPER_ADMIN';
+    var totalItems = 0, configured = 0;
     var html = '';
-    html += '<div class="form-item">';
-    html += '<label class="form-item__label">字段权限矩阵</label>';
-    html += '<div class="form-item__help">按敏感字段勾选允许的操作，未勾选即不可访问该字段</div>';
-    html += '<div class="perm-box">';
-    html += '<div class="field-perm-row">';
-    html += '<span style="font-size:12px;color:var(--text-tertiary);">敏感字段</span>';
-    html += '<div class="perm-actions">' + FIELD_PERM_ACTIONS.map(function(a) {
-      return '<span style="font-size:12px;color:var(--text-tertiary);min-width:52px;">' + esc(a) + '</span>';
-    }).join('') + '</div>';
+    html += '<div class="form-item" style="margin-bottom:12px;">';
+    html += '<label class="form-item__label">字段权限（按页面归属 + 三态可见性）</label>';
+    html += '<div class="form-item__help">每个敏感字段归属于其所在页面，独立配置「不可见 / 脱敏 / 明文」；未配置默认为不可见</div>';
     html += '</div>';
-    html += SENSITIVE_FIELDS.map(function(f) {
-      var row = saved[f] || [];
-      return '<div class="field-perm-row">' +
-        '<span style="font-size:14px;color:var(--text-primary);">' + esc(f) + '</span>' +
-        '<div class="perm-actions">' + FIELD_PERM_ACTIONS.map(function(a) {
-          return '<label class="perm-action"><input type="checkbox" class="fp-cb" data-field="' + esc(f) + '" data-action="' + esc(a) + '"' + (row.indexOf(a) > -1 ? ' checked' : '') + '> ' + esc(a) + '</label>';
-        }).join('') + '</div>' +
+    FIELD_PAGES.forEach(function(pg) {
+      var keys = [];
+      var rows = pg.fields.map(function(f) {
+        var k = pg.key + '.' + f.key;
+        keys.push(k);
+        totalItems++;
+        var cur = isSuper ? 'plain' : (saved[k] || 'none');
+        if (saved[k]) configured++;
+        return '<div class="fp-field-row">' +
+          '<span class="fp-field-name">' + esc(f.name) + '<span class="fp-field-code">' + esc(f.key) + '</span></span>' +
+          '<div class="fp-vis">' + FIELD_VISIBILITY.map(function(v) {
+            return '<label class="fp-vis__item"><input type="radio" name="fp_' + esc(pg.key) + '_' + esc(f.key) + '" class="fp-radio" data-key="' + esc(k) + '" value="' + v.value + '"' + (cur === v.value ? ' checked' : '') + (isSuper ? ' disabled' : '') + '> ' + esc(v.label) + '</label>';
+          }).join('') + '</div>' +
+        '</div>';
+      }).join('');
+      html += '<div class="fp-page" data-page-key="' + esc(pg.key) + '">' +
+        '<div class="fp-page__header">' +
+          '<div><span class="fp-page__title">' + esc(pg.page) + '</span><span class="fp-page__module">' + esc(pg.module) + ' · ' + esc(pg.key) + '</span></div>' +
+          (isSuper ? '' :
+            '<div class="fp-page__quick">' +
+              '<button class="btn btn-sm" data-fp-quick="none" data-target="' + esc(pg.key) + '">全部不可见</button>' +
+              '<button class="btn btn-sm" data-fp-quick="masked" data-target="' + esc(pg.key) + '">全部脱敏</button>' +
+              '<button class="btn btn-sm" data-fp-quick="plain" data-target="' + esc(pg.key) + '">全部明文</button>' +
+            '</div>') +
+        '</div>' + rows +
       '</div>';
-    }).join('');
-    html += '</div></div>';
-    var fieldCount = Object.keys(saved).length;
-    var itemCount = Object.keys(saved).reduce(function(n, k) { return n + (saved[k] ? saved[k].length : 0); }, 0);
+    });
     html += '<div style="margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">';
     html += '<button class="btn btn-primary" id="saveFieldPermBtn">保存字段权限</button>';
-    html += '<button class="btn" id="clearFieldPermBtn">清空勾选</button>';
-    html += '<span style="font-size:12px;color:var(--text-tertiary);">已保存 ' + fieldCount + ' 个字段 / ' + itemCount + ' 项权限（原型不落库）</span>';
+    if (!isSuper) html += '<button class="btn" id="clearFieldPermBtn">全部重置为不可见</button>';
+    html += '<span style="font-size:12px;color:var(--text-tertiary);">共 ' + totalItems + ' 个敏感字段，已配置 ' + configured + ' 项' + (isSuper ? '（内置角色固定明文，不可调整）' : '（原型不落库）') + '</span>';
     html += '</div>';
     wrap.innerHTML = html;
   }
 
   function saveFieldPerm() {
     if (!currentRoleId) { FuloMaToast.warning('请先选择角色'); return; }
+    var role = FuloMaStore.get('roles:list', currentRoleId);
+    if (role && role.code === 'SUPER_ADMIN') { FuloMaToast.info('内置角色字段权限固定为明文，不可修改'); return; }
     var btn = document.getElementById('saveFieldPermBtn');
     if (!btn || btn.disabled) return;
     btn.disabled = true;
     btn.textContent = '保存中…';
     setTimeout(function() {
       var fp = {};
-      document.querySelectorAll('#fieldPermWrap .fp-cb:checked').forEach(function(cb) {
-        var f = cb.getAttribute('data-field');
-        if (!fp[f]) fp[f] = [];
-        fp[f].push(cb.getAttribute('data-action'));
+      document.querySelectorAll('#fieldPermWrap .fp-radio:checked').forEach(function(r) {
+        if (r.value !== 'none') fp[r.getAttribute('data-key')] = r.value;
       });
       FuloMaStore.update('roles:list', currentRoleId, { fieldPerm: fp });
       renderFieldPerm();
@@ -621,27 +757,41 @@
     }, 300);
   }
 
-  // ── 数据权限：范围单选（全部 / 本商户 / 本站点 / 自定义）+ 站点清单 ──────────
+  // ── 数据权限：全部 / 指定商户 / 指定站点 / 商户+站点 ──────────────────────
   var DATA_SCOPES = [
-    { value: 'all',      label: '全部（全部数据）' },
-    { value: 'merchant', label: '本商户（仅本商户数据）' },
-    { value: 'site',     label: '本站点（按站点隔离）' },
-    { value: 'custom',   label: '自定义（自选站点）' }
+    { value: 'all',           label: '全部（全部商户 / 全部站点）' },
+    { value: 'merchant',      label: '指定商户（一个或多个）' },
+    { value: 'site',          label: '指定站点（一个或多个）' },
+    { value: 'merchant_site', label: '商户 + 站点（所选商户下所选站点）' }
   ];
   var DATA_SCOPE_HELP = {
-    all: '可查看全部商户、全部站点的业务数据。',
-    merchant: '仅可查看当前登录主体所属商户的数据，不含其他商户。',
-    site: '按下拉所选的单个站点隔离，仅可查看该站点数据。',
-    custom: '按下方勾选的站点集合隔离，至少勾选 1 个站点。'
+    all: '可查看平台全部商户与全部站点的业务数据。',
+    merchant: '仅可查看所选商户的数据，所选商户下的所有站点均可见。',
+    site: '仅可查看所选站点的数据，可跨商户自由组合站点。',
+    merchant_site: '按「商户 → 站点」交集隔离：仅可查看所选商户下、且属于所选站点的数据。'
   };
 
   function scopeSummary(dp) {
-    var scope = dp.scope || 'site';
-    var label = '全部（全部数据）';
+    var scope = dp.scope || 'all';
+    var label = '全部';
     DATA_SCOPES.forEach(function(s) { if (s.value === scope) label = s.label; });
-    if (scope === 'site') return '当前：' + label + ' · ' + (dp.site || SITES[0]);
-    if (scope === 'custom') return '当前：' + label + ' · 已选 ' + ((dp.sites && dp.sites.length) || 0) + ' 个站点';
+    if (scope === 'merchant') return '当前：' + label + ' · 已选 ' + ((dp.merchants && dp.merchants.length) || 0) + ' 个商户';
+    if (scope === 'site') return '当前：' + label + ' · 已选 ' + ((dp.sites && dp.sites.length) || 0) + ' 个站点';
+    if (scope === 'merchant_site') return '当前：' + label + ' · ' + ((dp.merchants && dp.merchants.length) || 0) + ' 个商户 / ' + ((dp.sites && dp.sites.length) || 0) + ' 个站点';
     return '当前：' + label;
+  }
+
+  // merchant_site 模式：仅显示已选商户下的站点，隐藏的站点自动取消勾选
+  function syncSiteVisibility(scope, merchants) {
+    document.querySelectorAll('#siteScopeWrap .site-item').forEach(function(item) {
+      var mid = item.getAttribute('data-site-merchant');
+      var show = scope !== 'merchant_site' || merchants.indexOf(mid) > -1;
+      item.style.display = show ? '' : 'none';
+      if (!show) {
+        var cb = item.querySelector('.ds-cb');
+        if (cb) cb.checked = false;
+      }
+    });
   }
 
   function renderDataPerm() {
@@ -652,9 +802,12 @@
       return;
     }
     var dp = role.dataPerm || {};
-    var scope = dp.scope || 'site';
-    var site = dp.site || SITES[0];
+    var scope = dp.scope || 'all';
+    var merchants = dp.merchants || [];
     var sites = dp.sites || [];
+    var needMerchant = scope === 'merchant' || scope === 'merchant_site';
+    var needSite = scope === 'site' || scope === 'merchant_site';
+
     var html = '';
     html += '<div class="form-item">';
     html += '<label class="form-item__label form-item__label--required">数据范围</label>';
@@ -664,53 +817,73 @@
     html += '<div class="form-item__help" id="dataScopeHelp">' + esc(DATA_SCOPE_HELP[scope] || '') + '</div>';
     html += '<div class="form-item__error" id="dataScopeError"></div>';
     html += '</div>';
-    html += '<div class="form-item" id="siteScopeWrap"' + (scope === 'site' ? '' : ' style="display:none;"') + '>';
-    html += '<label class="form-item__label form-item__label--required">所属站点</label>';
-    html += '<select class="fl-select" id="dataSiteSelect" style="width:100%;">' + SITES.map(function(s) {
-      return '<option value="' + esc(s) + '"' + (s === site ? ' selected' : '') + '>' + esc(s) + '</option>';
-    }).join('') + '</select>';
+
+    html += '<div class="form-item" id="merchantScopeWrap"' + (needMerchant ? '' : ' style="display:none;"') + '>';
+    html += '<label class="form-item__label form-item__label--required">商户清单（可多选）</label>';
+    html += '<div class="site-list">' + MERCHANTS.map(function(m) {
+      return '<label class="site-item"><input type="checkbox" class="dm-cb" value="' + esc(m.id) + '"' + (merchants.indexOf(m.id) > -1 ? ' checked' : '') + '> ' + esc(m.name) + '</label>';
+    }).join('') + '</div>';
+    html += '<div class="form-item__error" id="dataMerchantsError"></div>';
     html += '</div>';
-    html += '<div class="form-item" id="customScopeWrap"' + (scope === 'custom' ? '' : ' style="display:none;"') + '>';
+
+    html += '<div class="form-item" id="siteScopeWrap"' + (needSite ? '' : ' style="display:none;"') + '>';
     html += '<label class="form-item__label form-item__label--required">站点清单（可多选）</label>';
     html += '<div class="site-list">' + SITES.map(function(s) {
-      return '<label class="site-item"><input type="checkbox" class="ds-cb" value="' + esc(s) + '"' + (sites.indexOf(s) > -1 ? ' checked' : '') + '> ' + esc(s) + '</label>';
+      return '<label class="site-item" data-site-merchant="' + esc(s.merchantId) + '">' +
+        '<input type="checkbox" class="ds-cb" value="' + esc(s.id) + '" data-merchant="' + esc(s.merchantId) + '"' + (sites.indexOf(s.id) > -1 ? ' checked' : '') + '> ' + esc(s.name) + '</label>';
     }).join('') + '</div>';
     html += '<div class="form-item__error" id="dataSitesError"></div>';
     html += '</div>';
+
     html += '<div style="margin-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">';
     html += '<button class="btn btn-primary" id="saveDataPermBtn">保存数据权限</button>';
-    html += '<span style="font-size:12px;color:var(--text-tertiary);">' + esc(scopeSummary(dp)) + '</span>';
+    html += '<span style="font-size:12px;color:var(--text-tertiary);" id="dataScopeSummary">' + esc(scopeSummary(dp)) + '</span>';
     html += '</div>';
     wrap.innerHTML = html;
+    syncSiteVisibility(scope, merchants);
   }
 
   function saveDataPerm() {
     if (!currentRoleId) { FuloMaToast.warning('请先选择角色'); return; }
     var btn = document.getElementById('saveDataPermBtn');
     if (!btn || btn.disabled) return;
+
     var scopeEl = document.querySelector('#dataPermWrap .ds-radio:checked');
-    var scope = scopeEl ? scopeEl.value : 'site';
+    var scope = scopeEl ? scopeEl.value : 'all';
     var payload = { scope: scope };
-    if (scope === 'site') {
-      var sel = document.getElementById('dataSiteSelect');
-      if (!sel || !sel.value) {
-        var e1 = document.getElementById('dataScopeError');
-        if (e1) e1.textContent = '请选择所属站点';
-        FuloMaToast.error('请选择所属站点');
+
+    var errT = document.getElementById('dataScopeError');
+    var errM = document.getElementById('dataMerchantsError');
+    var errS = document.getElementById('dataSitesError');
+    if (errT) errT.textContent = '';
+    if (errM) errM.textContent = '';
+    if (errS) errS.textContent = '';
+
+    if (scope === 'merchant' || scope === 'merchant_site') {
+      var pickedM = [];
+      document.querySelectorAll('#dataPermWrap .dm-cb:checked').forEach(function(cb) { pickedM.push(cb.value); });
+      if (!pickedM.length) {
+        if (errM) errM.textContent = '请至少选择 1 个商户';
+        FuloMaToast.error('请至少选择 1 个商户');
         return;
       }
-      payload.site = sel.value;
-    } else if (scope === 'custom') {
-      var picked = [];
-      document.querySelectorAll('#dataPermWrap .ds-cb:checked').forEach(function(cb) { picked.push(cb.value); });
-      if (!picked.length) {
-        var e2 = document.getElementById('dataSitesError');
-        if (e2) e2.textContent = '自定义范围至少勾选 1 个站点';
-        FuloMaToast.error('自定义范围至少勾选 1 个站点');
-        return;
-      }
-      payload.sites = picked;
+      payload.merchants = pickedM;
     }
+    if (scope === 'site' || scope === 'merchant_site') {
+      var pickedS = [];
+      document.querySelectorAll('#dataPermWrap .ds-cb:checked').forEach(function(cb) {
+        var item = cb.closest('.site-item');
+        if (item && item.style.display === 'none') return;
+        pickedS.push(cb.value);
+      });
+      if (!pickedS.length) {
+        if (errS) errS.textContent = '请至少选择 1 个站点';
+        FuloMaToast.error('请至少选择 1 个站点');
+        return;
+      }
+      payload.sites = pickedS;
+    }
+
     btn.disabled = true;
     btn.textContent = '保存中…';
     setTimeout(function() {
@@ -724,22 +897,49 @@
   document.getElementById('fieldPermWrap').addEventListener('click', function(e) {
     if (e.target.closest('#saveFieldPermBtn')) { saveFieldPerm(); return; }
     if (e.target.closest('#clearFieldPermBtn')) {
-      document.querySelectorAll('#fieldPermWrap .fp-cb').forEach(function(cb) { cb.checked = false; });
-      FuloMaToast.info('已清空勾选，点击「保存字段权限」生效');
+      document.querySelectorAll('#fieldPermWrap .fp-radio[value="none"]').forEach(function(r) { r.checked = true; });
+      FuloMaToast.info('已全部重置为「不可见」，点击「保存字段权限」生效');
+      return;
+    }
+    var quick = e.target.closest('[data-fp-quick]');
+    if (quick) {
+      var pageKey = quick.getAttribute('data-target');
+      var val = quick.getAttribute('data-fp-quick');
+      var labels = { none: '不可见', masked: '脱敏', plain: '明文' };
+      document.querySelectorAll('#fieldPermWrap .fp-page[data-page-key="' + pageKey + '"] .fp-radio[value="' + val + '"]')
+        .forEach(function(r) { r.checked = true; });
+      FuloMaToast.info('该页面全部字段已设为「' + (labels[val] || val) + '」，保存后生效');
     }
   });
 
   document.getElementById('dataPermWrap').addEventListener('change', function(e) {
-    if (!e.target.classList.contains('ds-radio')) return;
-    var scope = e.target.value;
-    var siteWrap = document.getElementById('siteScopeWrap');
-    var customWrap = document.getElementById('customScopeWrap');
-    if (siteWrap) siteWrap.style.display = scope === 'site' ? '' : 'none';
-    if (customWrap) customWrap.style.display = scope === 'custom' ? '' : 'none';
-    var help = document.getElementById('dataScopeHelp');
-    if (help) help.textContent = DATA_SCOPE_HELP[scope] || '';
-    var err = document.getElementById('dataScopeError');
-    if (err) err.textContent = '';
+    var wrap = document.getElementById('dataPermWrap');
+    if (e.target.classList.contains('ds-radio')) {
+      var scope = e.target.value;
+      var needMerchant = scope === 'merchant' || scope === 'merchant_site';
+      var needSite = scope === 'site' || scope === 'merchant_site';
+      var mWrap = document.getElementById('merchantScopeWrap');
+      var sWrap = document.getElementById('siteScopeWrap');
+      if (mWrap) mWrap.style.display = needMerchant ? '' : 'none';
+      if (sWrap) sWrap.style.display = needSite ? '' : 'none';
+      var help = document.getElementById('dataScopeHelp');
+      if (help) help.textContent = DATA_SCOPE_HELP[scope] || '';
+      ['dataScopeError', 'dataMerchantsError', 'dataSitesError'].forEach(function(id) {
+        var el = document.getElementById(id); if (el) el.textContent = '';
+      });
+      var pickedM = [];
+      wrap.querySelectorAll('.dm-cb:checked').forEach(function(cb) { pickedM.push(cb.value); });
+      syncSiteVisibility(scope, pickedM);
+      return;
+    }
+    if (e.target.classList.contains('dm-cb')) {
+      var scopeNow = (wrap.querySelector('.ds-radio:checked') || {}).value || 'all';
+      if (scopeNow === 'merchant_site') {
+        var pickedNow = [];
+        wrap.querySelectorAll('.dm-cb:checked').forEach(function(cb) { pickedNow.push(cb.value); });
+        syncSiteVisibility(scopeNow, pickedNow);
+      }
+    }
   });
 
   document.getElementById('dataPermWrap').addEventListener('click', function(e) {
@@ -934,6 +1134,7 @@
     if (e.target.classList.contains('rf-perm-cb')) updatePermTip();
   });
 
+  document.getElementById('groupCount').textContent = PERM_TREE.length;
   document.getElementById('permTotal').textContent = PERM_TOTAL;
   renderRoleList();
   var first = FuloMaStore.list('roles:list')[0];
