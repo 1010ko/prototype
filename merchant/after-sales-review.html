@@ -292,7 +292,7 @@
 
   var CUR_SYM = { USD:'$', EUR:'€', GBP:'£', JPY:'¥', KRW:'₩' }[FuloMaTenant.currency()] || '$';
   var TYPE_MAP = { refund:{text:'仅退款',cls:'tag--info'}, return:{text:'退货退款',cls:'tag--warning'}, exchange:{text:'换货',cls:'tag--primary'} };
-  var AS_STATUS = { pending:{text:'待审核',cls:'tag--warning'}, in_progress:{text:'处理中',cls:'tag--info'}, approved:{text:'已通过',cls:'tag--success'}, rejected:{text:'已拒绝',cls:'tag--error'}, refunding:{text:'退款中',cls:'tag--processing'}, completed:{text:'已完成',cls:'tag--success'}, withdrawn:{text:'已撤销',cls:'tag--default'} };
+  var AS_STATUS = { pending:{text:'待审核',cls:'tag--warning'}, approved:{text:'已通过',cls:'tag--success'}, rejected:{text:'已拒绝',cls:'tag--error'}, reported:{text:'已上报',cls:'tag--info'}, refunding:{text:'退款中',cls:'tag--processing'}, completed:{text:'已退款',cls:'tag--success'}, failed:{text:'退款失败',cls:'tag--error'}, withdrawn:{text:'已撤销',cls:'tag--default'} };
 
   // 站点维度：按当前商户下的商城站点轮询分配 siteId/siteName（保留全部站点，供列表「所属商城站点」列与筛选使用）
   function assignSites(rows){
@@ -307,7 +307,7 @@
     { no:'AS20260714001', orderNo:'MER202607120005', user:'赵磊', type:'refund', amount:60, product:'Spotify 年卡', qty:1, reason:'重复下单', status:'approved', applyAt:'2026-07-14 10:22', note:'已核实重复订单' },
     { no:'AS20260713002', orderNo:'MER202607110009', user:'孙琳', type:'return', amount:320, product:'Xbox Game Pass', qty:3, reason:'质量问题', status:'rejected', applyAt:'2026-07-13 16:30', note:'证据不足' },
     { no:'AS20260712003', orderNo:'MER202607100015', user:'周杰', type:'refund', amount:128, product:'Apple Music 季卡', qty:1, reason:'充值未到账', status:'approved', applyAt:'2026-07-12 08:50', note:'供应商确认未发货' },
-    { no:'AS20260716001', orderNo:'MER202607150020', user:'刘洋', type:'refund', amount:199, product:'PlayStation 点卡', qty:1, reason:'商品无法使用', status:'in_progress', applyAt:'2026-07-16 14:30', note:'已联系供应商核实' }
+    { no:'AS20260716001', orderNo:'MER202607150020', user:'刘洋', type:'refund', amount:199, product:'PlayStation 点卡', qty:1, reason:'商品无法使用', status:'reported', applyAt:'2026-07-16 14:30', note:'已联系供应商核实' }
   ]);
   /* FuloMaStore 以 item.id 为主键，补齐 id 保证 get/update 可命中；kind 仅用于行动路由（列表不再展示类别拆分） */
   SEED.forEach(function(t){ if (!t.id) t.id = t.no; t.kind = 'as'; });
@@ -350,7 +350,25 @@
         }
         return;
       }
-      /* 新工单：消费端 type 映射到商户端 type（dispute→refund, code→refund, refund→refund, other→refund） */
+      /* 协商类（消费端 dispute）：落地到 dpDisputes，不进入退款流 */
+      if (t.type === 'dispute') {
+        var dpType = ({ not_received:'not_received', card_invalid:'product_invalid', dup_charge:'other', wrong_item:'mismatch', other:'other' })[t.reason] || 'other';
+        var dpEvidence = (Number(t.evidence) > 0)
+          ? [{ side:'buyer', name:'消费者上传截图×' + t.evidence, note:'由售后申请带入' }]
+          : [];
+        FuloMaStore.add(DP_STORE, {
+          no: t.id, id: t.id, kind: 'dp',
+          orderNo: t.orderNo, user: t.userName, userId: t.userId,
+          type: dpType, amount: t.amount, paid: t.amount, product: t.product, qty: t.qty,
+          status: 'raised', raisedAt: t.applyAt,
+          reason: t.desc || t.reasonLabel || '',
+          evidence: dpEvidence,
+          timeline: [{ at: t.applyAt, actor: t.userName + '（消费者）', action:'提起售后申请（协商类）', desc: t.desc || '' }],
+          siteId: t.siteId, siteName: t.siteName, _orderId: t.orderId
+        });
+        return;
+      }
+      /* 其余类型：消费端 type 映射到商户端 type（return/exchange 保持，其它→refund） */
       var mappedType = (t.type === 'return' || t.type === 'exchange') ? t.type : 'refund';
       FuloMaStore.add('asTickets', {
         id: t.id, no: t.id, kind: 'as',
@@ -362,7 +380,7 @@
       });
     });
   }
-  mergeSharedTickets();
+  /* mergeSharedTickets 已移至 DP_STORE.init 之后调用，确保 dispute 可落地 dpDisputes */
 
   var pagination = { page: 1, pageSize: 10 };
 
@@ -430,6 +448,7 @@
     d.timeline.unshift({ at:d.raisedAt, actor:d.user + '（消费者）', action:'提起争议', desc:'消费者就订单 ' + d.orderNo + ' 提起「' + DP_TYPE[d.type] + '」争议，诉求金额 ' + fmtMoney(d.amount) });
   });
   FuloMaStore.init(DP_STORE, DP_SEED);
+  mergeSharedTickets();
 
   function dpEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function dpMoney(n){ return CUR_SYM + Number(n||0).toFixed(2); }
@@ -480,8 +499,8 @@
   function bucketOf(t){
     if (t.kind === 'as') {
       return t.status === 'pending' ? 'pending'
-           : (t.status === 'in_progress' || t.status === 'refunding') ? 'processing'
-           : (t.status === 'approved' || t.status === 'completed') ? 'done'
+           : (t.status === 'approved' || t.status === 'reported' || t.status === 'refunding' || t.status === 'failed') ? 'processing'
+           : (t.status === 'completed') ? 'done'
            : 'closed';   /* rejected / withdrawn */
     }
     return t.status === 'raised' ? 'pending'
@@ -522,9 +541,8 @@
     var a = '<a class="action-link" data-act="detail" data-no="'+t.no+'">详情</a>';
     if (t.kind === 'as') {
       if (t.status === 'pending') a += '<a class="action-link" data-act="review" data-no="'+t.no+'">审核</a>';
-      else if (t.status === 'in_progress') a += '<a class="action-link action-link-success" data-act="complete" data-no="'+t.no+'">标记完成</a>';
       else if (t.status === 'approved') a += '<a class="action-link action-link-warning" data-act="dorefund" data-no="'+t.no+'">发起退款</a>';
-      else if (t.status === 'refunding') a += '<a class="action-link action-link-danger" data-act="confirmdone" data-no="'+t.no+'">确认退款完成</a>';
+      else if (t.status === 'reported' || t.status === 'refunding' || t.status === 'failed') a += '<a class="action-link" data-act="detail" data-no="'+t.no+'">查看</a>';
     } else {
       if (t.status === 'raised') a += '<a class="action-link" data-act="accept" data-no="'+t.no+'">受理</a>';
       else if (t.status === 'processing') a += '<a class="action-link" data-act="handle" data-no="'+t.no+'">处置</a>';
@@ -605,11 +623,10 @@
     var no = document.getElementById('rvNo').value;
     var note = document.getElementById('rvNote').value;
     var t = FuloMaStore.get('asTickets', no);
-    FuloMaStore.update('asTickets', no, { status:status, note:note });
+    FuloMaStore.update('asTickets', no, { status: status, note: note });
     document.getElementById('reviewModal').style.display = 'none';
-    /* 同步共享工单 + 订单叠加层状态 */
     syncSharedTicket(no, { status: status, reviewNote: note, reviewedAt: dpNow(),
-      timeline: (t && t.timeline || []).concat([{ at: dpNow(), actor: DP_ACTOR, action: status === 'approved' ? '审核通过' : '审核拒绝', desc: note || '' }])
+      timeline: (t && t.timeline || []).concat([{ at: dpNow(), actor: DP_ACTOR, action: (status === 'approved' ? '审核通过' : '审核拒绝'), desc: (note || '') }])
     });
     if (t && t._orderId) {
       if (status === 'approved') {
@@ -618,7 +635,7 @@
         orderOvSetStatus(t._orderId, 'completed');   /* 审核拒绝 → 订单恢复已完成 */
       }
     }
-    FuloMaToast.success(status==='approved' ? '已通过该售后工单' : '已拒绝该售后工单');
+    if (status === 'approved') { FuloMaToast.success('已通过该售后工单'); } else { FuloMaToast.success('已拒绝该售后工单'); }
     renderAll();
   }
 
@@ -873,37 +890,18 @@
     var act = el.getAttribute('data-act');
     if (act === 'detail') openDetail(no);
     else if (act === 'review') openReview(no);
-    else if (act === 'complete') {
-      FuloMaConfirm.show({ title:'标记完成', content:'确认将工单 '+no+' 标记为已完成？', onOk:function() {
+    else if (act === 'dorefund') {
+      /* 发起退款 = 上报平台（钱在平台，由平台执行退款） */
+      FuloMaConfirm.show({ title:'上报平台退款', content:'确认将工单 '+no+' 上报平台执行退款？', onOk:function() {
         var t = FuloMaStore.get('asTickets', no);
-        FuloMaStore.update('asTickets', no, { status:'completed', note:(FuloMaStore.get('asTickets', no).note||'')+' [已处理完成]' });
-        syncSharedTicket(no, { status: 'completed', refundedAt: dpNow(),
-          timeline: (t && t.timeline || []).concat([{ at: dpNow(), actor: DP_ACTOR, action: '标记完成', desc: '售后处理完成' }])
+        FuloMaStore.update('asTickets', no, { status:'reported', note:(FuloMaStore.get('asTickets', no).note||'')+' [已上报平台]' });
+        syncSharedTicket(no, { status: 'reported', reviewedAt: dpNow(),
+          timeline: (t && t.timeline || []).concat([{ at: dpNow(), actor: DP_ACTOR, action: '上报平台退款', desc: '商户已上报，待平台执行退款' }])
         });
-        if (t && t._orderId) orderOvSetStatus(t._orderId, 'refunded');
-        FuloMaToast.success('已标记完成'); renderAll();
+        FuloMaToast.success('已上报平台，等待平台执行退款'); renderAll();
       }});
-    } else if (act === 'dorefund') {
-      FuloMaConfirm.show({ title:'发起退款', content:'确认对工单 '+no+' 发起退款处理？', onOk:function() {
-        var t = FuloMaStore.get('asTickets', no);
-        FuloMaStore.update('asTickets', no, { status:'refunding', note:(FuloMaStore.get('asTickets', no).note||'')+' [已发起退款]' });
-        syncSharedTicket(no, { status: 'refunding', reviewedAt: dpNow(),
-          timeline: (t && t.timeline || []).concat([{ at: dpNow(), actor: DP_ACTOR, action: '发起退款', desc: '商户已发起退款' }])
-        });
-        if (t && t._orderId) orderOvSetStatus(t._orderId, 'refunding');
-        FuloMaToast.success('退款处理已发起'); renderAll();
-      }});
-    } else if (act === 'confirmdone') {
-      FuloMaConfirm.show({ title:'确认退款完成', content:'确认工单 '+no+' 退款已完成？此操作不可撤销。', onOk:function() {
-        var t = FuloMaStore.get('asTickets', no);
-        FuloMaStore.update('asTickets', no, { status:'completed', note:(FuloMaStore.get('asTickets', no).note||'')+' [退款已完成]' });
-        syncSharedTicket(no, { status: 'completed', refundedAt: dpNow(),
-          timeline: (t && t.timeline || []).concat([{ at: dpNow(), actor: DP_ACTOR, action: '退款完成', desc: '退款已完成' }])
-        });
-        if (t && t._orderId) orderOvSetStatus(t._orderId, 'refunded');   /* 退款完成 → 订单变为已退款 */
-        FuloMaToast.warning('退款已完成'); renderAll();
-      }});
-    } else if (act === 'accept') dpOpenAccept(no);
+    }
+    else if (act === 'accept') dpOpenAccept(no);
     else if (act === 'handle') dpOpenHandle(no);
     else if (act === 'nego') dpOpenNego(no);
   });
