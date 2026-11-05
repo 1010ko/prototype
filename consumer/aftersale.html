@@ -174,10 +174,10 @@
     var REASON_LABEL = { card_invalid: 'af_r_card', not_received: 'af_r_notrecv', dup_charge: 'af_r_dup', wrong_item: 'af_r_wrong', other: 'af_r_other' };
     var TYPE_LABEL = { dispute: 'af_type_dispute', code: 'af_type_code', refund: 'af_type_refund', other: 'af_type_other' };
 
-    /* ===== 共享售后工单存储（消费端 ↔ 商户端 共用 localStorage） ===== */
+    /* ===== 共享售后工单存储（消费端 ↔ 商户端 ↔ 平台端 共用 localStorage） ===== */
     var AS_TICKETS_KEY = 'fuloma_aftersale_tickets';
     var AS_ORDER_OV_KEY = 'fuloma_order_v2';
-    /* 商户端工单状态 → 消费端展示文案 */
+    /* 商户端工单状态 → 消费端展示文案（退款类：卡密问题 / 退款申请 / 其他问题） */
     var AS_STATUS_LABEL = {
       pending:   { zh: '待审核', en: 'Pending Review', ja: '審査待ち' },
       approved:  { zh: '已通过', en: 'Approved',       ja: '承認済み' },
@@ -185,7 +185,17 @@
       reported:  { zh: '已上报', en: 'Reported',       ja: '報告済み' },
       refunding: { zh: '退款中', en: 'Refunding',      ja: '返金中' },
       completed: { zh: '已退款', en: 'Refunded',       ja: '返金済み' },
+      failed:    { zh: '退款失败', en: 'Refund Failed', ja: '返金失敗' },
       withdrawn: { zh: '已撤销', en: 'Withdrawn',      ja: '取り下げ' }
+    };
+    /* 协商类（售后申请·协商类）统一状态 → 消费端展示文案：商户受理协商 → 上报平台 → 平台执行退款 → 办结 */
+    var AS_DP_STATUS_LABEL = {
+      pending:     { zh: '待受理', en: 'Pending Accept', ja: '受付待ち' },
+      negotiating: { zh: '协商中', en: 'Negotiating', ja: '協議中' },
+      reported:    { zh: '已上报平台', en: 'Reported to Platform', ja: 'プラットフォーム報告済み' },
+      refunding:   { zh: '平台退款中', en: 'Platform Refunding', ja: 'プラットフォーム返金中' },
+      resolved:    { zh: '已解决', en: 'Resolved', ja: '解決済み' },
+      closed:      { zh: '已关闭', en: 'Closed', ja: 'クローズ' }
     };
 
     function asTicketsAll() { return FY.store.get(AS_TICKETS_KEY, []) || []; }
@@ -351,13 +361,22 @@
 
       var lang = FY.i18n.getCurrent();
       box.innerHTML = myTickets.map(function (t) {
-        var st = AS_STATUS_LABEL[t.status] || AS_STATUS_LABEL.pending;
-        var badgeCls = 'fx-badge--' + (t.status === 'completed' ? 'success'
-          : t.status === 'rejected' ? 'danger'
-          : t.status === 'refunding' || t.status === 'reported' ? 'warning'
-          : t.status === 'approved' ? 'info'
-          : 'muted');
-        var badge = '<span class="fx-badge ' + badgeCls + '">' + st[lang] + '</span>';
+        /* 协商类工单走统一协商状态（待受理→协商中→已上报平台→平台退款中→已解决/已关闭），退款类走审核状态 */
+        var isDp = t.type === 'dispute';
+        var dict = isDp ? AS_DP_STATUS_LABEL : AS_STATUS_LABEL;
+        var st = dict[t.status] || (isDp ? AS_DP_STATUS_LABEL.pending : AS_STATUS_LABEL.pending);
+        var badgeCls = (isDp
+          ? (t.status === 'resolved' ? 'success'
+            : t.status === 'closed' ? 'muted'
+            : t.status === 'reported' || t.status === 'refunding' ? 'warning'
+            : t.status === 'negotiating' ? 'info'
+            : 'muted')
+          : (t.status === 'completed' ? 'success'
+            : t.status === 'rejected' ? 'danger'
+            : t.status === 'refunding' || t.status === 'reported' ? 'warning'
+            : t.status === 'approved' ? 'info'
+            : 'muted'));
+        var badge = '<span class="fx-badge fx-badge--' + badgeCls + '">' + st[lang] + '</span>';
         var dsp = t.reasonLabel ? ' · ' + FY.utils.escapeHtml(t.reasonLabel) : '';
         var actions = '';
         /* 仅待审核状态可撤销 */

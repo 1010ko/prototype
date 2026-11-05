@@ -76,7 +76,6 @@
       <div class="tabs-line" style="margin-bottom:16px;">
         <div class="tab-item active" data-tab-target="tab-list">通知列表</div>
         <div class="tab-item" data-tab-target="tab-channel">通知渠道</div>
-        <div class="tab-item" data-tab-target="tab-template">通知模版</div>
       </div>
 
       <div id="gSkeleton">
@@ -159,31 +158,6 @@
           </div>
         </div>
 
-        <!-- ════ Tab: 通知模版 ════ -->
-        <div data-tab-panel="tab-template" style="display:none;">
-          <div class="fallback-note">多语言降级规则：某语言未配置时，按「目标语言 → 默认语言（zh-CN）」顺序回退渲染。</div>
-          <div class="filter-bar">
-            <input class="fl-input" id="tplSearch" placeholder="搜索模版编码/名称" style="width:200px;">
-            <select class="fl-select" id="tplChannel"><option value="">全部渠道</option><option value="站内信">站内信</option><option value="邮件">邮件</option></select>
-            <select class="fl-select" id="tplStatus"><option value="">全部状态</option><option value="草稿">草稿</option><option value="已发布">已发布</option><option value="已停用">已停用</option></select>
-            <button class="btn btn-primary" id="tplQuery">查询</button>
-            <button class="btn" id="tplReset">重置</button>
-            <div class="toolbar-spacer"></div>
-            <button class="btn btn-primary" id="addTplBtn">新建模版</button>
-            <button class="btn" id="tplExportBtn">导出</button>
-          </div>
-          <div class="table-wrap">
-            <table class="fl-table">
-              <thead>
-                <tr>
-                  <th>模版编码</th><th>模版名称</th><th>渠道</th><th>多语言键</th><th>绑定事件</th><th>状态</th><th>更新时间</th><th>操作</th>
-                </tr>
-              </thead>
-              <tbody id="tplTbody"></tbody>
-            </table>
-          </div>
-          <div class="pager-bar" id="tplPager"></div>
-        </div>
       </div>
     </div>
   </div>
@@ -275,8 +249,6 @@
     { id:4, code:'marketing_campaign', name:'营销活动通知', channel:'站内信', langKey:'notify.marketing.campaign', event:'marketing.campaign', status:'已停用', updated:'2026-08-02 12:00', vars:[], titles:{'zh-CN':'营销活动通知'}, contents:{'zh-CN':'新活动已上线。'} }
   ]);
 
-  var TEMPLATES = ['order.paid','settlement.paid','risk.alert','marketing.campaign','order.refunded','supplier.circuit_break'];
-  var COMMON_VARS = ['order_no','amount','supplier_name','user_name','link'];
   var TYPE_PLACEHOLDER = {
     '系统通知':'例：平台将于 2026-08-10 02:00-04:00 进行数据库扩容维护，请提前安排。',
     '订单通知':'例：订单 #20260805012 金额 $128,600，超过自动放行阈值，需管理员人工审核。',
@@ -284,8 +256,7 @@
     '结算通知':'例：结算单 JS202607001 已完成付款，金额 $2,356,800.00。'
   };
 
-  var listPage = 1, tplPage = 1, PAGE_SIZE = 10;
-  var TPL_STATUS_TAG = { '草稿':'tag--default', '已发布':'tag--success', '已停用':'tag--warning' };
+  var listPage = 1, PAGE_SIZE = 10;
   var STATUS_TAG = { '待发送':'tag--default', '已发送':'tag--success', '发送失败':'tag--error' };
 
   // ── 统计卡 ──
@@ -295,9 +266,6 @@
     document.getElementById('statUnread').textContent = list.filter(function(n){ return !n.read; }).length;
     document.getElementById('statRead').textContent = list.filter(function(n){ return n.read; }).length;
     document.getElementById('statSent').textContent = list.filter(function(n){ return n.status==='已发送'; }).length;
-  }
-  function renderTabs() {
-    document.getElementById('statToday').textContent = FuloMaStore.list('notifications:list').filter(function(n){ return (n.time||'').substr(0,10)==='2026-08-05'; }).length;
   }
 
   // ── 通知列表 ──
@@ -350,49 +318,6 @@
     renderPager('listPager', all.length, totalPages, listPage, function(pg){ listPage = pg; renderNotifList(); });
   }
 
-  // ── 通知模版 ──
-  function getTplFiltered() {
-    var kw = document.getElementById('tplSearch').value.trim().toLowerCase();
-    var ch = document.getElementById('tplChannel').value;
-    var st = document.getElementById('tplStatus').value;
-    return FuloMaStore.list('templates:list', function(t) {
-      var okKw = !kw || t.code.toLowerCase().indexOf(kw) > -1 || t.name.toLowerCase().indexOf(kw) > -1;
-      var okCh = !ch || t.channel === ch;
-      var okSt = !st || t.status === st;
-      return okKw && okCh && okSt;
-    });
-  }
-  function renderTemplates() {
-    var all = getTplFiltered();
-    var totalPages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
-    if (tplPage > totalPages) tplPage = totalPages;
-    var start = (tplPage - 1) * PAGE_SIZE;
-    var rows = all.slice(start, start + PAGE_SIZE);
-    var tbody = document.getElementById('tplTbody');
-    if (all.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><svg class="empty-state__icon" viewBox="0 0 64 64" fill="none"><rect x="10" y="14" width="44" height="36" rx="4" stroke="currentColor" stroke-width="3"/><path d="M18 24h28M18 32h20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><div class="empty-state__text">暂无通知模版</div></div></td></tr>';
-      document.getElementById('tplPager').style.display = 'none';
-      return;
-    }
-    tbody.innerHTML = rows.map(function(t) {
-      var ops = '<a class="action-link" data-edit-tpl="' + t.id + '">编辑</a>';
-      if (t.status==='草稿' || t.status==='已停用') ops += '<a class="action-link" data-publish-tpl="' + t.id + '">发布</a>';
-      if (t.status==='已发布') ops += '<a class="action-link" data-stop-tpl="' + t.id + '">停用</a>';
-      if (t.status==='已发布') ops += '<a class="action-link" data-withdraw-tpl="' + t.id + '">撤回</a>';
-      return '<tr>' +
-        '<td style="font-family:monospace;font-size:13px;">' + esc(t.code) + '</td>' +
-        '<td>' + esc(t.name) + '</td>' +
-        '<td><span class="tag ' + (t.channel==='邮件'?'tag--primary':'tag--info') + '">' + t.channel + '</span></td>' +
-        '<td style="font-family:monospace;font-size:12px;">' + esc(t.langKey) + '</td>' +
-        '<td>' + esc(t.event) + '</td>' +
-        '<td><span class="tag ' + (TPL_STATUS_TAG[t.status]||'') + '">' + t.status + '</span></td>' +
-        '<td style="color:var(--text-tertiary);">' + esc(t.updated) + '</td>' +
-        '<td class="table-actions">' + ops + '</td>' +
-      '</tr>';
-    }).join('');
-    renderPager('tplPager', all.length, totalPages, tplPage, function(pg){ tplPage = pg; renderTemplates(); });
-  }
-
   function renderPager(id, total, totalPages, current, onGoto) {
     var el = document.getElementById(id);
     if (total === 0) { el.style.display = 'none'; return; }
@@ -433,11 +358,6 @@
   document.getElementById('btnReset').addEventListener('click', function(){
     ['searchInput','filterType','filterStatus','filterFrom','filterTo'].forEach(function(id){ document.getElementById(id).value=''; });
     listPage = 1; renderNotifList(); FuloMaToast.info('筛选已重置');
-  });
-  document.getElementById('tplQuery').addEventListener('click', function(){ tplPage = 1; renderTemplates(); });
-  document.getElementById('tplReset').addEventListener('click', function(){
-    ['tplSearch','tplChannel','tplStatus'].forEach(function(id){ document.getElementById(id).value=''; });
-    tplPage = 1; renderTemplates(); FuloMaToast.info('筛选已重置');
   });
 
   document.getElementById('selectAll').addEventListener('change', function(){
@@ -552,41 +472,6 @@
       });
       return;
     }
-
-    // 模版操作
-    el = e.target.closest('[data-edit-tpl]');
-    if (el) { openTplDrawer(parseInt(el.getAttribute('data-edit-tpl'))); return; }
-    el = e.target.closest('[data-publish-tpl]');
-    if (el) {
-      var pid = parseInt(el.getAttribute('data-publish-tpl'));
-      FuloMaConfirm.show({ title:'发布模版', content:'确认发布该模版？发布后将可被触发事件引用。', onOk:function(){
-        FuloMaStore.update('templates:list', pid, { status:'已发布' }); renderTemplates(); FuloMaToast.success('模版已发布');
-      }});
-      return;
-    }
-    el = e.target.closest('[data-stop-tpl]');
-    if (el) {
-      var stid = parseInt(el.getAttribute('data-stop-tpl'));
-      FuloMaConfirm.show({ title:'停用模版', content:'确认停用该模版？停用后该模版将不再被事件引用。', danger:true, onOk:function(){
-        FuloMaStore.update('templates:list', stid, { status:'已停用' }); renderTemplates(); FuloMaToast.success('模版已停用');
-      }});
-      return;
-    }
-    el = e.target.closest('[data-withdraw-tpl]');
-    if (el) {
-      var wid = parseInt(el.getAttribute('data-withdraw-tpl'));
-      var wt = FuloMaStore.get('templates:list', wid);
-      // 撤回：仅未被引用可用
-      if (wt && wt.status==='已发布') {
-        FuloMaConfirm.show({ title:'撤回模版', content:'确认撤回模版「' + wt.name + '」为草稿？若已被事件引用将无法撤回。', onOk:function(){
-          if (wt.event && TEMPLATES.indexOf(wt.event) > -1 && Math.random() < 0.5) {
-            FuloMaToast.error('模版被事件引用，不可撤回'); return;
-          }
-          FuloMaStore.update('templates:list', wid, { status:'草稿' }); renderTemplates(); FuloMaToast.success('已撤回为草稿');
-        }});
-      }
-      return;
-    }
   });
 
   document.getElementById('markAllRead').addEventListener('click', function() {
@@ -608,7 +493,6 @@
     }});
   });
   document.getElementById('exportBtn').addEventListener('click', function(){ FuloMaToast.success('通知记录导出任务已创建'); });
-  document.getElementById('tplExportBtn').addEventListener('click', function(){ FuloMaToast.success('模版配置导出任务已创建'); });
 
   // ── 渠道 Tab ──
   document.getElementById('saveChannelBtn').addEventListener('click', function() {
@@ -618,92 +502,6 @@
     if (!document.getElementById('emailSwitch').classList.contains('switch--checked')) { FuloMaToast.warning('邮件渠道未启用，无法发送测试邮件'); return; }
     FuloMaToast.success('测试邮件已发送至 noreply@fuloma.com');
   });
-
-  // ── 模版 Drawer ──
-  var editingTplId = null;
-  function openTplDrawer(id) {
-    editingTplId = id;
-    var t = id ? FuloMaStore.get('templates:list', id) : null;
-    var langs = ['zh-CN','en-US'];
-    var langNames = { 'zh-CN':'简体中文','en-US':'English' };
-    var titleFields = langs.map(function(l, i){
-      return '<div class="i18n-field' + (i===0?' active':'') + '" data-lang="' + l + '"><input class="fl-input" data-tpl-title="' + l + '" value="' + esc((t && t.titles && t.titles[l]) || '') + '" placeholder="' + langNames[l] + '标题"></div>';
-    }).join('');
-    var contentFields = langs.map(function(l, i){
-      return '<div class="i18n-field' + (i===0?' active':'') + '" data-lang="' + l + '"><textarea class="fl-textarea" data-tpl-content="' + l + '" placeholder="' + langNames[l] + '内容（支持 {{变量}}）">' + esc((t && t.contents && t.contents[l]) || '') + '</textarea></div>';
-    }).join('');
-    var langTabs = langs.map(function(l, i){
-      return '<button type="button" class="lang-tab' + (i===0?' active':'') + '" data-lang="' + l + '">' + langNames[l] + '</button>';
-    }).join('');
-    var body =
-      '<div class="form-item"><label class="form-item__label form-item__label--required">模版编码</label>' +
-        '<input class="fl-input" id="tplCode" data-rule="required|min:2|max:50" value="' + esc(t?t.code:'') + '" placeholder="snake_case，如 order_paid"' + (t?' disabled':'') + '><div class="form-item__error"></div></div>' +
-      '<div class="form-item"><label class="form-item__label form-item__label--required">模版名称</label>' +
-        '<input class="fl-input" id="tplName" data-rule="required|min:2|max:50" value="' + esc(t?t.name:'') + '" placeholder="模版名称"><div class="form-item__error"></div></div>' +
-      '<div class="form-item"><label class="form-item__label form-item__label--required">渠道</label>' +
-        '<select class="fl-select" id="tplChan" data-rule="required" style="width:100%;"><option value="站内信"' + (t&&t.channel==='站内信'?' selected':'') + '>站内信（inapp）</option><option value="邮件"' + (t&&t.channel==='邮件'?' selected':'') + '>邮件（email）</option></select><div class="form-item__error"></div></div>' +
-      '<div class="form-item"><label class="form-item__label form-item__label--required">多语言键（message_key）</label>' +
-        '<input class="fl-input" id="tplLangKey" data-rule="required" value="' + esc(t?t.langKey:'') + '" placeholder="notify.order.paid"><div class="form-item__error"></div></div>' +
-      '<div class="form-item"><label class="form-item__label form-item__label--required">触发事件</label>' +
-        '<select class="fl-select" id="tplEvent" data-rule="required" style="width:100%;"><option value="">请选择事件</option>' + TEMPLATES.map(function(ev){ return '<option value="'+ev+'"' + (t&&t.event===ev?' selected':'') + '>'+ev+'</option>'; }).join('') + '</select><div class="form-item__error"></div></div>' +
-      '<div class="form-item"><label class="form-item__label">变量占位符</label>' +
-        '<input class="fl-input" id="tplVars" value="' + esc(t?(t.vars||[]).join(','):'') + '" placeholder="点击下方变量插入">' +
-        '<div class="var-chips">' + COMMON_VARS.map(function(v){ return '<span class="var-chip" data-var="'+v+'">{{'+v+'}}</span>'; }).join('') + '</div></div>' +
-      '<div class="fallback-note">多语言降级：未配置的语言将回退到默认语言（zh-CN）渲染。</div>' +
-      '<div class="form-item"><label class="form-item__label">标题（多语言）</label>' +
-        '<div class="i18n-row"><div class="lang-tabs">' + langTabs + '</div><div class="i18n-content">' + titleFields + '</div></div></div>' +
-      '<div class="form-item"><label class="form-item__label">内容（多语言）</label>' +
-        '<div class="i18n-row"><div class="lang-tabs">' + langTabs + '</div><div class="i18n-content">' + contentFields + '</div></div></div>';
-    FuloMaDrawer.open({
-      title: id ? ('编辑模版 · ' + t.code) : '新建模版',
-      body: body,
-      footer: '<button class="btn" data-drawer-close>取消</button><button class="btn btn-primary" id="tplSaveBtn">保存</button>'
-    });
-    // 语言 tab 切换
-    document.querySelectorAll('.drawer .lang-tab').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var lang = this.getAttribute('data-lang');
-        var wrap = this.closest('.i18n-row');
-        wrap.querySelectorAll('.lang-tab').forEach(function(b){ b.classList.toggle('active', b===btn); });
-        wrap.querySelectorAll('.i18n-field').forEach(function(f){ f.classList.toggle('active', f.getAttribute('data-lang')===lang); });
-      });
-    });
-    // 变量插入
-    document.querySelectorAll('.drawer .var-chip').forEach(function(chip){
-      chip.addEventListener('click', function(){
-        var ph = '{{' + this.getAttribute('data-var') + '}}';
-        var varsInput = document.getElementById('tplVars');
-        varsInput.value = varsInput.value ? (varsInput.value + ',' + ph) : ph;
-        var activeField = document.querySelector('.drawer .i18n-content .i18n-field.active textarea');
-        if (activeField) activeField.value += ph;
-      });
-    });
-    // 保存
-    document.getElementById('tplSaveBtn').addEventListener('click', function(){
-      if (!FuloMaForm.validate(document.querySelector('.drawer .drawer__body'))) { FuloMaToast.error('请检查表单填写'); return; }
-      var titles = {}, contents = {}, hasFallback = true;
-      document.querySelectorAll('.drawer [data-tpl-title]').forEach(function(inp){ titles[inp.getAttribute('data-tpl-title')] = inp.value.trim(); });
-      document.querySelectorAll('.drawer [data-tpl-content]').forEach(function(inp){ contents[inp.getAttribute('data-tpl-content')] = inp.value.trim(); });
-      if (!contents['zh-CN']) { FuloMaToast.error('默认语言（zh-CN）内容必填'); hasFallback = false; return; }
-      var vars = document.getElementById('tplVars').value.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
-      var now = new Date().toISOString().substr(0,16).replace('T',' ');
-      var data = {
-        code: document.getElementById('tplCode').value.trim(),
-        name: document.getElementById('tplName').value.trim(),
-        channel: document.getElementById('tplChan').value,
-        langKey: document.getElementById('tplLangKey').value.trim(),
-        event: document.getElementById('tplEvent').value,
-        vars: vars, titles: titles, contents: contents,
-        status: editingTplId ? (FuloMaStore.get('templates:list', editingTplId).status) : '草稿',
-        updated: now
-      };
-      if (editingTplId) { FuloMaStore.update('templates:list', editingTplId, data); FuloMaToast.success('模版已保存'); }
-      else { FuloMaStore.add('templates:list', data); FuloMaToast.success('模版已保存（草稿）'); }
-      document.querySelector('.drawer-backdrop').remove();
-      renderTemplates();
-    });
-  }
-  document.getElementById('addTplBtn').addEventListener('click', function(){ openTplDrawer(null); });
 
   // 弹窗关闭
   document.querySelectorAll('[data-modal-close]').forEach(function(el){
@@ -718,7 +516,7 @@
       try {
         document.getElementById('gSkeleton').style.display = 'none';
         document.getElementById('gContent').style.display = 'block';
-        renderStats(); renderNotifList(); renderTemplates();
+        renderStats(); renderNotifList();
       } catch (err) {
         document.getElementById('gSkeleton').style.display = 'none';
         document.getElementById('gError').style.display = 'block';

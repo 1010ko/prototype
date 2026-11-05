@@ -195,15 +195,43 @@
     return sites.filter(function(s) { return s.merchantId === mid; });
   }
 
-  // ── 获取支付方式，按站点分组 ──
+  // ── 获取支付方式：从全局定义出发，合并商户配置状态 ──
+  // 数据归属：globalPaymentMethods（平台定义）+ merchantPaymentSettings（商户配置）
   function getPaymentMethodsBySite() {
     var mid = TDBH.merchantId();
-    var methods = (window.TDB && window.TDB.paymentMethods) || [];
+    var globalMethods = (window.TDB && window.TDB.globalPaymentMethods) || [];
+    var settings = (window.TDB && window.TDB.merchantPaymentSettings) || [];
     var sites = getMerchantSites();
 
     return sites.map(function(site) {
-      var siteMethods = methods.filter(function(m) {
-        return m.merchantId === mid && m.siteId === site.id;
+      // 对每个站点，遍历全局支付方式，合并商户配置状态
+      var siteMethods = globalMethods.map(function(gm) {
+        // 查找该商户该站点对该方式的配置
+        var setting = settings.find(function(s) {
+          return s.merchantId === mid && s.siteId === site.id && s.methodCode === gm.code;
+        });
+        // 若站点无配置，查找商户级默认配置
+        if (!setting) {
+          setting = settings.find(function(s) {
+            return s.merchantId === mid && s.siteId === '0' && s.methodCode === gm.code;
+          });
+        }
+        // 确定状态：platform级默认可见(inactive)，其他级需授权
+        var status;
+        if (gm.authLevel === 'platform') {
+          status = setting ? setting.status : 'inactive';
+        } else {
+          status = setting ? setting.status : 'unauthorized';
+        }
+        return {
+          id: gm.id,
+          code: gm.code,
+          name: (gm.nameI18n && gm.nameI18n['zh-CN']) || gm.code,
+          authLevel: gm.authLevel,
+          status: status,
+          currencies: gm.supportedCurrencies || [],
+          settingId: setting ? setting.id : null
+        };
       });
       return { site: site, methods: siteMethods };
     });
@@ -279,28 +307,36 @@
     }).join('');
   }
 
-  // ── 切换支付方式开关 ──
+  // ── 切换支付方式开关（数据归属：TDB.merchantPaymentSettings）──
   function togglePayment(methodId, enabled) {
-    var methods = (window.TDB && window.TDB.paymentMethods) || [];
-    var method = methods.find(function(m) { return m.id === methodId; });
-    if (!method) return;
-
+    var settings = (window.TDB && window.TDB.merchantPaymentSettings) || [];
+    var globalMethods = (window.TDB && window.TDB.globalPaymentMethods) || [];
+    var gm = globalMethods.find(function(m) { return m.id === methodId; });
+    if (!gm) return;
+    var methodName = (gm.nameI18n && gm.nameI18n['zh-CN']) || gm.code;
     var newStatus = enabled ? 'active' : 'inactive';
     var actionText = enabled ? '开通' : '关闭';
+    var mid = TDBH.merchantId();
 
     FuloMaConfirm.show({
       title: '确认' + actionText,
-      content: '确定' + actionText + '「' + method.name + '」吗？变更将即时生效。',
+      content: '确定' + actionText + '「' + methodName + '」吗？变更将即时生效。',
       okText: '确认' + actionText,
       onOk: function() {
-        for (var i = 0; i < methods.length; i++) {
-          if (methods[i].id === methodId) {
-            methods[i].status = newStatus;
-            break;
-          }
+        var setting = settings.find(function(s) {
+          return s.merchantId === mid && s.siteId === '0' && s.methodCode === gm.code;
+        });
+        if (setting) {
+          setting.status = newStatus;
+        } else {
+          settings.push({
+            id: 'mps' + Date.now().toString().slice(-6),
+            merchantId: mid, siteId: '0', methodCode: gm.code,
+            status: newStatus, isDefault: true
+          });
         }
         renderPaymentSettings();
-        FuloMaToast.success('「' + method.name + '」已' + actionText);
+        FuloMaToast.success('「' + methodName + '」已' + actionText);
       }
     });
   }
@@ -322,38 +358,42 @@
       '<label class="form-item__label">申请备注（选填）</label>' +
       '<textarea class="fl-input" id="applyReason" placeholder="可选填写申请原因，如：业务需要支持该地区消费者的支付习惯" style="width:100%;min-height:80px;resize:vertical;"></textarea>' +
       '</div>' +
-      '<input type="hidden" id="applyMethodId" value="' + methodId + '">';
+      '<input type="hidden" id="applyMethodId" value="' + methodId + '">' +
+      '<input type="hidden" id="applyMethodName" value="' + methodName + '">' +
+      '<input type="hidden" id="applySiteId" value="' + siteId + '">';
 
     document.getElementById('applyDrawer').style.display = 'block';
   }
 
   document.getElementById('btnApplySubmit').addEventListener('click', function() {
     var methodId = document.getElementById('applyMethodId').value;
+    var methodName = document.getElementById('applyMethodName') ? document.getElementById('applyMethodName').value : '';
+    var siteId = document.getElementById('applySiteId') ? document.getElementById('applySiteId').value : null;
     var reason = document.getElementById('applyReason').value.trim();
-    var methods = (window.TDB && window.TDB.paymentMethods) || [];
-    var method = methods.find(function(m) { return m.id === methodId; });
+    var mid = TDBH.merchantId();
+    var globalMethods = (window.TDB && window.TDB.globalPaymentMethods) || [];
+    var gm = globalMethods.find(function(m) { return m.id === methodId; });
+    var name = methodName || (gm && gm.nameI18n && gm.nameI18n['zh-CN']) || gm.code || '未知';
 
-    // 持久化申请记录到 TDB.payAuthApps（平台端可在「商户支付授权」页面审核）
     if (window.TDB && window.TDB.payAuthApps) {
       var now = new Date();
       var ts = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
-      var newApp = {
+      window.TDB.payAuthApps.unshift({
         id: 'pa' + Date.now().toString().slice(-6),
-        merchantId: method ? method.merchantId : (window.TDBH && TDBH.merchantId()),
-        siteId: method ? method.siteId : null,
-        methodId: methodId,
-        methodName: method ? method.name : '未知',
+        merchantId: mid,
+        siteId: siteId,
+        methodCode: gm ? gm.code : methodId,
+        methodName: name,
         reason: reason,
         status: 'pending',
         createdAt: ts,
         reviewedAt: null,
         reviewer: null,
         reviewRemark: null
-      };
-      window.TDB.payAuthApps.unshift(newApp);
+      });
     }
 
-    FuloMaToast.success('已提交「' + (method ? method.name : methodId) + '」的开通申请，请等待平台审核');
+    FuloMaToast.success('已提交「' + name + '」的开通申请，请等待平台审核');
     document.getElementById('applyDrawer').style.display = 'none';
   });
 

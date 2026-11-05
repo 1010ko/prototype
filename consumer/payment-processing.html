@@ -148,11 +148,62 @@
   var paying = false;
   var order = null;
   var orderId = '';
-  /* 支付方式：从 order-confirm 透传的 fulomax_pay_channel 或订单自身 payMethod 读取，
-   * 兼容新口径（balance / alipayhk / paypay / stripe 等），fallback 到 'balance' */
-  var payMethod = FY.store.raw('fulomax_pay_channel') || 'balance';
+  /* 支付方式：在 DOMContentLoaded 中统一读取 fulomax_pay_channel 并清理，避免竞态
+   * 三重过滤：路由矩阵(国家+币种) + 商户开关 + 渠道健康度 */
+  var payMethod = 'balance';
 
   function money(v) { return FY.tenant.money(v); }
+
+  /* ---------- 三重过滤：获取当前站点可用的支付方式 ----------
+   * 1. 路由矩阵过滤：按站点国家+币种从 TDB.paymentRouting 获取可用方式
+   * 2. 商户开关过滤：仅展示商户已启用(active)的方式
+   * 3. 渠道健康度过滤：主渠道或备用渠道健康才可用
+   */
+  function getAvailablePayMethods() {
+    var routing = (window.TDB && TDB.paymentRouting) || [];
+    var settings = (window.TDB && TDB.merchantPaymentSettings) || [];
+    var channels = (window.TDB && TDB.payChannels) || [];
+    var globalMethods = (window.TDB && TDB.globalPaymentMethods) || [];
+    var site = FY.tenant.currentSite && FY.tenant.currentSite();
+    var merchantId = FY.tenant.merchantId && FY.tenant.merchantId();
+    if (!site) return [];
+
+    // Step 1: 路由矩阵过滤（国家+币种）
+    var countryCode = (site.countryCode || site.region || '').toLowerCase();
+    var currency = site.currency || 'USD';
+    var availableRoutes = routing.filter(function(r) {
+      return r.countryCode === countryCode && r.currency === currency && r.status === 'active';
+    });
+
+    return availableRoutes.map(function(r) {
+      // Step 2: 商户开关过滤（站点级优先，无站点级配置再回退商户级默认 siteId='0'）
+      var setting = settings.find(function(s) {
+        return s.merchantId === merchantId && s.siteId === site.id && s.methodCode === r.methodCode;
+      });
+      if (!setting) {
+        setting = settings.find(function(s) {
+          return s.merchantId === merchantId && s.siteId === '0' && s.methodCode === r.methodCode;
+        });
+      }
+      if (!setting || setting.status !== 'active') return null;
+
+      // Step 3: 渠道健康度过滤
+      var primaryCh = channels.find(function(c) { return c.id === r.primaryChannelId; });
+      var backup1Ch = channels.find(function(c) { return c.id === r.backupChannelId1; });
+      var backup2Ch = channels.find(function(c) { return c.id === r.backupChannelId2; });
+      var usableChannel = [primaryCh, backup1Ch, backup2Ch].find(function(ch) {
+        return ch && ch.health !== 'abnormal' && ch.health !== 'offline' && ch.lifecycle === 'active';
+      });
+      if (!usableChannel) return null;
+
+      var gm = globalMethods.find(function(m) { return m.code === r.methodCode; });
+      return {
+        code: r.methodCode,
+        name: (gm && gm.nameI18n && gm.nameI18n['zh-CN']) || r.methodCode,
+        usingChannel: usableChannel.name
+      };
+    }).filter(function(x) { return x !== null; });
+  }
 
   /* ---------- 解析订单 id：URL ?id= → pay_order → pending ----------
    * 口径统一为数据底座 TDB orders.id（形如 o001），与 order-confirm / orders / order-detail 一致。
@@ -205,7 +256,7 @@
       touchngo: 'Touch n Go', boost: 'Boost', stripe: 'Stripe', paypal: 'PayPal',
       visa: 'Visa', mastercard: 'Mastercard'
     };
-    var brandName = (brandMap[payMethod] || order.payMethod);
+    var brandName = (brandMap[String(payMethod).toLowerCase()] || order.payMethod);
     document.getElementById('fyPayMethodDesc').textContent = isBalance
       ? t('pp_pay_balance_desc', { money: money(FY.tenant.balance()) })
       : (brandName + ' · ' + t('pp_pay_online_desc'));
@@ -336,9 +387,31 @@
       setTimeout(function () { window.location.href = 'orders.html'; }, 900);
       return;
     }
-    /* 从订单对象兜底 payMethod（order-confirm 新建订单时写入了 payMethod 字段） */
-    if (order.payMethod) payMethod = order.payMethod;
-    FY.store.remove('fulomax_pay_channel');  /* 清理 */
+    /* 支付方式决定逻辑（统一在 DOMContentLoaded 中读取+清理，避免竞态）
+     * 优先级：fulomax_pay_channel 透传 > 订单 payMethod > 余额判断 */
+    var passedMethod = FY.store.raw('fulomax_pay_channel');
+    FY.store.remove('fulomax_pay_channel');  /* 读取后立即清理 */
+    if (passedMethod) {
+      /* FY.store.raw 返回原始串（可能带 JSON 引号），与 resolveOrderId 口径一致：剥离首尾引号 */
+      payMethod = String(passedMethod).replace(/^"|"$/g, '');
+    } else if (order.payMethod) {
+      payMethod = order.payMethod;
+    } else {
+      payMethod = FY.tenant.balance() >= order.amount ? 'balance' : 'online';
+    }
+    /* 三重过滤验证：非余额支付方式需通过路由+商户开关+渠道健康度校验 */
+    if (payMethod !== 'balance') {
+      var available = getAvailablePayMethods();
+      var matched = available.find(function(m) { return m.code.toLowerCase() === payMethod.toLowerCase(); });
+      if (!matched) {
+        /* 透传的支付方式不可用，回退到余额或第一个可用方式 */
+        if (FY.tenant.balance() >= order.amount) {
+          payMethod = 'balance';
+        } else if (available.length > 0) {
+          payMethod = available[0].code;
+        }
+      }
+    }
     if (order.status !== 'pending') {
       renderSteps();
       FY.toast.show(t('pp_err_state'), 'error');
@@ -353,8 +426,6 @@
       document.getElementById('fyOtpErr').textContent = t('pp_err_closed_site');
       return;
     }
-    /* 支付方式：余额足够则默认余额支付，否则在线支付 */
-    payMethod = FY.tenant.balance() >= order.amount ? 'balance' : 'online';
     renderAll();
     bindOtp();
     startCountdown();

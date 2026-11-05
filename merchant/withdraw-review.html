@@ -79,8 +79,8 @@
       </div>
 
       <div class="wr-tip">
-        用户在消费端发起提现申请，商户在此进行<b>初审</b>（身份核验、佣金来源初筛）；
-        初审通过后流转至平台复审，由平台统一出款，<b>商户无需打款</b>。驳回即解冻。
+        用户在消费端发起佣金提现申请，商户在此完成<b>审核</b>（身份核验、佣金来源核验）与<b>打款</b>（打账）；
+        审核通过后由商户直接向用户打款并回填打款信息，<b>平台仅监测记录</b>，不参与审核与出款。驳回即解冻。
       </div>
 
       <div class="kpi-grid" id="wrKpi"></div>
@@ -91,8 +91,7 @@
           <select class="fl-select" id="wrUser" data-placeholder="全部用户"></select>
           <select class="fl-select" id="wrStatus">
             <option value="">全部状态</option>
-            <option value="merchant_review">待商户初审</option>
-            <option value="platform_review">平台复审中</option>
+            <option value="merchant_review">待商户审核</option>
             <option value="payout_pending">待打款</option>
             <option value="paid">已打款</option>
             <option value="rejected">已驳回</option>
@@ -181,8 +180,7 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 
   var WD_STATUS = {
-    merchant_review: { text: '待商户初审', cls: 'tag--warning' },
-    platform_review: { text: '平台复审中', cls: 'tag--primary' },
+    merchant_review: { text: '待商户审核', cls: 'tag--warning' },
     payout_pending:  { text: '待打款', cls: 'tag--primary' },
     paid:            { text: '已打款', cls: 'tag--success' },
     rejected:        { text: '已驳回', cls: 'tag--default' },
@@ -245,8 +243,8 @@
     var cnt = function (st) { return w.filter(function (x) { return x.status === st; }).length; };
     var amt = function (st) { return w.filter(function (x) { return x.status === st; }).reduce(function (s, x) { return s + Number(x.amount || 0); }, 0); };
     var cards = [
-      { label: '待初审', value: cnt('merchant_review') + ' 笔', sub: money(amt('merchant_review')) + ' 待处理' },
-      { label: '平台复审中', value: cnt('platform_review') + ' 笔', sub: money(amt('platform_review')) },
+      { label: '待审核', value: cnt('merchant_review') + ' 笔', sub: money(amt('merchant_review')) + ' 待处理' },
+      { label: '待打款', value: cnt('payout_pending') + ' 笔', sub: money(amt('payout_pending')) },
       { label: '已驳回', value: cnt('rejected') + ' 笔', sub: money(amt('rejected')) },
       { label: '已打款', value: cnt('paid') + ' 笔', sub: money(amt('paid')) }
     ];
@@ -285,6 +283,9 @@
       if (w.status === 'merchant_review') {
         ops = '<a class="action-link" data-act="approve" data-id="' + esc(w.id) + '">通过</a>'
           + '<a class="action-link action-link-danger" data-act="reject" data-id="' + esc(w.id) + '">驳回</a>';
+      } else if (w.status === 'payout_pending' || w.status === 'failed') {
+        ops = '<a class="action-link" data-act="payout" data-id="' + esc(w.id) + '">' + (w.status === 'failed' ? '重新打款' : '打款') + '</a>'
+          + '<a class="action-link" data-act="detail" data-id="' + esc(w.id) + '">详情</a>';
       } else {
         ops = '<a class="action-link" data-act="detail" data-id="' + esc(w.id) + '">详情</a>';
       }
@@ -337,18 +338,21 @@
       + detailItem('收款账户', esc(w.payAccount || '—'))
       + detailItem('所属站点', esc(siteName(w.siteId)))
       + detailItem('申请时间', esc(fmtDT(w.applyAt)))
-      + detailItem('商户初审', (w.merchantReviewAt ? esc(REVIEWER) + ' · ' + esc(fmtDT(w.merchantReviewAt)) : '待初审') + (w.merchantSkip ? '（小额免审）' : ''))
-      + detailItem('平台复审', w.platformReviewAt ? esc(w.platformReviewer) + ' · ' + esc(fmtDT(w.platformReviewAt)) : '—')
+      + detailItem('商户审核', (w.merchantReviewAt ? esc(REVIEWER) + ' · ' + esc(fmtDT(w.merchantReviewAt)) : '待审核') + (w.merchantSkip ? '（小额免审）' : ''))
+      + detailItem('商户打款', w.payoutAt ? esc(fmtDT(w.payoutAt)) + (w.payoutProof ? ' · ' + esc(w.payoutProof) : '') : '待打款')
+      + detailItem('平台监测', '平台侧同步监测本笔打款记录，不参与审核与出款')
       + detailItem('状态', tag(st.cls, st.text))
       + (w.status === 'rejected' ? detailItem('驳回原因', esc(w.rejectReason) || '—') : '')
-      + (w.status === 'paid' ? detailItem('打款时间', esc(fmtDT(w.payoutAt))) : '')
       + '</div>';
     var footer = (w.status === 'merchant_review'
-      ? '<button class="btn" data-rj="' + esc(w.id) + '">驳回</button><button class="btn btn-primary" data-ap="' + esc(w.id) + '">初审通过</button>'
-      : '<button class="btn" data-close>关闭</button>');
+      ? '<button class="btn" data-rj="' + esc(w.id) + '">驳回</button><button class="btn btn-primary" data-ap="' + esc(w.id) + '">审核通过</button>'
+      : (w.status === 'payout_pending' || w.status === 'failed'
+        ? '<button class="btn btn-primary" data-po="' + esc(w.id) + '">' + (w.status === 'failed' ? '重新打款' : '确认打款') + '</button>'
+        : '<button class="btn" data-close>关闭</button>'));
     var d = FuloMaDrawer.open({ title: '提现详情', body: body, footer: footer, width: '600px' });
     var rj = d.drawer.querySelector('[data-rj]'); if (rj) rj.addEventListener('click', function () { d.close(); openReject(w.id); });
     var ap = d.drawer.querySelector('[data-ap]'); if (ap) ap.addEventListener('click', function () { d.close(); approve(w.id); });
+    var po = d.drawer.querySelector('[data-po]'); if (po) po.addEventListener('click', function () { d.close(); payout(w.id); });
     var cl = d.drawer.querySelector('[data-close]'); if (cl) cl.addEventListener('click', function () { d.close(); });
   }
 
@@ -358,14 +362,34 @@
     if (w.status !== 'merchant_review') { FuloMaToast.info('该提现已处理，无需重复操作'); return; }
     var a = agentOf(w.agentId) || { name: w.accountId || w.agentId };
     FuloMaConfirm.show({
-      title: '初审通过',
-      content: '确认通过用户「' + a.name + '」的提现申请 ' + money(w.amount) + '？通过后流转至平台复审，由平台统一出款。',
+      title: '审核通过',
+      content: '确认通过用户「' + a.name + '」的提现申请 ' + money(w.amount) + '？通过后请在「待打款」中完成打款。',
       okText: '确认通过',
       onOk: function () {
-        w.status = 'platform_review';
+        w.status = 'payout_pending';
         w.merchantReviewAt = new Date().toISOString();
         w.merchantReviewer = REVIEWER;
-        renderTable(); FuloMaToast.success('初审已通过，流转至平台复审');
+        renderTable(); FuloMaToast.success('审核已通过，请尽快完成打款');
+      },
+      onCancel: function () { FuloMaToast.info('已取消'); }
+    });
+  }
+
+  /* 商户打款（打账）：审核通过后由商户直接出款，平台仅同步监测记录 */
+  function payout(id) {
+    var w = withdrawals().filter(function (x) { return x.id === id; })[0];
+    if (!w) { FuloMaToast.warning('提现申请不存在'); renderTable(); return; }
+    if (w.status !== 'payout_pending' && w.status !== 'failed') { FuloMaToast.info('该提现不在待打款状态'); return; }
+    var a = agentOf(w.agentId) || { name: w.accountId || w.agentId };
+    FuloMaConfirm.show({
+      title: '确认打款',
+      content: '确认已向用户「' + a.name + '」（' + esc(w.payAccount || '收款账户') + '）打款 ' + money(w.amount) + '？打款完成后平台侧将同步监测记录。',
+      okText: '确认已打款',
+      onOk: function () {
+        w.status = 'paid';
+        w.payoutAt = new Date().toISOString();
+        w.payoutProof = w.payoutProof || ('线下打款凭证_' + today() + '.png');
+        renderTable(); FuloMaToast.success('打款已完成，平台侧同步监测记录');
       },
       onCancel: function () { FuloMaToast.info('已取消'); }
     });
@@ -432,6 +456,7 @@
     if (act === 'detail') openDetail(id);
     else if (act === 'approve') approve(id);
     else if (act === 'reject') openReject(id);
+    else if (act === 'payout') payout(id);
   });
 
   document.getElementById('wrPager').addEventListener('click', function (e) {

@@ -343,6 +343,7 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js"></script>
 <script src="fuloma-design.js?v=20261013"></script>
 <script>
   FuloMaTabs.register('payment-promotions', '支付活动', '支付管理', 'payment-promotions.html');
@@ -372,6 +373,16 @@
     { id: 'pp6', name: '国庆立减$10', type: 'instant_discount', budget: 5000, used: 2100, value: 10, threshold: 0, limit: 1, payMethods: ['stripe'], startDate: '2026-07-20', startTime: '08:00', endDate: '2026-08-20', endTime: '20:00', timezone: 'Asia/Shanghai', desc: '国庆专享立减', status: 'paused' },
     { id: 'pp7', name: 'PayPal海外立减', type: 'instant_discount', budget: 6000, used: 3200, value: 8, threshold: 0, limit: 2, payMethods: ['paypal'], startDate: '2026-07-01', startTime: '00:00', endDate: '2026-08-31', endTime: '23:59', timezone: 'UTC', desc: '海外用户PayPal立减', status: 'running' }
   ]);
+
+  // 数据源适配层：支付活动读写 TDB.payPromos
+  var promoStore = {
+    list: function (fn) { var a=(window.TDB&&TDB.payPromos)||[]; return fn?a.filter(fn):a.slice(); },
+    get: function (id) { var a=(window.TDB&&TDB.payPromos)||[]; for(var i=0;i<a.length;i++) if(a[i].id===id) return a[i]; return null; },
+    update: function (id, data) { var a=(window.TDB&&TDB.payPromos)||[]; for(var i=0;i<a.length;i++){ if(a[i].id===id){ Object.assign(a[i],data); return a[i]; } } return null; },
+    add: function (data) { var a=(window.TDB&&TDB.payPromos)||[]; a.push(data); return data; }
+  };
+  // 首次加载同步到 TDB
+  if (window.TDB && !TDB.payPromos) TDB.payPromos = FuloMaStore.list('payPromos');
 
   function typeTag(t) { var m = TYPE_MAP[t] || TYPE_MAP.instant_discount; return '<span class="tag ' + m.cls + '">' + m.text + '</span>'; }
   function statusTag(s) { var m = STATUS_MAP[s] || STATUS_MAP.pending; return '<span class="tag ' + m.cls + '">' + m.text + '</span>'; }
@@ -466,7 +477,7 @@
     var sf = document.getElementById('pStatusFilter').value;
     var ds = document.getElementById('pDateStart').value;
     var de = document.getElementById('pDateEnd').value;
-    var list = FuloMaStore.list('payPromos', function(p) {
+    var list = promoStore.list( function(p) {
       var mk = !kw || p.name.toLowerCase().indexOf(kw) > -1;
       var mt = !tf || p.type === tf;
       var ms = !sf || p.status === sf;
@@ -509,8 +520,8 @@
       }).join('');
     }
     document.getElementById('pTotal').textContent = list.length;
-    document.getElementById('statRunning').textContent = FuloMaStore.list('payPromos', function(p) { return p.status === 'running'; }).length;
-    document.getElementById('statPending').textContent = FuloMaStore.list('payPromos', function(p) { return p.status === 'pending'; }).length;
+    document.getElementById('statRunning').textContent = promoStore.list( function(p) { return p.status === 'running'; }).length;
+    document.getElementById('statPending').textContent = promoStore.list( function(p) { return p.status === 'pending'; }).length;
   }
 
   // Filter events
@@ -587,13 +598,13 @@
       status: 'pending'
     };
     if (id) {
-      var existing = FuloMaStore.get('payPromos', id);
+      var existing = promoStore.get( id);
       data.used = existing.used;
       data.status = existing.status;
-      FuloMaStore.update('payPromos', id, data);
+      promoStore.update( id, data);
       FuloMaToast.success('活动已更新');
     } else {
-      FuloMaStore.add('payPromos', data);
+      promoStore.add( data);
       FuloMaToast.success('活动已创建');
     }
     document.getElementById('promoModal').style.display = 'none';
@@ -608,7 +619,7 @@
     var resume = e.target.closest('[data-resume]');
     var del = e.target.closest('[data-delete]');
     if (view) {
-      var p = FuloMaStore.get('payPromos', view.getAttribute('data-view'));
+      var p = promoStore.get( view.getAttribute('data-view'));
       FuloMaDrawer.open({
         title: '活动详情 - ' + p.name,
         body: '<div style="line-height:1.9;font-size:14px;color:var(--text-secondary);">' +
@@ -629,7 +640,7 @@
       return;
     }
     if (edit) {
-      var pe = FuloMaStore.get('payPromos', edit.getAttribute('data-edit'));
+      var pe = promoStore.get( edit.getAttribute('data-edit'));
       document.getElementById('promoModalTitle').textContent = '编辑支付活动';
       document.getElementById('promoId').value = pe.id;
       document.getElementById('promoName').value = pe.name;
@@ -651,13 +662,13 @@
       return;
     }
     if (pause) {
-      var pp = FuloMaStore.get('payPromos', pause.getAttribute('data-pause'));
+      var pp = promoStore.get( pause.getAttribute('data-pause'));
       FuloMaConfirm.show({
         title: '暂停活动',
         content: '暂停后用户将无法参与「' + pp.name + '」，是否继续？',
         okText: '确认暂停',
         onOk: function() {
-          FuloMaStore.update('payPromos', pp.id, { status: 'paused' });
+          promoStore.update( pp.id, { status: 'paused' });
           FuloMaToast.warning('活动已暂停');
           renderPromos();
         }
@@ -665,13 +676,13 @@
       return;
     }
     if (resume) {
-      var pr = FuloMaStore.get('payPromos', resume.getAttribute('data-resume'));
+      var pr = promoStore.get( resume.getAttribute('data-resume'));
       FuloMaConfirm.show({
         title: '恢复活动',
         content: '确认恢复「' + pr.name + '」？恢复后用户可继续参与。',
         okText: '确认恢复',
         onOk: function() {
-          FuloMaStore.update('payPromos', pr.id, { status: 'running' });
+          promoStore.update( pr.id, { status: 'running' });
           FuloMaToast.success('活动已恢复');
           renderPromos();
         }
@@ -679,7 +690,7 @@
       return;
     }
     if (del) {
-      var pd = FuloMaStore.get('payPromos', del.getAttribute('data-delete'));
+      var pd = promoStore.get( del.getAttribute('data-delete'));
       FuloMaConfirm.show({
         title: '删除活动',
         content: '确定要删除「' + pd.name + '」吗？此操作不可恢复。',

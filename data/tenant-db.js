@@ -95,6 +95,8 @@ window.TDB = {
       cnameDomain: 'sea.globalarcade.sg',
       templateId: 'tpl_sea_001',
       region: 'Southeast Asia',
+      /* 站点归属国家码（支付路由矩阵四级路由第一维；sg 站点以 USD 结算，路由表需有 sg+USD 组合） */
+      countryCode: 'sg',
       language: 'zh-CN',
       currency: 'USD',
       status: 'active',
@@ -110,6 +112,7 @@ window.TDB = {
       cnameDomain: null,
       templateId: 'tpl_us_001',
       region: 'North America',
+      countryCode: 'usa',
       language: 'en-US',
       currency: 'USD',
       status: 'active',
@@ -125,6 +128,7 @@ window.TDB = {
       cnameDomain: null,
       templateId: 'tpl_default_001',
       region: 'Europe',
+      countryCode: 'uk',
       language: 'zh-CN',
       currency: 'USD',
       status: 'closed',
@@ -350,14 +354,76 @@ window.TDB = {
   ],
 
   /* ================================================================
-   * 9. Payment Methods paymentMethods[]
+   * 8a. Global Payment Methods globalPaymentMethods[]（平台端定义）
+   *     authLevel: platform 平台级 | merchant 商户级 | app 应用级
+   *     status: active 启用 | inactive 禁用
+   *     所有商户端/消费端从此读取全局支付方式定义
    * ================================================================ */
-  paymentMethods: [
-    { id: 'pm001', name: 'Stripe', merchantId: 'm002', siteId: 's001', status: 'active',      currencies: ['USD'] },
-    { id: 'pm002', name: 'PayPal',   merchantId: 'm002', siteId: 's001', status: 'active',      currencies: ['USD'] },
-    { id: 'pm003', name: 'Stripe',   merchantId: 'm002', siteId: 's002', status: 'active',      currencies: ['USD'] },
-    { id: 'pm004', name: 'PayPal',   merchantId: 'm002', siteId: 's002', status: 'inactive',    currencies: ['USD'] },
-    { id: 'pm005', name: 'Stripe',   merchantId: 'm002', siteId: 's001', status: 'unauthorized', currencies: ['USD'] }
+  globalPaymentMethods: [
+    { id: 'gpm001', code: 'STRIPE',    nameI18n: { 'zh-CN': 'Stripe', 'en-US': 'Stripe' }, logo: 'S', status: 'active', authLevel: 'merchant', supportedCurrencies: ['USD','EUR','HKD','SGD','JPY'] },
+    { id: 'gpm002', code: 'PAYPAL',    nameI18n: { 'zh-CN': 'PayPal', 'en-US': 'PayPal' }, logo: 'P', status: 'active', authLevel: 'merchant', supportedCurrencies: ['USD','EUR','HKD','SGD'] },
+    { id: 'gpm003', code: 'VISA',      nameI18n: { 'zh-CN': 'Visa', 'en-US': 'Visa' },     logo: 'V', status: 'active', authLevel: 'platform', supportedCurrencies: ['USD','EUR','HKD','SGD','JPY','GBP'] },
+    { id: 'gpm004', code: 'MASTERCARD',nameI18n: { 'zh-CN': 'Mastercard', 'en-US': 'Mastercard' }, logo: 'M', status: 'active', authLevel: 'platform', supportedCurrencies: ['USD','EUR','HKD','SGD','JPY','GBP'] },
+    { id: 'gpm005', code: 'APPLE_PAY', nameI18n: { 'zh-CN': 'Apple Pay', 'en-US': 'Apple Pay' }, logo: 'A', status: 'active', authLevel: 'merchant', supportedCurrencies: ['USD','EUR','GBP'] },
+    { id: 'gpm006', code: 'GOOGLE_PAY',nameI18n: { 'zh-CN': 'Google Pay', 'en-US': 'Google Pay' }, logo: 'G', status: 'inactive', authLevel: 'merchant', supportedCurrencies: ['USD','SGD'] },
+    { id: 'gpm007', code: 'HSBC',      nameI18n: { 'zh-CN': 'HSBC 汇丰', 'en-US': 'HSBC' },   logo: 'H', status: 'active', authLevel: 'app', supportedCurrencies: ['USD','HKD'] },
+    { id: 'gpm008', code: 'ADYEN',     nameI18n: { 'zh-CN': 'Adyen', 'en-US': 'Adyen' },     logo: 'D', status: 'active', authLevel: 'merchant', supportedCurrencies: ['USD','EUR','HKD','SGD'] }
+  ],
+
+  /* ================================================================
+   * 8b. Payment Channels payChannels[]（平台端管理）
+   *     health: healthy | degraded | abnormal | offline
+   *     lifecycle: active | paused | disabled
+   *     fuseLevel: NORMAL | WARNING | LEVEL_1 | LEVEL_2 | LEVEL_3
+   * ================================================================ */
+  payChannels: [
+    { id: 'pc001', methodCode: 'STRIPE',    name: 'Stripe-HK',   provider: 'stripe', health: 'healthy',  lifecycle: 'active',   fuseLevel: 'NORMAL',  rate: 2.9, singleLimit: 50000, dailyLimit: 500000, supportedCurrencies: ['HKD','USD'], avgResponse: 320, successRate: 99.2 },
+    { id: 'pc002', methodCode: 'STRIPE',    name: 'Stripe-SG',   provider: 'stripe', health: 'healthy',  lifecycle: 'active',   fuseLevel: 'NORMAL',  rate: 3.0, singleLimit: 40000, dailyLimit: 400000, supportedCurrencies: ['SGD','USD'], avgResponse: 380, successRate: 98.8 },
+    { id: 'pc003', methodCode: 'STRIPE',    name: 'Stripe-US',   provider: 'stripe', health: 'degraded', lifecycle: 'active',   fuseLevel: 'WARNING', rate: 2.9, singleLimit: 50000, dailyLimit: 500000, supportedCurrencies: ['USD'],       avgResponse: 850, successRate: 96.5 },
+    { id: 'pc004', methodCode: 'PAYPAL',    name: 'PayPal-HK',   provider: 'paypal', health: 'healthy',  lifecycle: 'active',   fuseLevel: 'NORMAL',  rate: 3.4, singleLimit: 30000, dailyLimit: 300000, supportedCurrencies: ['HKD','USD'], avgResponse: 410, successRate: 99.0 },
+    { id: 'pc005', methodCode: 'PAYPAL',    name: 'PayPal-US',   provider: 'paypal', health: 'healthy',  lifecycle: 'active',   fuseLevel: 'NORMAL',  rate: 3.4, singleLimit: 30000, dailyLimit: 300000, supportedCurrencies: ['USD'],       avgResponse: 390, successRate: 99.1 },
+    { id: 'pc006', methodCode: 'VISA',      name: 'Visa-全球',   provider: 'visa',   health: 'healthy',  lifecycle: 'active',   fuseLevel: 'NORMAL',  rate: 2.5, singleLimit: 100000,dailyLimit: 1000000,supportedCurrencies: ['USD','EUR','HKD','SGD','JPY','GBP'], avgResponse: 280, successRate: 99.5 },
+    { id: 'pc007', methodCode: 'MASTERCARD',name: 'MC-全球',     provider: 'mc',     health: 'healthy',  lifecycle: 'active',   fuseLevel: 'NORMAL',  rate: 2.5, singleLimit: 100000,dailyLimit: 1000000,supportedCurrencies: ['USD','EUR','HKD','SGD','JPY','GBP'], avgResponse: 290, successRate: 99.4 },
+    { id: 'pc008', methodCode: 'APPLE_PAY', name: 'ApplePay-US', provider: 'apple',  health: 'healthy',  lifecycle: 'active',   fuseLevel: 'NORMAL',  rate: 3.0, singleLimit: 50000, dailyLimit: 500000, supportedCurrencies: ['USD'],       avgResponse: 350, successRate: 99.3 }
+  ],
+
+  /* ================================================================
+   * 8c. Payment Routing paymentRouting[]（平台端路由矩阵）
+   *     四级路由：国家 → 币种 → 支付方式 → 渠道(主/备1/备2)
+   *     渠道状态变化时自动降级（由业务逻辑处理）
+   * ================================================================ */
+  paymentRouting: [
+    { id: 'rt001', countryCode: 'hk', currency: 'HKD', methodCode: 'STRIPE',    primaryChannelId: 'pc001', backupChannelId1: 'pc002', backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt002', countryCode: 'hk', currency: 'HKD', methodCode: 'PAYPAL',    primaryChannelId: 'pc004', backupChannelId1: 'pc005', backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt003', countryCode: 'hk', currency: 'HKD', methodCode: 'VISA',      primaryChannelId: 'pc006', backupChannelId1: null,     backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt004', countryCode: 'hk', currency: 'HKD', methodCode: 'MASTERCARD',primaryChannelId: 'pc007', backupChannelId1: null,     backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt005', countryCode: 'usa',currency: 'USD', methodCode: 'STRIPE',    primaryChannelId: 'pc003', backupChannelId1: 'pc001', backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt006', countryCode: 'usa',currency: 'USD', methodCode: 'PAYPAL',    primaryChannelId: 'pc005', backupChannelId1: 'pc004', backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt007', countryCode: 'usa',currency: 'USD', methodCode: 'VISA',      primaryChannelId: 'pc006', backupChannelId1: null,     backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt008', countryCode: 'usa',currency: 'USD', methodCode: 'APPLE_PAY', primaryChannelId: 'pc008', backupChannelId1: null,     backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt009', countryCode: 'sg', currency: 'SGD', methodCode: 'STRIPE',    primaryChannelId: 'pc002', backupChannelId1: 'pc001', backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt010', countryCode: 'sg', currency: 'SGD', methodCode: 'VISA',      primaryChannelId: 'pc006', backupChannelId1: null,     backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    /* sg 站点 USD 结算路由（s001 站点：东南亚站以 USD 收单，覆盖 STRIPE/PAYPAL/VISA 与商户 s001 启用配置对齐） */
+    { id: 'rt011', countryCode: 'sg', currency: 'USD', methodCode: 'STRIPE',    primaryChannelId: 'pc002', backupChannelId1: 'pc001', backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt012', countryCode: 'sg', currency: 'USD', methodCode: 'PAYPAL',    primaryChannelId: 'pc004', backupChannelId1: 'pc005', backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' },
+    { id: 'rt013', countryCode: 'sg', currency: 'USD', methodCode: 'VISA',      primaryChannelId: 'pc006', backupChannelId1: null,     backupChannelId2: null, timeoutThreshold: 3000, failRateThreshold: 5, weight: 100, status: 'active' }
+  ],
+
+  /* ================================================================
+   * 9. Merchant Payment Settings merchantPaymentSettings[]（商户端配置）
+   *     siteId = 0 表示商户级默认配置，其他为站点级覆盖
+   *     status: active 启用 | inactive 已授权未启用 | unauthorized 未授权
+   * ================================================================ */
+  merchantPaymentSettings: [
+    { id: 'mps001', merchantId: 'm002', siteId: '0',     methodCode: 'VISA',      status: 'inactive',      isDefault: true },
+    { id: 'mps002', merchantId: 'm002', siteId: '0',     methodCode: 'MASTERCARD',status: 'inactive',      isDefault: true },
+    { id: 'mps003', merchantId: 'm002', siteId: '0',     methodCode: 'STRIPE',    status: 'inactive',      isDefault: true },
+    { id: 'mps004', merchantId: 'm002', siteId: '0',     methodCode: 'PAYPAL',    status: 'inactive',      isDefault: true },
+    { id: 'mps005', merchantId: 'm002', siteId: 's001',  methodCode: 'STRIPE',    status: 'active',        isDefault: false },
+    { id: 'mps006', merchantId: 'm002', siteId: 's001',  methodCode: 'PAYPAL',    status: 'active',        isDefault: false },
+    { id: 'mps007', merchantId: 'm002', siteId: 's001',  methodCode: 'VISA',      status: 'active',        isDefault: false },
+    { id: 'mps008', merchantId: 'm002', siteId: 's002',  methodCode: 'STRIPE',    status: 'active',        isDefault: false },
+    { id: 'mps009', merchantId: 'm002', siteId: 's002',  methodCode: 'VISA',      status: 'active',        isDefault: false }
   ],
 
   /* ================================================================
@@ -366,9 +432,9 @@ window.TDB = {
    *     status: pending 待审核 | approved 已通过 | rejected 已驳回
    * ================================================================ */
   payAuthApps: [
-    { id: 'pa001', merchantId: 'm002', siteId: 's001', methodId: 'pm005', methodName: 'Stripe', reason: '东南亚站点消费者习惯使用 Stripe 支付，申请开通以提升转化率', status: 'pending',  createdAt: '2026-06-10 14:30', reviewedAt: null,             reviewer: null,       reviewRemark: null },
-    { id: 'pa002', merchantId: 'm002', siteId: 's002', methodId: 'pm004', methodName: 'PayPal', reason: '北美站点用户习惯使用 PayPal 支付',                                   status: 'approved', createdAt: '2026-06-08 09:15', reviewedAt: '2026-06-09 10:00', reviewer: '运营管理员', reviewRemark: '资质齐全，审核通过' },
-    { id: 'pa003', merchantId: 'm003', siteId: 's003', methodId: null,    methodName: 'Stripe', reason: '新站点上线需开通支付通道',                                             status: 'rejected', createdAt: '2026-06-05 16:20', reviewedAt: '2026-06-06 11:30', reviewer: '运营管理员', reviewRemark: '商户资质审核未通过，请补充银行账户材料后重新申请' }
+    { id: 'pa001', merchantId: 'm002', siteId: 's001', methodCode: 'STRIPE', methodName: 'Stripe', reason: '东南亚站点消费者习惯使用 Stripe 支付，申请开通以提升转化率', status: 'pending',  createdAt: '2026-06-10 14:30', reviewedAt: null,             reviewer: null,       reviewRemark: null },
+    { id: 'pa002', merchantId: 'm002', siteId: 's002', methodCode: 'PAYPAL', methodName: 'PayPal', reason: '北美站点用户习惯使用 PayPal 支付',                                   status: 'approved', createdAt: '2026-06-08 09:15', reviewedAt: '2026-06-09 10:00', reviewer: '运营管理员', reviewRemark: '资质齐全，审核通过' },
+    { id: 'pa003', merchantId: 'm003', siteId: 's003', methodCode: 'STRIPE', methodName: 'Stripe', reason: '新站点上线需开通支付通道',                                             status: 'rejected', createdAt: '2026-06-05 16:20', reviewedAt: '2026-06-06 11:30', reviewer: '运营管理员', reviewRemark: '商户资质审核未通过，请补充银行账户材料后重新申请' }
   ],
 
   /* ================================================================
@@ -631,13 +697,20 @@ window.TDB = {
     { id: 'acm005', merchantId: 'm002', siteId: 's001', agentId: 'a002', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 0.00, currency: 'USD', status: 'refunded',        payMethod: 'offline', createdAt: '2026-10-02T10:00:00Z', withdrawOrderId: '' },
     { id: 'acm006', merchantId: 'm002', siteId: 's002', agentId: 'a006', agentOrderId: 'ao002', accountId: 'acc001', type: 'gap',      amount: 0.52, currency: 'USD', status: 'settled',         payMethod: 'offline', createdAt: '2026-10-03T16:00:00Z', withdrawOrderId: '' },
     { id: 'acm007', merchantId: 'm002', siteId: 's001', agentId: 'a005', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 2.10, currency: 'USD', status: 'pending',         payMethod: 'offline', createdAt: '2026-10-08T11:00:00Z', withdrawOrderId: '' },
-    { id: 'acm008', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: 'ao004', accountId: 'acc003', type: 'direct',   amount: 30.00, currency: 'USD', status: 'withdraw_pending', payMethod: 'offline', createdAt: '2026-09-28T09:00:00Z', withdrawOrderId: 'wd005' },
-    { id: 'acm009', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: 'ao005', accountId: 'acc003', type: 'direct',   amount: 20.00, currency: 'USD', status: 'withdrawn',       payMethod: 'offline', createdAt: '2026-09-15T10:00:00Z', withdrawOrderId: 'wd004' }
+    { id: 'acm008', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: 'ao004', accountId: 'acc003', type: 'direct',   amount: 30.00, currency: 'USD', status: 'withdraw_pending', payMethod: 'offline', createdAt: '2026-09-28T09:00:00Z', withdrawOrderId: 'wd001' },
+    { id: 'acm009', merchantId: 'm002', siteId: 's001', agentId: 'a001', agentOrderId: 'ao005', accountId: 'acc003', type: 'direct',   amount: 20.00, currency: 'USD', status: 'withdrawn',       payMethod: 'offline', createdAt: '2026-09-15T10:00:00Z', withdrawOrderId: 'wd004' },
+    /* ── 演示账号 acc009（zhangsan@example.com）佣金数据，含可提现 settled 记录供提现演示 ── */
+    { id: 'acm010', merchantId: 'm002', siteId: 's001', agentId: 'a009', agentOrderId: 'ao010', accountId: 'acc009', type: 'direct',   amount: 12.50, currency: 'USD', status: 'settled',         payMethod: 'offline', createdAt: '2026-10-10T09:00:00Z', withdrawOrderId: '' },
+    { id: 'acm011', merchantId: 'm002', siteId: 's001', agentId: 'a009', agentOrderId: 'ao011', accountId: 'acc009', type: 'direct',   amount: 8.30,  currency: 'USD', status: 'settled',         payMethod: 'offline', createdAt: '2026-10-12T14:00:00Z', withdrawOrderId: '' },
+    { id: 'acm012', merchantId: 'm002', siteId: 's001', agentId: 'a009', agentOrderId: '',      accountId: 'acc009', type: 'referral', amount: 30.00, currency: 'USD', status: 'settled',         payMethod: 'offline', createdAt: '2026-10-08T11:00:00Z', withdrawOrderId: '' },
+    { id: 'acm013', merchantId: 'm002', siteId: 's001', agentId: 'a009', agentOrderId: 'ao012', accountId: 'acc009', type: 'direct',   amount: 5.60,  currency: 'USD', status: 'pending',         payMethod: 'offline', createdAt: '2026-10-20T10:00:00Z', withdrawOrderId: '' },
+    { id: 'acm014', merchantId: 'm002', siteId: 's001', agentId: 'a009', agentOrderId: '',      accountId: 'acc009', type: 'gap',      amount: 1.20,  currency: 'USD', status: 'pending',         payMethod: 'offline', createdAt: '2026-10-22T08:30:00Z', withdrawOrderId: '' },
+    { id: 'acm015', merchantId: 'm002', siteId: 's001', agentId: 'a009', agentOrderId: 'ao013', accountId: 'acc009', type: 'direct',   amount: 15.00, currency: 'USD', status: 'withdraw_pending', payMethod: 'offline', createdAt: '2026-10-05T13:00:00Z', withdrawOrderId: 'wd007' }
   ],
 
   /* ================================================================
    * 25b. Withdrawals withdrawals[]（统一提现单模型，跨端权威源）
-   *      覆盖来源：balance 储值余额提现 | commission 代理佣金提现
+   *      覆盖来源：commission 代理佣金提现（储值余额不可提现，提现入口仅在消费端代理中心）
    *      六态状态机：merchant_review（待商户初审）→ platform_review（待平台复审）→ payout_pending（待打款）→ paid（已打款，终态）
    *                  异常：rejected（已驳回，终态）| failed（打款失败，可重试）
    *      双审字段：merchantReviewer / merchantReviewAt / merchantSkip（小额免审）
@@ -647,14 +720,15 @@ window.TDB = {
    *      收款信息：payAccount（卡号末四位或 PayPal 账号）
    * ================================================================ */
   withdrawals: [
-    /* source=commission 代理佣金提现 */
+    /* source=commission 代理佣金提现（唯一提现来源） */
     { id: 'wd001', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a001', accountId: 'acc003', commissionIds: ['acm008'], amount: 80.00,  currency: 'USD', status: 'merchant_review', applyAt: '2026-10-11T09:00:00Z', merchantReviewer: '', merchantReviewAt: null, merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'card', payAccount: '**** 4321', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
-    { id: 'wd002', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a003', accountId: 'acc001', commissionIds: [],          amount: 50.00,  currency: 'USD', status: 'platform_review', applyAt: '2026-10-09T14:20:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-10T10:00:00Z', merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'paypal', payAccount: 'user@paypal.com', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd002', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a003', accountId: 'acc001', commissionIds: [],          amount: 50.00,  currency: 'USD', status: 'payout_pending',  applyAt: '2026-10-09T14:20:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-10T10:00:00Z', merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'paypal', payAccount: 'user@paypal.com', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
     { id: 'wd003', merchantId: 'm002', siteId: 's002', source: 'commission', agentId: 'a002', accountId: 'acc002', commissionIds: [],          amount: 120.00, currency: 'USD', status: 'rejected',        applyAt: '2026-10-08T11:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-08T15:00:00Z', merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'card', payAccount: '**** 8888', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '提现金额超出可提现佣金余额' },
     { id: 'wd004', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a006', accountId: 'acc007', commissionIds: ['acm009'], amount: 30.00,  currency: 'USD', status: 'paid',            applyAt: '2026-10-05T10:10:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-06T09:00:00Z', merchantSkip: false, platformReviewer: '李平台', platformReviewAt: '2026-10-06T14:00:00Z', riskHits: [], payoutMethod: 'offline', payAccount: '招商银行 **** 6666', payoutAt: '2026-10-07T09:30:00Z', payoutProof: '转账凭证_20261007.png', settledFlag: true, rejectReason: '' },
-    /* source=balance 储值余额提现 */
-    { id: 'wd005', merchantId: 'm002', siteId: 's001', source: 'balance', agentId: '', accountId: 'acc002', commissionIds: [], amount: 200.00, currency: 'USD', status: 'payout_pending', applyAt: '2026-10-12T08:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-12T09:00:00Z', merchantSkip: true, platformReviewer: '李平台', platformReviewAt: '2026-10-12T10:00:00Z', riskHits: [], payoutMethod: 'card', payAccount: '**** 1234', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
-    { id: 'wd006', merchantId: 'm002', siteId: 's001', source: 'balance', agentId: '', accountId: 'acc001', commissionIds: [], amount: 500.00, currency: 'USD', status: 'paid',             applyAt: '2026-10-01T11:00:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-01T12:00:00Z', merchantSkip: false, platformReviewer: '李平台', platformReviewAt: '2026-10-01T14:00:00Z', riskHits: [], payoutMethod: 'paypal', payAccount: 'acc001@paypal.com', payoutAt: '2026-10-02T09:00:00Z', payoutProof: '', settledFlag: false, rejectReason: '' }
+    { id: 'wd005', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a002', accountId: 'acc002', commissionIds: [], amount: 200.00, currency: 'USD', status: 'payout_pending', applyAt: '2026-10-12T08:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-12T09:00:00Z', merchantSkip: true, platformReviewer: '李平台', platformReviewAt: '2026-10-12T10:00:00Z', riskHits: [], payoutMethod: 'card', payAccount: '**** 1234', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd006', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a003', accountId: 'acc001', commissionIds: [], amount: 500.00, currency: 'USD', status: 'paid',             applyAt: '2026-10-01T11:00:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-01T12:00:00Z', merchantSkip: false, platformReviewer: '李平台', platformReviewAt: '2026-10-01T14:00:00Z', riskHits: [], payoutMethod: 'paypal', payAccount: 'acc001@paypal.com', payoutAt: '2026-10-02T09:00:00Z', payoutProof: '', settledFlag: false, rejectReason: '' },
+    /* 演示账号 acc009 的提现冻结单（对应 acm015 withdraw_pending） */
+    { id: 'wd007', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a009', accountId: 'acc009', commissionIds: ['acm015'], amount: 15.00, currency: 'USD', status: 'merchant_review', applyAt: '2026-10-18T10:00:00Z', merchantReviewer: '', merchantReviewAt: null, merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'card', payAccount: '**** 4321', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' }
   ],
   /* 兼容旧调用：页面历史写法 agentWithdrawals 指向统一提现单 */
   get agentWithdrawals() { return this.withdrawals; },

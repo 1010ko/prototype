@@ -608,6 +608,7 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js"></script>
 <script src="fuloma-design.js?v=20261013"></script>
 <script>
   FuloMaTabs.register('payment-routing', '路由总台', '支付管理', 'payment-routing.html');
@@ -809,6 +810,90 @@
       methods: []
     }
   ];
+
+  // ════════════════════════════════════════════════════════════════
+  // 数据源统一改造：从 TDB 动态构建路由矩阵，覆盖静态 COUNTRIES
+  // 数据源：TDB.paymentRouting + TDB.globalPaymentMethods + TDB.payChannels
+  // ════════════════════════════════════════════════════════════════
+  COUNTRIES = (function buildFromTDB() {
+    var routing = (window.TDB && TDB.paymentRouting) || [];
+    var methods = (window.TDB && TDB.globalPaymentMethods) || [];
+    var channels = (window.TDB && TDB.payChannels) || [];
+    if (!routing.length) return COUNTRIES; // TDB 未加载时降级到静态数据
+
+    var METHOD_ICON = {
+      STRIPE: ['linear-gradient(135deg,#635BFF,#7F77FF)', 'S'],
+      PAYPAL: ['linear-gradient(135deg,#003087,#009CDE)', 'P'],
+      VISA: ['linear-gradient(135deg,#1A1F71,#3B4DBF)', 'V'],
+      MASTERCARD: ['linear-gradient(135deg,#EB001B,#FF5F5F)', 'M'],
+      APPLE_PAY: ['linear-gradient(135deg,#000000,#333333)', 'A'],
+      GOOGLE_PAY: ['linear-gradient(135deg,#4285F4,#34A853)', 'G'],
+      HSBC: ['linear-gradient(135deg,#DC143C,#FF6B6B)', 'H'],
+      ADYEN: ['linear-gradient(135deg,#0AB050,#5CE0A0)', 'D']
+    };
+    var COUNTRY_META = {
+      hk: { flag: '🇭🇰', name: 'Hong Kong', code: 'HK', timezone: 'UTC+8' },
+      usa: { flag: '🇺🇸', name: 'United States', code: 'US', timezone: 'UTC-5' },
+      sg: { flag: '🇸🇬', name: 'Singapore', code: 'SG', timezone: 'UTC+8' },
+      jp: { flag: '🇯🇵', name: 'Japan', code: 'JP', timezone: 'UTC+9' },
+      uk: { flag: '🇬🇧', name: 'United Kingdom', code: 'GB', timezone: 'UTC+0' }
+    };
+    function methodByCode(code) { for (var i=0;i<methods.length;i++) if (methods[i].code===code) return methods[i]; return null; }
+    function channelById(id) { for (var i=0;i<channels.length;i++) if (channels[i].id===id) return channels[i]; return null; }
+    function toChannelView(ch) {
+      if (!ch) return null;
+      var tone = (ch.health==='healthy')?'success':(ch.health==='degraded'?'warning':'danger');
+      return {
+        name: ch.name, provider: ch.provider, platRate: ch.rate+'%', suppRate: (ch.rate-0.5)+'%',
+        currencies: ch.supportedCurrencies.join(', '), response: ch.avgResponse+'ms', responseTone: tone,
+        successRate: ch.successRate+'%', rateTone: tone, lifecycle: ch.lifecycle, health: ch.health,
+        weight: 10, qps: 100, minAmount: '0.01', remark: ''
+      };
+    }
+
+    var groups = {};
+    routing.forEach(function (r) {
+      if (r.status !== 'active') return;
+      if (!groups[r.countryCode]) groups[r.countryCode] = { countryCode: r.countryCode, routes: [] };
+      groups[r.countryCode].routes.push(r);
+    });
+
+    var result = [];
+    Object.keys(groups).forEach(function (cc) {
+      var meta = COUNTRY_META[cc] || { flag: '🏳️', name: cc, code: cc.toUpperCase(), timezone: 'UTC+0' };
+      var group = groups[cc];
+      var methodMap = {};
+      group.routes.forEach(function (r) {
+        var pm = methodByCode(r.methodCode);
+        if (!pm) return;
+        if (!methodMap[r.methodCode]) {
+          methodMap[r.methodCode] = {
+            name: (pm.nameI18n && pm.nameI18n['en-US']) || pm.code, type: pm.authLevel,
+            icon: METHOD_ICON[pm.code] || ['#999', (pm.code||'?')[0]],
+            enabled: true, expanded: false, successRate: 99.0, channels: [],
+            degradation: { condition: '超时 > '+(r.timeoutThreshold/1000)+'s 或 失败率 > '+r.failRateThreshold+'%', chain: [] }
+          };
+        }
+        var m = methodMap[r.methodCode];
+        var chP = toChannelView(channelById(r.primaryChannelId));
+        var chB1 = toChannelView(channelById(r.backupChannelId1));
+        var chB2 = toChannelView(channelById(r.backupChannelId2));
+        if (chP) { m.channels.push(chP); m.degradation.chain.push([chP.name,10]); }
+        if (chB1) { m.channels.push(chB1); m.degradation.chain.push([chB1.name,7]); }
+        if (chB2) { m.channels.push(chB2); m.degradation.chain.push([chB2.name,3]); }
+      });
+      var methodList = Object.keys(methodMap).map(function(k){ return methodMap[k]; });
+      result.push({
+        id: cc, flag: meta.flag, name: meta.name, code: meta.code,
+        currency: group.routes[0] ? group.routes[0].currency : '', timezone: meta.timezone,
+        config: methodList.length ? 'ready' : 'pending',
+        badgeText: methodList.length ? '已配置' : '待配置',
+        successRate: methodList.length ? 99.0 : null,
+        expanded: result.length < 2, methods: methodList
+      });
+    });
+    return result;
+  })();
 
   // ══ 渲染状态 ══
   var currentFilter = 'all';

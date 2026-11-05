@@ -47,6 +47,9 @@
     .pick-pagination .page-total { font-size:13px; color:var(--text-secondary); margin-right:10px; }
     .top-filter { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
     .top-filter .fl-select { width:200px; }
+    .batch-bar { display:flex; align-items:center; padding:10px 20px; background:var(--primary-color-light); border-bottom:1px solid var(--border-color-split); }
+    .batch-bar .btn-sm { height:28px; padding:0 12px; font-size:12px; line-height:26px; }
+    .filter-bar { display:flex; align-items:center; gap:8px; padding:10px 20px; border-bottom:1px solid var(--border-color-split); background:var(--bg-container); }
   </style>
 </head>
 <body data-page="merchant-product-auth">
@@ -134,6 +137,26 @@
             <div style="display:flex;gap:8px;">
               <button class="btn btn-primary" id="btnAddAuth" disabled>添加授权</button>
               <button class="btn" id="btnExportAuth" disabled>导出</button>
+            </div>
+          </div>
+          <!-- 筛选栏 -->
+          <div class="filter-bar" id="filterBar" style="display:none;">
+            <span style="font-size:13px;color:var(--text-secondary);">状态：</span>
+            <select class="fl-select" id="statusFilter" style="width:140px;height:30px;font-size:13px;">
+              <option value="">全部状态</option>
+              <option value="pending">待审核</option>
+              <option value="active">已授权</option>
+              <option value="suspended">已停用</option>
+              <option value="revoked">已解除</option>
+            </select>
+          </div>
+          <!-- 批量操作栏 -->
+          <div class="batch-bar" id="batchBar" style="display:none;">
+            <span style="font-size:13px;color:var(--text-secondary);">已选 <strong id="batchCount" style="color:var(--text-primary);">0</strong> 项</span>
+            <div style="display:flex;gap:8px;margin-left:auto;">
+              <button class="btn btn-sm" id="batchApprove" style="display:none;">批量通过</button>
+              <button class="btn btn-sm" id="batchReject" style="display:none;">批量驳回</button>
+              <button class="btn btn-sm" id="batchSuspend" style="display:none;">批量停用</button>
             </div>
           </div>
           <div class="table-scroll">
@@ -383,23 +406,23 @@
 
   // 授权记录（按 SPU 整品粒度：一商品=一授权单元，包含全部SKU）
   var SEED_AUTHS = [
-    { id: 'A001', merchantId: 'M1001', spu: 'RG-SPU-001', status: 'approved', createdAt: '2025-08-20' },
-    { id: 'A002', merchantId: 'M1001', spu: 'RG-SPU-002', status: 'approved', createdAt: '2025-08-22' },
-    { id: 'A003', merchantId: 'M1001', spu: 'RG-SPU-003', status: 'approved', createdAt: '2025-09-01' },
+    { id: 'A001', merchantId: 'M1001', spu: 'RG-SPU-001', status: 'active', createdAt: '2025-08-20' },
+    { id: 'A002', merchantId: 'M1001', spu: 'RG-SPU-002', status: 'active', createdAt: '2025-08-22' },
+    { id: 'A003', merchantId: 'M1001', spu: 'RG-SPU-003', status: 'active', createdAt: '2025-09-01' },
     { id: 'A004', merchantId: 'M1001', spu: 'RG-SPU-006', status: 'revoked', createdAt: '2025-09-15', platformOff: true },
-    { id: 'A005', merchantId: 'M1002', spu: 'RG-SPU-004', status: 'approved', createdAt: '2025-09-10' },
+    { id: 'A005', merchantId: 'M1002', spu: 'RG-SPU-004', status: 'active', createdAt: '2025-09-10' },
     { id: 'A006', merchantId: 'M1002', spu: 'RG-SPU-005', status: 'pending', createdAt: '2025-09-10' },
-    { id: 'A007', merchantId: 'M1003', spu: 'RG-SPU-004', status: 'approved', createdAt: '2025-10-25' },
-    { id: 'A008', merchantId: 'M1005', spu: 'RG-SPU-001', status: 'approved', createdAt: '2026-01-15' },
-    { id: 'A009', merchantId: 'M1005', spu: 'RG-SPU-007', status: 'rejected', rejectReason: '建议零售价低于市场指导价', createdAt: '2026-01-20' },
+    { id: 'A007', merchantId: 'M1003', spu: 'RG-SPU-004', status: 'active', createdAt: '2025-10-25' },
+    { id: 'A008', merchantId: 'M1005', spu: 'RG-SPU-001', status: 'active', createdAt: '2026-01-15' },
+    { id: 'A009', merchantId: 'M1005', spu: 'RG-SPU-007', status: 'suspended', createdAt: '2026-01-20', suspendReason: '商户违规调查中，临时冻结售卖' },
     { id: 'A010', merchantId: 'M1006', spu: 'RG-SPU-002', status: 'pending', createdAt: '2026-02-02' }
   ];
 
   var AUTH_STATUS = {
-    pending:  { text: '待审核', color: 'var(--color-warning)' },
-    approved: { text: '已授权', color: 'var(--color-success)' },
-    rejected: { text: '已驳回', color: 'var(--color-error)' },
-    revoked:  { text: '已解除', color: 'var(--neutral-6)' }
+    pending:   { text: '待审核', color: 'var(--color-warning)' },
+    active:    { text: '已授权', color: 'var(--color-success)' },
+    suspended: { text: '已停用', color: 'var(--color-info)' },
+    revoked:   { text: '已解除', color: 'var(--neutral-6)' }
   };
 
   function findProduct(spu) {
@@ -412,7 +435,7 @@
   function renderKPI() {
     var auths = SEED_AUTHS;
     var totalAuth = auths.length;
-    var activeAuth = auths.filter(function(a) { return a.status === 'approved'; }).length;
+    var activeAuth = auths.filter(function(a) { return a.status === 'active'; }).length;
     var pendingAuth = auths.filter(function(a) { return a.status === 'pending'; }).length;
     var merchantWithAuth = new Set(auths.map(function(a) { return a.merchantId; })).size;
     document.getElementById('kpiRow').innerHTML =
@@ -446,6 +469,8 @@
       document.getElementById('rightSub').textContent = '查看并管理该商户的已授权商品（SPU整品授权）';
       document.getElementById('btnAddAuth').disabled = true;
       document.getElementById('btnExportAuth').disabled = true;
+      document.getElementById('filterBar').style.display = 'none';
+      document.getElementById('batchBar').style.display = 'none';
     }
   });
 
@@ -472,11 +497,14 @@
     var m = SEED_MERCHANTS.find(function(x) { return x.id === mid; });
     if (!m) return;
     currentMerchantId = mid;
+    // 重置状态筛选
+    document.getElementById('statusFilter').value = '';
     renderMerchantList();
     renderQuickMerchantDropdown();
     loadAuthTable();
     document.getElementById('btnAddAuth').disabled = false;
     document.getElementById('btnExportAuth').disabled = false;
+    document.getElementById('filterBar').style.display = 'flex';
     document.getElementById('rightTitle').textContent = m.name + ' 的授权商品';
     document.getElementById('rightSub').textContent = '联系人：' + m.contact + ' · ' + m.mode + '模式';
   }
@@ -517,13 +545,20 @@
 
   function renderAuthTable() {
     if (!currentMerchantId) return;
-    var auths = SEED_AUTHS.filter(function(a) { return a.merchantId === currentMerchantId; });
+    var statusFilter = document.getElementById('statusFilter').value;
+    var auths = SEED_AUTHS.filter(function(a) {
+      if (a.merchantId !== currentMerchantId) return false;
+      if (statusFilter && a.status !== statusFilter) return false;
+      return true;
+    });
     var tbody = document.getElementById('authTbody');
     var empty = document.getElementById('authEmpty');
+    var emptyText = empty.querySelector('.empty-state__text');
     document.getElementById('authError').style.display = 'none';
     if (auths.length === 0) {
       tbody.innerHTML = '';
       empty.style.display = 'flex';
+      emptyText.textContent = statusFilter ? '该商户没有此状态的授权商品' : '该商户暂无授权商品，请点击「添加授权」';
     } else {
       empty.style.display = 'none';
       tbody.innerHTML = auths.map(function(a) {
@@ -551,15 +586,25 @@
           + '<tr class="expand-row" id="expand-auth-' + a.id + '" style="display:none;"><td></td><td></td><td colspan="6"><div class="expand-inner">' + skuRows + '</div></td></tr>';
       }).join('');
     }
+    // 重置全选与批量栏
+    var selectAll = document.getElementById('authSelectAll');
+    if (selectAll) selectAll.checked = false;
+    updateBatchBar();
   }
 
   function authActions(a) {
     var html = '';
-    if (a.status === 'approved') {
+    if (a.status === 'pending') {
+      html += '<a class="action-link" data-act="review" data-aid="' + a.id + '">审核</a>';
+      html += '<a class="action-link action-link-danger" data-act="cancel" data-aid="' + a.id + '">取消申请</a>';
+    } else if (a.status === 'active') {
+      html += '<a class="action-link" data-act="price" data-aid="' + a.id + '">改价</a>';
+      html += '<a class="action-link" data-act="suspend" data-aid="' + a.id + '">停用</a>';
+      html += '<a class="action-link action-link-danger" data-act="revoke" data-aid="' + a.id + '">解除授权</a>';
+    } else if (a.status === 'suspended') {
+      html += '<a class="action-link" data-act="enable" data-aid="' + a.id + '">启用</a>';
       html += '<a class="action-link" data-act="price" data-aid="' + a.id + '">改价</a>';
       html += '<a class="action-link action-link-danger" data-act="revoke" data-aid="' + a.id + '">解除授权</a>';
-    } else if (a.status === 'pending') {
-      html += '<a class="action-link" data-act="review" data-aid="' + a.id + '">审核</a>';
     } else {
       html += '<a class="action-link" data-act="reapply" data-aid="' + a.id + '">重新授权</a>';
     }
@@ -582,16 +627,38 @@
       openPriceModal(aid);
     } else if (act === 'revoke') {
       FuloMaConfirm.show({
-        title: '解除授权', content: '确定解除「' + p.name + '」的授权吗？解除后该商户的API码将立即失效。', danger: true, okText: '确认解除',
+        title: '解除授权', content: '确定解除「' + p.name + '」的授权吗？解除后该商户的API码将立即失效，恢复需重新审核。', danger: true, okText: '确认解除',
         onOk: function() {
           a.status = 'revoked';
           FuloMaToast.success('已解除「' + p.name + '」的授权');
           renderAuthTable(); renderMerchantList(); renderKPI();
         }
       });
+    } else if (act === 'suspend') {
+      FuloMaConfirm.show({
+        title: '停用授权', content: '确定停用「' + p.name + '」的授权吗？停用后商户不可售，授权关系保留，可随时启用恢复。', okText: '确认停用',
+        onOk: function() {
+          a.status = 'suspended';
+          FuloMaToast.success('已停用「' + p.name + '」的授权');
+          renderAuthTable(); renderMerchantList(); renderKPI();
+        }
+      });
+    } else if (act === 'enable') {
+      a.status = 'active';
+      FuloMaToast.success('已启用「' + p.name + '」的授权');
+      renderAuthTable(); renderMerchantList(); renderKPI();
+    } else if (act === 'cancel') {
+      FuloMaConfirm.show({
+        title: '取消申请', content: '确定取消「' + p.name + '」的授权申请吗？取消后记录将被删除。', danger: true, okText: '确认取消',
+        onOk: function() {
+          var idx = SEED_AUTHS.findIndex(function(x) { return x.id === aid; });
+          if (idx > -1) SEED_AUTHS.splice(idx, 1);
+          FuloMaToast.success('已取消授权申请');
+          renderAuthTable(); renderMerchantList(); renderKPI();
+        }
+      });
     } else if (act === 'reapply') {
       a.status = 'pending';
-      a.rejectReason = '';
       a.createdAt = new Date().toISOString().slice(0, 10);
       FuloMaToast.success('已重新提交授权申请，待平台审核');
       renderAuthTable(); renderMerchantList(); renderKPI();
@@ -603,6 +670,93 @@
   document.getElementById('authSelectAll') && document.getElementById('authSelectAll').addEventListener('change', function() {
     var val = this.checked;
     document.querySelectorAll('.auth-cb').forEach(function(cb) { cb.checked = val; });
+    updateBatchBar();
+  });
+
+  // ── 批量操作栏 ──────────────────────────────
+  function getSelectedAuths() {
+    var ids = [];
+    document.querySelectorAll('.auth-cb:checked').forEach(function(cb) {
+      ids.push(cb.getAttribute('data-aid'));
+    });
+    return SEED_AUTHS.filter(function(a) { return ids.indexOf(a.id) > -1; });
+  }
+
+  function updateBatchBar() {
+    var selected = getSelectedAuths();
+    var bar = document.getElementById('batchBar');
+    var countEl = document.getElementById('batchCount');
+    var btnApprove = document.getElementById('batchApprove');
+    var btnReject = document.getElementById('batchReject');
+    var btnSuspend = document.getElementById('batchSuspend');
+
+    if (selected.length === 0) {
+      bar.style.display = 'none';
+      return;
+    }
+    bar.style.display = 'flex';
+    countEl.textContent = selected.length;
+
+    var hasPending = selected.some(function(a) { return a.status === 'pending'; });
+    var hasActive = selected.some(function(a) { return a.status === 'active'; });
+
+    btnApprove.style.display = hasPending ? '' : 'none';
+    btnReject.style.display = hasPending ? '' : 'none';
+    btnSuspend.style.display = hasActive ? '' : 'none';
+  }
+
+  // 单行复选框变化时更新批量栏
+  document.getElementById('authTbody').addEventListener('change', function(e) {
+    if (e.target.classList.contains('auth-cb')) {
+      updateBatchBar();
+    }
+  });
+
+  // 批量通过
+  document.getElementById('batchApprove').addEventListener('click', function() {
+    var pendingList = getSelectedAuths().filter(function(a) { return a.status === 'pending'; });
+    if (!pendingList.length) return;
+    FuloMaConfirm.show({
+      title: '批量通过', content: '确认通过 ' + pendingList.length + ' 条待审核授权？通过后商户即可销售。', okText: '确认通过',
+      onOk: function() {
+        pendingList.forEach(function(a) { a.status = 'active'; });
+        FuloMaToast.success('已批量通过 ' + pendingList.length + ' 条授权');
+        renderAuthTable(); renderMerchantList(); renderKPI(); updateBatchBar();
+      }
+    });
+  });
+
+  // 批量驳回（带共用驳回原因弹窗）
+  document.getElementById('batchReject').addEventListener('click', function() {
+    var pendingList = getSelectedAuths().filter(function(a) { return a.status === 'pending'; });
+    if (!pendingList.length) return;
+    var reason = prompt('请填写驳回原因（≥4字），将应用于选中的 ' + pendingList.length + ' 条授权：');
+    if (reason === null) return;
+    reason = reason.trim();
+    if (reason.length < 4) { FuloMaToast.error('驳回原因至少 4 个字'); return; }
+    FuloMaConfirm.show({
+      title: '批量驳回', content: '确认驳回 ' + pendingList.length + ' 条待审核授权？驳回后记录将被删除。', danger: true, okText: '确认驳回',
+      onOk: function() {
+        var ids = pendingList.map(function(a) { return a.id; });
+        SEED_AUTHS = SEED_AUTHS.filter(function(a) { return ids.indexOf(a.id) === -1; });
+        FuloMaToast.success('已批量驳回 ' + pendingList.length + ' 条授权');
+        renderAuthTable(); renderMerchantList(); renderKPI(); updateBatchBar();
+      }
+    });
+  });
+
+  // 批量停用
+  document.getElementById('batchSuspend').addEventListener('click', function() {
+    var activeList = getSelectedAuths().filter(function(a) { return a.status === 'active'; });
+    if (!activeList.length) return;
+    FuloMaConfirm.show({
+      title: '批量停用', content: '确认停用 ' + activeList.length + ' 个已授权商品？停用后商户不可售，授权关系保留，可随时启用恢复。', okText: '确认停用',
+      onOk: function() {
+        activeList.forEach(function(a) { a.status = 'suspended'; });
+        FuloMaToast.success('已批量停用 ' + activeList.length + ' 个商品');
+        renderAuthTable(); renderMerchantList(); renderKPI(); updateBatchBar();
+      }
+    });
   });
 
   // ── 添加授权弹窗（SPU整品选择，含全部SKU） ──────────────────────────────
@@ -768,8 +922,7 @@
     if (!a) return;
     var result = document.querySelector('input[name="rvResult"]:checked').value;
     if (result === 'approve') {
-      a.status = 'approved';
-      a.rejectReason = '';
+      a.status = 'active';
       FuloMaToast.success('已审核通过');
     } else {
       var reason = document.getElementById('rvReason').value.trim();
@@ -778,9 +931,10 @@
         FuloMaToast.error('请填写驳回原因');
         return;
       }
-      a.status = 'rejected';
-      a.rejectReason = reason;
-      FuloMaToast.success('已驳回授权申请');
+      // 审核驳回：记录删除（遵循 PRD）
+      var idx = SEED_AUTHS.findIndex(function(x) { return x.id === aid; });
+      if (idx > -1) SEED_AUTHS.splice(idx, 1);
+      FuloMaToast.success('已驳回授权申请，记录已删除');
     }
     document.getElementById('reviewModal').style.display = 'none';
     renderAuthTable(); renderMerchantList(); renderKPI();
@@ -876,6 +1030,10 @@
 
     document.getElementById('priceModal').style.display = 'none';
     FuloMaToast.success('已保存「' + p.name + '」的新供货价与建议零售价，商户端同步生效');
+    renderAuthTable();
+  });
+
+  document.getElementById('statusFilter').addEventListener('change', function() {
     renderAuthTable();
   });
 

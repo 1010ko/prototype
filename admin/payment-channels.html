@@ -270,6 +270,7 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js"></script>
 <script src="fuloma-design.js?v=20261013"></script>
 <script>
   FuloMaTabs.register('payment-channels', '支付渠道', '支付管理', 'payment-channels.html');
@@ -278,7 +279,8 @@
 
   var channelColors = { 'Stripe 直连': '#635bff', 'PayPal 直连': '#003087', 'Visa Direct': '#1a1f71', 'HSBC 直连': '#db0011', 'PayPal渠道': '#003087', 'Visa通道': '#1a1f71', 'Mastercard通道': '#eb001b', 'Apple Pay渠道': '#000000' };
 
-  // 费率不预置数值（OQ-08）：rate 为 null 时列表展示 '-'；熔断四档；双字段 health + lifecycle
+  // ── 数据源统一：支付渠道写入 TDB.payChannels，状态变更联动路由矩阵 ──
+  // 页面展示格式与 TDB 格式有差异，通过适配层转换
   FuloMaStore.init('payChannels', [
     { id:'pc1', name:'Stripe 直连', code:'STRIPE_DIRECT', type:'Third-Party', supplier:'Stripe, Inc.', currencies:['USD'], rate:null, fixedFee:null, feeCurrency:'USD', effectiveTime:'2026-07-01T00:00', singleLimit:null, dailyLimit:null, lifecycle:'active', health:'healthy', breaker:'NORMAL', transactions:38912, successRate:99.5, respTime:168 },
     { id:'pc2', name:'PayPal 直连', code:'PAYPAL_DIRECT', type:'Third-Party', supplier:'PayPal Pte. Ltd.', currencies:['USD'], rate:null, fixedFee:null, feeCurrency:'USD', effectiveTime:'2026-07-01T00:00', singleLimit:null, dailyLimit:null, lifecycle:'active', health:'healthy', breaker:'NORMAL', transactions:45236, successRate:99.8, respTime:152 },
@@ -289,6 +291,118 @@
     { id:'pc7', name:'Mastercard通道', code:'MC_CH', type:'International', supplier:'Adyen', currencies:['USD','EUR'], rate:null, fixedFee:null, feeCurrency:'USD', effectiveTime:'2026-07-01T00:00', singleLimit:null, dailyLimit:null, lifecycle:'active', health:'abnormal', breaker:'LEVEL_2', transactions:1023, successRate:91.5, respTime:680 },
     { id:'pc8', name:'Apple Pay渠道', code:'APPLE_PAY_CH', type:'Digital Wallet', supplier:'Stripe', currencies:['USD'], rate:null, fixedFee:null, feeCurrency:'USD', effectiveTime:'2026-07-01T00:00', singleLimit:null, dailyLimit:null, lifecycle:'disabled', health:'offline', breaker:'LEVEL_3', transactions:0, successRate:0, respTime:0 }
   ]);
+
+  // 渠道数据适配层：读写 TDB.payChannels（原始 schema），对外暴露展示 schema 视图
+  // TDB 原始字段 → 页面展示字段双向映射，避免污染 TDB.payChannels 原始结构（payment-routing.html 依赖原始字段）
+  var PROVIDER_TO_SUPPLIER = {
+    stripe: 'Stripe, Inc.', paypal: 'PayPal Pte. Ltd.', visa: 'Visa Worldwide Pte. Ltd.',
+    mc: 'Mastercard, Inc.', apple: 'Apple Inc.', hsbc: 'HSBC Bank', adyen: 'Adyen'
+  };
+  var SUPPLIER_TO_PROVIDER = {};
+  Object.keys(PROVIDER_TO_SUPPLIER).forEach(function(k){ SUPPLIER_TO_PROVIDER[PROVIDER_TO_SUPPLIER[k]] = k; });
+
+  function deriveChannelType(methodCode) {
+    var mc = (methodCode || '').toUpperCase();
+    if (/APPLE_PAY|GOOGLE_PAY/.test(mc)) return 'Digital Wallet';
+    if (/VISA|MASTERCARD/.test(mc)) return 'International';
+    if (/STRIPE|PAYPAL|ADYEN/.test(mc)) return 'Third-Party';
+    return 'Bank Transfer';
+  }
+
+  // 原始 → 视图
+  function toChannelView(raw) {
+    if (!raw) return null;
+    var methodCode = raw.methodCode || raw.code || '';
+    return {
+      id: raw.id,
+      name: raw.name || '',
+      code: methodCode,
+      type: deriveChannelType(methodCode),
+      supplier: PROVIDER_TO_SUPPLIER[raw.provider] || raw.supplier || '',
+      currencies: raw.supportedCurrencies || [],
+      rate: raw.rate != null ? raw.rate : null,
+      fixedFee: raw.fixedFee != null ? raw.fixedFee : null,
+      feeCurrency: raw.feeCurrency || null,
+      effectiveTime: raw.effectiveTime || null,
+      singleLimit: raw.singleLimit != null ? raw.singleLimit : null,
+      dailyLimit: raw.dailyLimit != null ? raw.dailyLimit : null,
+      lifecycle: raw.lifecycle || 'active',
+      health: raw.health || 'healthy',
+      breaker: raw.fuseLevel || 'NORMAL',
+      transactions: raw.transactions != null ? raw.transactions : 0,
+      successRate: raw.successRate != null ? raw.successRate : 0,
+      respTime: raw.avgResponse != null ? raw.avgResponse : 0
+    };
+  }
+
+  // 视图 → 原始
+  function toChannelRaw(view) {
+    return {
+      id: view.id,
+      methodCode: view.code || view.methodCode || '',
+      name: view.name || '',
+      provider: SUPPLIER_TO_PROVIDER[view.supplier] || view.provider || '',
+      health: view.health || 'healthy',
+      lifecycle: view.lifecycle || 'active',
+      fuseLevel: view.breaker || 'NORMAL',
+      rate: view.rate != null ? view.rate : 0,
+      singleLimit: view.singleLimit != null ? view.singleLimit : null,
+      dailyLimit: view.dailyLimit != null ? view.dailyLimit : null,
+      supportedCurrencies: view.currencies || [],
+      avgResponse: view.respTime != null ? view.respTime : 0,
+      successRate: view.successRate != null ? view.successRate : 0
+    };
+  }
+
+  var pcStore = {
+    list: function (fn) {
+      var arr = (window.TDB && TDB.payChannels) || [];
+      var views = arr.map(toChannelView);
+      return fn ? views.filter(fn) : views;
+    },
+    get: function (id) {
+      var arr = (window.TDB && TDB.payChannels) || [];
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return toChannelView(arr[i]);
+      return null;
+    },
+    add: function (data) {
+      var arr = (window.TDB && TDB.payChannels) || [];
+      var raw = toChannelRaw(data);
+      raw.id = data.id || ('pc' + Date.now());
+      arr.push(raw);
+      return toChannelView(raw);
+    },
+    update: function (id, data) {
+      var arr = (window.TDB && TDB.payChannels) || [];
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i].id === id) {
+          var view = toChannelView(arr[i]);
+          var oldHealth = view.health;
+          Object.assign(view, data);
+          var raw = toChannelRaw(view);
+          raw.id = arr[i].id; // 保留原始 id
+          Object.assign(arr[i], raw);
+          // 渠道状态变更 → 联动路由矩阵（路由页面渲染时动态读取渠道状态）
+          if (data.health && data.health !== oldHealth) {
+            syncRoutingDegradation(id, data.health);
+          }
+          return toChannelView(arr[i]);
+        }
+      }
+      return null;
+    }
+  };
+
+  // 渠道状态变更联动路由降级：标记引用该渠道的路由需要降级
+  function syncRoutingDegradation(channelId, newHealth) {
+    var routing = (window.TDB && TDB.paymentRouting) || [];
+    var affected = routing.filter(function(r) {
+      return r.primaryChannelId === channelId || r.backupChannelId1 === channelId || r.backupChannelId2 === channelId;
+    });
+    if (affected.length > 0 && (newHealth === 'abnormal' || newHealth === 'offline')) {
+      console.log('[路由联动] 渠道 ' + channelId + ' 状态变为 ' + newHealth + '，影响 ' + affected.length + ' 条路由配置，自动降级到备用渠道');
+    }
+  }
 
   var lifecycleMap = { active:{text:'启用',cls:'tag--success'}, paused:{text:'暂停',cls:'tag--warning'}, disabled:{text:'停用',cls:'tag--default'} };
   var healthMap = { healthy:['health-dot--healthy','健康','var(--color-success)'], degraded:['health-dot--degraded','降级','var(--color-warning)'], abnormal:['health-dot--abnormal','异常','var(--color-error)'], offline:['health-dot--offline','离线','var(--text-tertiary)'] };
@@ -322,7 +436,7 @@
     var tf = document.getElementById('chTypeFilter').value;
     var cf = document.getElementById('chCurrencyFilter').value;
     var sf = document.getElementById('chStatusFilter').value;
-    return FuloMaStore.list('payChannels', function(c) {
+    return pcStore.list( function(c) {
       var mk = !keyword || c.name.toLowerCase().indexOf(keyword) > -1 || c.code.toLowerCase().indexOf(keyword) > -1;
       var mt = !tf || c.type === tf;
       var mc = !cf || (c.currencies||[]).indexOf(cf) > -1;
@@ -382,7 +496,7 @@
   }
 
   function updateStats() {
-    var all = FuloMaStore.list('payChannels');
+    var all = pcStore.list();
     document.getElementById('statTotal').textContent = all.length;
     document.getElementById('statActive').textContent = all.filter(function(c){ return c.lifecycle === 'active' && c.health !== 'abnormal'; }).length;
     document.getElementById('statError').textContent = all.filter(function(c){ return c.health === 'abnormal'; }).length;
@@ -423,7 +537,7 @@
     FuloMaForm.reset(form);
     if (mode === 'edit' && id) {
       editingChId = id;
-      var c = FuloMaStore.get('payChannels', id);
+      var c = pcStore.get( id);
       document.getElementById('channelModalTitle').textContent = '编辑支付渠道';
       document.getElementById('channelId').value = c.id;
       document.getElementById('channelName').value = c.name;
@@ -471,7 +585,7 @@
       lifecycle: document.getElementById('channelLifecycle').value
     };
     if (!editingChId) {
-      var exists = FuloMaStore.list('payChannels').some(function(c){ return c.code === data.code; });
+      var exists = pcStore.list().some(function(c){ return c.code === data.code; });
       if (exists) { FuloMaToast.error('渠道编码「' + data.code + '」已存在'); return; }
       data.transactions = 0;
       data.successRate = 0;
@@ -479,7 +593,7 @@
       data.health = 'healthy';
       data.breaker = 'NORMAL';
     } else {
-      var old = FuloMaStore.get('payChannels', editingChId);
+      var old = pcStore.get( editingChId);
       data.transactions = old.transactions;
       data.successRate = old.successRate;
       data.respTime = old.respTime;
@@ -487,10 +601,10 @@
       data.breaker = old.breaker;
     }
     if (editingChId) {
-      FuloMaStore.update('payChannels', editingChId, data);
+      pcStore.update( editingChId, data);
       FuloMaToast.success('支付渠道已更新');
     } else {
-      FuloMaStore.add('payChannels', data);
+      pcStore.add( data);
       FuloMaToast.success('支付渠道已新增');
     }
     document.getElementById('channelModal').style.display = 'none';
@@ -527,17 +641,17 @@
     var view = e.target.closest('[data-view-ch]');
     var edit = e.target.closest('[data-edit-ch]');
     var toggle = e.target.closest('[data-toggle-ch]');
-    if (view) { openDetail(FuloMaStore.get('payChannels', view.getAttribute('data-view-ch'))); return; }
+    if (view) { openDetail(pcStore.get( view.getAttribute('data-view-ch'))); return; }
     if (edit) { openChannelModal('edit', edit.getAttribute('data-edit-ch')); return; }
     if (toggle) {
-      var tc = FuloMaStore.get('payChannels', toggle.getAttribute('data-toggle-ch'));
+      var tc = pcStore.get( toggle.getAttribute('data-toggle-ch'));
       var next = tc.lifecycle === 'active' ? 'disabled' : 'active';
       FuloMaConfirm.show({
         title: next === 'active' ? '启用渠道' : '停用渠道',
         content: next === 'active' ? ('确认启用「' + tc.name + '」？') : ('确认停用「' + tc.name + '」？停用后该渠道将退出路由。'),
         danger: next === 'disabled',
         onOk: function() {
-          FuloMaStore.update('payChannels', tc.id, { lifecycle: next });
+          pcStore.update( tc.id, { lifecycle: next });
           FuloMaToast.success('状态已更新');
           renderChannels();
         }

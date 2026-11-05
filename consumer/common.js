@@ -811,6 +811,36 @@ FY.db = {
     paymentMethods: function () { return this.list('paymentMethods'); }
 };
 
+/* ---------- 3.7 TDB 运行时覆盖层（佣金状态 / 提现单） ---------- */
+/* 提现等操作修改了 window.TDB 的佣金状态和提现单，需持久化到 localStorage
+   并在每个页面加载时回写，保证代理中心 → 钱包 等跨页面数据闭环 */
+FY.tdb = {
+    _applied: false,
+    applyOverrides: function () {
+        if (this._applied || !window.TDB) return;
+        this._applied = true;
+        /* 佣金状态覆盖（提现冻结等） */
+        var overrides = FY.store.get('fulomax_commission_overrides', []);
+        if (overrides.length && window.TDB.agentCommissions) {
+            var map = {};
+            overrides.forEach(function (o) { map[o.id] = o; });
+            window.TDB.agentCommissions.forEach(function (c) {
+                if (map[c.id]) {
+                    c.status = map[c.id].status;
+                    c.withdrawOrderId = map[c.id].withdrawOrderId || '';
+                }
+            });
+        }
+        /* 新增提现单合并（去重 by id） */
+        var extra = FY.store.get('fulomax_withdrawals_extra', []);
+        if (extra.length && window.TDB.withdrawals) {
+            var existIds = {};
+            window.TDB.withdrawals.forEach(function (w) { existIds[w.id] = true; });
+            extra.forEach(function (w) { if (!existIds[w.id]) window.TDB.withdrawals.unshift(w); });
+        }
+    }
+};
+
 /* ---------- 4. 登录态（含游客身份） ---------- */
 FY.auth = {
     GUEST_KEY: 'fulomax_guest',
@@ -1951,5 +1981,6 @@ FY.shell = {
 function goTo(url) { if (url) window.location.href = url; }
 
 document.addEventListener('DOMContentLoaded', function () {
+    FY.tdb.applyOverrides();
     FY.shell.boot();
 });

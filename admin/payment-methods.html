@@ -355,6 +355,7 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js"></script>
 <script src="fuloma-design.js?v=20261013"></script>
 <script>
   FuloMaTabs.register('payment-methods', '支付方式', '支付管理', 'payment-methods.html');
@@ -363,6 +364,8 @@
 
   // ── 多语言名称存储（按语言版本维护方式名称） ──
 
+  // ── 数据源统一：支付方式定义写入 TDB.globalPaymentMethods ──
+  // 平台端定义全局支付方式，商户端/消费端从此读取
   FuloMaStore.init('methods', [
     { id: 'm1', name: 'Stripe', code: 'STRIPE', type: 'Credit Card/PG', priority: 1, color: '#635bff', status: 'enabled', desc: 'Stripe Checkout 卡支付', channels: 2, successRate: 99.5 },
     { id: 'm2', name: 'PayPal', code: 'PAYPAL', type: 'E-Wallet', priority: 2, color: '#003087', status: 'enabled', desc: 'PayPal 账户 / 网页支付', channels: 2, successRate: 99.2 },
@@ -373,6 +376,104 @@
     { id: 'm7', name: 'Mastercard', code: 'MASTERCARD', type: 'Credit Card', priority: 7, color: '#eb001b', status: 'disabled', desc: '万事达信用卡', channels: 1, successRate: 94.1 },
     { id: 'm8', name: 'Apple Pay', code: 'APPLE_PAY', type: 'Aggregated', priority: 8, color: '#000000', status: 'enabled', desc: '苹果设备快捷支付', channels: 0, successRate: 99.3 }
   ]);
+
+  // ── 数据源适配层：双向映射 TDB.globalPaymentMethods（原始 schema）↔ 页面展示 schema ──
+  // TDB 原始字段：id/code/nameI18n/logo/status(active|inactive)/authLevel/supportedCurrencies
+  // 页面展示字段：name/nameI18n/code/type/priority/color/desc/status(enabled|disabled)/channels/successRate
+  // type/priority/color/desc 由 code 派生；channels/successRate 由 TDB.payChannels 聚合计算
+  var METHOD_TYPE_MAP = {
+    'STRIPE': 'Credit Card/PG', 'PAYPAL': 'E-Wallet', 'VISA': 'Credit Card',
+    'MASTERCARD': 'Credit Card', 'APPLE_PAY': 'Aggregated', 'GOOGLE_PAY': 'E-Wallet',
+    'HSBC': 'Bank Card', 'ADYEN': 'International'
+  };
+  var METHOD_PRIORITY_MAP = {
+    'STRIPE': 1, 'PAYPAL': 2, 'VISA': 3, 'HSBC': 4, 'GOOGLE_PAY': 5, 'ADYEN': 6, 'MASTERCARD': 7, 'APPLE_PAY': 8
+  };
+  var METHOD_COLOR_MAP = {
+    'STRIPE': '#635bff', 'PAYPAL': '#003087', 'VISA': '#1a1f71', 'HSBC': '#db0011',
+    'GOOGLE_PAY': '#4285f4', 'ADYEN': '#0abf53', 'MASTERCARD': '#eb001b', 'APPLE_PAY': '#000000'
+  };
+  var METHOD_DESC_MAP = {
+    'STRIPE': 'Stripe Checkout 卡支付', 'PAYPAL': 'PayPal 账户 / 网页支付', 'VISA': 'Visa 信用卡通道',
+    'HSBC': '汇丰银行直连', 'GOOGLE_PAY': 'Google 钱包快捷支付', 'ADYEN': 'Adyen 全球收单',
+    'MASTERCARD': '万事达信用卡', 'APPLE_PAY': '苹果设备快捷支付'
+  };
+
+  function methodChannels(code) {
+    var chs = (window.TDB && TDB.payChannels) || [];
+    return chs.filter(function(c){ return c.methodCode === code; }).length;
+  }
+  function methodSuccessRate(code) {
+    var chs = (window.TDB && TDB.payChannels) || [];
+    var hits = chs.filter(function(c){ return c.methodCode === code; });
+    if (!hits.length) return 0;
+    var sum = hits.reduce(function(s, c){ return s + (c.successRate || 0); }, 0);
+    return Math.round(sum / hits.length * 10) / 10;
+  }
+  // 原始 → 展示
+  function toMethodView(raw) {
+    var code = raw.code;
+    return {
+      id: raw.id,
+      name: (raw.nameI18n && raw.nameI18n['zh-CN']) || code,
+      nameI18n: raw.nameI18n || {},
+      code: code,
+      logo: raw.logo,
+      type: METHOD_TYPE_MAP[code] || 'Credit Card/PG',
+      priority: (METHOD_PRIORITY_MAP[code] != null) ? METHOD_PRIORITY_MAP[code] : 999,
+      color: METHOD_COLOR_MAP[code] || '#1677ff',
+      desc: METHOD_DESC_MAP[code] || '',
+      status: raw.status === 'active' ? 'enabled' : 'disabled',
+      authLevel: raw.authLevel,
+      supportedCurrencies: raw.supportedCurrencies,
+      icon: raw.icon || '',
+      channels: methodChannels(code),
+      successRate: methodSuccessRate(code)
+    };
+  }
+  // 展示 → 原始（type/priority/color/desc/channels/successRate 为派生字段不回写）
+  function toMethodRaw(view) {
+    var name = view.name || (view.nameI18n && view.nameI18n['zh-CN']) || view.code || '';
+    return {
+      id: view.id || ('gpm' + Date.now()),
+      code: view.code,
+      nameI18n: view.nameI18n || { 'zh-CN': name, 'en-US': name },
+      logo: view.logo || (name ? name[0] : '?'),
+      status: view.status === 'enabled' ? 'active' : 'inactive',
+      authLevel: view.authLevel || 'merchant',
+      supportedCurrencies: view.supportedCurrencies || ['USD', 'EUR', 'HKD']
+    };
+  }
+
+  var pmStore = {
+    list: function (fn) {
+      var arr = (window.TDB && TDB.globalPaymentMethods) || [];
+      var views = arr.map(toMethodView);
+      return fn ? views.filter(fn) : views;
+    },
+    get: function (id) {
+      var arr = (window.TDB && TDB.globalPaymentMethods) || [];
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return toMethodView(arr[i]);
+      return null;
+    },
+    update: function (id, data) {
+      var arr = (window.TDB && TDB.globalPaymentMethods) || [];
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i].id === id) {
+          var merged = Object.assign({}, toMethodView(arr[i]), data);
+          Object.assign(arr[i], toMethodRaw(merged));
+          return toMethodView(arr[i]);
+        }
+      }
+      return null;
+    },
+    add: function (data) {
+      var arr = (window.TDB && TDB.globalPaymentMethods) || [];
+      var raw = toMethodRaw(data);
+      arr.push(raw);
+      return toMethodView(raw);
+    }
+  };
 
   function methodIconSvg(name, color) {
     var icons = {
@@ -401,7 +502,7 @@
     var keyword = (document.getElementById('methodSearch').value || '').trim().toLowerCase();
     var tf = document.getElementById('typeFilter').value;
     var sf = document.getElementById('statusFilter').value;
-    var list = FuloMaStore.list('methods', function(m) {
+    var list = pmStore.list( function(m) {
       var mk = !keyword || m.name.toLowerCase().indexOf(keyword) > -1 || m.code.toLowerCase().indexOf(keyword) > -1;
       var mt = !tf || m.type === tf;
       var ms = !sf || m.status === sf;
@@ -441,20 +542,20 @@
     var toggle = e.target.closest('[data-toggle-method]');
     if (editBtn) { openModal('edit', editBtn.getAttribute('data-edit-method')); return; }
     if (viewBtn) {
-      var m = FuloMaStore.get('methods', viewBtn.getAttribute('data-view-method'));
+      var m = pmStore.get( viewBtn.getAttribute('data-view-method'));
       openViewMethod(m);
       return;
     }
     if (toggle) {
       var id = toggle.getAttribute('data-toggle-method');
-      var m = FuloMaStore.get('methods', id);
+      var m = pmStore.get( id);
       var ns = m.status === 'enabled' ? 'disabled' : 'enabled';
       FuloMaConfirm.show({
         title: ns === 'enabled' ? '启用支付方式' : '停用支付方式',
         content: '确定要' + (ns === 'enabled' ? '启用' : '停用') + '「' + m.name + '」吗？' + (ns === 'disabled' ? '停用后该支付方式将不可用于支付。' : ''),
         danger: ns === 'disabled',
         onOk: function() {
-          FuloMaStore.update('methods', id, { status: ns });
+          pmStore.update( id, { status: ns });
           FuloMaToast.success('状态已更新');
           renderMethods();
         }
@@ -478,21 +579,21 @@
 
   // ── 批量启用 / 批量禁用（旧原型）──
   document.getElementById('btnBatchEnable').addEventListener('click', function() {
-    var targets = FuloMaStore.list('methods', function(m){ return m.status === 'disabled'; });
+    var targets = pmStore.list( function(m){ return m.status === 'disabled'; });
     if (targets.length === 0) { FuloMaToast.warning('没有可启用的停用支付方式'); return; }
     FuloMaConfirm.show({
       title: '批量启用确认',
       content: '确定要批量启用 ' + targets.length + ' 个停用的支付方式吗？',
       okText: '批量启用',
       onOk: function() {
-        targets.forEach(function(m) { FuloMaStore.update('methods', m.id, { status: 'enabled' }); });
+        targets.forEach(function(m) { pmStore.update( m.id, { status: 'enabled' }); });
         FuloMaToast.success('已批量启用 ' + targets.length + ' 个支付方式');
         renderMethods();
       }
     });
   });
   document.getElementById('btnBatchDisable').addEventListener('click', function() {
-    var targets = FuloMaStore.list('methods', function(m){ return m.status === 'enabled'; });
+    var targets = pmStore.list( function(m){ return m.status === 'enabled'; });
     if (targets.length === 0) { FuloMaToast.warning('没有可禁用的启用支付方式'); return; }
     FuloMaConfirm.show({
       title: '批量禁用确认',
@@ -500,7 +601,7 @@
       danger: true,
       okText: '批量禁用',
       onOk: function() {
-        targets.forEach(function(m) { FuloMaStore.update('methods', m.id, { status: 'disabled' }); });
+        targets.forEach(function(m) { pmStore.update( m.id, { status: 'disabled' }); });
         FuloMaToast.warning('已批量禁用 ' + targets.length + ' 个支付方式');
         renderMethods();
       }
@@ -579,7 +680,7 @@
     resetMethodForm();
     if (mode === 'edit' && id) {
       editingMethodId = id;
-      var m = FuloMaStore.get('methods', id);
+      var m = pmStore.get( id);
       document.getElementById('methodModalTitle').textContent = '编辑支付方式';
       document.getElementById('methodId').value = m.id;
       pmNames = Object.assign({}, m.nameI18n || {});
@@ -596,7 +697,7 @@
       editingMethodId = null;
       document.getElementById('methodModalTitle').textContent = '新增支付方式';
       form.reset();
-      document.getElementById('methodPriority').value = FuloMaStore.list('methods').length + 1;
+      document.getElementById('methodPriority').value = pmStore.list().length + 1;
     }
     switchPmLang('zh-CN');
     document.getElementById('methodModal').style.display = 'flex';
@@ -647,21 +748,21 @@
     };
     // Check duplicate code on add
     if (!editingMethodId) {
-      var exists = FuloMaStore.list('methods').some(function(m){ return m.code === data.code; });
+      var exists = pmStore.list().some(function(m){ return m.code === data.code; });
       if (exists) { FuloMaToast.error('平台方式码「' + data.code + '」已存在'); return; }
       data.channels = 0;
       data.successRate = 0;
     } else {
-      var old = FuloMaStore.get('methods', editingMethodId);
+      var old = pmStore.get( editingMethodId);
       data.status = old.status;
       data.channels = old.channels;
       data.successRate = old.successRate;
     }
     if (editingMethodId) {
-      FuloMaStore.update('methods', editingMethodId, data);
+      pmStore.update( editingMethodId, data);
       FuloMaToast.success('支付方式已更新');
     } else {
-      FuloMaStore.add('methods', data);
+      pmStore.add( data);
       FuloMaToast.success('支付方式已新增');
     }
     document.getElementById('methodModal').style.display = 'none';

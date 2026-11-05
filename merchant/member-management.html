@@ -20,11 +20,23 @@
     .mm-error__spacer{flex:1}
     .mm-input-cell{width:100%;box-sizing:border-box}
     .mm-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-    .mm-bene-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+    .mm-bene-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
     .mm-bene-row .fl-select{width:130px}
-    .mm-bene-row .fl-input{flex:1}
+    .mm-bene-row .fl-input{flex:1;min-width:80px}
     .mm-note{font-size:12px;color:var(--text-tertiary);line-height:1.7;margin:0}
-    @media (max-width:768px){.mm-grid3{grid-template-columns:1fr}}
+    .mm-prefix-input{position:relative;display:flex;align-items:center}
+    .mm-prefix-input__prefix{position:absolute;left:10px;color:var(--text-tertiary);font-size:13px;pointer-events:none}
+    .mm-prefix-input .fl-input{padding-left:26px}
+    .mm-preview-row{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--fill-color-secondary,#fafbfc);border-radius:var(--radius-md,8px);margin-bottom:16px}
+    .mm-preview-row__dot{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:13px;flex-shrink:0}
+    .mm-preview-row__info{flex:1;min-width:0}
+    .mm-preview-row__name{font-weight:500;color:var(--text-secondary);font-size:14px}
+    .mm-preview-row__hint{font-size:12px;color:var(--text-tertiary);margin-top:2px}
+    .mm-preview-row__actions{display:flex;gap:6px;flex-wrap:wrap}
+    .mm-color-chip{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .15s;border-color:var(--primary-color)}
+    .mm-color-chip--active{transform:scale(1.15);border-color:var(--primary-color);box-shadow:0 0 0 3px rgba(0,104,224,.15)}
+    .mm-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+    @media (max-width:768px){.mm-grid3{grid-template-columns:1fr}.mm-form-grid{grid-template-columns:1fr}}
   </style>
 </head>
 <body data-page="member-management">
@@ -191,53 +203,91 @@
 
 <!-- 新增 / 编辑等级弹窗 -->
 <div class="modal-backdrop" id="mmEditModal" style="display:none;">
-  <div class="modal modal--lg" style="max-width:640px;">
+  <div class="modal modal--lg" style="max-width:720px;">
     <div class="modal__header">
       <span id="mmEditTitle">新增等级</span>
       <span class="drawer__close" data-modal-close>×</span>
     </div>
     <div class="modal__body">
+      <!-- 实时预览行 -->
+      <div class="mm-preview-row" id="lvPreviewRow" style="display:none;">
+        <div class="mm-preview-row__dot" id="lvPreviewDot" style="background:#52c41a">Lv<span id="lvPreviewNum">1</span></div>
+        <div class="mm-preview-row__info">
+          <div class="mm-preview-row__name" id="lvPreviewName">新等级</div>
+          <div class="mm-preview-row__hint" id="lvPreviewHint">编辑表单后此处实时预览会员卡片效果</div>
+        </div>
+        <div class="mm-preview-row__actions" id="lvColorChips"></div>
+      </div>
+
       <form id="mmEditForm">
         <input type="hidden" id="lvId">
-        <div class="form-item">
-          <label class="form-item__label form-item__label--required">会员名称</label>
-          <input class="fl-input mm-input-cell" id="lvName" data-rule="required|max:20" placeholder="如：黄金会员">
-          <div class="form-item__error"></div>
-        </div>
-        <div class="form-item">
-          <label class="form-item__label form-item__label--required">会员等级（数值越大等级越高）</label>
-          <input class="fl-input mm-input-cell" id="lvLevel" type="number" min="1" max="99" data-rule="required|number" placeholder="如：3">
-          <div class="form-item__error"></div>
-        </div>
-        <div class="form-item">
-          <label class="form-item__label form-item__label--required">升级阈值（USD）</label>
-          <div class="mm-grid3">
-            <input class="fl-input" id="lvUpTotal" type="number" min="0" step="0.01" placeholder="累计消费">
-            <input class="fl-input" id="lvUpMonthly" type="number" min="0" step="0.01" placeholder="每月消费">
-            <input class="fl-input" id="lvUpQuarterly" type="number" min="0" step="0.01" placeholder="每季度消费">
+        <input type="hidden" id="lvColor" value="#52c41a">
+
+        <div class="mm-form-grid">
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required">会员名称</label>
+            <input class="fl-input mm-input-cell" id="lvName" data-rule="required|max:20" placeholder="如：黄金会员" maxlength="20">
+            <div class="form-item__error"></div>
           </div>
+          <div class="form-item">
+            <label class="form-item__label form-item__label--required">会员等级</label>
+            <input class="fl-input mm-input-cell" id="lvLevel" type="number" min="1" max="99" data-rule="required|number" placeholder="1-99，数值越大等级越高">
+            <div class="form-item__help" id="lvLevelHelp">新增后可随时调整等级值；编辑态下当该等级有在册会员时会锁定</div>
+            <div class="form-item__error"></div>
+          </div>
+        </div>
+
+        <div class="form-item">
+          <label class="form-item__label form-item__label--required">升级阈值</label>
+          <div class="mm-grid3">
+            <div class="mm-prefix-input">
+              <span class="mm-prefix-input__prefix">$</span>
+              <input class="fl-input" id="lvUpTotal" type="number" min="0" step="0.01" placeholder="累计消费达此值升级">
+            </div>
+            <div class="mm-prefix-input">
+              <span class="mm-prefix-input__prefix">$</span>
+              <input class="fl-input" id="lvUpMonthly" type="number" min="0" step="0.01" placeholder="月消费达此值升级">
+            </div>
+            <div class="mm-prefix-input">
+              <span class="mm-prefix-input__prefix">$</span>
+              <input class="fl-input" id="lvUpQuarterly" type="number" min="0" step="0.01" placeholder="季消费达此值升级">
+            </div>
+          </div>
+          <div class="form-item__help">累计 / 每月 / 每季度任一维度消费达阈值即触发自动升级</div>
           <div class="form-item__error" id="lvUpErr"></div>
         </div>
+
         <div class="form-item">
-          <label class="form-item__label form-item__label--required">降价阈值（USD）</label>
+          <label class="form-item__label form-item__label--required">降价阈值</label>
           <div class="mm-grid3">
-            <input class="fl-input" id="lvDownTotal" type="number" min="0" step="0.01" placeholder="累计消费">
-            <input class="fl-input" id="lvDownMonthly" type="number" min="0" step="0.01" placeholder="每月消费">
-            <input class="fl-input" id="lvDownQuarterly" type="number" min="0" step="0.01" placeholder="每季度消费">
+            <div class="mm-prefix-input">
+              <span class="mm-prefix-input__prefix">$</span>
+              <input class="fl-input" id="lvDownTotal" type="number" min="0" step="0.01" placeholder="累计低于此值降级">
+            </div>
+            <div class="mm-prefix-input">
+              <span class="mm-prefix-input__prefix">$</span>
+              <input class="fl-input" id="lvDownMonthly" type="number" min="0" step="0.01" placeholder="月消费低于此值降级">
+            </div>
+            <div class="mm-prefix-input">
+              <span class="mm-prefix-input__prefix">$</span>
+              <input class="fl-input" id="lvDownQuarterly" type="number" min="0" step="0.01" placeholder="季消费低于此值降级">
+            </div>
           </div>
+          <div class="form-item__help">降价阈值需低于同维度升级阈值；三个维度全部低于降价阈值时触发自动降级</div>
           <div class="form-item__error" id="lvDownErr"></div>
-          <div class="form-item__help">降价阈值需低于升级阈值，消费低于降价阈值时自动降级</div>
         </div>
+
         <div class="form-item">
           <label class="form-item__label form-item__label--required">权益配置</label>
           <div id="lvBenefits"></div>
           <div class="empty-state" id="lvBeneEmpty" style="padding:14px 0;display:none;">
-            <div class="empty-state__text" style="font-size:13px;">暂无权益，请添加至少一项</div>
+            <div class="empty-state__text" style="font-size:13px;">暂无权益，请从下方添加至少一项</div>
           </div>
-          <div style="display:flex;gap:8px;margin-top:8px;">
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
             <button class="btn btn-sm" type="button" id="lvAddDiscount">+ 商品折扣</button>
             <button class="btn btn-sm" type="button" id="lvAddCoupon">+ 优惠券发放</button>
           </div>
+          <div class="form-item__help">类型切换时保留该权益行的已有填写内容；已在券库中的优惠券会自动推荐名称</div>
           <div class="form-item__error" id="lvBeneErr"></div>
         </div>
       </form>
@@ -245,6 +295,40 @@
     <div class="modal__footer">
       <button class="btn" data-modal-close>取消</button>
       <button class="btn btn-primary" id="mmEditSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 商品选择弹窗 -->
+<div class="modal-backdrop" id="mmProductModal" style="display:none;">
+  <div class="modal modal--lg" style="max-width:720px;">
+    <div class="modal__header">
+      <span>选择适用商品</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <input class="fl-input" id="mpKeyword" type="text" placeholder="搜索商品名称" style="width:220px;">
+        <select class="fl-select" id="mpCategory" data-placeholder="全部分类" style="width:160px;"></select>
+        <span style="font-size:12px;color:var(--text-tertiary);align-self:center;" id="mpCount">已选 0 件</span>
+      </div>
+      <div class="table-wrap" style="max-height:360px;overflow:auto;">
+        <table class="fl-table">
+          <thead>
+            <tr>
+              <th style="width:40px;"><input type="checkbox" id="mpCheckAll"></th>
+              <th>商品名称</th>
+              <th style="width:120px;">分类</th>
+              <th style="width:100px;">零售价</th>
+            </tr>
+          </thead>
+          <tbody id="mpTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="mpConfirm">确认选择</button>
     </div>
   </div>
 </div>
@@ -277,15 +361,24 @@
 
   var MEMBER_STATUS = { enabled: { text: '启用', cls: 'tag--success' }, disabled: { text: '禁用', cls: 'tag--default' } };
   var LEVEL_COLORS = ['#8c8c8c', '#52c41a', '#0068e0', '#722ed1', '#fa8c16', '#eb2f96'];
+  var PRESET_COLORS = ['#8c8c8c', '#52c41a', '#0068e0', '#722ed1', '#fa8c16', '#eb2f96', '#13c2c2', '#f5222d'];
+  var BENE_TYPES = {
+    discount:  { label: '商品折扣', fields: ['value'],          unit: '%',  placeholder: '折扣百分比 0-100' },
+    coupon:    { label: '优惠券',   fields: ['couponId','qty'],  unit: '张', placeholder: '选择已有优惠券 / 发放张数' }
+  };
 
   /* ─── 数据源统一：会员等级 / 会员档案 / 账号 / 站点 ─── */
   function loadLevels() { return (window.TDBH && TDBH.memberLevelsOf) ? TDBH.memberLevelsOf(null, MERCHANT_ID) : []; }
   function loadMembers() { return (window.TDBH && TDBH.membersOf) ? TDBH.membersOf(null, MERCHANT_ID) : []; }
   function loadAccounts() { return ((window.TDB && window.TDB.accounts) || []).filter(function (a) { return a.merchantId === MERCHANT_ID; }); }
+  function loadCoupons() { return ((window.TDB && window.TDB.coupons) || []).filter(function (c) { return c.merchantId === MERCHANT_ID; }); }
+  function loadProducts() { return ((window.TDB && window.TDB.products) || []).filter(function (p) { return p.status === 'on'; }); }
 
   FuloMaStore.init('mm_levels', loadLevels());
   FuloMaStore.init('mm_members', loadMembers());
   FuloMaStore.init('mm_accounts', loadAccounts());
+  FuloMaStore.init('mm_coupons', loadCoupons());
+  FuloMaStore.init('mm_products', loadProducts());
   FuloMaStore.init('mm_logs', [
     { id: 'ML003', memberId: 'MB20260315001', time: '2026-10-12 02:00', operator: '定时任务', action: '自动升级', detail: '季度消费 $2,140.00 达黄金会员阈值，白银会员 → 黄金会员' },
     { id: 'ML002', memberId: 'MB20251220003', time: '2026-09-30 02:00', operator: '定时任务', action: '自动升级', detail: '累计消费 $23,860.00 达铂金会员阈值，黄金会员 → 铂金会员' },
@@ -307,11 +400,31 @@
     return null;
   }
   function siteName(id) { var s = siteOf(id); return s ? s.name : '—'; }
+
+  /* ─── 商品与分类 ─── */
+  function allProducts() { return FuloMaStore.list('mm_products'); }
+  function productOf(id) { var p = FuloMaStore.get('mm_products', id); return p || null; }
+  function allCategories() {
+    var map = {};
+    allProducts().forEach(function (p) { if (p.category) map[p.category] = true; });
+    return Object.keys(map).sort();
+  }
+  function productNames(ids) {
+    return (ids || []).map(function (id) { var p = productOf(id); return p ? p.name : id; });
+  }
+  function discountScopeText(b) {
+    if (b.scope === 'category') return '（分类：' + esc(b.category || '—') + '）';
+    if (b.scope === 'products') return '（' + (b.productIds || []).length + ' 件商品）';
+    return '（全部商品）';
+  }
+
   function benefitText(lv) {
     var items = (lv && lv.benefitItems) || [];
     if (!items.length) return '<span class="mm-bene__empty">未配置</span>';
     return '<div class="mm-bene">' + items.map(function (b) {
-      return '<span class="mm-bene__item">' + (b.type === 'discount' ? '商品折扣 ' + b.value + '%' : '优惠券：' + esc(b.couponName || '未命名券') + ' ×' + (b.qty || 1)) + '</span>';
+      if (b.type === 'discount') return '<span class="mm-bene__item">商品折扣 ' + (b.value || 0) + '% ' + discountScopeText(b) + '</span>';
+      if (b.type === 'coupon')   return '<span class="mm-bene__item">优惠券：' + esc(b.couponName || '未命名券') + ' ×' + (b.qty || 1) + '</span>';
+      return '<span class="mm-bene__item">' + esc(b.type) + '</span>';
     }).join('') + '</div>';
   }
 
@@ -535,9 +648,10 @@
     tbody.innerHTML = list.map(function (l, i) {
       var up = l.upThreshold || {}, down = l.downThreshold || {};
       var membersIn = FuloMaStore.list('mm_members').filter(function (m) { return m.levelId === l.id; }).length;
+      var color = l.color || LEVEL_COLORS[(l.level || 0) % LEVEL_COLORS.length];
       return '<tr data-id="' + esc(l.id) + '">'
         + '<td style="color:var(--text-tertiary);">' + (i + 1) + '</td>'
-        + '<td class="cell-strong">' + esc(l.name) + '</td>'
+        + '<td class="cell-strong"><span class="mm-level-tag"><span class="mm-level-dot" style="background:' + color + '"></span>' + esc(l.name) + '</span></td>'
         + '<td>Lv' + (l.level || 0) + '</td>'
         + '<td class="mm-th">累计 <b>' + money(up.total) + '</b><br>每月 <b>' + money(up.monthly) + '</b><br>每季 <b>' + money(up.quarterly) + '</b></td>'
         + '<td class="mm-th">累计 <b>' + money(down.total) + '</b><br>每月 <b>' + money(down.monthly) + '</b><br>每季 <b>' + money(down.quarterly) + '</b></td>'
@@ -554,63 +668,273 @@
     document.getElementById('mmCfgModal').style.display = 'flex';
   }
 
+  /* ─── 实时预览与颜色 chips ─── */
+  function renderColorChips(activeColor) {
+    var box = document.getElementById('lvColorChips');
+    if (!box) return;
+    box.innerHTML = PRESET_COLORS.map(function (c) {
+      return '<span class="mm-color-chip' + (c === activeColor ? ' mm-color-chip--active' : '') + '" style="background:' + c + '" data-color="' + c + '"></span>';
+    }).join('');
+  }
+
+  function updatePreview() {
+    var row = document.getElementById('lvPreviewRow');
+    if (!row) return;
+    var name = document.getElementById('lvName').value.trim() || '新等级';
+    var num = document.getElementById('lvLevel').value || '—';
+    var color = document.getElementById('lvColor').value || '#52c41a';
+    row.style.display = 'flex';
+    document.getElementById('lvPreviewDot').style.background = color;
+    document.getElementById('lvPreviewNum').textContent = num;
+    document.getElementById('lvPreviewName').textContent = name;
+    var hint = document.getElementById('lvPreviewHint');
+    var up = {
+      total: document.getElementById('lvUpTotal').value,
+      monthly: document.getElementById('lvUpMonthly').value,
+      quarterly: document.getElementById('lvUpQuarterly').value
+    };
+    var parts = [];
+    if (up.total) parts.push('累计 $' + Number(up.total).toLocaleString());
+    if (up.monthly) parts.push('月 $' + Number(up.monthly).toLocaleString());
+    if (up.quarterly) parts.push('季 $' + Number(up.quarterly).toLocaleString());
+    hint.textContent = parts.length ? '升级阈值：' + parts.join(' / ') + '（任一维度达标）' : '设置升级阈值后此处显示概要';
+  }
+
   /* ─── 权益编辑行 ─── */
   var BENEFIT_ROWS = [];
+  function activeCoupons() {
+    return FuloMaStore.list('mm_coupons').filter(function (c) { return c.status === 'active'; });
+  }
+  function couponOf(id) {
+    var c = FuloMaStore.get('mm_coupons', id);
+    return c || null;
+  }
+  function couponDisplay(c) {
+    if (!c) return '';
+    var prefix = c.type === 'full_reduction' ? '满减券' : (c.type === 'discount' ? '折扣券' : '优惠券');
+    var face = c.amount ? '$' + c.amount : (c.discount ? c.discount + '折' : '');
+    var cond = c.threshold > 0 ? '满$' + c.threshold + '可用' : '无门槛';
+    return prefix + ' · ' + esc(c.name) + '（' + face + ' ' + cond + '）';
+  }
+
+  /* ─── 商品选择弹窗 ─── */
+  var PRODUCT_MODAL = { rowIdx: -1, selected: {} };
+
+  function openProductModal(rowIdx) {
+    PRODUCT_MODAL.rowIdx = rowIdx;
+    var row = BENEFIT_ROWS[rowIdx] || {};
+    var selected = {};
+    (row.productIds || []).forEach(function (id) { selected[id] = true; });
+    PRODUCT_MODAL.selected = selected;
+    // 填充分类下拉
+    var catSel = document.getElementById('mpCategory');
+    var cats = allCategories();
+    catSel.innerHTML = '<option value="">全部分类</option>'
+      + cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+    catSel.value = '';
+    document.getElementById('mpKeyword').value = '';
+    renderProductModalList();
+    document.getElementById('mmProductModal').style.display = 'flex';
+  }
+
+  function renderProductModalList() {
+    var kw = (document.getElementById('mpKeyword').value || '').trim().toLowerCase();
+    var cat = document.getElementById('mpCategory').value;
+    var list = allProducts().filter(function (p) {
+      if (cat && p.category !== cat) return false;
+      if (kw && p.name.toLowerCase().indexOf(kw) === -1) return false;
+      return true;
+    });
+    var tbody = document.getElementById('mpTbody');
+    tbody.innerHTML = list.map(function (p) {
+      var checked = PRODUCT_MODAL.selected[p.id] ? ' checked' : '';
+      return '<tr>'
+        + '<td><input type="checkbox" data-pid="' + p.id + '"' + checked + '></td>'
+        + '<td>' + esc(p.name) + '</td>'
+        + '<td>' + esc(p.category || '—') + '</td>'
+        + '<td>$' + Number(p.retailPrice || 0).toFixed(2) + '</td>'
+        + '</tr>';
+    }).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text-tertiary);padding:24px;">暂无匹配商品</td></tr>';
+    updateProductModalCount();
+  }
+
+  function updateProductModalCount() {
+    var n = Object.keys(PRODUCT_MODAL.selected).length;
+    document.getElementById('mpCount').textContent = '已选 ' + n + ' 件';
+  }
+
+  /* 商品选择弹窗：事件绑定（脚本在 body 末尾，DOM 已就绪） */
+  document.getElementById('mpKeyword').addEventListener('input', renderProductModalList);
+  document.getElementById('mpCategory').addEventListener('change', renderProductModalList);
+  document.getElementById('mpTbody').addEventListener('change', function (e) {
+    var cb = e.target.closest('input[data-pid]');
+    if (!cb) return;
+    var pid = cb.getAttribute('data-pid');
+    if (cb.checked) PRODUCT_MODAL.selected[pid] = true;
+    else delete PRODUCT_MODAL.selected[pid];
+    updateProductModalCount();
+  });
+  document.getElementById('mpCheckAll').addEventListener('change', function () {
+    var checked = this.checked;
+    var cbs = document.getElementById('mpTbody').querySelectorAll('input[data-pid]');
+    cbs.forEach(function (cb) {
+      var pid = cb.getAttribute('data-pid');
+      cb.checked = checked;
+      if (checked) PRODUCT_MODAL.selected[pid] = true;
+      else delete PRODUCT_MODAL.selected[pid];
+    });
+    updateProductModalCount();
+  });
+  document.getElementById('mpConfirm').addEventListener('click', function () {
+    var ids = Object.keys(PRODUCT_MODAL.selected);
+    var idx = PRODUCT_MODAL.rowIdx;
+    if (idx >= 0 && BENEFIT_ROWS[idx]) {
+      BENEFIT_ROWS[idx].productIds = ids;
+    }
+    document.getElementById('mmProductModal').style.display = 'none';
+    renderBenefits();
+    FuloMaToast.success('已选择 ' + ids.length + ' 件适用商品');
+  });
+
   function renderBenefits() {
     var box = document.getElementById('lvBenefits');
-    document.getElementById('lvBeneEmpty').style.display = BENEFIT_ROWS.length ? 'none' : 'flex';
+    var empty = document.getElementById('lvBeneEmpty');
+    empty.style.display = BENEFIT_ROWS.length ? 'none' : 'flex';
+    var cats = allCategories();
     box.innerHTML = BENEFIT_ROWS.map(function (b, i) {
+      var typeSel = '<select class="fl-select" data-bf="type" style="width:110px;">'
+        + Object.keys(BENE_TYPES).map(function (k) { return '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + BENE_TYPES[k].label + '</option>'; }).join('')
+        + '</select>';
+      var fields = '';
       if (b.type === 'discount') {
-        return '<div class="mm-bene-row" data-bi="' + i + '">'
-          + '<select class="fl-select" data-bf="type"><option value="discount" selected>商品折扣</option><option value="coupon">优惠券发放</option></select>'
-          + '<input class="fl-input" data-bf="value" type="number" min="0" max="100" step="0.1" placeholder="折扣百分比 0-100" value="' + esc(b.value) + '">'
-          + '<span style="font-size:13px;color:var(--text-tertiary);">%</span>'
-          + '<button class="btn btn-sm" type="button" data-bdel="' + i + '">删除</button></div>';
+        var scope = b.scope || 'all';
+        var scopeSel = '<select class="fl-select" data-bf="scope" style="width:120px;">'
+          + '<option value="all"' + (scope === 'all' ? ' selected' : '') + '>全部商品</option>'
+          + '<option value="category"' + (scope === 'category' ? ' selected' : '') + '>指定分类</option>'
+          + '<option value="products"' + (scope === 'products' ? ' selected' : '') + '>指定商品</option>'
+          + '</select>';
+        fields = scopeSel
+          + '<input class="fl-input" data-bf="value" type="number" min="0" max="100" step="0.1" placeholder="0-100" style="width:90px;" value="' + esc(b.value == null ? '' : b.value) + '">'
+          + '<span style="font-size:13px;color:var(--text-tertiary);">%</span>';
+        if (scope === 'category') {
+          fields += '<select class="fl-select" data-bf="category" style="min-width:160px;">'
+            + '<option value="">请选择分类</option>'
+            + cats.map(function (c) { return '<option value="' + esc(c) + '"' + (b.category === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('')
+            + '</select>';
+        } else if (scope === 'products') {
+          var pids = b.productIds || [];
+          fields += '<span style="font-size:12px;color:var(--text-secondary);">已选 ' + pids.length + ' 件</span>'
+            + '<button class="btn btn-sm" type="button" data-bf="pickProducts" data-bi="' + i + '">选择商品</button>';
+        }
+      } else if (b.type === 'coupon') {
+        var coupons = activeCoupons();
+        var selHtml = '<select class="fl-select" data-bf="couponId" style="min-width:200px;flex:1;">'
+          + '<option value="">请选择优惠券</option>'
+          + coupons.map(function (c) {
+              return '<option value="' + c.id + '"' + (b.couponId === c.id ? ' selected' : '') + '>' + couponDisplay(c) + '</option>';
+            }).join('')
+          + '</select>';
+        var noCoupon = coupons.length
+          ? ''
+          : '<span style="font-size:12px;color:var(--color-warning,#faad14);">商户暂无生效优惠券，请先到「营销中心 - 优惠券」创建</span>';
+        fields = selHtml
+          + '<input class="fl-input" data-bf="qty" type="number" min="1" step="1" style="width:90px;" placeholder="张数" value="' + esc(b.qty || '') + '">'
+          + noCoupon;
+      } else {
+        fields = '<span style="font-size:13px;color:var(--text-tertiary);">' + esc(BENE_TYPES[b.type] && BENE_TYPES[b.type].placeholder || '') + '</span>';
       }
       return '<div class="mm-bene-row" data-bi="' + i + '">'
-        + '<select class="fl-select" data-bf="type"><option value="discount">商品折扣</option><option value="coupon" selected>优惠券发放</option></select>'
-        + '<input class="fl-input" data-bf="couponName" placeholder="券名称，如：满减券 $10" value="' + esc(b.couponName || '') + '">'
-        + '<input class="fl-input" data-bf="qty" type="number" min="1" step="1" style="width:110px;" placeholder="发放张数" value="' + esc(b.qty || 1) + '">'
+        + typeSel
+        + fields
         + '<button class="btn btn-sm" type="button" data-bdel="' + i + '">删除</button></div>';
     }).join('');
   }
+
   function readBenefits() {
-    var box = document.getElementById('lvBenefits');
-    var rows = box.querySelectorAll('.mm-bene-row');
+    var rows = document.getElementById('lvBenefits').querySelectorAll('.mm-bene-row');
     var out = [];
     for (var i = 0; i < rows.length; i++) {
       var sel = rows[i].querySelector('[data-bf="type"]');
       var type = sel ? sel.value : 'discount';
       if (type === 'discount') {
         var v = rows[i].querySelector('[data-bf="value"]');
-        out.push({ type: 'discount', value: Number(v ? v.value : 0) });
-      } else {
-        var n = rows[i].querySelector('[data-bf="couponName"]');
+        var scopeSel = rows[i].querySelector('[data-bf="scope"]');
+        var scope = scopeSel ? scopeSel.value : 'all';
+        var catSel = rows[i].querySelector('[data-bf="category"]');
+        out.push({
+          type: 'discount',
+          scope: scope,
+          category: (scope === 'category' && catSel) ? catSel.value : '',
+          productIds: scope === 'products' ? (BENEFIT_ROWS[i] && BENEFIT_ROWS[i].productIds ? BENEFIT_ROWS[i].productIds.slice() : []) : [],
+          value: v && v.value ? Number(v.value) : 0
+        });
+      } else if (type === 'coupon') {
+        var cidSel = rows[i].querySelector('[data-bf="couponId"]');
         var q = rows[i].querySelector('[data-bf="qty"]');
-        out.push({ type: 'coupon', couponName: n ? n.value.trim() : '', qty: Number(q ? q.value : 1) });
+        var couponId = cidSel ? cidSel.value : '';
+        var c = couponId ? couponOf(couponId) : null;
+        out.push({
+          type: 'coupon',
+          couponId: couponId,
+          couponName: c ? c.name : '',
+          qty: q && q.value ? Number(q.value) : 1
+        });
+      } else {
+        out.push({ type: type });
       }
     }
     return out;
   }
 
+  /* ─── 打开新增/编辑弹窗 ─── */
   function openEditModal(levelId) {
     var isEdit = !!levelId;
-    document.getElementById('mmEditTitle').textContent = isEdit ? '编辑等级' : '新增等级';
     var l = isEdit ? levelOf(levelId) : null;
+    var color = (l && l.color) || LEVEL_COLORS[((l && l.level) || 1) % LEVEL_COLORS.length];
     document.getElementById('lvId').value = isEdit ? l.id : '';
+    document.getElementById('lvColor').value = color;
     document.getElementById('lvName').value = isEdit ? l.name : '';
-    document.getElementById('lvLevel').value = isEdit ? (l.level || '') : '';
+
+    var inUse = isEdit ? FuloMaStore.list('mm_members').filter(function (m) { return m.levelId === levelId; }).length : 0;
+    var lvInput = document.getElementById('lvLevel');
+    lvInput.value = isEdit ? (l.level || '') : '';
+    if (isEdit && inUse > 0) {
+      lvInput.setAttribute('disabled', 'disabled');
+      lvInput.style.opacity = '.6';
+      document.getElementById('lvLevelHelp').textContent = '该等级下有 ' + inUse + ' 位在册会员，等级值锁定不可修改';
+    } else {
+      lvInput.removeAttribute('disabled');
+      lvInput.style.opacity = '1';
+      document.getElementById('lvLevelHelp').textContent = isEdit
+        ? '该等级当前无在册会员，可调整等级值；修改后将影响后续升降级计算链路'
+        : '新增后可随时调整等级值';
+    }
+
     var up = (l && l.upThreshold) || {};
     var down = (l && l.downThreshold) || {};
-    document.getElementById('lvUpTotal').value = isEdit ? (up.total || 0) : '';
-    document.getElementById('lvUpMonthly').value = isEdit ? (up.monthly || 0) : '';
-    document.getElementById('lvUpQuarterly').value = isEdit ? (up.quarterly || 0) : '';
-    document.getElementById('lvDownTotal').value = isEdit ? (down.total || 0) : '';
-    document.getElementById('lvDownMonthly').value = isEdit ? (down.monthly || 0) : '';
-    document.getElementById('lvDownQuarterly').value = isEdit ? (down.quarterly || 0) : '';
+    document.getElementById('lvUpTotal').value = isEdit ? (up.total || '') : '';
+    document.getElementById('lvUpMonthly').value = isEdit ? (up.monthly || '') : '';
+    document.getElementById('lvUpQuarterly').value = isEdit ? (up.quarterly || '') : '';
+    document.getElementById('lvDownTotal').value = isEdit ? (down.total || '') : '';
+    document.getElementById('lvDownMonthly').value = isEdit ? (down.monthly || '') : '';
+    document.getElementById('lvDownQuarterly').value = isEdit ? (down.quarterly || '') : '';
+
     BENEFIT_ROWS = isEdit ? JSON.parse(JSON.stringify(l.benefitItems || [])) : [];
+    // 兼容旧数据：给 discount 补全默认 scope
+    BENEFIT_ROWS.forEach(function (b) {
+      if (b.type === 'discount') {
+        if (!b.scope) b.scope = 'all';
+        if (!b.category) b.category = '';
+        if (!b.productIds) b.productIds = [];
+      }
+    });
     renderBenefits();
+    renderColorChips(color);
+
     ['lvUpErr', 'lvDownErr', 'lvBeneErr'].forEach(function (id) { document.getElementById(id).textContent = ''; });
+
+    document.getElementById('mmEditTitle').textContent = isEdit ? '编辑等级' : '新增等级';
+    updatePreview();
     document.getElementById('mmEditModal').style.display = 'flex';
   }
 
@@ -627,7 +951,10 @@
     if (!name) { FuloMaToast.warning('请填写会员名称'); return false; }
     if (list.some(function (l) { return l.name === name && l.id !== id; })) { FuloMaToast.error('会员名称「' + name + '」已存在'); return false; }
     if (!lvNum || lvNum < 1 || lvNum > 99) { FuloMaToast.error('会员等级需为 1-99 的整数'); return false; }
-    if (list.some(function (l) { return Number(l.level) === lvNum && l.id !== id; })) { FuloMaToast.error('等级值 Lv' + lvNum + ' 已被「' + (list.filter(function (l) { return Number(l.level) === lvNum; })[0] || {}).name + '」占用'); return false; }
+    if (list.some(function (l) { return Number(l.level) === lvNum && l.id !== id; })) {
+      var conflict = list.filter(function (l) { return Number(l.level) === lvNum; })[0] || {};
+      FuloMaToast.error('等级值 Lv' + lvNum + ' 已被「' + (conflict.name || '—') + '」占用'); return false;
+    }
 
     var dims = [['total', '累计消费'], ['monthly', '每月消费'], ['quarterly', '每季度消费']];
     var up = {}, down = {};
@@ -637,18 +964,23 @@
       down[k] = Number(document.getElementById('lvDown' + k.charAt(0).toUpperCase() + k.slice(1)).value);
       if (isNaN(up[k]) || up[k] < 0) { setErr('lvUpErr', label + '的升级阈值需为不小于 0 的数字'); continue; }
       if (isNaN(down[k]) || down[k] < 0) { setErr('lvDownErr', label + '的降价阈值需为不小于 0 的数字'); continue; }
-      if (down[k] >= up[k]) { setErr('lvDownErr', label + '的降价阈值需低于升级阈值'); }
+      if (down[k] >= up[k]) { setErr('lvDownErr', label + '的降价阈值需低于升级阈值（$' + up[k] + '）'); }
     }
 
     var benes = readBenefits();
     if (!benes.length) { setErr('lvBeneErr', '请至少添加一项权益'); }
+    var seenCouponIds = {};
     for (var j = 0; j < benes.length; j++) {
       if (benes[j].type === 'discount') {
-        if (isNaN(benes[j].value) || benes[j].value < 0 || benes[j].value > 100) { setErr('lvBeneErr', '商品折扣需为 0-100 的数字'); break; }
-      } else if (!benes[j].couponName) {
-        setErr('lvBeneErr', '请填写优惠券名称'); break;
-      } else if (!benes[j].qty || benes[j].qty < 1) {
-        setErr('lvBeneErr', '优惠券发放张数需不小于 1'); break;
+        if (isNaN(benes[j].value) || benes[j].value <= 0 || benes[j].value > 100) { setErr('lvBeneErr', '商品折扣需为 0-100 的数字'); break; }
+        if (benes[j].scope === 'category' && !benes[j].category) { setErr('lvBeneErr', '请选择商品分类'); break; }
+        if (benes[j].scope === 'products' && (!benes[j].productIds || !benes[j].productIds.length)) { setErr('lvBeneErr', '请至少选择一件适用商品'); break; }
+      } else if (benes[j].type === 'coupon') {
+        if (!benes[j].couponId) { setErr('lvBeneErr', '请选择一张优惠券'); break; }
+        if (!couponOf(benes[j].couponId)) { setErr('lvBeneErr', '所选优惠券不存在或已失效'); break; }
+        if (seenCouponIds[benes[j].couponId]) { setErr('lvBeneErr', '同一张优惠券只能配置一次'); break; }
+        seenCouponIds[benes[j].couponId] = true;
+        if (!benes[j].qty || benes[j].qty < 1) { setErr('lvBeneErr', '优惠券发放张数需不小于 1'); break; }
       }
     }
     return ok ? { name: name, level: lvNum, up: up, down: down, benes: benes } : false;
@@ -659,17 +991,24 @@
     var v = validateLevel();
     if (!v) return;
     var id = document.getElementById('lvId').value;
+    var color = document.getElementById('lvColor').value || LEVEL_COLORS[v.level % LEVEL_COLORS.length];
     var payload = {
       merchantId: MERCHANT_ID,
       name: v.name,
       level: v.level,
       scope: 'GLOBAL',
+      siteScope: ['ALL'],
       currency: CUR,
+      color: color,
       threshold: v.up.total,
       upThreshold: v.up,
       downThreshold: v.down,
       benefitItems: v.benes,
-      benefits: v.benes.map(function (b) { return b.type === 'discount' ? '商品折扣 ' + b.value + '%' : '优惠券：' + b.couponName + ' ×' + b.qty; }).join(' · ')
+      benefits: v.benes.map(function (b) {
+        if (b.type === 'discount') return '商品折扣 ' + b.value + '% ' + discountScopeText(b);
+        if (b.type === 'coupon')   return '优惠券：' + b.couponName + ' ×' + b.qty;
+        return b.type;
+      }).join(' · ')
     };
     if (id) {
       FuloMaStore.update('mm_levels', id, payload);
@@ -787,32 +1126,95 @@
   });
   document.getElementById('mmEditSave').addEventListener('click', saveLevel);
 
+  /* 新增权益预设按钮 */
   document.getElementById('lvAddDiscount').addEventListener('click', function () {
-    BENEFIT_ROWS.push({ type: 'discount', value: 5 }); renderBenefits();
-    FuloMaToast.info('已添加商品折扣权益，请填写折扣百分比');
+    BENEFIT_ROWS.push({ type: 'discount', scope: 'all', category: '', productIds: [], value: 5 }); renderBenefits();
+    FuloMaToast.info('已添加商品折扣权益，请设置折扣与适用范围');
   });
   document.getElementById('lvAddCoupon').addEventListener('click', function () {
-    BENEFIT_ROWS.push({ type: 'coupon', couponName: '', qty: 1 }); renderBenefits();
-    FuloMaToast.info('已添加优惠券发放权益，请填写券名称与张数');
-  });
-  document.getElementById('lvBenefits').addEventListener('click', function (e) {
-    var del = e.target.closest('[data-bdel]');
-    if (del) { BENEFIT_ROWS.splice(Number(del.getAttribute('data-bdel')), 1); renderBenefits(); FuloMaToast.info('权益项已移除'); }
-  });
-  document.getElementById('lvBenefits').addEventListener('change', function (e) {
-    var sel = e.target.closest('[data-bf="type"]');
-    if (!sel) return;
-    var row = sel.closest('.mm-bene-row');
-    var idx = Number(row.getAttribute('data-bi'));
-    BENEFIT_ROWS[idx] = sel.value === 'discount' ? { type: 'discount', value: 5 } : { type: 'coupon', couponName: '', qty: 1 };
-    renderBenefits();
+    BENEFIT_ROWS.push({ type: 'coupon', couponId: '', qty: 1 }); renderBenefits();
+    FuloMaToast.info('已添加优惠券权益，请选择优惠券并填写发放张数');
   });
 
-  /* ─── 弹窗关闭 ─── */
+  /* 权益行：删除 / 类型切换（保留已有字段值） */
+  document.getElementById('lvBenefits').addEventListener('click', function (e) {
+    var del = e.target.closest('[data-bdel]');
+    if (del) {
+      var idx = Number(del.getAttribute('data-bdel'));
+      BENEFIT_ROWS.splice(idx, 1);
+      renderBenefits();
+      updatePreview();
+      FuloMaToast.info('权益项已移除');
+      return;
+    }
+    var pick = e.target.closest('[data-bf="pickProducts"]');
+    if (pick) {
+      var pidx = Number(pick.getAttribute('data-bi'));
+      openProductModal(pidx);
+    }
+  });
+  document.getElementById('lvBenefits').addEventListener('change', function (e) {
+    var typeSel = e.target.closest('[data-bf="type"]');
+    var scopeSel = e.target.closest('[data-bf="scope"]');
+    var row = e.target.closest('.mm-bene-row');
+    if (!row) return;
+    var idx = Number(row.getAttribute('data-bi'));
+
+    if (typeSel) {
+      var prev = BENEFIT_ROWS[idx] || {};
+      var newType = typeSel.value;
+      if (prev.type === newType) return;
+      // 保留已有字段值，切换类型
+      var keep = { type: newType };
+      if (prev.value != null) keep.value = prev.value;
+      if (prev.scope != null) keep.scope = prev.scope;
+      if (prev.category != null) keep.category = prev.category;
+      if (prev.productIds != null) keep.productIds = prev.productIds;
+      if (prev.couponId != null) keep.couponId = prev.couponId;
+      if (prev.couponName != null) keep.couponName = prev.couponName;
+      if (prev.qty != null) keep.qty = prev.qty;
+      BENEFIT_ROWS[idx] = keep;
+      renderBenefits();
+      FuloMaToast.info('权益类型已切换为「' + BENE_TYPES[newType].label + '」，已保留已填字段');
+      return;
+    }
+    if (scopeSel) {
+      var newScope = scopeSel.value;
+      if (!BENEFIT_ROWS[idx]) BENEFIT_ROWS[idx] = {};
+      BENEFIT_ROWS[idx].scope = newScope;
+      if (newScope === 'category') {
+        // 保留已有 category
+      } else if (newScope === 'products') {
+        if (!BENEFIT_ROWS[idx].productIds) BENEFIT_ROWS[idx].productIds = [];
+      }
+      renderBenefits();
+    }
+  });
+
+  /* 颜色 chips 选择 */
+  document.getElementById('lvColorChips').addEventListener('click', function (e) {
+    var chip = e.target.closest('[data-color]');
+    if (!chip) return;
+    var c = chip.getAttribute('data-color');
+    document.getElementById('lvColor').value = c;
+    renderColorChips(c);
+    updatePreview();
+  });
+
+  /* 表单输入：实时预览 */
+  ['lvName', 'lvLevel', 'lvUpTotal', 'lvUpMonthly', 'lvUpQuarterly'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('input', updatePreview);
+  });
+
+  /* 弹窗关闭时清理禁用状态 */
   Array.prototype.forEach.call(document.querySelectorAll('[data-modal-close]'), function (btn) {
     btn.addEventListener('click', function () {
       var modal = btn.closest('.modal-backdrop');
       if (modal) modal.style.display = 'none';
+      // 清理等级输入框的 disabled 状态，避免影响下次新增
+      var lv = document.getElementById('lvLevel');
+      if (lv) { lv.removeAttribute('disabled'); lv.style.opacity = '1'; }
     });
   });
 

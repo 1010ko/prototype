@@ -228,9 +228,24 @@
   FuloMaTabs.openTab('merchant-payment-auth');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'merchant-payment-auth');
 
-  // ── 数据初始化 ──
+  // ── 数据源统一：直接读写 TDB，消除 FuloMaStore 双源桥接 ──
+  // payAuthApps → TDB.payAuthApps（授权申请）
+  // merchantPayMethods → TDB.merchantPaymentSettings（商户支付配置）
   FuloMaStore.init('payAuthApps', (window.TDB && TDB.payAuthApps) || []);
-  FuloMaStore.init('merchantPayMethods', (window.TDB && TDB.paymentMethods) || []);
+  FuloMaStore.init('merchantPayMethods', (window.TDB && TDB.merchantPaymentSettings) || []);
+
+  // 授权申请数据适配层
+  var authStore = {
+    list: function (fn) { var a=(window.TDB&&TDB.payAuthApps)||[]; return fn?a.filter(fn):a.slice(); },
+    get: function (id) { var a=(window.TDB&&TDB.payAuthApps)||[]; for(var i=0;i<a.length;i++) if(a[i].id===id) return a[i]; return null; },
+    update: function (id, data) { var a=(window.TDB&&TDB.payAuthApps)||[]; for(var i=0;i<a.length;i++){ if(a[i].id===id){ Object.assign(a[i],data); return a[i]; } } return null; }
+  };
+  // 商户支付方式适配层
+  var mpStore = {
+    list: function (fn) { var a=(window.TDB&&TDB.merchantPaymentSettings)||[]; return fn?a.filter(fn):a.slice(); },
+    get: function (id) { var a=(window.TDB&&TDB.merchantPaymentSettings)||[]; for(var i=0;i<a.length;i++) if(a[i].id===id) return a[i]; return null; },
+    update: function (id, data) { var a=(window.TDB&&TDB.merchantPaymentSettings)||[]; for(var i=0;i<a.length;i++){ if(a[i].id===id){ Object.assign(a[i],data); return a[i]; } } return null; }
+  };
 
   // ── 查找辅助 ──
   function findMerchant(id) {
@@ -280,7 +295,7 @@
   function getFilteredApps() {
     var kw = (document.getElementById('appSearch').value || '').trim().toLowerCase();
     var sf = document.getElementById('appStatusFilter').value;
-    return FuloMaStore.list('payAuthApps', function(a) {
+    return authStore.list( function(a) {
       var mk = !kw || merchantName(a.merchantId).toLowerCase().indexOf(kw) > -1 || (a.methodName || '').toLowerCase().indexOf(kw) > -1;
       var ms = !sf || a.status === sf;
       return mk && ms;
@@ -378,7 +393,7 @@
   function getFilteredMatrix() {
     var kw = (document.getElementById('mxSearch').value || '').trim().toLowerCase();
     var sf = document.getElementById('mxStatusFilter').value;
-    return FuloMaStore.list('merchantPayMethods', function(m) {
+    return mpStore.list( function(m) {
       var mk = !kw || merchantName(m.merchantId).toLowerCase().indexOf(kw) > -1 || siteName(m.siteId).toLowerCase().indexOf(kw) > -1 || (m.name || '').toLowerCase().indexOf(kw) > -1;
       var ms = !sf || m.status === sf;
       return mk && ms;
@@ -497,7 +512,7 @@
     var now = new Date();
     var ts = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
 
-    FuloMaStore.update('payAuthApps', appId, {
+    authStore.update( appId, {
       status: action === 'approve' ? 'approved' : 'rejected',
       reviewedAt: ts,
       reviewer: '运营管理员',
@@ -506,7 +521,7 @@
 
     // 通过申请时，同步将对应支付方式授权状态改为 active
     if (action === 'approve' && a.methodId) {
-      FuloMaStore.update('merchantPayMethods', a.methodId, { status: 'active' });
+      mpStore.update( a.methodId, { status: 'active' });
     }
 
     document.getElementById('reviewModal').style.display = 'none';
@@ -523,7 +538,7 @@
     var newStatus = statusMap[action];
     if (!newStatus) return;
 
-    FuloMaStore.update('merchantPayMethods', methodId, { status: newStatus });
+    mpStore.update( methodId, { status: newStatus });
     document.getElementById('authModal').style.display = 'none';
     renderMatrix();
     var msgMap = { grant: '已授权开通', revoke: '已取消授权', enable: '已启用', disable: '已停用' };

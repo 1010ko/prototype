@@ -170,17 +170,12 @@
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.6" r="0.9" fill="currentColor"/></svg>
         <div>
           本页为商户<b>订单视角</b>：<b>履约由平台完成</b>——订单进入履约后，由平台按供应商库存与配额<b>统一分配订单</b>，并由<b>供应商执行发货/发码</b>；商户侧不参与发货与核销环节。
-          商户可在此<b>发起履约</b>（单条或批量提交至平台履约队列），并可通过「自动履约」开关让新支付订单自动提交，无需人工点击。
         </div>
       </div>
 
       <!-- Toolbar + Table -->
       <div class="table-wrap">
         <div class="batch-bar" style="padding:16px 20px;border-bottom:1px solid var(--border-color-split);">
-          <button class="btn btn-primary" id="btnBatchFulfill" disabled>
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8.5l3.5 3.5L14 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 13h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            开始履约
-          </button>
           <button class="btn" id="btnExportAll">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 3h10v10H3z" stroke="currentColor" stroke-width="1.5"/><path d="M3 6h10M6 3v10" stroke="currentColor" stroke-width="1.5"/></svg>
             导出表格
@@ -189,11 +184,6 @@
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 3h10v10H3z" stroke="currentColor" stroke-width="1.5"/><path d="M3 6h10M6 3v10" stroke="currentColor" stroke-width="1.5"/></svg>
             导出选中
           </button>
-          <div class="auto-fulfill" id="autoFulfillWrap">
-            <span class="switch" id="autoFulfillSwitch" role="switch" aria-checked="false" tabindex="0"><span class="switch__thumb"></span></span>
-            <span class="auto-fulfill__label">自动履约</span>
-            <span class="auto-fulfill__state" id="autoFulfillState">已关闭 · 需手动发起</span>
-          </div>
           <div style="flex:1;"></div>
           <span style="font-size:13px;color:var(--text-secondary);">共 <span id="totalRecords">0</span> 条 · 已选 <span id="selectedCount">0</span> 项</span>
         </div>
@@ -444,9 +434,6 @@
   var selectedMap = {};
   function selectedIds() { return Object.keys(selectedMap); }
   function refreshBatchBar() {
-    var ids = selectedIds();
-    var btn = document.getElementById('btnBatchFulfill');
-    if (btn) btn.disabled = (ids.length === 0);
     var sel = document.getElementById('selectAll');
     if (sel) {
       var boxes = document.querySelectorAll('.row-checkbox');
@@ -455,78 +442,6 @@
       sel.checked = boxes.length > 0 && checkedInPage === boxes.length;
       sel.indeterminate = checkedInPage > 0 && checkedInPage < boxes.length;
     }
-  }
-
-  // ── 提交履约：商户发起 → 平台订单分配 → 供应商履约 ──
-  function submitFulfill(ids) {
-    var list = FuloMaStore.list('mallOrders');
-    var done = [], skip = [];
-    for (var i = 0; i < ids.length; i++) {
-      var hit = false;
-      for (var j = 0; j < list.length; j++) {
-        if (list[j].id === ids[i]) {
-          hit = true;
-          if (list[j].status === 'paid') { list[j].status = 'fulfilling'; done.push(ids[i]); }
-          else { skip.push(ids[i] + '（' + (ORDER_STATUS_MAP[list[j].status] ? ORDER_STATUS_MAP[list[j].status].label : list[j].status) + '）'); }
-          break;
-        }
-      }
-      if (!hit) skip.push(ids[i] + '（不存在）');
-    }
-    FuloMaStore.init('mallOrders', list);
-    selectedMap = {};
-    renderTable();
-    if (done.length) {
-      FuloMaToast.success(done.length + ' 笔订单已提交平台履约队列 · 等待分配供应商');
-    }
-    if (skip.length) {
-      FuloMaToast.warning(skip.length + ' 笔跳过（仅「待履约」可发起）：' + skip.slice(0, 3).join('、') + (skip.length > 3 ? ' 等' : ''));
-    }
-    if (!done.length && !skip.length) FuloMaToast.warning('未选中任何订单');
-  }
-
-  // ── 自动履约开关（站点级）
-  // 2026-10-13：与「系统管理 - 系统配置」的 order.auto.fulfill 共用同一份存档；
-  // 系统配置保存后由 localStorage 权威值决定开关状态，本页切换也会回写同一份存档。
-  var POLICY_KEY = 'mallFulfillPolicy';
-  var SYS_CFG_KEY = 'fuloma:sys-config:' + FuloMaTenant.merchantId() + ':' + SITE_ID;
-  function readSysCfg(k) {
-    try {
-      var o = JSON.parse(localStorage.getItem(SYS_CFG_KEY) || 'null');
-      return (o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k)) ? o[k] : null;
-    } catch (e) { return null; }
-  }
-  function writeSysCfg(k, v) {
-    try {
-      var o = JSON.parse(localStorage.getItem(SYS_CFG_KEY) || '{}');
-      if (!o || typeof o !== 'object') o = {};
-      o[k] = v;
-      localStorage.setItem(SYS_CFG_KEY, JSON.stringify(o));
-    } catch (e) {}
-  }
-  FuloMaStore.init(POLICY_KEY, FuloMaStore.list(POLICY_KEY).length ? FuloMaStore.list(POLICY_KEY) : [{ id: 'auto-fulfill-' + SITE_ID, siteId: SITE_ID, enabled: false }]);
-  function isAutoFulfill() {
-    var sys = readSysCfg('order.auto.fulfill');
-    if (sys !== null && sys !== undefined) return !!sys;
-    var p = FuloMaStore.list(POLICY_KEY);
-    for (var i = 0; i < p.length; i++) { if (p[i].id === 'auto-fulfill-' + SITE_ID) return !!p[i].enabled; }
-    return false;
-  }
-  function setAutoFulfill(on) {
-    var p = FuloMaStore.list(POLICY_KEY);
-    for (var i = 0; i < p.length; i++) { if (p[i].id === 'auto-fulfill-' + SITE_ID) { p[i].enabled = on; } }
-    FuloMaStore.init(POLICY_KEY, p);
-    writeSysCfg('order.auto.fulfill', !!on);
-    renderAutoFulfill();
-  }
-  function renderAutoFulfill() {
-    var on = isAutoFulfill();
-    var sw = document.getElementById('autoFulfillSwitch');
-    var wrap = document.getElementById('autoFulfillWrap');
-    var state = document.getElementById('autoFulfillState');
-    if (sw) { sw.classList.toggle('switch--checked', on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); }
-    if (wrap) wrap.classList.toggle('auto-fulfill--on', on);
-    if (state) state.textContent = on ? '已开启 · 新支付订单自动提交平台履约' : '已关闭 · 需手动发起履约';
   }
 
   // ── 金额渲染（BR-63：1 商城 = 1 币种；BR-65：售价含税，无运费/税费行）──
@@ -564,17 +479,10 @@
       .replace(/'/g, '&#39;');
   }
 
-  // ── 构建操作按钮：仅「详情 / 取消订单」（履约由平台接管，商户不再发货/完结）──
-  var CANCELABLE = { pending:1, paid:1 };
+  // ── 构建操作按钮：仅「详情」（履约由平台接管，商户不再发货/完结/取消）──
   function buildOps(o) {
     var oid = esc(o.id);
-    var ops = '<a class="action-link" data-act="detail" data-id="'+oid+'">详情</a>';
-    if (CANCELABLE[o.status]) {
-      ops += '<a class="action-link action-link-danger" data-act="cancel" data-id="'+oid+'">取消订单</a>';
-    } else {
-      ops += '<a class="action-link action-link--disabled" title="订单已进入履约流程，由平台分配供应商执行；如需终止请联系平台处理" data-act="cancelBlocked" data-id="'+oid+'">取消订单</a>';
-    }
-    return ops;
+    return '<a class="action-link" data-act="detail" data-id="'+oid+'">详情</a>';
   }
 
   // ── KPI 按当前商城站点收敛 ──
@@ -683,60 +591,6 @@
     refreshBatchBar();
   }
 
-  // ── 取消订单弹窗（7.5.1） ──
-  function openCancelModal(orderId) {
-    var backdrop = document.createElement('div');
-    backdrop.className = 'modal-backdrop';
-    backdrop.style.display = 'flex';
-    var modal = document.createElement('div');
-    modal.className = 'modal';
-    modal.innerHTML =
-      '<div class="modal__header"><span>取消订单 · '+esc(orderId)+'</span><span class="drawer__close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;color:var(--text-tertiary);">×</span></div>'+
-      '<div class="modal__body">'+
-        '<div class="form-item" style="margin-bottom:16px;">'+
-          '<label class="form-item__label form-item__label--required">取消原因</label>'+
-          '<select class="fl-select" id="cancelReason" style="width:100%;">'+
-            '<option value="">请选择取消原因</option>'+
-            '<option value="user_cancel">用户主动取消</option>'+
-            '<option value="cannot_fulfill">商品无法履约</option>'+
-            '<option value="pay_timeout">支付超时</option>'+
-            '<option value="duplicate">重复订单</option>'+
-            '<option value="risk_block">风控拦截</option>'+
-          '</select>'+
-          '<div class="form-item__error" id="cancelReasonErr"></div>'+
-        '</div>'+
-        '<div class="form-item" style="margin-bottom:0;">'+
-          '<label class="form-item__label">备注</label>'+
-          '<textarea class="fl-textarea" id="cancelRemark" placeholder="内部备注信息（选填）" style="width:100%;min-height:80px;resize:vertical;"></textarea>'+
-        '</div>'+
-      '</div>'+
-      '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-danger" data-modal-save>确认取消</button></div>';
-    backdrop.appendChild(modal);
-    document.body.appendChild(backdrop);
-    function close() { backdrop.remove(); }
-    modal.querySelector('[data-modal-close]').addEventListener('click', close);
-    backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
-    modal.querySelector('[data-modal-save]').addEventListener('click', function() {
-      var reason = document.getElementById('cancelReason').value;
-      var errEl = document.getElementById('cancelReasonErr');
-      if (!reason) {
-        errEl.textContent = '请选择取消原因';
-        return;
-      }
-      errEl.textContent = '';
-      // 更新订单状态
-      var list = FuloMaStore.list('mallOrders');
-      var idx = -1;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].id === orderId) { list[i].status = 'closed'; idx = i; break; }
-      }
-      FuloMaStore.init('mallOrders', list);
-      close();
-      renderTable();
-      FuloMaToast.warning('订单 ' + orderId + ' 已取消');
-    });
-  }
-
   // ── 行内操作事件委托 ──
   document.addEventListener('click', function(e) {
     var link = e.target.closest('[data-act]');
@@ -745,10 +599,6 @@
     var orderId = link.getAttribute('data-id');
     if (act === 'detail') {
       window.location.href = 'mall-order-detail.html?orderNo=' + encodeURIComponent(orderId) + '&id=' + encodeURIComponent(orderId) + '&siteId=' + encodeURIComponent(SITE_ID);
-    } else if (act === 'cancel') {
-      openCancelModal(orderId);
-    } else if (act === 'cancelBlocked') {
-      FuloMaToast.warning('订单 ' + orderId + ' 已由平台接管履约，商户侧不可取消；请走平台售后/工单处理');
     }
   });
 
@@ -767,45 +617,6 @@
       if (e.target.checked) { selectedMap[rid] = true; } else { delete selectedMap[rid]; }
       updateSelectedCount();
     }
-  });
-
-  // ── 批量：开始履约（提交平台履约队列）──
-  document.getElementById('btnBatchFulfill').addEventListener('click', function() {
-    var ids = selectedIds();
-    if (!ids.length) { FuloMaToast.warning('请先勾选要履约的订单'); return; }
-    FuloMaConfirm.show({
-      title: '开始履约',
-      content: '将选中的 ' + ids.length + ' 笔订单提交至平台履约队列，由平台分配供应商完成发货/发码。确认继续？',
-      okText: '提交履约',
-      onOk: function() { submitFulfill(selectedIds()); }
-    });
-  });
-
-  // ── 自动履约开关 ──
-  function toggleAutoFulfill() {
-    var next = !isAutoFulfill();
-    if (!next) {
-      setAutoFulfill(false);
-      FuloMaToast.warning('已关闭自动履约，新支付订单需手动发起');
-      return;
-    }
-    FuloMaConfirm.show({
-      title: '开启自动履约',
-      content: '开启后，「待履约」订单将在支付完成后自动提交平台分配供应商（跳过人工点击）。是否开启？',
-      okText: '开启',
-      onOk: function() {
-        setAutoFulfill(true);
-        var list = FuloMaStore.list('mallOrders');
-        var ids = [];
-        for (var i = 0; i < list.length; i++) { if (list[i].status === 'paid') ids.push(list[i].id); }
-        if (ids.length) { submitFulfill(ids); }
-        FuloMaToast.success('自动履约已开启' + (ids.length ? '，已补提 ' + ids.length + ' 笔待履约订单' : '，暂无待履约订单'));
-      }
-    });
-  }
-  document.getElementById('autoFulfillSwitch').addEventListener('click', toggleAutoFulfill);
-  document.getElementById('autoFulfillSwitch').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleAutoFulfill(); }
   });
 
   // ── 筛选事件 ──
@@ -847,7 +658,6 @@
   // ── 初始渲染（骨架 → 数据）──
   renderSiteFilter();
   renderLoading();
-  renderAutoFulfill();
   setTimeout(function() { renderTable(); }, 260);
 
   } /* ── end: FuloMaTenant.guardMall('Mall Orders') ── */
