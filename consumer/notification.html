@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>FuloMax - 消息通知</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="consumer.css?v=5">
+  <style>
+    .nt-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:16px 0; }
+    .nt-kpi { background:var(--surface-1); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px; }
+    .nt-kpi__label { font-size:12px; color:var(--text-3); }
+    .nt-kpi__value { font-size:24px; font-weight:700; color:var(--text-1); margin-top:6px; }
+    .nt-item { display:flex; gap:14px; align-items:flex-start; padding:16px 18px; border-bottom:1px solid var(--line); cursor:pointer; }
+    .nt-item:last-child { border-bottom:none; }
+    .nt-item:hover { background:var(--surface-2); }
+    .nt-item.is-unread { background:rgba(93,90,248,.06); }
+    .nt-item__icon { width:38px; height:38px; flex:none; border-radius:11px; display:flex; align-items:center; justify-content:center; background:var(--surface-3); color:var(--primary); }
+    .nt-item__main { flex:1; min-width:0; }
+    .nt-item__title { font-size:14px; font-weight:600; color:var(--text-1); display:flex; align-items:center; gap:8px; }
+    .nt-item.is-unread .nt-item__title::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--danger); flex:none; }
+    .nt-item__sum { font-size:12.5px; color:var(--text-3); margin-top:5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nt-item__meta { font-size:11.5px; color:var(--text-4); margin-top:8px; display:flex; gap:10px; flex-wrap:wrap; }
+    .nt-item__act { display:flex; gap:10px; flex:none; align-items:center; }
+    .nt-item__act a { font-size:12px; color:var(--primary); cursor:pointer; text-decoration:none; }
+    .nt-body { font-size:14px; color:var(--text-2); line-height:1.85; white-space:pre-wrap; }
+    @media (max-width:768px) { .nt-kpis { grid-template-columns:repeat(2,1fr); } .nt-item { flex-wrap:wrap; } }
+  </style>
+</head>
+<body data-page="notification">
+
+<main class="fx-main">
+
+  <div class="fx-page-head">
+    <div>
+      <h1 class="fx-page-title" data-i18n-zh="消息通知" data-i18n-en="Notifications" data-i18n-ja="通知"></h1>
+      <p class="fx-page-sub" data-i18n-zh="交易、奖励、退款与系统公告的统一收件箱；未读数与顶栏铃铛同源" data-i18n-en="Unified inbox for orders, rewards, refunds and announcements" data-i18n-ja="取引・特典・返金・お知らせの統合受信箱"></p>
+    </div>
+    <button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" id="ntPushBtn"><i class="fa-solid fa-bell"></i>&nbsp;<span id="ntPushLabel">推送通知：开启</span></button>
+  </div>
+
+  <div class="fx-section-card" style="padding:14px 18px;background:rgba(93,90,248,.06);border-color:rgba(93,90,248,.28);">
+    <div style="font-size:12.5px;color:var(--text-2);line-height:1.8;">
+      通知中台统一口径：5 端收件箱 · 5 个用户触达渠道（站内信兜底必达 / 邮件 / 短信 / APP 推送 / Telegram）· 5 类主分类。
+      平台端「模拟业务事件」或「新建通知」后，本页会同步收到消息；已读、标记未读、删除在各端保持一致。
+    </div>
+  </div>
+
+  <div class="nt-kpis">
+    <div class="nt-kpi"><div class="nt-kpi__label">未读消息</div><div class="nt-kpi__value" id="kUnread" style="color:var(--warning);">0</div></div>
+    <div class="nt-kpi"><div class="nt-kpi__label">今日新增</div><div class="nt-kpi__value" id="kToday">0</div></div>
+    <div class="nt-kpi"><div class="nt-kpi__label">全部消息</div><div class="nt-kpi__value" id="kTotal">0</div></div>
+    <div class="nt-kpi"><div class="nt-kpi__label">已读消息</div><div class="nt-kpi__value" id="kRead" style="color:var(--success);">0</div></div>
+  </div>
+
+  <div class="fx-toolbar">
+    <div class="fx-chips" id="ntChips"></div>
+    <div class="fx-toolbar__spacer"></div>
+    <button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" id="ntUnreadOnly">只看未读</button>
+    <button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" id="ntReadAll">全部已读</button>
+    <button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" id="ntClearRead">清空已读</button>
+  </div>
+
+  <div class="fx-section-card" id="ntCard" style="padding:0;overflow:hidden;">
+    <div id="ntList"></div>
+  </div>
+
+  <div class="fx-empty" id="ntEmpty" style="display:none;">
+    <div class="fx-empty__icon"><i class="fa-regular fa-bell"></i></div>
+    <div class="fx-empty__title">暂无通知</div>
+    <div class="fx-empty__desc">试试切换分类，或关闭「只看未读」</div>
+  </div>
+
+</main>
+
+<div id="ntModal" style="display:none;position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:20px;">
+  <div style="background:var(--surface-1);border:1px solid var(--line);border-radius:16px;width:min(560px,100%);max-height:82vh;overflow:auto;padding:24px;">
+    <div id="ntModalBody"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:22px;">
+      <button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" id="ntModalClose">关闭</button>
+      <a class="fx-btn fx-btn--primary fx-btn--sm" id="ntModalGo" href="#" style="display:none;">前往处理</a>
+    </div>
+  </div>
+</div>
+
+<script src="../data/platform-info.js"></script>
+  <script src="common.js?v=10"></script>
+<script src="../data/notification-center.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = 'consumer';
+  var CATS = FN.CATEGORIES.map(function (c) { return { k: c.k, t: c.n }; });
+  CATS.unshift({ k: 'all', t: '全部' });
+  var state = { cat: 'all', unreadOnly: false, page: 1, pageSize: 10 };
+
+  /* 8 条演示种子（3 条未读），覆盖消费端子类型；站点/账号隔离由通知中台 scope 承载 */
+  var SEED = [
+    { id:'C01', sub:'order', title:'订单 MO20261106001 支付成功', body:'您的订单 MO20261106001 已支付 $168.00，我们正在为您自动履约，完成后将再次通知。', time:'2026-11-06 10:12', read:false, href:'orders.html', ref:'MO20261106001', jump:'查看订单' },
+    { id:'C02', sub:'order', title:'卡密已发放，请查收', body:'发放批次 NC20261105008 的 Steam 礼品卡 $50 (US) 已发放，使用码已同步到「使用管理」，请尽快核销。', time:'2026-11-06 09:40', read:false, href:'use-management.html', ref:'NC20261105008', jump:'查看使用码' },
+    { id:'C03', sub:'refund', title:'退款 RF20261105003 已到账', body:'退款单 RF20261105003 金额 $68.00 已原路退回钱包余额，可继续用于下单抵扣。', time:'2026-11-06 08:55', read:false, href:'balance.html', ref:'RF20261105003', jump:'查看余额' },
+    { id:'C04', sub:'pay', title:'支付重试成功', body:'订单 MO20261105007 首次支付通道超时，已自动切换备用通道并完成支付，无需重复操作。', time:'2026-11-05 18:20', read:true, href:'orders.html', ref:'MO20261105007', jump:'查看订单' },
+    { id:'C05', sub:'reward', title:'邀请奖励 $10 已到账', body:'好友通过您的邀请链接完成首单，奖励金 $10 已发放至消费金账户，仅可用于下单抵扣。', time:'2026-11-05 15:06', read:true, href:'invite.html', ref:'INV20261105002', jump:'查看邀请' },
+    { id:'C06', sub:'invite', title:'好友完成首单', body:'好友「L***@mail.com」已完成首单，您的邀请奖励将在 T+1 自动发放。', time:'2026-11-04 20:31', read:true, href:'invite.html', ref:'INV20261104011', jump:'查看邀请' },
+    { id:'C07', sub:'system', title:'平台服务协议更新', body:'《FuloMax 平台服务协议》已更新，新增数据出境与通知订阅条款，查看详情页了解具体变更。', time:'2026-11-03 11:00', read:true, href:'agreement.html', ref:'', jump:'查看协议' },
+    { id:'C08', sub:'system', title:'会员等级已升级为黄金会员', body:'累计消费已达标，会员等级自动升级为黄金会员，对应折扣与积分权益即时生效。', time:'2026-11-01 09:15', read:true, href:'profile.html', ref:'', jump:'查看会员' }
+  ];
+  FN.importSeed(S, SEED, function (r) {
+    return { subType: r.sub, category: FN.categoryOf(S, r.sub), title: r.title, summary: r.body.slice(0, 60),
+      body: r.body, time: r.time, read: r.read, href: r.href, ref: r.ref, linkText: r.jump,
+      channels: ['inapp'], eventCode: 'seed.consumer', sendStatus: '已发送' };
+  });
+
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+  function $ (id) { return document.getElementById(id); }
+  function all() { return FN.list(S); }
+  function filtered() {
+    return all().filter(function (m) {
+      if (state.cat !== 'all' && m.category !== state.cat) return false;
+      if (state.unreadOnly && m.read) return false;
+      return true;
+    });
+  }
+  function catName(k) {
+    for (var i = 0; i < CATS.length; i++) if (CATS[i].k === k) return CATS[i].t;
+    return '系统与公告';
+  }
+  function renderChips() {
+    $('ntChips').innerHTML = CATS.map(function (c) {
+      var n = c.k === 'all' ? FN.unread(S) : FN.unread(S, c.k);
+      return '<button type="button" class="fx-chip' + (state.cat === c.k ? ' is-active' : '') + '" data-cat="' + c.k + '">' +
+        c.t + (n ? ' (' + n + ')' : '') + '</button>';
+    }).join('');
+  }
+  function renderKpi() {
+    var a = all(), today = FN.now().slice(0, 10);
+    $('kUnread').textContent = FN.unread(S);
+    $('kToday').textContent = a.filter(function (m) { return m.date === today; }).length;
+    $('kTotal').textContent = a.length;
+    $('kRead').textContent = a.filter(function (m) { return m.read; }).length;
+  }
+  function renderList() {
+    var data = filtered(), start = (state.page - 1) * state.pageSize, rows = data.slice(start, start + state.pageSize);
+    $('ntCard').style.display = rows.length ? '' : 'none';
+    $('ntEmpty').style.display = rows.length ? 'none' : 'flex';
+    $('ntList').innerHTML = rows.map(function (m) {
+      return '<div class="nt-item' + (m.read ? '' : ' is-unread') + '" data-id="' + esc(m.id) + '">' +
+        '<div class="nt-item__icon"><i class="fa-regular fa-bell"></i></div>' +
+        '<div class="nt-item__main">' +
+          '<div class="nt-item__title">' + esc(m.title) + '</div>' +
+          '<div class="nt-item__sum">' + esc(m.summary) + '</div>' +
+          '<div class="nt-item__meta"><span>' + catName(m.category) + '</span><span>' + esc(m.time) + '</span>' +
+            (m.ref ? '<span>关联单号：' + esc(m.ref) + '</span>' : '') +
+            '<span>渠道：' + esc((m.channelNames || []).join('、') || '站内信') + '</span></div>' +
+        '</div>' +
+        '<div class="nt-item__act">' +
+          '<a data-act="toggle" data-id="' + esc(m.id) + '">' + (m.read ? '标记未读' : '标记已读') + '</a>' +
+          '<a data-act="del" data-id="' + esc(m.id) + '" style="color:var(--danger);">删除</a>' +
+        '</div></div>';
+    }).join('');
+    renderChips(); renderKpi(); renderPush();
+    if (window.fySyncNotifyBadge) window.fySyncNotifyBadge();
+  }
+  function renderPush() {
+    var on = FN.scopeConfig(S).push !== false;
+    $('ntPushLabel').textContent = on ? '推送通知：开启' : '推送通知：关闭';
+    $('ntPushBtn').className = 'fx-btn fx-btn--sm ' + (on ? 'fx-btn--tonal' : 'fx-btn--ghost');
+  }
+  function openDetail(id) {
+    var m = FN.get(id); if (!m) return;
+    if (!m.read) FN.markRead(id);
+    $('ntModalBody').innerHTML =
+      '<div style="font-size:17px;font-weight:700;color:var(--text-1);line-height:1.5;">' + esc(m.title) + '</div>' +
+      '<div style="margin:10px 0 18px;font-size:12px;color:var(--text-3);">' + catName(m.category) + ' · ' + esc(m.time) +
+        ' · ' + esc((m.channelNames || []).join('、') || '站内信') + '</div>' +
+      '<div class="nt-body" style="background:var(--surface-2);border-radius:10px;padding:16px;">' + esc(m.body) + '</div>' +
+      '<div style="margin-top:16px;font-size:12.5px;color:var(--text-3);line-height:1.9;">' +
+        '事件编码：' + esc(m.eventCode || '—') + '<br>关联单号：' + esc(m.ref || '无') +
+        '<br>消息编号：' + esc(m.id) + '<br>优先级：' + (m.priority === 'urgent' ? '紧急' : '普通') + '</div>';
+    var go = $('ntModalGo');
+    if (m.href) { go.style.display = ''; go.href = m.href; go.textContent = m.linkText || '前往处理'; }
+    else go.style.display = 'none';
+    $('ntModal').style.display = 'flex';
+    refresh();
+  }
+  function refresh() { renderList(); }
+
+  $('ntChips').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cat]'); if (!b) return;
+    state.cat = b.getAttribute('data-cat'); state.page = 1; refresh();
+  });
+  $('ntUnreadOnly').addEventListener('click', function () {
+    state.unreadOnly = !state.unreadOnly; state.page = 1;
+    this.className = 'fx-btn fx-btn--sm ' + (state.unreadOnly ? 'fx-btn--primary' : 'fx-btn--tonal');
+    refresh();
+  });
+  $('ntReadAll').addEventListener('click', function () {
+    var n = FN.markAllRead(S);
+    if (window.FY && FY.toast) FY.toast.show(n ? ('已将 ' + n + ' 条消息标记为已读') : '暂无未读消息', n ? 'success' : 'info');
+    refresh();
+  });
+  $('ntClearRead').addEventListener('click', function () {
+    var n = FN.clearRead(S);
+    if (window.FY && FY.toast) FY.toast.show(n ? ('已清空 ' + n + ' 条已读消息') : '暂无已读消息', n ? 'success' : 'info');
+    state.page = 1; refresh();
+  });
+  $('ntPushBtn').addEventListener('click', function () {
+    var on = FN.scopeConfig(S).push !== false;
+    FN.setScopeConfig(S, { push: !on });
+    if (window.FY && FY.toast) FY.toast.show(!on ? '推送通知已开启' : '推送通知已关闭（站内信仍必达）', 'info');
+    refresh();
+  });
+  $('ntList').addEventListener('click', function (e) {
+    var act = e.target.closest('[data-act]');
+    if (act) {
+      e.stopPropagation();
+      var id = act.getAttribute('data-id'), m = FN.get(id);
+      if (act.getAttribute('data-act') === 'toggle') { m && m.read ? FN.markUnread(id) : FN.markRead(id); refresh(); }
+      else { FN.remove(id); refresh(); }
+      return;
+    }
+    var item = e.target.closest('.nt-item');
+    if (item) openDetail(item.getAttribute('data-id'));
+  });
+  $('ntModalClose').addEventListener('click', function () { $('ntModal').style.display = 'none'; });
+  $('ntModal').addEventListener('click', function (e) { if (e.target === this) this.style.display = 'none'; });
+  window.addEventListener('fuloma:notify:change', function () { renderList(); });
+  document.addEventListener('DOMContentLoaded', function () { renderList(); });
+  renderList();
+})();
+</script>
+</body>
+</html>

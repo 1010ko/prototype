@@ -8,6 +8,12 @@
 /* ---------- 1. 基础工具 ---------- */
 var FY = {};
 
+/* 平台级基础配置只读引用（唯一权威源 data/platform-info.js；未引入脚本时回退原型内置值） */
+FY.pf = function (key, fallback) {
+    var src = window.FuloMaPlatformInfo || {};
+    return src[key] || fallback;
+};
+
 FY.store = {
     get: function (key, fallback) {
         try {
@@ -258,7 +264,7 @@ FY.i18n = {
             footer_home: '首页', footer_products: '全部商品', footer_coupons: '优惠券',
             footer_orders: '我的订单', footer_wallet2: '钱包', footer_profile: '个人中心',
             footer_service: '客服中心', footer_agreement: '用户协议', footer_privacy: '隐私政策',
-            footer_business: '商务合作', footer_copyright: '© 2026 FuloMax. All rights reserved.',
+            footer_business: '商务合作', footer_copyright: FY.pf('copyright', '© 2026 FuloMax. All rights reserved.'),
             nav_invite: '邀请有礼',
             footer_business_supply: '供应合作', footer_business_agent: '商务代理', footer_business_enterprise: '企业合作',
             footer_contact: '联系客服', footer_email: '客服邮箱', footer_facebook: 'Facebook', footer_telegram: 'Telegram', footer_twitter: 'X (Twitter)',
@@ -313,7 +319,7 @@ FY.i18n = {
             footer_home: 'Home', footer_products: 'All Products', footer_coupons: 'Coupons',
             footer_orders: 'My Orders', footer_wallet2: 'Wallet', footer_profile: 'Profile',
             footer_service: 'Support Center', footer_agreement: 'Terms of Service', footer_privacy: 'Privacy Policy',
-            footer_business: 'Business Cooperation', footer_copyright: '© 2026 FuloMax. All rights reserved.',
+            footer_business: 'Business Cooperation', footer_copyright: FY.pf('copyright', '© 2026 FuloMax. All rights reserved.'),
             nav_invite: 'Invite & Earn',
             footer_business_supply: 'Supply Partners', footer_business_agent: 'Business Agents', footer_business_enterprise: 'Enterprise',
             footer_contact: 'Contact Us', footer_email: 'Support Email', footer_facebook: 'Facebook', footer_telegram: 'Telegram', footer_twitter: 'X (Twitter)',
@@ -378,7 +384,7 @@ FY.i18n = {
             co_submit: '送信する', co_submitted: '送信しました。1〜2 営業日以内にご連絡します',
             co_required_company: '会社名を入力してください', co_required_name: 'ご担当者名を入力してください', co_required_way: '連絡先を入力してください',
             co_required_way_invalid: '有効な電話番号またはメールを入力してください',
-            footer_copyright: '© 2026 FuloMax. All rights reserved.',
+            footer_copyright: FY.pf('copyright', '© 2026 FuloMax. All rights reserved.'),
             confirm_title: '確認', ok: '確定', cancel: 'キャンセル',
             confirm_logout: 'ログアウトしますか？', confirm_withdraw_dispute: 'アフター申請を取り下げますか？',
             op_success: '成功しました', op_failed: '失敗しました',
@@ -1613,6 +1619,9 @@ FY.shell = {
         right += '<button type="button" class="fx-topbar__icon-btn fx-topbar__region" id="fxRegionBtn" aria-label="region">' +
             '<span class="fx-topbar__flag">' + r.flag + '</span><span class="fx-topbar__region-code" id="fxRegionBadge">' + r.code + '</span></button>';
 
+        /* 2026-11-06 通知域改造：消费端补齐顶栏铃铛（未登录也可查看系统公告），角标与通知中台同源 */
+        right += '<a class="fx-topbar__icon-btn fx-topbar__notify" href="notification.html" aria-label="notifications" style="position:relative;text-decoration:none;">' +
+            '<i class="fa-regular fa-bell"></i><span id="fxNotifyBadge" style="position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--danger,#ff5c5c);color:#fff;font-size:10px;line-height:16px;text-align:center;display:none;">0</span></a>';
         if (FY.auth.isLogin()) {
             right += '<a class="fx-topbar__balance" href="balance.html" title="' + FY.t('wallet') + '">' +
                 '<i class="fa-solid fa-wallet"></i><span id="fxTopbarBalance">' + FY.tenant.money(FY.wallet.balance()) + '</span></a>';
@@ -1622,6 +1631,7 @@ FY.shell = {
                 '<div class="fx-user-menu__panel" id="fxUserPanel">' +
                 '  <div class="fx-user-menu__head"><div class="fx-user-menu__name">' + FY.utils.escapeHtml(u.nickname || 'Demo User') + '</div><div class="fx-user-menu__email">' + FY.utils.escapeHtml(u.email || 'demo@fulomax.com') + '</div></div>' +
                 '  <a href="profile.html"><i class="fa-solid fa-user"></i>' + FY.t('menu_profile') + '</a>' +
+                '  <a href="notification.html"><i class="fa-regular fa-bell"></i>消息通知</a>' +
                 '  <a href="orders.html"><i class="fa-solid fa-bag-shopping"></i>' + FY.t('menu_orders') + '</a>' +
                 '  <a href="balance.html"><i class="fa-solid fa-wallet"></i>' + FY.t('menu_wallet') + '</a>' +
                 '  <a href="coupons.html"><i class="fa-solid fa-ticket"></i>' + FY.t('menu_coupons') + '</a>' +
@@ -1652,6 +1662,7 @@ FY.shell = {
             '  </div>' +
             '  <div class="fx-topbar__right">' + right + '</div>' +
             '</div>';
+        fySyncNotifyBadge();
     },
     /* 站点状态提示条：闭店站点不可下单（BR-07）；未创建商城时提示 */
     renderSiteBanner: function () {
@@ -1699,10 +1710,10 @@ FY.shell = {
             '      <a href="javascript:void(0)" onclick="FY.business.openApply(\'商务代理\')" data-i18n="footer_business_agent">' + FY.t('footer_business_agent') + '</a>' +
             '      <a href="javascript:void(0)" onclick="FY.business.openApply(\'企业合作\')" data-i18n="footer_business_enterprise">' + FY.t('footer_business_enterprise') + '</a></div>' +
             '    <div class="fx-footer__col"><h4 data-i18n="footer_contact">' + FY.t('footer_contact') + '</h4>' +
-            '      <a href="mailto:support@fulomax.com" data-i18n="footer_email">' + FY.t('footer_email') + '</a>' +
-            '      <a href="https://www.facebook.com/" target="_blank" rel="noopener" data-i18n="footer_facebook">' + FY.t('footer_facebook') + '</a>' +
-            '      <a href="https://t.me/" target="_blank" rel="noopener" data-i18n="footer_telegram">' + FY.t('footer_telegram') + '</a>' +
-            '      <a href="https://x.com/" target="_blank" rel="noopener" data-i18n="footer_twitter">' + FY.t('footer_twitter') + '</a></div>' +
+            '      <a href="mailto:' + FY.pf('contactEmail', 'support@fulomax.com') + '" data-i18n="footer_email">' + FY.t('footer_email') + '</a>' +
+            '      <a href="' + FY.pf('socialFacebook', 'https://www.facebook.com/') + '" target="_blank" rel="noopener" data-i18n="footer_facebook">' + FY.t('footer_facebook') + '</a>' +
+            '      <a href="' + FY.pf('socialTelegram', 'https://t.me/') + '" target="_blank" rel="noopener" data-i18n="footer_telegram">' + FY.t('footer_telegram') + '</a>' +
+            '      <a href="' + FY.pf('socialX', 'https://x.com/') + '" target="_blank" rel="noopener" data-i18n="footer_twitter">' + FY.t('footer_twitter') + '</a></div>' +
             '    <div class="fx-footer__col"><h4 data-i18n="footer_support">' + FY.t('footer_support') + '</h4>' +
             '      <a href="customer-service.html" data-i18n="footer_service">' + FY.t('footer_service') + '</a></div>' +
             '    <div class="fx-footer__col"><h4 data-i18n="footer_legal">' + FY.t('footer_legal') + '</h4>' +
@@ -1984,3 +1995,20 @@ document.addEventListener('DOMContentLoaded', function () {
     FY.tdb.applyOverrides();
     FY.shell.boot();
 });
+
+/* ── 通知中台：消费端顶栏铃铛角标（跨页同源，2026-11-06） ── */
+function fySyncNotifyBadge() {
+    var b = document.getElementById('fxNotifyBadge');
+    if (!b) return;
+    var n = 0;
+    try {
+        var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}');
+        n = (d.messages || []).filter(function (m) {
+            return m.scope === 'consumer' && m.readState === 'unread' && !m.deferred;
+        }).length;
+    } catch (e) { }
+    b.textContent = n > 99 ? '99+' : n;
+    b.style.display = n ? 'flex' : 'none';
+}
+window.addEventListener('fuloma:notify:change', fySyncNotifyBadge);
+window.addEventListener('storage', function (e) { if (e.key === 'fuloma:notify:v1') fySyncNotifyBadge(); });

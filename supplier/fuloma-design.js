@@ -1056,3 +1056,34 @@ FuloMaTableScroll = {
   // SPA tab 切换复用同一 header 时再次执行
   document.addEventListener('fuloma:tabs:rendered', initLangToggle);
 })();
+
+/* ── 通知中台：页头铃铛角标同源（2026-11-06） ── */
+(function () {
+  function scope() {
+    var p = location.pathname;
+    if (p.indexOf('/admin/') > -1) return 'platform';
+    if (p.indexOf('/enterprise/') > -1) return 'enterprise';
+    if (p.indexOf('/supplier/') > -1) return 'supplier';
+    if (p.indexOf('/consumer/') > -1) return 'consumer';
+    return 'merchant';
+  }
+  function unreadCount(s) {
+    try {
+      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}');
+      return (d.messages || []).filter(function (m) {
+        return m.scope === s && m.readState === 'unread' && !m.deferred;
+      }).length;
+    } catch (e) { return 0; }
+  }
+  function sync() {
+    var b = document.querySelector('#headerBadge, #headerUnreadBadge, .admin-header__icon-btn[title="消息通知"] .badge, .admin-header__icon-btn .badge');
+    if (b) {
+      var n = unreadCount(scope());
+      b.textContent = n > 99 ? '99+' : n;
+      b.style.display = n ? '' : 'none';
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync); else sync();
+  window.addEventListener('fuloma:notify:change', sync);
+  window.addEventListener('storage', function (e) { if (e.key === 'fuloma:notify:v1') sync(); });
+})();

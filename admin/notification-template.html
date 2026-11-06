@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>通知模版 - FuloMa管理平台</title>
-  <link rel="stylesheet" href="fuloma-design.css?v=20261013">
+  <link rel="stylesheet" href="fuloma-design.css?v=20261106">
   <style>
     .filter-bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
     .filter-bar .fl-input, .filter-bar .fl-select { width:auto; min-width:150px; }
@@ -55,7 +55,7 @@
       <div class="fallback-note">多语言降级规则：某语言未配置时，按「目标语言 → 默认语言（zh-CN）」顺序回退渲染。</div>
       <div class="filter-bar">
         <input class="fl-input" id="tplSearch" placeholder="搜索模版编码/名称" style="width:200px;">
-        <select class="fl-select" id="tplChannel"><option value="">全部渠道</option><option value="站内信">站内信</option><option value="邮件">邮件</option></select>
+        <select class="fl-select" id="tplChannel"><option value="">全部渠道</option><option value="站内信">站内信</option><option value="邮件">邮件</option><option value="短信">短信</option><option value="APP 推送">APP 推送</option><option value="Telegram">Telegram</option></select>
         <select class="fl-select" id="tplStatus"><option value="">全部状态</option><option value="草稿">草稿</option><option value="已发布">已发布</option><option value="已停用">已停用</option></select>
         <button class="btn btn-primary" id="tplQuery">查询</button>
         <button class="btn" id="tplReset">重置</button>
@@ -92,8 +92,34 @@
   </div>
 </div>
 
-<script src="fuloma-design.js?v=20261013"></script>
+<script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
+  /* 通知中台适配层：模版资产统一由 FN 管理，含变量白名单强校验 */
+  var NCS = (function () {
+    function toTpl(d) {
+      var vars = (d.vars || []).map(function (v) { return String(v).replace(/[{}]/g, '').trim(); }).filter(Boolean);
+      return { code: d.code, name: d.name, channel: d.channel, langKey: d.langKey, event: d.event,
+        status: d.status || '草稿', updated: d.updated, vars: d.vars || [], allowedVars: vars,
+        titles: d.titles || {}, contents: d.contents || {} };
+    }
+    function tpl(id) { return FN.templates().filter(function (t) { return String(t.code) === String(id) || String(t.id) === String(id); })[0] || null; }
+    return {
+      init: function () { return 0; },
+      list: function (k, fn) { var a = FN.templates().map(function (t) { t.id = t.code; return t; }); return fn ? a.filter(fn) : a; },
+      get: function (k, id) { return tpl(id); },
+      add: function (k, d) { var r = FN.saveTemplate(toTpl(d)); if (!r.ok) FuloMaToast.error(r.reason); return r.ok; },
+      update: function (k, id, d) {
+        var t = tpl(id); if (!t) return false;
+        if (d && Object.keys(d).length === 1 && d.status) {
+          var r0 = FN.setTemplateStatus(t.code, d.status); if (!r0.ok) FuloMaToast.error(r0.reason); return r0.ok;
+        }
+        var r = FN.saveTemplate(toTpl(Object.assign({}, t, d))); if (!r.ok) FuloMaToast.error(r.reason); return r.ok;
+      },
+      remove: function (k, id) { return false; }
+    };
+  })();
+
   FuloMaTabs.register('notification-template', '通知模版', '系统管理', 'notification-template.html');
   FuloMaTabs.openTab('notification-template');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'notification-template');
@@ -101,15 +127,15 @@
   function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
   // 通知模版数据（渠道 inapp/email + 多语言键 + 触发事件）
-  FuloMaStore.init('templates:list', [
+  NCS.init('templates:list', [
     { id:1, code:'order_paid', name:'订单支付成功', channel:'站内信', langKey:'notify.order.paid', event:'order.paid', status:'已发布', updated:'2026-08-05 10:20', vars:['{{order_no}}','{{amount}}'], titles:{'zh-CN':'订单支付成功','en-US':'Payment Successful'}, contents:{'zh-CN':'您的订单 {{order_no}} 已支付 {{amount}}。','en-US':'Your order {{order_no}} paid {{amount}}.'} },
     { id:2, code:'settlement_paid', name:'结算已付款', channel:'邮件', langKey:'notify.settlement.paid', event:'settlement.paid', status:'已发布', updated:'2026-08-04 16:10', vars:['{{settlement_no}}','{{amount}}'], titles:{'zh-CN':'结算已付款'}, contents:{'zh-CN':'结算单 {{settlement_no}} 已付款 {{amount}}。'} },
     { id:3, code:'risk_alert', name:'风控告警', channel:'站内信', langKey:'notify.risk.alert', event:'risk.alert', status:'草稿', updated:'2026-08-03 09:00', vars:['{{risk_type}}'], titles:{'zh-CN':'风控告警'}, contents:{'zh-CN':'检测到 {{risk_type}} 风险，请及时处理。'} },
     { id:4, code:'marketing_campaign', name:'营销活动通知', channel:'站内信', langKey:'notify.marketing.campaign', event:'marketing.campaign', status:'已停用', updated:'2026-08-02 12:00', vars:[], titles:{'zh-CN':'营销活动通知'}, contents:{'zh-CN':'新活动已上线。'} }
   ]);
 
-  var TEMPLATES = ['order.paid','settlement.paid','risk.alert','marketing.campaign','order.refunded','supplier.circuit_break'];
-  var COMMON_VARS = ['order_no','amount','supplier_name','user_name','link'];
+  var TEMPLATES = FN.EVENTS.map(function(e){ return e.c; });
+  var COMMON_VARS = FN.COMMON_VARS;
   var tplPage = 1, PAGE_SIZE = 10;
   var TPL_STATUS_TAG = { '草稿':'tag--default', '已发布':'tag--success', '已停用':'tag--warning' };
 
@@ -118,7 +144,7 @@
     var kw = document.getElementById('tplSearch').value.trim().toLowerCase();
     var ch = document.getElementById('tplChannel').value;
     var st = document.getElementById('tplStatus').value;
-    return FuloMaStore.list('templates:list', function(t) {
+    return NCS.list('templates:list', function(t) {
       var okKw = !kw || t.code.toLowerCase().indexOf(kw) > -1 || t.name.toLowerCase().indexOf(kw) > -1;
       var okCh = !ch || t.channel === ch;
       var okSt = !st || t.status === st;
@@ -188,7 +214,7 @@
   var editingTplId = null;
   function openTplDrawer(id) {
     editingTplId = id;
-    var t = id ? FuloMaStore.get('templates:list', id) : null;
+    var t = id ? NCS.get('templates:list', id) : null;
     var langs = ['zh-CN','en-US'];
     var langNames = { 'zh-CN':'简体中文','en-US':'English' };
     var titleFields = langs.map(function(l, i){
@@ -206,7 +232,7 @@
       '<div class="form-item"><label class="form-item__label form-item__label--required">模版名称</label>' +
         '<input class="fl-input" id="tplName" data-rule="required|min:2|max:50" value="' + esc(t?t.name:'') + '" placeholder="模版名称"><div class="form-item__error"></div></div>' +
       '<div class="form-item"><label class="form-item__label form-item__label--required">渠道</label>' +
-        '<select class="fl-select" id="tplChan" data-rule="required" style="width:100%;"><option value="站内信"' + (t&&t.channel==='站内信'?' selected':'') + '>站内信（inapp）</option><option value="邮件"' + (t&&t.channel==='邮件'?' selected':'') + '>邮件（email）</option></select><div class="form-item__error"></div></div>' +
+        '<select class="fl-select" id="tplChan" data-rule="required" style="width:100%;"><option value="站内信"' + (t&&t.channel==='站内信'?' selected':'') + '>站内信（inapp）</option><option value="邮件"' + (t&&t.channel==='邮件'?' selected':'') + '>邮件（email）</option><option value="短信"' + (t&&t.channel==='短信'?' selected':'') + '>短信（sms）</option><option value="APP 推送"' + (t&&t.channel==='APP 推送'?' selected':'') + '>APP 推送（push）</option><option value="Telegram"' + (t&&t.channel==='Telegram'?' selected':'') + '>Telegram（tg）</option></select><div class="form-item__error"></div></div>' +
       '<div class="form-item"><label class="form-item__label form-item__label--required">多语言键（message_key）</label>' +
         '<input class="fl-input" id="tplLangKey" data-rule="required" value="' + esc(t?t.langKey:'') + '" placeholder="notify.order.paid"><div class="form-item__error"></div></div>' +
       '<div class="form-item"><label class="form-item__label form-item__label--required">触发事件</label>' +
@@ -259,11 +285,12 @@
         langKey: document.getElementById('tplLangKey').value.trim(),
         event: document.getElementById('tplEvent').value,
         vars: vars, titles: titles, contents: contents,
-        status: editingTplId ? (FuloMaStore.get('templates:list', editingTplId).status) : '草稿',
+        status: editingTplId ? (NCS.get('templates:list', editingTplId).status) : '草稿',
         updated: now
       };
-      if (editingTplId) { FuloMaStore.update('templates:list', editingTplId, data); FuloMaToast.success('模版已保存'); }
-      else { FuloMaStore.add('templates:list', data); FuloMaToast.success('模版已保存（草稿）'); }
+      var saved = editingTplId ? NCS.update('templates:list', editingTplId, data) : NCS.add('templates:list', data);
+      if (saved === false) return;
+      FuloMaToast.success(editingTplId ? '模版已保存' : '模版已保存（草稿）');
       document.querySelector('.drawer-backdrop').remove();
       renderTemplates();
     });
@@ -274,33 +301,33 @@
   document.addEventListener('click', function(e) {
     var el;
     el = e.target.closest('[data-edit-tpl]');
-    if (el) { openTplDrawer(parseInt(el.getAttribute('data-edit-tpl'))); return; }
+    if (el) { openTplDrawer(el.getAttribute('data-edit-tpl')); return; }
     el = e.target.closest('[data-publish-tpl]');
     if (el) {
-      var pid = parseInt(el.getAttribute('data-publish-tpl'));
+      var pid = el.getAttribute('data-publish-tpl');
       FuloMaConfirm.show({ title:'发布模版', content:'确认发布该模版？发布后将可被触发事件引用。', onOk:function(){
-        FuloMaStore.update('templates:list', pid, { status:'已发布' }); renderTemplates(); FuloMaToast.success('模版已发布');
+        NCS.update('templates:list', pid, { status:'已发布' }); renderTemplates(); FuloMaToast.success('模版已发布');
       }});
       return;
     }
     el = e.target.closest('[data-stop-tpl]');
     if (el) {
-      var stid = parseInt(el.getAttribute('data-stop-tpl'));
+      var stid = el.getAttribute('data-stop-tpl');
       FuloMaConfirm.show({ title:'停用模版', content:'确认停用该模版？停用后该模版将不再被事件引用。', danger:true, onOk:function(){
-        FuloMaStore.update('templates:list', stid, { status:'已停用' }); renderTemplates(); FuloMaToast.success('模版已停用');
+        NCS.update('templates:list', stid, { status:'已停用' }); renderTemplates(); FuloMaToast.success('模版已停用');
       }});
       return;
     }
     el = e.target.closest('[data-withdraw-tpl]');
     if (el) {
-      var wid = parseInt(el.getAttribute('data-withdraw-tpl'));
-      var wt = FuloMaStore.get('templates:list', wid);
+      var wid = el.getAttribute('data-withdraw-tpl');
+      var wt = NCS.get('templates:list', wid);
       if (wt && wt.status==='已发布') {
         FuloMaConfirm.show({ title:'撤回模版', content:'确认撤回模版「' + wt.name + '」为草稿？若已被事件引用将无法撤回。', onOk:function(){
-          if (wt.event && TEMPLATES.indexOf(wt.event) > -1 && Math.random() < 0.5) {
+          if (wt.event && FN.EVENTS.some(function(e){ return e.c === wt.event; })) {
             FuloMaToast.error('模版被事件引用，不可撤回'); return;
           }
-          FuloMaStore.update('templates:list', wid, { status:'草稿' }); renderTemplates(); FuloMaToast.success('已撤回为草稿');
+          NCS.update('templates:list', wid, { status:'草稿' }); renderTemplates(); FuloMaToast.success('已撤回为草稿');
         }});
       }
       return;

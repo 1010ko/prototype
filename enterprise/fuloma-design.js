@@ -212,6 +212,8 @@ document.addEventListener('click', function(e) {
 });
 
 // ── Sidebar menu config ──
+// 菜单版本号：菜单结构变更时递增，供引用页 ?v= 缓存同步（对齐商户端 FULOMA_MENU_REV 口径）
+var FULOMA_MENU_REV = 1;
 var FULOMA_SIDEBAR_MENU = [
   { group: '工作台', items: [
     { key:'dashboard', href:'dashboard.html', label:'工作台', svg:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>' },
@@ -219,6 +221,7 @@ var FULOMA_SIDEBAR_MENU = [
   { group: '采购管理', items: [
     { key:'purchase-center', href:'purchase-center.html', label:'采购中心', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 3h18v4H3zM3 10h18v11H3zM8 15h8" stroke="currentColor" stroke-width="1.8"/></svg>' },
     { key:'purchase-order', href:'purchase-order.html', label:'采购订单', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>' },
+    { key:'procurement', href:'procurement.html', label:'已采购份额', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1" fill="currentColor"/><rect x="14" y="3" width="7" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="3" y="14" width="7" height="7" rx="1" fill="currentColor" opacity=".5"/><path d="M14 17.5h7M17.5 14v7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' },
   ]},
   { group: '客户管理', items: [
     { key:'customers', href:'customers.html', label:'客户管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8"/></svg>' },
@@ -1257,4 +1260,35 @@ var FuloMaEnt = {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   document.addEventListener('fuloma:tabs:rendered', function () { FuloMaEnt.mountHeader(); });
+})();
+
+/* ── 通知中台：页头铃铛角标同源（2026-11-06） ── */
+(function () {
+  function scope() {
+    var p = location.pathname;
+    if (p.indexOf('/admin/') > -1) return 'platform';
+    if (p.indexOf('/enterprise/') > -1) return 'enterprise';
+    if (p.indexOf('/supplier/') > -1) return 'supplier';
+    if (p.indexOf('/consumer/') > -1) return 'consumer';
+    return 'merchant';
+  }
+  function unreadCount(s) {
+    try {
+      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}');
+      return (d.messages || []).filter(function (m) {
+        return m.scope === s && m.readState === 'unread' && !m.deferred;
+      }).length;
+    } catch (e) { return 0; }
+  }
+  function sync() {
+    var b = document.querySelector('#headerBadge, #headerUnreadBadge, .admin-header__icon-btn[title="消息通知"] .badge, .admin-header__icon-btn .badge');
+    if (b) {
+      var n = unreadCount(scope());
+      b.textContent = n > 99 ? '99+' : n;
+      b.style.display = n ? '' : 'none';
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync); else sync();
+  window.addEventListener('fuloma:notify:change', sync);
+  window.addEventListener('storage', function (e) { if (e.key === 'fuloma:notify:v1') sync(); });
 })();

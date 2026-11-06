@@ -926,11 +926,13 @@
       ]
     },
     {
-      key: 'notify-type', name: '通知类型', desc: '通知渠道类型',
+      key: 'notify-type', name: '通知渠道类型', desc: '全端统一 5 个用户触达渠道；站内信兜底必达；Webhook 属系统回调已剔除（2026-11-06）',
       options: [
-        { code: '站内信', name: '站内信', status: 'active', sort: 1 },
-        { code: '邮件', name: '邮件', status: 'active', sort: 2 },
-        { code: '短信', name: '短信', status: 'active', sort: 3 }
+        { code: '站内信', name: '站内信 inapp', status: 'active', sort: 1 },
+        { code: '邮件', name: '邮件 email', status: 'active', sort: 2 },
+        { code: '短信', name: '短信 sms', status: 'active', sort: 3 },
+        { code: 'APP 推送', name: 'APP 推送 push', status: 'active', sort: 4 },
+        { code: 'Telegram', name: 'Telegram tg', status: 'active', sort: 5 }
       ]
     },
     {
@@ -961,32 +963,34 @@
 
     /* ===== 2026-08-07 平台字段梳理新增（系统侧·无冲突） ===== */
     {
-      key: 'notify-category', name: '通知业务类型', desc: '通知业务分类',
+      key: 'notify-category', name: '通知主分类', desc: '全端统一 5 主类；各端历史子类经 SUBTYPE_MAP 映射（2026-11-06）',
       options: [
-        { code: '系统通知', name: '系统通知', status: 'active', sort: 1 },
-        { code: '订单通知', name: '订单通知', status: 'active', sort: 2 },
-        { code: '风控告警', name: '风控告警', status: 'active', sort: 3 },
-        { code: '营销通知', name: '营销通知', status: 'active', sort: 4 }
+        { code: 'order', name: '订单与履约', status: 'active', sort: 1 },
+        { code: 'fund', name: '资金与结算', status: 'active', sort: 2 },
+        { code: 'aftersale', name: '售后与工单', status: 'active', sort: 3 },
+        { code: 'system', name: '系统与公告', status: 'active', sort: 4 },
+        { code: 'risk', name: '风控与预警', status: 'active', sort: 5 }
       ]
     },
     {
-      key: 'notify-audience', name: '通知接收人范围', desc: '通知接收人角色范围',
+      key: 'notify-audience', name: '通知接收端范围', desc: '平台公告可直发全部 5 端；各端只能读本端 scope 消息（2026-11-06）',
       options: [
-        { code: '全员', name: '全员', status: 'active', sort: 1 },
-        { code: '管理员', name: '管理员', status: 'active', sort: 2 },
-        { code: '供应商', name: '供应商', status: 'active', sort: 3 },
-        { code: '企业用户', name: '企业用户', status: 'active', sort: 4 },
-        { code: '商户用户', name: '商户用户', status: 'active', sort: 5 },
-        { code: '消费用户', name: '消费用户', status: 'active', sort: 6 }
+        { code: '全体', name: '全体（5 端）', status: 'active', sort: 1 },
+        { code: '平台端', name: '平台端 platform', status: 'active', sort: 2 },
+        { code: '商户端', name: '商户端 merchant', status: 'active', sort: 3 },
+        { code: '企业端', name: '企业端 enterprise', status: 'active', sort: 4 },
+        { code: '供应商端', name: '供应商端 supplier', status: 'active', sort: 5 },
+        { code: '消费端', name: '消费端 consumer', status: 'active', sort: 6 }
       ]
     },
     {
-      key: 'notify-template-type', name: '通知模板类型', desc: '通知模板分类',
+      key: 'notify-template-type', name: '通知模板类型', desc: '与 notify-category 主分类一致；1 模版绑定 1 个 event_code（2026-11-06）',
       options: [
-        { code: '系统通知', name: '系统通知', status: 'active', sort: 1 },
-        { code: '订单通知', name: '订单通知', status: 'active', sort: 2 },
-        { code: '风控告警', name: '风控告警', status: 'active', sort: 3 },
-        { code: '营销通知', name: '营销通知', status: 'active', sort: 4 }
+        { code: 'order', name: '订单与履约', status: 'active', sort: 1 },
+        { code: 'fund', name: '资金与结算', status: 'active', sort: 2 },
+        { code: 'aftersale', name: '售后与工单', status: 'active', sort: 3 },
+        { code: 'system', name: '系统与公告', status: 'active', sort: 4 },
+        { code: 'risk', name: '风控与预警', status: 'active', sort: 5 }
       ]
     },
     {

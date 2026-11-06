@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>系统配置 - FuloMa商户端</title>
-<link rel="stylesheet" href="fuloma-design.css?v=20261015">
+<link rel="stylesheet" href="fuloma-design.css?v=20261106">
 <style>
   /* ═══════════════════════════════════════════════════════════
      系统配置页私有样式（sc- 前缀，不污染共享设计系统）
@@ -248,7 +248,8 @@
 
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
-<script src="fuloma-design.js?v=20261015"></script>
+<script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════
    系统配置 —— 商户端
@@ -263,27 +264,24 @@ FuloMaTabs.openTab('system-config');
 FuloMaTabs.renderTabs('.nav-bar__tabs', 'system-config');
 
 /* ── 通知订阅：事件与渠道 ── */
-var NOTIFY_EVENTS = [
-  { key: 'order_paid', name: '订单支付成功' },
-  { key: 'order_fulfilled', name: '订单履约完成' },
-  { key: 'aftersale_apply', name: '售后申请待审核' },
-  { key: 'settle_paid', name: '结算已打款' },
-  { key: 'balance_alert', name: '余额低于预警阈值' },
-  { key: 'agent_apply', name: '代理申请待审核' }
-];
+/* 2026-11-06：事件与渠道统一取通知中台口径（22 个 event_code / 5 个用户触达渠道；
+   Webhook 属系统间回调，不生成站内消息，已从用户触达渠道剔除） */
+var NOTIFY_EVENTS = FN.EVENTS.filter(function (ev) { return ev.targets.indexOf('merchant') > -1; })
+  .map(function (ev) { return { key: ev.c, name: ev.n }; });
 var NOTIFY_CHANNELS = [
-  { key: 'inbox', name: '站内消息' },
+  { key: 'inapp', name: '站内信' },
   { key: 'email', name: '邮件' },
   { key: 'sms', name: '短信' },
+  { key: 'push', name: 'APP 推送' },
   { key: 'tg', name: 'Telegram' },
-  { key: 'webhook', name: 'Webhook' }
+  /* 第 6 列为系统对接：不计入 5 个用户触达渠道、不生成站内消息 */
+  { key: 'webhook', name: 'Webhook（系统对接）' }
 ];
 function notifyDefault() {
   var d = {};
   NOTIFY_EVENTS.forEach(function (ev) {
-    /* 默认：全部事件开通站内消息；支付/打款/预警追加邮件 */
-    d[ev.key] = (ev.key === 'order_paid' || ev.key === 'settle_paid' || ev.key === 'balance_alert')
-      ? ['inbox', 'email'] : ['inbox'];
+    var def = FN.eventOf(ev.key);
+    d[ev.key] = def ? def.ch.slice() : ['inapp'];
   });
   return d;
 }
@@ -377,7 +375,7 @@ var SYS_CONFIG_SCHEMA = [
       { href: 'account-info.html', label: '账号信息' }
     ],
     items: [
-      { key: 'notify.events', name: '事件订阅矩阵', type: 'matrix', def: notifyDefault(), effect: 'hot', scope: 'merchant', desc: '6 类业务事件 × 5 个推送渠道的勾选矩阵', impact: '全站通知推送', src: 'notification.html 无配置入口（缺口）' },
+      { key: 'notify.events', name: '事件订阅矩阵', type: 'matrix', def: notifyDefault(), effect: 'hot', scope: 'merchant', desc: '统一事件目录（本端可见事件）× 5 个用户触达渠道 + 1 个 Webhook 系统对接列；保存后直接写入通知中台订阅表', impact: '全站通知推送、五端收件箱', src: '通知中台 FuloMaNotify（系统配置 / 消息中心双入口）' },
       { key: 'notify.dnd.window', name: '免打扰时段', type: 'timeRange', def: ['22:00', '08:00'], effect: 'hot', scope: 'merchant', desc: '该时段内不推送非紧急通知，结束后补发', impact: '通知触达时机', src: '缺口补充' },
       { key: 'notify.retention.days', name: '通知保留天数', type: 'int', min: 7, max: 365, unit: '天', def: 90, effect: 'restart', scope: 'merchant', desc: '超过保留期的通知记录自动归档清理', impact: '消息通知列表', src: '缺口补充' }
     ]
@@ -748,7 +746,7 @@ function controlHtml(it, cur) {
               + '</tr>';
           }).join('')
         + '</tbody></table>'
-        + '<div class="form-item__help">每个事件至少选择一个渠道；关闭全部渠道等同于不再接收该事件通知。</div>';
+        + '<div class="form-item__help">每个事件可勾选多个渠道；全部取消表示不订阅该事件（站内信兜底必达仍保留）。Webhook 为系统间回调列，不生成站内消息、不计入 5 个用户触达渠道。</div>';
     case 'timeRange':
       return '<div class="sc-modal__row">'
         + '<input class="fl-input" id="editInput" type="time" value="' + esc((cur && cur[0]) || '22:00') + '">'
@@ -811,11 +809,8 @@ function validateValue(it, v) {
     if (v[0] === v[1]) return '开始时间与结束时间不能相同';
   }
   if (it.type === 'matrix') {
-    for (var i = 0; i < NOTIFY_EVENTS.length; i++) {
-      if (!v[NOTIFY_EVENTS[i].key] || !v[NOTIFY_EVENTS[i].key].length) {
-        return '「' + NOTIFY_EVENTS[i].name + '」至少选择一个推送渠道';
-      }
-    }
+    var closed = NOTIFY_EVENTS.filter(function (ev) { return !v[ev.key] || !v[ev.key].length; }).length;
+    if (closed === NOTIFY_EVENTS.length) return '至少订阅一个事件';
   }
   return '';
 }
@@ -1141,3 +1136,23 @@ window.addEventListener('beforeunload', function (e) {
 </script>
 </body>
 </html>
+
+/* ═══════════════════════════════════════════════════════════════
+   2026-11-06：订阅 / 免打扰 / 保留期写入通知中台，使配置真正生效
+   ═══════════════════════════════════════════════════════════════ */
+(function () {
+  if (!window.FN || typeof writeJSON !== 'function') return;
+  function sync(v) {
+    if (!v || typeof v !== 'object') return;
+    if (v['notify.events']) FN.replaceSubscriptions('merchant', v['notify.events']);
+    if (v['notify.dnd.window']) FN.setDnd({ enabled: true, from: v['notify.dnd.window'][0], to: v['notify.dnd.window'][1] });
+    if (v['notify.retention.days']) FN.setRetention(v['notify.retention.days']);
+  }
+  var orig = writeJSON;
+  writeJSON = function (k, v) {
+    var ok = orig(k, v);
+    if (ok) sync(v);
+    return ok;
+  };
+  try { sync(readJSON(cfgKey('merchant'))); } catch (e) { }
+})();

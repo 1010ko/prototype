@@ -429,14 +429,62 @@ document.addEventListener('click', function(e) {
 });
 
 // ── 顶部「消息通知」下拉（商户端统一实现，样式见 fuloma-design.css）──
-function syncNotifyBadge(dropdown) {
-  if (!dropdown) return;
-  var badge = dropdown.querySelector('.admin-header__icon-btn .badge');
-  if (!badge) return;
-  var unread = dropdown.querySelectorAll('.notify-item[data-notify]:not(.is-read)').length;
-  badge.textContent = unread;
-  badge.style.display = unread ? '' : 'none';
+/* 2026-11-06：顶栏铃铛与消息中心落地页同源，统一读取通知中台集合 */
+function fyNotifyDb() {
+  try { return JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}'); } catch (e) { return {}; }
 }
+function fyNotifyWrite(db) {
+  try { localStorage.setItem('fuloma:notify:v1', JSON.stringify(db)); } catch (e) { }
+  try { window.dispatchEvent(new CustomEvent('fuloma:notify:change')); } catch (e) { }
+}
+function fyNotifyMarkRead(id) {
+  if (window.FN) { FN.markRead(id); return; }
+  var db = fyNotifyDb();
+  (db.messages || []).forEach(function (m) { if (String(m.id) === String(id) && m.readState === 'unread') m.readState = 'read'; });
+  fyNotifyWrite(db);
+}
+function fyNotifyMarkAll(scope) {
+  if (window.FN) { FN.markAllRead(scope); return; }
+  var db = fyNotifyDb();
+  (db.messages || []).forEach(function (m) { if (m.scope === scope && m.readState === 'unread') m.readState = 'read'; });
+  fyNotifyWrite(db);
+}
+function syncNotifyBadge(dropdown) {
+  var db = fyNotifyDb();
+  var scope = 'merchant';
+  var msgs = (db.messages || []).filter(function (m) {
+    return m.scope === scope && m.readState !== 'deleted' && !m.deferred;
+  }).sort(function (a, b) { return (b.time || '') > (a.time || '') ? 1 : -1; });
+  var unread = msgs.filter(function (m) { return m.readState === 'unread'; }).length;
+  if (dropdown) {
+    var badge = dropdown.querySelector('.admin-header__icon-btn .badge');
+    if (badge) { badge.textContent = unread > 99 ? '99+' : unread; badge.style.display = unread ? '' : 'none'; }
+    var menu = dropdown.querySelector('.notify-menu');
+    if (menu) {
+      var html = '<div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>';
+      var rows = msgs.slice(0, 3);
+      html += rows.length ? rows.map(function (m) {
+        return '<div class="notify-item' + (m.readState === 'read' ? ' is-read' : '') + '" data-notify data-id="' + m.id + '">' +
+          (m.readState === 'unread' ? '<span class="notify-item__dot"></span>' : '') +
+          '<div><div class="notify-item__text">' + String(m.title || '').replace(/</g, '&lt;') + '</div>' +
+          '<div class="notify-item__time">' + String(m.time || '').slice(5, 16) + '</div></div></div>';
+      }).join('') : '<div class="dropdown__item" style="color:var(--text-tertiary);">暂无通知</div>';
+      html += '<div class="dropdown__divider" style="margin:0;"></div><div class="dropdown__item" style="justify-content:center;color:var(--primary-color);" data-notify-more>查看全部通知</div>';
+      menu.innerHTML = html;
+    }
+  }
+  return unread;
+}
+(function () {
+  function init() {
+    document.querySelectorAll('.dropdown').forEach(function (d) {
+      if (d.querySelector('.notify-menu')) syncNotifyBadge(d);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  window.addEventListener('fuloma:notify:change', init);
+  window.addEventListener('storage', function (e) { if (e.key === 'fuloma:notify:v1') init(); });
+})();
 document.addEventListener('click', function(e) {
   // 全部已读
   var readAll = e.target.closest('[data-notify-read-all]');

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>消息通知 - FuloMa供应商平台</title>
-  <link rel="stylesheet" href="fuloma-design.css?v=20261007">
+  <link rel="stylesheet" href="fuloma-design.css?v=20261106">
   <style>
     body[data-page="notification"] { margin: 0; }
 
@@ -327,8 +327,23 @@
   </div>
 </div>
 
-<script src="fuloma-design.js?v=20261007"></script>
+<script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
+  /* 通知中台适配层：原 FuloMaStore('notifications') 调用统一转发到跨端共享集合 */
+  var NCS = (function () {
+    var S = 'supplier';
+    function map(r) { return { subType: r.type, category: FN.categoryOf(S, r.type), title: r.title, summary: (r.content || '').slice(0, 80), body: r.content, time: r.time, read: r.read, href: r.href || '', ref: '', linkText: r.href ? '前往处理' : '', channels: ['inapp'] }; }
+    return {
+      init: function (_k, seed) { return FN.importSeed(S, seed, map); },
+      list: function (_k, fn) { var a = FN.list(S); return fn ? a.filter(fn) : a; },
+      get: function (_k, id) { return FN.get(id); },
+      update: function (_k, id, p) { return p && p.read === true ? FN.markRead(id) : (p && p.read === false ? FN.markUnread(id) : false); },
+      remove: function (_k, id) { return FN.remove(id); },
+      add: function (_k, data) { return FN.importSeed(S, [Object.assign({ id: 'manual' + Date.now() }, data)], map); }
+    };
+  })();
+
   // ── Seed data ─────────────────────────────────
   var seedNotifications = [
     // Order notifications (recent unread)
@@ -358,7 +373,7 @@
     { id: 'N016', type: 'system', title: '供应商绩效评分规则更新（V3.0）', content: '新版评分规则将于 8 月 1 日生效，新增响应速度、履约准确率维度，请查看详情了解影响。', time: '2026-07-22 09:00:00', read: true, href: 'performance-evaluation.html' }
   ];
 
-  FuloMaStore.init('notifications', seedNotifications);
+  NCS.init('notifications', seedNotifications);
 
   // ── State ────────────────────────────────────
   var currentFilter = 'all';
@@ -387,7 +402,7 @@
 
   // ── Filter notifications ─────────────────────
   function getFiltered() {
-    var all = FuloMaStore.list('notifications');
+    var all = NCS.list('notifications');
     if (currentFilter === 'all') return all;
     if (currentFilter === 'unread') return all.filter(function(n) { return !n.read; });
     return all.filter(function(n) { return n.type === currentFilter; });
@@ -399,7 +414,7 @@
     var filtered = getFiltered();
 
     // Update unread count
-    var unreadTotal = FuloMaStore.list('notifications').filter(function(n) { return !n.read; }).length;
+    var unreadTotal = NCS.list('notifications').filter(function(n) { return !n.read; }).length;
     document.getElementById('unreadCount').textContent = unreadTotal;
     var headerBadge = document.getElementById('headerUnreadBadge');
     if (unreadTotal > 0) {
@@ -460,23 +475,23 @@
 
   // ── Mark as read ──────────────────────────────
   function markAsRead(id) {
-    var item = FuloMaStore.get('notifications', id);
+    var item = NCS.get('notifications', id);
     if (item && !item.read) {
-      FuloMaStore.update('notifications', id, { read: true });
+      NCS.update('notifications', id, { read: true });
       renderList();
     }
   }
 
   // ── Mark all as read ──────────────────────────
   function markAllRead() {
-    var unreadCount = FuloMaStore.list('notifications').filter(function(n) { return !n.read; }).length;
+    var unreadCount = NCS.list('notifications').filter(function(n) { return !n.read; }).length;
     if (unreadCount === 0) {
       FuloMaToast.info('暂无未读消息');
       return;
     }
-    var all = FuloMaStore.list('notifications');
+    var all = NCS.list('notifications');
     all.forEach(function(n) {
-      if (!n.read) FuloMaStore.update('notifications', n.id, { read: true });
+      if (!n.read) NCS.update('notifications', n.id, { read: true });
     });
     renderList();
     FuloMaToast.success('所有消息已标记为已读');
@@ -484,7 +499,7 @@
 
   // ── Show detail ───────────────────────────────
   function showDetail(id) {
-    var n = FuloMaStore.get('notifications', id);
+    var n = NCS.get('notifications', id);
     if (!n) return;
     var meta = TYPE_META[n.type];
     var body = document.getElementById('detailBody');
@@ -565,7 +580,7 @@
     var item = e.target.closest('.notification-item');
     if (item) {
       var id = item.getAttribute('data-id');
-      var n = FuloMaStore.get('notifications', id);
+      var n = NCS.get('notifications', id);
       if (!n) return;
       // Mark read first
       markAsRead(id);

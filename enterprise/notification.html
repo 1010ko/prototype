@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>通知列表 - FuloMa企业端</title>
-<link rel="stylesheet" href="fuloma-design.css?v=20261007">
+<link rel="stylesheet" href="fuloma-design.css?v=20261106">
 <style>
   .ent-site-bar { margin-bottom:12px; padding:8px 14px; border-radius:6px; background:var(--primary-color-bg, #e6f0ff); color:var(--primary-color, #0068e0); font-size:12px; font-weight:500; }
   .notif-item { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid var(--border-color-secondary); cursor:pointer; transition:background 0.15s; }
@@ -80,13 +80,28 @@
 
 <script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
 
-<script src="fuloma-design.js?v=20261007"></script>
+<script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
+  /* 通知中台适配层：原 FuloMaStore('notifications') 调用统一转发到跨端共享集合 */
+  var NCS = (function () {
+    var S = 'enterprise';
+    function map(r) { return { subType: r.type, category: FN.categoryOf(S, r.type), title: r.title, summary: r.summary, body: r.summary, time: r.time, read: r.read, href: '', ref: '', channels: ['inapp'] }; }
+    return {
+      init: function (_k, seed) { return FN.importSeed(S, seed, map); },
+      list: function (_k, fn) { var a = FN.list(S); return fn ? a.filter(fn) : a; },
+      get: function (_k, id) { return FN.get(id); },
+      update: function (_k, id, p) { return p && p.read === true ? FN.markRead(id) : (p && p.read === false ? FN.markUnread(id) : false); },
+      remove: function (_k, id) { return FN.remove(id); },
+      add: function (_k, data) { return FN.importSeed(S, [Object.assign({ id: 'manual' + Date.now() }, data)], map); }
+    };
+  })();
+
   FuloMaTabs.register('notification', '通知列表', '通知管理', 'notification.html');
   FuloMaTabs.openTab('notification');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'notification');
 
-  FuloMaStore.init('notifications', [
+  NCS.init('notifications', [
     { id:'N001', type:'system', title:'系统维护通知', summary:'系统将于2026-07-30 02:00-04:00 进行维护升级，期间部分功能不可用', time:'2026-07-28 09:30', read:false },
     { id:'N002', type:'finance', title:'充值到账通知', summary:'您的充值订单 R20260727006 ' + FuloMaEnt.money(5000) + ' 已到账（' + FuloMaEnt.siteName() + '）', time:'2026-07-27 14:09', read:false },
     { id:'N003', type:'business', title:'发放任务完成', summary:'商品发放任务 G20260726008 已完成，500 件商品全部领取', time:'2026-07-26 18:20', read:false },
@@ -101,7 +116,7 @@
 
   function renderList() {
     var kw = document.getElementById('headerSearch').value.trim().toLowerCase();
-    var list = FuloMaStore.list('notifications', function(n) {
+    var list = NCS.list('notifications', function(n) {
       if (currentTab !== 'all' && n.type !== currentTab) return false;
       if (kw && n.title.toLowerCase().indexOf(kw) === -1 && n.summary.toLowerCase().indexOf(kw) === -1) return false;
       return true;
@@ -116,7 +131,7 @@
         return '<div class="notif-item' + (n.read ? '' : ' unread') + '" data-id="' + n.id + '"><div class="notif-dot"></div><div class="notif-body"><div style="display:flex;align-items:center;gap:8px;"><span class="notif-title">' + n.title + '</span><span class="tag ' + t.cls + '">' + t.text + '</span></div><div class="notif-summary">' + n.summary + '</div><div class="notif-time">' + n.time + '</div></div><div style="display:flex;align-items:center;gap:8px;">' + (n.read ? '<span class="action-link action-link-danger" data-del="' + n.id + '">删除</span>' : '<span class="action-link" data-read="' + n.id + '">标记已读</span>') + '</div></div>';
       }).join('');
     }
-    var unread = FuloMaStore.list('notifications', function(n){return !n.read;}).length;
+    var unread = NCS.list('notifications', function(n){return !n.read;}).length;
     document.getElementById('headerBadge').textContent = unread;
     document.getElementById('headerBadge').style.display = unread > 0 ? 'block' : 'none';
   }
@@ -126,18 +141,18 @@
     var del = e.target.closest('[data-del]');
     var item = e.target.closest('.notif-item');
     if (read) {
-      FuloMaStore.update('notifications', read.getAttribute('data-read'), { read: true });
+      NCS.update('notifications', read.getAttribute('data-read'), { read: true });
       FuloMaToast.success('已标记为已读');
       renderList();
     } else if (del) {
       FuloMaConfirm.show({ title:'删除通知', content:'确认删除此通知吗？删除后不可恢复。', okText:'确认删除', danger:true, onOk:function() {
-        FuloMaStore.remove('notifications', del.getAttribute('data-del'));
+        NCS.remove('notifications', del.getAttribute('data-del'));
         FuloMaToast.success('通知已删除');
         renderList();
       }});
     } else if (item) {
-      var n = FuloMaStore.get('notifications', item.getAttribute('data-id'));
-      if (!n.read) { FuloMaStore.update('notifications', n.id, { read: true }); }
+      var n = NCS.get('notifications', item.getAttribute('data-id'));
+      if (!n.read) { NCS.update('notifications', n.id, { read: true }); }
       var t = typeMap[n.type];
       FuloMaDrawer.open({ title: n.title, body:'<div style="font-size:13px;line-height:1.8;"><div style="margin-bottom:12px;"><span class="tag ' + t.cls + '">' + t.text + '</span><span style="margin-left:8px;color:var(--text-tertiary);font-size:12px;">' + n.time + '</span></div><div style="color:var(--text-primary);">' + n.summary + '</div></div>' });
       renderList();
@@ -154,16 +169,16 @@
   });
 
   document.getElementById('markAllBtn').addEventListener('click', function() {
-    var list = FuloMaStore.list('notifications', function(n){return !n.read;});
-    list.forEach(function(n){ FuloMaStore.update('notifications', n.id, { read: true }); });
+    var list = NCS.list('notifications', function(n){return !n.read;});
+    list.forEach(function(n){ NCS.update('notifications', n.id, { read: true }); });
     FuloMaToast.success('全部已标记为已读');
     renderList();
   });
 
   document.getElementById('clearBtn').addEventListener('click', function() {
     FuloMaConfirm.show({ title:'清空已读通知', content:'确认清空所有已读通知吗？此操作不可恢复。', okText:'确认清空', danger:true, onOk:function() {
-      var readList = FuloMaStore.list('notifications', function(n){return n.read;});
-      readList.forEach(function(n){ FuloMaStore.remove('notifications', n.id); });
+      var readList = NCS.list('notifications', function(n){return n.read;});
+      readList.forEach(function(n){ NCS.remove('notifications', n.id); });
       FuloMaToast.success('已清空已读通知');
       renderList();
     }});

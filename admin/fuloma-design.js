@@ -211,8 +211,10 @@ document.addEventListener('click', function(e) {
   }
 });
 
-// ── Sidebar menu config (平台端 11 组 / 43 项, menu rebuild 2026-09) ──
+// ── Sidebar menu config (平台端 11 组 / 44 项, menu rebuild 2026-11) ──
 // 深链约定：同一页面不同视图用 href 上的 ?tab=xxx 区分（通知模版 / 通知管理）。
+// 菜单结构版本：菜单结构变更时递增（对齐商户端 FULOMA_MENU_REV 口径）
+var FULOMA_MENU_REV = 2;
 var FULOMA_SIDEBAR_MENU = [
   { group: '工作台', items: [
     { key:'dashboard', href:'dashboard.html', label:'工作台', svg:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="3" rx="1" fill="currentColor" opacity=".5"/><rect x="9" y="7" width="5" height="7" rx="1" fill="currentColor" opacity=".5"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity=".5"/></svg>' }
@@ -286,12 +288,13 @@ var FULOMA_SIDEBAR_MENU = [
     { key:'notification', href:'notification.html', label:'通知管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' },
     { key:'notification-template', href:'notification-template.html', label:'通知模版', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>' },
     { key:'params', href:'params.html', label:'系统配置', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>' },
-    { key:'operation-log', href:'operation-log.html', label:'操作日志', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"/><path d="M8 3v4h8V3"/><path d="M8 11h8M8 15h5"/></svg>' }
+    { key:'operation-log', href:'operation-log.html', label:'操作日志', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"/><path d="M8 3v4h8V3"/><path d="M8 11h8M8 15h5"/></svg>' },
+    { key:'platform-info-settings', href:'platform-info-settings.html', label:'基础配置', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9v6M18 9v6"/></svg>' }
   ]}
 ];
 
 // ── Sidebar 高亮：深链解析 helpers ──────────────────────────
-// 菜单 href 形如 'notification.html?tab=tpl'：拆出文件与 query 参数。
+// 菜单 href 可带 query 参数（如 'page.html?tab=x'）：拆出文件与参数；通知模版已独立成页 notification-template.html。
 function fulomaParseHref(href) {
   var s = String(href || '');
   var qi = s.indexOf('?');
@@ -1202,3 +1205,34 @@ document.addEventListener('click', function (e) {
     FuloMaToast.info('该功能即将上线');
   }
 });
+
+/* ── 通知中台：页头铃铛角标同源（2026-11-06） ── */
+(function () {
+  function scope() {
+    var p = location.pathname;
+    if (p.indexOf('/admin/') > -1) return 'platform';
+    if (p.indexOf('/enterprise/') > -1) return 'enterprise';
+    if (p.indexOf('/supplier/') > -1) return 'supplier';
+    if (p.indexOf('/consumer/') > -1) return 'consumer';
+    return 'merchant';
+  }
+  function unreadCount(s) {
+    try {
+      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}');
+      return (d.messages || []).filter(function (m) {
+        return m.scope === s && m.readState === 'unread' && !m.deferred;
+      }).length;
+    } catch (e) { return 0; }
+  }
+  function sync() {
+    var b = document.querySelector('#headerBadge, #headerUnreadBadge, .admin-header__icon-btn[title="消息通知"] .badge, .admin-header__icon-btn .badge');
+    if (b) {
+      var n = unreadCount(scope());
+      b.textContent = n > 99 ? '99+' : n;
+      b.style.display = n ? '' : 'none';
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync); else sync();
+  window.addEventListener('fuloma:notify:change', sync);
+  window.addEventListener('storage', function (e) { if (e.key === 'fuloma:notify:v1') sync(); });
+})();

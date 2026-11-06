@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>商户管理 - FuloMa管理平台</title>
-  <link rel="stylesheet" href="fuloma-design.css?v=20261013">
+  <link rel="stylesheet" href="fuloma-design.css?v=20261106">
   <style>
     .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
     .kpi-card { background:var(--bg-container); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:20px; display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden; }
@@ -47,6 +47,16 @@
 
     .pager-bar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-top:1px solid var(--border-color-split); flex-wrap:wrap; gap:12px; }
     .pager-bar__right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+
+    /* ── 详情抽屉分区布局微调 ──
+       admin 基线副本暂缺 .fl-card/.detail-grid/.detail-item/.section-title/.text-muted（仅 merchant 副本有），
+       此处以最小布局样式兜底，不做组件级视觉改版；基线缺口已记入 05-问题反馈.md，待按研发规范 §5 同步四端后移除。 */
+    .drawer .section-title { font-size:13px; font-weight:var(--font-weight-semibold); color:var(--text-primary); margin:0 0 12px; }
+    .drawer .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 20px; }
+    .drawer .detail-item { display:flex; flex-direction:column; gap:4px; }
+    .drawer .detail-item__label { font-size:12px; color:var(--text-tertiary); }
+    .drawer .detail-item__value { font-size:14px; color:var(--text-primary); word-break:break-all; }
+    .drawer .text-muted { color:var(--text-tertiary); }
 
     @media (max-width:1280px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } .mode-cards { grid-template-columns:1fr; } }
   </style>
@@ -146,7 +156,7 @@
               <th style="min-width:180px;">邮箱</th>
               <th style="width:150px;">创建时间</th>
               <th style="width:88px;">状态</th>
-              <th style="width:120px;">操作</th>
+              <th style="width:150px;">操作</th>
             </tr>
           </thead>
           <tbody id="merchantTbody"></tbody>
@@ -355,7 +365,7 @@
   </div>
 </div>
 
-<script src="fuloma-design.js?v=20261013"></script>
+<script src="fuloma-design.js?v=20261106"></script>
 <script>
   FuloMaTabs.register('merchant-management', '商户管理', '商户管理', 'merchant-management.html');
   FuloMaTabs.openTab('merchant-management');
@@ -363,7 +373,8 @@
 
   // ── 状态/模式映射（模式编码与「商户版本」页一致：api / mall）──────────────────────────────
   var MODE_MAP = { api: { text: 'API模式', tag: 'tag--info' }, mall: { text: '周期结算模式', tag: 'tag--success' } };
-  var STATUS_MAP = { active: { text: '启用', color: 'var(--color-success)' }, disabled: { text: '禁用', color: 'var(--neutral-6)' } };
+  // 状态展示统一 .badge--*（组件规范 02#142-154），禁用 .status-dot 与内联色值
+  var STATUS_MAP = { active: { text: '启用', badge: 'badge--success' }, disabled: { text: '禁用', badge: 'badge--neutral' } };
 
   // ── 种子数据 ──────────────────────────────
   var SEED_MERCHANTS = [
@@ -384,6 +395,21 @@
   // 登录账号：默认取联系邮箱；M1001 / M1004 对齐商户端登录页的演示账号（mall@ 前缀即周期结算模式）
   var SEED_ACCOUNTS = { M1001: 'api@fuloma.demo', M1004: 'mall@fuloma.demo' };
   SEED_MERCHANTS.forEach(function(m) { m.username = SEED_ACCOUNTS[m.id] || m.email; });
+
+  // ── 详情抽屉四分区档案字段（对齐商户端「账号信息」页口径，平台端只读消费）──
+  // 演示数据确定性生成；真实环境中由商户端账号信息页/平台侧建档记录提供
+  SEED_MERCHANTS.forEach(function(m, i) {
+    m.phone = m.phone || ('138' + String(10000000 + i * 731911).slice(0, 8));
+    m.level = m.level || ['L1', 'L2', 'L3'][i % 3];
+    m.appKey = m.appKey || ('ak_' + m.id.toLowerCase() + '_a1b2c3d4');
+    m.appSecret = m.appSecret || ('sk_' + m.id.toLowerCase() + '_e5f6g7h8i9');
+    m.apiEndpoint = m.apiEndpoint || 'https://api.fuloma.com/v1';
+    m.callbackUrl = m.callbackUrl || (m.mode === 'api' ? 'https://callback.' + (m.email || 'demo.com').split('@')[1] : '未配置');
+    m.accountName = m.accountName || m.name;
+    m.bankName = m.bankName || ['中国银行', '工商银行', '建设银行', '招商银行'][i % 4];
+    m.bankAccount = m.bankAccount || ('6222' + String(20260000 + i * 137917).slice(0, 12));
+    m.lastPwdChange = m.lastPwdChange || m.createdAt;
+  });
 
   // ── 商户菜单版本（数据源：merchant-plan.html「商户版本」，Store 键 merchantVersions）──
   // 本页只读消费：不开启 persist，避免把不含 perms 的瘦身数据回写污染版本页权限树
@@ -508,8 +534,9 @@
           + '<td>' + (m.contact || '—') + '</td>'
           + '<td><span class="cell-ellipsis" style="display:inline-block;max-width:200px;vertical-align:bottom;" title="' + (m.email || '') + '">' + (m.email || '—') + '</span></td>'
           + '<td class="cell-nowrap">' + m.createdAt + '</td>'
-          + '<td><span class="status-dot" style="background:' + stObj.color + ';"></span><span style="color:' + stObj.color + ';">' + stObj.text + '</span></td>'
+          + '<td><span class="badge ' + stObj.badge + '">' + stObj.text + '</span></td>'
           + '<td class="table-actions">'
+          + '<a class="action-link" data-act="view" data-id="' + m.id + '">详情</a>'
           + '<a class="action-link" data-act="edit" data-id="' + m.id + '">编辑</a>'
           + (m.status === 'active'
             ? '<a class="action-link action-link-danger" data-act="toggle" data-id="' + m.id + '">禁用</a>'
@@ -821,6 +848,77 @@
     renderTable();
   });
 
+  // ════════════ 商户详情（只读抽屉，四分区对齐商户端账号信息页）════════════
+  // 脱敏规则（PRD 7.6 / 组件规范 #212/#214）：电话 3+****+4、邮箱首字母+****@域、银行账号前 3 后 4、AppKey 掩码
+  function maskPhone(p) { p = String(p || ''); return p.length === 11 ? p.slice(0, 3) + '****' + p.slice(7) : p; }
+  function maskEmail(e) { e = String(e || ''); var i = e.indexOf('@'); return i > 0 ? e.charAt(0) + '****' + e.slice(i) : e; }
+  function maskBank(a) { a = String(a || ''); return a.length > 7 ? a.slice(0, 3) + '****' + a.slice(-4) : a; }
+  function maskAppKey(k) { k = String(k || ''); return k.length > 10 ? k.slice(0, 6) + '****' + k.slice(-4) : k; }
+
+  function detailCard(title, itemsHtml, tip) {
+    return '<div class="card" style="padding:16px;margin-bottom:16px;">'
+      + '<div class="section-title">' + title + '</div>'
+      + '<div class="detail-grid">' + itemsHtml + '</div>'
+      + (tip ? '<div class="text-muted" style="font-size:12px;margin-top:12px;">' + tip + '</div>' : '')
+      + '</div>';
+  }
+  function detailItem(label, valueHtml) {
+    return '<div class="detail-item"><div class="detail-item__label">' + label + '</div><div class="detail-item__value">' + valueHtml + '</div></div>';
+  }
+
+  function showDetail(m) {
+    var stObj = STATUS_MAP[m.status] || STATUS_MAP.active;
+    var modeObj = MODE_MAP[m.mode] || { text: m.mode };
+
+    // 分区一：基础信息（9 项）
+    var basic = detailCard('基础信息',
+      detailItem('商户名称', m.name)
+      + detailItem('账号 ID', '<span style="font-family:monospace;font-size:13px;">' + m.id + '</span>')
+      + detailItem('登录账号', m.username || '—')
+      + detailItem('联系人', m.contact || '—')
+      + detailItem('联系电话', maskPhone(m.phone))
+      + detailItem('邮箱', maskEmail(m.email))
+      + detailItem('注册时间', m.createdAt)
+      + detailItem('账户状态', '<span class="badge ' + stObj.badge + '">' + stObj.text + '</span>')
+      + detailItem('商户等级', '<span class="badge badge--primary">' + (m.level || '—') + '</span>'),
+      '商户等级由平台端「系统管理 → 商户等级」设置');
+
+    // 分区二：API 对接参数（4 项，平台端只读，不提供明文显示与写操作）
+    var api = detailCard('API 对接参数',
+      detailItem('AppKey', '<span class="text-muted" style="font-family:monospace;font-size:13px;">' + maskAppKey(m.appKey) + '</span>')
+      + detailItem('AppSecret', '<span class="text-muted" style="font-family:monospace;font-size:13px;">••••••••••••</span>')
+      + detailItem('接口地址', m.apiEndpoint || '—')
+      + detailItem('回调地址', m.callbackUrl || '未配置'),
+      '密钥显示、回调地址配置与重置密钥由商户端「账号信息 → API 对接参数」自理');
+
+    // 分区三：结算收款账户（4 项）
+    var bank = detailCard('结算收款账户',
+      detailItem('账户名称', m.accountName || '—')
+      + detailItem('开户银行', m.bankName || '—')
+      + detailItem('银行账号', maskBank(m.bankAccount))
+      + detailItem('打款方式', 'T+1 自动打款'),
+      '商户自行配置，保存后立即生效，无需平台审核；结算日后 1 个工作日内到账');
+
+    // 分区四：安全设置（2 项，仅展示，不含修改密码/重置密钥写操作）
+    var security = detailCard('安全设置',
+      detailItem('账户状态', '<span class="badge ' + stObj.badge + '">' + stObj.text + '</span>')
+      + detailItem('最近密码修改时间', m.lastPwdChange || '—'),
+      '登录密码由平台创建商户时初始化，修改入口仅在商户端「账号信息 → 安全设置」');
+
+    var html = '<div class="text-muted" style="font-size:12px;margin-bottom:12px;">商户模式：' + modeObj.text + ' ｜ 版本：' + (m.versionName || m.versionId || '—') + (m.remark ? ' ｜ 备注：' + m.remark : '') + '</div>'
+      + basic + api + bank + security;
+
+    // 页面级实例：遮罩点击不关闭（覆盖共享 JS 默认行为，不改共享 fuloma-design.js）+ ESC 关闭 + 关闭不刷新列表 + 焦点回触发元素
+    var detailTrigger = document.querySelector('#merchantTbody [data-act="view"][data-id="' + m.id + '"]');
+    var escHandler = function(ev) { if (ev.key === 'Escape') d.close(); };
+    var d = FuloMaDrawer.open({ title: '商户详情 - ' + m.id, body: html, onClose: function() {
+      document.removeEventListener('keydown', escHandler);
+      if (detailTrigger) detailTrigger.focus();
+    } });
+    d.backdrop.addEventListener('click', function(e) { if (e.target === d.backdrop) e.stopPropagation(); }, true);
+    document.addEventListener('keydown', escHandler);
+  }
+
   // ════════════ 表格操作 ════════════
   document.getElementById('merchantTbody').addEventListener('click', function(e) {
     var btn = e.target.closest('[data-act]');
@@ -830,7 +928,9 @@
     var m = FuloMaStore.get('merchants', id);
     if (!m) return;
 
-    if (act === 'edit') {
+    if (act === 'view') {
+      showDetail(m);
+    } else if (act === 'edit') {
       document.getElementById('eId').value = m.id;
       document.getElementById('eDisplayId').value = m.id;
       document.getElementById('eName').value = m.name;
