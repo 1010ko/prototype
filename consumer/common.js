@@ -268,6 +268,7 @@ FY.i18n = {
             nav_invite: '邀请有礼',
             footer_business_supply: '供应合作', footer_business_agent: '商务代理', footer_business_enterprise: '企业合作',
             footer_contact: '联系客服', footer_email: '客服邮箱', footer_facebook: 'Facebook', footer_telegram: 'Telegram', footer_twitter: 'X (Twitter)',
+            footer_blog: '博客', footer_sitemap: '网站地图',
             co_title: '商务合作申请', co_sub: '请填写以下信息，我们将在 1-2 个工作日内与您联系。',
             co_type: '合作类型', co_company: '公司名称', co_contact_name: '联系名称', co_contact_way: '联系方式（手机号码 / 邮件）',
             co_company_ph: '请输入公司全称', co_contact_name_ph: '请输入联系人姓名', co_contact_way_ph: '手机号或邮箱', co_remark: '合作诉求（选填）',
@@ -323,6 +324,7 @@ FY.i18n = {
             nav_invite: 'Invite & Earn',
             footer_business_supply: 'Supply Partners', footer_business_agent: 'Business Agents', footer_business_enterprise: 'Enterprise',
             footer_contact: 'Contact Us', footer_email: 'Support Email', footer_facebook: 'Facebook', footer_telegram: 'Telegram', footer_twitter: 'X (Twitter)',
+            footer_blog: 'Blog', footer_sitemap: 'Sitemap',
             co_title: 'Business Cooperation', co_sub: 'Fill in the form below and our team will contact you within 1-2 business days.',
             co_type: 'Cooperation Type', co_company: 'Company Name', co_contact_name: 'Contact Person', co_contact_way: 'Phone / Email',
             co_company_ph: 'Enter your company name', co_contact_name_ph: 'Enter contact name', co_contact_way_ph: 'Phone number or email', co_remark: 'Your requirements (optional)',
@@ -378,6 +380,7 @@ FY.i18n = {
             nav_invite: '招待特典',
             footer_business_supply: '供給提携', footer_business_agent: 'ビジネス代理', footer_business_enterprise: '企業提携',
             footer_contact: 'お問い合わせ', footer_email: 'サポートメール', footer_facebook: 'Facebook', footer_telegram: 'Telegram', footer_twitter: 'X (Twitter)',
+            footer_blog: 'ブログ', footer_sitemap: 'サイトマップ',
             co_title: 'ビジネス提携のお申し込み', co_sub: '以下をご記入ください。1〜2 営業日以内にご連絡します。',
             co_type: '提携の種類', co_company: '会社名', co_contact_name: 'ご担当者名', co_contact_way: '連絡先（電話番号 / メール）',
             co_company_ph: '会社名をご入力ください', co_contact_name_ph: 'ご担当者名をご入力ください', co_contact_way_ph: '電話番号またはメール', co_remark: 'ご要望（任意）',
@@ -1721,7 +1724,12 @@ FY.shell = {
             '      <a href="privacy.html" data-i18n="footer_privacy">' + FY.t('footer_privacy') + '</a></div>' +
             '  </div>' +
             '</div>' +
-            '<div class="fx-footer__bar"><span data-i18n="footer_copyright">' + FY.t('footer_copyright') + '</span></div>';
+            '<div class="fx-footer__bar">' +
+            '  <div class="fx-footer__links">' +
+            '    <a href="blog.html" data-i18n="footer_blog">' + FY.t('footer_blog') + '</a>' +
+            '    <a href="sitemap.html" data-i18n="footer_sitemap">' + FY.t('footer_sitemap') + '</a>' +
+            '  </div>' +
+            '  <span data-i18n="footer_copyright">' + FY.t('footer_copyright') + '</span></div>';
         document.body.appendChild(footer);
     },
     /* 底部 Tab Bar（≤768px 显示，5 项主入口）。

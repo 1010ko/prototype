@@ -13,7 +13,10 @@
  *   }
  *
  * 用途：
- *   - admin/platform-info-settings.html 读写本源（保存即生效，BR-05）
+ *   - admin/platform-info-settings.html 读写本源（保存即生效，BR-05）。
+ *     2026-11-07 起平台页仅维护 平台身份与品牌 + 对公收款账户 两类；
+ *     联系与客服、协议/隐私等合规链接与商户端商城工作台（客服配置/商城基础配置）重叠，
+ *     平台页不再维护，下列相关键作为平台级默认值静态保留，仅供消费方兜底引用。
  *   - 消费方只读引用（BR-01），禁止本地硬编码：
  *     ①充值管理 ②商户结算 ③供应商结算 ④企业充值 ⑤商户端资金账户说明（对公账户信息）
  *     ⑥商户端登录页（客服电话/客服邮箱/版权/帮助中心）
@@ -23,7 +26,8 @@
  *   - 变更留痕统一由「操作日志」页承载，本源不保存更新记录列表。
  *
  * 配置边界（避免双源）：运行参数与阈值→系统配置 params.html；语言/币种/区域时区→全球化配置；
- *   SMTP 与通知渠道→通知管理；消息模板→通知模版；租户级商城信息→商户端商城设置。
+ *   SMTP 与通知渠道→通知管理；消息模板→通知模版；客服与协议/隐私链接→商户端商城工作台；
+ *   租户级商城信息→商户端商城设置。
  * 币种口径：平台对公收款 USD（settlementCurrency 只读，值由全球化配置下发）。
  * 初始值口径：与既有原型硬编码自洽（平台名 FuloMax；客服邮箱 support@fulomax.com；
  *   客服电话 400-888-0000；版权 © 2026 FuloMax. All rights reserved.）。
@@ -35,7 +39,7 @@ window.FuloMaPlatformInfo = {
   companyName: 'FuloMax Digital Technology Co., Ltd.',
   logoUrl: 'https://www.fulomax.com/brand/logo.svg',
   copyright: '© 2026 FuloMax. All rights reserved.',
-  // 二、联系与客服
+  // 联系与客服（平台级默认值；2026-11-07 起平台页不再维护，商户级入口：商城工作台 客服配置/商城基础配置）
   contactEmail: 'support@fulomax.com',
   servicePhone: '400-888-0000',
   serviceHours: '每日 09:00 - 23:00',
@@ -44,14 +48,14 @@ window.FuloMaPlatformInfo = {
   socialX: 'https://x.com/FuloMax',
   socialTelegram: 'https://t.me/FuloMaxSupport',
   socialFacebook: 'https://facebook.com/FuloMax',
-  // 三、对公收款账户（USD 国际电汇）
+  // 二、对公收款账户（USD 国际电汇）
   holder: 'FuloMax Digital Technology Co., Ltd.',
   bankName: 'DBS Bank (Singapore)',
   bankAccount: '6886 5521 0973 4102',
   swiftCode: 'DBSSSGSGXXX',
   bankCountry: 'Singapore',
   settlementCurrency: 'USD',
-  // 四、平台服务链接
+  // 平台服务链接（平台级默认值；2026-11-07 起平台页不再维护，商户级入口：商城基础配置 协议/隐私）
   termsUrl: 'https://www.fulomax.com/agreement',
   privacyUrl: 'https://www.fulomax.com/privacy',
   helpCenterUrl: 'https://www.fulomax.com/help',
