@@ -259,7 +259,7 @@
   var STATE_LABEL = { current: '当前值', new: '待生效', effective: '已生效', history: '历史' };
   var STATE_CLASS = { current: 'state-current', new: 'state-new', effective: 'state-effective', history: 'state-history' };
 
-  // ════════ 参数清单（PRD §2.4 唯一权威：业务参数 8 + 系统配置 10）════════
+  // ════════ 参数清单（PRD §2.4 唯一权威：业务参数 8 + 系统配置 10；另含商户结算周期 p19 与冻结池观察期 p20，2026-11-09 拆分）════════
   var PARAMS = [
     // —— 业务参数 ——
     { id:'p1', cat:'biz', key:'settlement.min.amount', name:'最低结算金额', type:'decimal', unit:'USD', range:'decimal(12,2)，≥0', min:0, step:'0.01', decimals:2, def:'1000.00', effect:'hot', scope:'供应商结算发起', value:'1000.00', status:'current', desc:'供应商可发起结算的最低金额（本位币 USD）', last:{ time:'2026-09-22 10:15', by:'张经理' } },
@@ -279,7 +279,14 @@
         { state:'effective', value:'14', by:'系统', time:'2026-09-10 11:06', note:'热更新已推送全局生效（值状态 = effective）' }
       ] },
     { id:'p8', cat:'biz', key:'recon.tolerance.rate', name:'渠道对账容差比例', type:'decimal', unit:'', range:'decimal(6,4)，0–0.0100', min:0, max:0.0100, step:'0.0001', decimals:4, def:'0.0001', effect:'hot', scope:'支付 / 财务对账', value:'0.0001', status:'current', desc:'渠道对账允许的金额容差比例（本币）', last:{ time:'2026-09-22 10:15', by:'张经理' } },
-    { id:'p19', cat:'biz', key:'merchant.settlement.cycle.days', name:'商户结算周期', type:'tags', unit:'', range:'多值，结算周期标识（如 T+30）', def:'T+30,T+60,T+90', effect:'hot', scope:'商户结算单生成', value:['T+30','T+60','T+90'], status:'current', desc:'商户结算单的结算周期，可配置多条（如 T+30、T+60、T+90）', last:{ time:'2026-09-22 10:15', by:'张经理' } },
+    // 商户结算两个独立概念（2026-11-09）：结算周期 = 出账节奏（prepaid/monthly/quarterly，与 TDB.merchants.settlementCycle、商户列表建档一致）；
+    //   观察期 = 冻结池释放时长（T+30）。原 p19「商户结算周期 T+30/T+60/T+90」把观察期误当出账周期，已拆分为 p19 + p20
+    { id:'p19', cat:'biz', key:'merchant.settlement.cycles', name:'商户结算周期（可选值）', type:'tags', tagPattern:'^(prepaid|monthly|quarterly)$', tagLower:true, tagHint:'仅支持 prepaid / monthly / quarterly', tagPlaceholder:'输入 prepaid / monthly / quarterly，回车添加', unit:'', range:'多值，枚举 prepaid（API 预付，不出账）/ monthly（月结）/ quarterly（季结）', def:'prepaid,monthly,quarterly', effect:'hot', scope:'商户列表建档 / 商户结算单生成', value:['prepaid','monthly','quarterly'], status:'current', desc:'商户可选结算周期（出账节奏）：prepaid=API 预付实时扣余额不出账；monthly=月结（每月 1-5 日出上月账单）；quarterly=季结（季后首月 1-10 日出上季账单）；单个商户取值在「商户列表」建档时选择', last:{ time:'2026-11-09 10:00', by:'张经理' },
+      versions:[
+        { state:'history', value:'T+30,T+60,T+90', by:'张经理', time:'2026-09-22 10:15', note:'旧口径把冻结观察期误作结算周期（原键 merchant.settlement.cycle.days，已废止）' },
+        { state:'current', value:'prepaid,monthly,quarterly', by:'张经理', time:'2026-11-09 10:00', note:'拆分为结算周期（本参数）与冻结池观察期（merchant.settlement.freeze.days）' }
+      ] },
+    { id:'p20', cat:'biz', key:'merchant.settlement.freeze.days', name:'商户冻结池观察期', type:'int', unit:'天', range:'int，0–90', min:0, max:90, step:'1', def:'30', effect:'hot', scope:'商户资金账户 / 商户结算', value:'30', status:'current', desc:'商城订单履约完成后款项进入冻结池，经 T+N 天无退款/拒付释放为可结算（默认 T+30）；与结算周期相互独立，不决定出账时间', last:{ time:'2026-11-09 10:00', by:'张经理' } },
 
     // —— 系统配置 ——
     { id:'p9', cat:'sys', key:'system.name', name:'平台名称', type:'string', unit:'', range:'string，2–50', strMin:2, strMax:50, def:'FuloMax', effect:'restart', scope:'全局展示', value:'FuloMax', status:'current', desc:'平台对外展示名称', last:{ time:'2026-09-22 10:20', by:'张经理' } },
@@ -531,7 +538,7 @@
       var tagEls = tags.map(function(t) { return '<span class="val-tag val-tag--editable"><span>' + esc(t) + '</span><span class="val-tag__remove">×</span></span>'; }).join('');
       return '<div class="tag-editor" id="tagEditor">' +
         '<div class="tag-editor__tags">' + tagEls + '</div>' +
-        '<div class="tag-editor__input-row"><input class="fl-input" id="tagInput" placeholder="输入结算周期（如 T+30），回车添加" style="flex:1;">' +
+        '<div class="tag-editor__input-row"><input class="fl-input" id="tagInput" placeholder="' + esc(p.tagPlaceholder || '输入结算周期（如 T+30），回车添加') + '" style="flex:1;">' +
         '<button class="btn btn-sm" id="tagAddBtn">添加</button></div>' +
         '<input type="hidden" id="pfValue" value="' + esc(tags.join(',')) + '">' +
       '</div>';
@@ -650,9 +657,11 @@
       }
 
       function addTag(text) {
-        text = (text || '').trim().toUpperCase();
+        text = (text || '').trim();
+        text = p.tagLower ? text.toLowerCase() : text.toUpperCase();
         if (!text) return;
-        if (!/^T\+\d+$/.test(text)) { FuloMaToast.warning('请输入有效结算周期（如 T+30）'); return; }
+        // 各 tags 参数自带取值规则（商户结算周期为枚举 prepaid/monthly/quarterly；供应商结算周期沿用 T+N）
+        if (!(p.tagPattern ? new RegExp(p.tagPattern) : /^T\+\d+$/).test(text)) { FuloMaToast.warning(p.tagHint || '请输入有效结算周期（如 T+30）'); return; }
         var existing = Array.prototype.map.call(tagContainer.querySelectorAll('.val-tag--editable span:first-child'), function(el) { return el.textContent.trim(); });
         if (existing.indexOf(text) !== -1) { FuloMaToast.warning('该结算周期已存在'); return; }
         var tagEl = document.createElement('span');

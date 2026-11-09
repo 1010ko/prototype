@@ -11,7 +11,8 @@
   <script src="platform-products.js?v=2"></script>
   <script src="../data/tenant-db.js?v=3"></script><script src="../data/tdb-helpers.js?v=3"></script>
   <script src="../data/platform-info.js"></script>
-  <script src="common.js?v=10"></script>
+  <script src="../data/supplier-registry.js"></script>
+<script src="common.js?v=10"></script>
   <link rel="stylesheet" href="consumer.css?v=4">
 
   <style>
@@ -276,7 +277,7 @@
       try { if (FY.db && typeof FY.db.siteProducts === 'function') list = FY.db.siteProducts() || []; }
       catch (e) { list = []; }
       for (var i = 0; i < list.length; i++) {
-        if (String(list[i].id) === String(id)) return list[i];
+        if (String(list[i].id) === String(id) || String(list[i].productId) === String(id)) return list[i];   /* 再次购买按订单 productId（平台 SPU）进入 */
       }
       return null;
     }
@@ -396,15 +397,18 @@
         }
       }
       if (!sid) return null;
+      /* 供应商档案经 FY.db.supplier → TDBH.supplier → 供应商注册表 FSR（名称/启停与平台端一致） */
       var sup = (FY.db && typeof FY.db.supplier === 'function') ? FY.db.supplier(sid) : null;
+      if (sup && sup.status === 'terminated') return null;   // 已终止合作的供应商不再展示店铺入口（店铺页同口径 404）
       var real = sup ? sup.displayStrategy !== 'anonymous' : true;
       return {
         id: sid,
         name: real ? ((sup && sup.name) || sname || 'Marketplace Seller') : 'Marketplace Seller',
         real: real,
-        code: (sup && sup.code) || '',
+        /* 匿名展示（D-6）不得透出真实供应商编码/简介，否则「平台卖家」可被反查为 G2A 等大渠道 */
+        code: real ? ((sup && sup.code) || '') : '',
         rating: (sup && sup.rating) || 0,
-        desc: (sup && sup.description) || ''
+        desc: real ? ((sup && sup.description) || '') : ''
       };
     }
 
@@ -779,7 +783,7 @@
       var itemTotal = promoPrice * qty;
       /* 平铺契约字段 + items[] 兼容数组（order-confirm.html 读取 items） + 促销信息透传 */
       FY.store.set('fulomax_checkout', {
-        productId: item.id,
+        productId: item.productId || item.id,   /* 订单 productId 口径 = 平台 SPU（与 TDB.orders 一致）；无平台 SPU 的商品才用自身 id */
         name: item.name,
         spec: spec,
         price: promoPrice,
@@ -788,7 +792,7 @@
         image: image,
         promoRate: PROMO_RATE,
         items: [{
-          id: item.id, productId: item.id, name: item.name, spec: spec,
+          id: item.id, productId: item.productId || item.id, name: item.name, spec: spec,
           price: promoPrice, originalPrice: origPrice, qty: qty, quantity: qty, image: image,
           currency: 'USD', subtotal: itemTotal
         }],

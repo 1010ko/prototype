@@ -245,11 +245,12 @@
 </div>
 
 <script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
 <script>
-  // ── 确保使用商城商户（m002 = 环球游戏城） ──
-  try { sessionStorage.setItem('mockMerchantId', 'm002'); } catch(e) {}
+  // ── 当前商户（商城模式登录 = m002 Global Arcade） ──
+  try { FuloMaTenant.sync(); } catch (e) {} // 当前商户取登录账号（FuloMaTenant 统一口径），不再强制写死 m002
 
   // ── 解析 URL 参数获取企业 ID ──
   function getQueryParam(name) {
@@ -265,21 +266,19 @@
     return null;
   }
 
-  var ENTERPRISE_ID = getQueryParam('id') || 'e001';
+  /* 企业取注册表 FER（旧编号自动换算）；缺省为当前商户第一个企业 */
+  var ENTERPRISE_ID = getQueryParam('id') || ((window.FER ? FER.byMerchant(TDBH.merchantId()) : [])[0] || {}).id || 'e001';
+  if (window.FER && FER.idByName(ENTERPRISE_ID)) ENTERPRISE_ID = FER.idByName(ENTERPRISE_ID);
 
   // ── 查找企业 ──
   function getEnterprise() {
-    var enterprises = (window.TDB && window.TDB.enterprises) || [];
+    var enterprises = (window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || []));
     var mid = TDBH.merchantId();
     return enterprises.find(function(e) { return e.id === ENTERPRISE_ID && e.merchantId === mid; });
   }
 
   var enterprise = getEnterprise();
-  if (!enterprise) {
-    // 回退：全局查找
-    var allEnterprises = (window.TDB && window.TDB.enterprises) || [];
-    enterprise = allEnterprises.find(function(e) { return e.id === ENTERPRISE_ID; });
-  }
+  /* 越权修正：原找不到本商户企业时「全局查找」，会展示其他商户的企业客户；现按不存在处理 */
 
   // ── 商品映射 ──
   var PRODUCT_MAP = {};

@@ -208,6 +208,7 @@
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   // ── 多租户上下文（SOP：先 sync 再取上下文） ──
   FuloMaTenant.sync();
@@ -290,6 +291,23 @@
   function payRefOf(o) { return 'PAY' + (hashNum(o.id) % 900000 + 100000); }
   function fulfillNoOf(o) { return o.status && AFTER_PAY[o.status] ? ('FUL' + (hashNum(o.id) % 900000 + 100000)) : '—'; }
 
+  // ── 共享存储（与消费端 aftersale.html / 商户端 after-sales-review.html / 平台端 refund-monitor.html 同源）──
+  var AS_SHARED_KEY = 'fuloma_aftersale_tickets';
+  var AS_ORDER_OV_KEY = 'fuloma_order_v2';
+  function asNow() { var d = new Date(), p = function(n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+  function sharedTicketsAll() { try { return JSON.parse(localStorage.getItem(AS_SHARED_KEY) || '[]'); } catch (e) { return []; } }
+  function sharedTicketsSave(list) { try { localStorage.setItem(AS_SHARED_KEY, JSON.stringify(list)); } catch (e) {} }
+  function orderOvStatus(orderId) { try { var ov = JSON.parse(localStorage.getItem(AS_ORDER_OV_KEY) || '{}')[orderId]; return ov && ov.status; } catch (e) { return ''; } }
+  function orderOvSetStatus(orderId, status) {
+    try {
+      var all = JSON.parse(localStorage.getItem(AS_ORDER_OV_KEY) || '{}');
+      var ov = all[orderId] || {};
+      ov.status = status; ov.updatedAt = asNow();
+      ov.timeline = (ov.timeline || []).concat([{ status: status, time: asNow(), desc: 'merchant_refund_report' }]);
+      all[orderId] = ov;
+      localStorage.setItem(AS_ORDER_OV_KEY, JSON.stringify(all));
+    } catch (e) {}
+  }
   // ── 数据源：TDB.orders（type='mall' + 当前商户站点集合）──
   function buildOrders() {
     var all = (window.TDB && window.TDB.orders) || [];
@@ -315,8 +333,9 @@
         unitPrice: up,
         amount: o.amount,
         currency: o.currency || CUR_SYM,
-        status: o.status,
+        status: orderOvStatus(o.id) || o.status,   /* 共享订单叠加层（售后 / 退款上报后为 refunding）优先 */
         createdAt: o.createdAt,
+        supplierId: p ? (p.supplierId || '') : '',
         siteId: o.siteId || SITE_ID
       });
     }
@@ -489,9 +508,11 @@
   function renderActions() {
     var box = document.getElementById('headerActions');
     var st = orderData.status;
+    /* 仅待支付订单可直接取消；已支付订单不可取消，改为「发起退款（上报平台）」——资金在平台，由平台执行退款 */
     if (st === 'pending' || st === 'paid') {
-      var html = '<button class="btn" id="btnCancel">取消订单</button>';
-      if (st === 'paid') { html = '<button class="btn btn-primary" id="btnStartFulfill">开始履约</button>' + html; }
+      var html = st === 'pending'
+        ? '<button class="btn" id="btnCancel">取消订单</button>'
+        : '<button class="btn btn-primary" id="btnStartFulfill">开始履约</button><button class="btn" id="btnRefundReport">发起退款（上报平台）</button>';
       box.innerHTML = html;
       bindMainActions();
     } else if (st === 'closed') {
@@ -504,6 +525,8 @@
   function bindMainActions() {
     var btnCancel = document.getElementById('btnCancel');
     if (btnCancel) { btnCancel.addEventListener('click', openCancelModal); }
+    var btnRefund = document.getElementById('btnRefundReport');
+    if (btnRefund) { btnRefund.addEventListener('click', openRefundReportModal); }
     var btnStart = document.getElementById('btnStartFulfill');
     if (btnStart) {
       btnStart.addEventListener('click', function() {
@@ -522,6 +545,17 @@
     }
   }
 
+  /* 下单账号 → 消费者账号 ID（通知接收人）：users[].email → accounts[].email（同商户）；userId 本身为 acc* 时直接用 */
+  function orderAccountOf(o) {
+    var uid = String((o && o.userId) || '');
+    if (/^acc/.test(uid)) return uid;
+    var u = buyerOf(uid);
+    if (!u || !u.email) return null;
+    var accs = (window.TDB && window.TDB.accounts) || [];
+    var a = accs.filter(function(x) { return x.email === u.email && (!x.merchantId || x.merchantId === MERCHANT_ID); })[0];
+    return a ? a.id : null;
+  }
+  var CANCEL_REASON_TEXT = { user_cancel: '用户主动取消', pay_timeout: '支付超时', duplicate: '重复订单', risk_block: '风控拦截' };
   // ── 取消订单弹窗 ──
   function openCancelModal() {
     var backdrop = document.createElement('div');
@@ -551,13 +585,82 @@
       var errEl = document.getElementById('cancelReasonErr');
       if (!reason) { errEl.textContent = '请选择取消原因'; return; }
       errEl.textContent = '';
+      /* 仅待支付订单可取消（已支付订单走「发起退款（上报平台）」）；弹窗期间状态可能已变化 */
+      if (orderData.status !== 'pending') { close(); renderAll(); FuloMaToast.warning('订单已支付或状态已变化，不可取消；已支付订单请发起退款'); return; }
       orderData.status = 'closed';
       orderData.cancelReason = reason;
       try { FuloMaStore.update('mallOrders', orderData.id, { status: 'closed', cancelReason: reason }); } catch (e) {}
       close();
       renderAll();
       FuloMaToast.warning('订单 ' + orderData.id + ' 已取消');
+      var cAcc = orderAccountOf(orderData);
+      try { if (window.FN) FN.emit('order.cancelled', { order_no: orderData.id, reason: CANCEL_REASON_TEXT[reason] || reason },
+        { to: { consumer: cAcc, merchant: MERCHANT_ID }, scopes: cAcc ? ['consumer', 'merchant'] : ['merchant'] }); } catch (e) {}
     });
+  }
+
+  // ── 发起退款（上报平台）：已支付订单 → 生成退款类售后工单（status=reported）+ 订单 refunding + 通知平台 ──
+  var REFUND_REASON_TEXT = { user_request: '用户申请退款', stock_out: '缺货 / 无法履约', duplicate: '重复订单', risk_block: '风控拦截', other: '其他' };
+  var AS_OPEN = { pending: 1, approved: 1, reported: 1, refunding: 1, negotiating: 1 };
+  function openRefundReportModal() {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.display = 'flex';
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    var opts = Object.keys(REFUND_REASON_TEXT).map(function(k) { return '<option value="' + k + '">' + REFUND_REASON_TEXT[k] + '</option>'; }).join('');
+    modal.innerHTML =
+      '<div class="modal__header"><span>发起退款（上报平台）</span><span class="drawer__close" data-modal-close style="cursor:pointer;font-size:20px;line-height:1;color:var(--text-tertiary);">×</span></div>'
+      + '<div class="modal__body">'
+      + '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">订单 <b>' + esc(orderData.id) + '</b> 已支付 ' + esc(money(orderData.amount, orderData.currency)) + '，不可直接取消。提交后将生成退款类售后工单并上报平台，由平台执行原路退款；订单进入「退款中」。</div>'
+      + '<div class="form-item" style="margin-bottom:16px;"><label class="form-item__label form-item__label--required">退款原因</label>'
+      + '<select class="fl-select" id="refundReason" style="width:100%;"><option value="">请选择退款原因</option>' + opts + '</select>'
+      + '<div class="form-item__error" id="refundReasonErr"></div></div>'
+      + '<div class="form-item" style="margin-bottom:0;"><label class="form-item__label">说明</label>'
+      + '<textarea class="fl-textarea" id="refundDesc" placeholder="上报平台的补充说明（选填）" style="width:100%;min-height:80px;resize:vertical;"></textarea></div>'
+      + '</div>'
+      + '<div class="modal__footer"><button class="btn" data-modal-close>取消</button><button class="btn btn-primary" data-modal-save>确认上报</button></div>';
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    function close() { backdrop.remove(); }
+    Array.prototype.forEach.call(modal.querySelectorAll('[data-modal-close]'), function(b) { b.addEventListener('click', close); });
+    backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
+    modal.querySelector('[data-modal-save]').addEventListener('click', function() {
+      var reason = document.getElementById('refundReason').value;
+      var desc = (document.getElementById('refundDesc').value || '').trim();
+      if (!reason) { document.getElementById('refundReasonErr').textContent = '请选择退款原因'; return; }
+      close();
+      submitRefundReport(reason, desc);
+    });
+  }
+  function submitRefundReport(reason, desc) {
+    if (!orderData || orderData.status !== 'paid') { renderAll(); FuloMaToast.warning('仅已支付、未履约的订单可由商户发起退款'); return; }
+    var list = sharedTicketsAll();
+    if (list.some(function(t) { return t.orderId === orderData.id && AS_OPEN[t.status]; })) { FuloMaToast.warning('该订单已有进行中的售后工单，请勿重复上报'); return; }
+    var u = buyerOf(orderData.userId) || {};
+    var site = siteOf(orderData.siteId) || {};
+    var at = asNow();
+    var reasonText = REFUND_REASON_TEXT[reason] || reason;
+    var ticket = {
+      id: 'AS' + Date.now(), orderId: orderData.id, orderNo: orderData.id,
+      userId: orderData.userId || '', userEmail: u.email || '', userName: u.name || orderData.buyer || '用户',
+      siteId: orderData.siteId || '', siteName: site.name || '', merchantId: MERCHANT_ID,
+      accountId: orderAccountOf(orderData) || '', supplierId: orderData.supplierId || '',
+      type: 'refund', typeLabel: '退款申请', reason: reason, reasonLabel: reasonText, desc: desc || reasonText,
+      evidence: 0, product: orderData.product, qty: orderData.qty || 1, amount: Number(orderData.amount) || 0,
+      currency: orderData.currency || 'USD', status: 'reported', source: 'merchant',
+      prevOrderStatus: 'paid', applyAt: at, reviewNote: '商户发起退款并上报平台', reviewedAt: at, refundedAt: '',
+      timeline: [{ at: at, actor: '商户 · 张经理', action: '发起退款（上报平台）', desc: reasonText + (desc ? '：' + desc : '') }]
+    };
+    list.unshift(ticket);
+    sharedTicketsSave(list);
+    orderOvSetStatus(orderData.id, 'refunding');
+    orderData.status = 'refunding';
+    try { FuloMaStore.update('mallOrders', orderData.id, { status: 'refunding' }); } catch (e) {}
+    renderAll();
+    FuloMaToast.success('已生成退款工单 ' + ticket.id + ' 并上报平台，订单进入退款中');
+    try { if (window.FN) FN.emit('aftersale.reported', { ref_no: ticket.id, amount: money(ticket.amount, ticket.currency) },
+      { to: { platform: '*', merchant: MERCHANT_ID, consumer: ticket.accountId }, scopes: ticket.accountId ? ['platform', 'merchant', 'consumer'] : ['platform', 'merchant'] }); } catch (e) {}
   }
 
   // ── 添加备注（写入 FuloMaStore，页头展示最新一条）──

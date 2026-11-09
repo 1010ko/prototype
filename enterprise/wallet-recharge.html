@@ -94,9 +94,13 @@
   </div>
 </div>
 
-<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="../data/enterprise-ledger.js"></script>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('wallet-recharge', '充值订单', '财务管理', 'wallet-recharge.html');
   FuloMaTabs.openTab('wallet-recharge');
@@ -107,21 +111,49 @@
   function sk(k) { return k + '@' + SITE_ID; }
   function money(n) { return (window.FuloMaEnt && FuloMaEnt.money) ? FuloMaEnt.money(n) : ('' + n); }
   function merchantName() { return (window.FuloMaEnt && FuloMaEnt.merchantName) ? FuloMaEnt.merchantName() : '所属商户'; }
+  // 余额 = TDB 钱包基数 + 共享增量（平台确认到账/退款、在线充值、支付扣款）
+  if (window.EntLedger) EntLedger.patchBalance(FuloMaEnt);
   function walletBalance() { try { return (window.FuloMaEnt && FuloMaEnt.balance && FuloMaEnt.balance()) || 0; } catch(e) { return 0; } }
 
-  // 演示常量（站点化）。金额均以站点币种展示，充值入站点钱包（无有效期）
-  FuloMaStore.init(sk('rechargeOrders'), [
+  /* 充值单唯一存储：EntLedger（localStorage['FuloMaStore:eu-recharges']，与平台端 admin/enterprise-user-recharge.html 同一份）。
+     本页按「当前企业 + 当前站点」过滤，并把平台端字段口径映射为本页视图字段。 */
+  var ENT_ID = FuloMaEnt.enterpriseId();
+  var M2C = { '对公转账':'bank_transfer', 'PayPal':'paypal', 'Stripe':'stripe' };
+  var C2M = { bank_transfer:'对公转账', paypal:'PayPal', stripe:'Stripe', manual:'手动入账', third:'第三方支付' };
+  var S2V = { pending:'pending', processing:'pending', success:'done', failed:'fail', refunded:'refunded' };
+  function entAccount() { try { var e = FuloMaEnt.enterprise(); return (e && e.contactEmail) || ''; } catch (e) { return ''; } }
+  function toUnified(t) {
+    var bank = t.method === '对公转账';
+    return { id:t.id, merchant:merchantName(), enterpriseId:ENT_ID, enterprise:FuloMaEnt.enterpriseName(), account:entAccount(), siteId:SITE_ID,
+      amount:t.amount, method:M2C[t.method] || 'manual', settlement:bank ? 'bank_transfer' : 'online',
+      status:{ pending:'pending', done:'success', fail:'failed' }[t.status] || 'pending', operator:'企业自助',
+      rechargeTime:t.time, arrivalTime:(t.doneTime && t.doneTime !== '-') ? t.doneTime : '', remark:bank ? '企业对公转账，待平台财务核对银行流水' : '',
+      failReason:t.status === 'fail' ? '支付失败' : '', timeline:[{ t:t.time, text: bank ? '充值申请创建，等待平台审核' : '充值申请创建' }].concat(t.status === 'done' ? [{ t:t.doneTime, text:'支付成功，金额已到账' }] : []) };
+  }
+  function toView(r) {
+    return { id:r.id, amount:Number(r.amount) || 0, method:C2M[r.method] || r.method, status:S2V[r.status] || 'pending',
+      time:r.rechargeTime || '-', doneTime:r.arrivalTime || '-', failReason:r.failReason || '' };
+  }
+  function myRecharges(filterFn) {
+    var list = (window.EntLedger ? EntLedger.recharges() : []).filter(function(r) { return r.enterpriseId === ENT_ID && (!r.siteId || r.siteId === SITE_ID); }).map(toView);
+    return filterFn ? list.filter(filterFn) : list;
+  }
+  function getRecharge(id) { return myRecharges(function(t) { return t.id === id; })[0] || null; }
+
+  // 旧数据兼容迁移：原 rechargeOrders@站点 演示常量按 id 去重并入共享存储（只迁一次，不覆盖平台已处理状态）
+  var LEGACY_RECHARGES = [
     { id:'R20260728001', amount:10000, method:'对公转账', status:'pending', time:'2026-07-28 09:20', doneTime:'-' },
     { id:'R20260727006', amount:5000, method:'PayPal', status:'done', time:'2026-07-27 14:08', doneTime:'2026-07-27 14:09' },
     { id:'R20260726009', amount:20000, method:'对公转账', status:'done', time:'2026-07-26 10:32', doneTime:'2026-07-26 16:20' },
     { id:'R20260725011', amount:2000, method:'Stripe', status:'done', time:'2026-07-25 16:18', doneTime:'2026-07-25 16:19' },
     { id:'R20260724004', amount:8000, method:'PayPal', status:'fail', time:'2026-07-24 11:50', doneTime:'-' }
-  ]);
+  ];
+  if (window.EntLedger) EntLedger.mergeRecharges(LEGACY_RECHARGES.map(toUnified));
 
-  var statusMap = { pending:{text:'待到账',cls:'tag--warning'}, done:{text:'已到账',cls:'tag--success'}, fail:{text:'失败',cls:'tag--danger'} };
+  var statusMap = { pending:{text:'待到账',cls:'tag--warning'}, done:{text:'已到账',cls:'tag--success'}, fail:{text:'失败',cls:'tag--danger'}, refunded:{text:'已退款',cls:'tag--default'} };
 
   function renderStats() {
-    var all = FuloMaStore.list(sk('rechargeOrders'));
+    var all = myRecharges();
     var done = all.filter(function(t){return t.status==='done';});
     var totalAmt = done.reduce(function(a,t){return a + t.amount;}, 0);
     var monthAmt = done.filter(function(t){return (t.time||'').indexOf('2026-07') === 0;}).reduce(function(a,t){return a + t.amount;}, 0);
@@ -135,7 +167,7 @@
     var st = document.getElementById('statusFilter').value;
     var mt = document.getElementById('methodFilter').value;
     var kw = document.getElementById('searchInput').value.trim().toLowerCase();
-    var list = FuloMaStore.list(sk('rechargeOrders'), function(t) {
+    var list = myRecharges(function(t) {
       if (st !== 'all' && t.status !== st) return false;
       if (mt !== 'all' && t.method !== mt) return false;
       if (kw && t.id.toLowerCase().indexOf(kw) === -1) return false;
@@ -161,7 +193,8 @@
     var view = e.target.closest('[data-view]');
     var remind = e.target.closest('[data-remind]');
     if (view) {
-      var t = FuloMaStore.get(sk('rechargeOrders'), view.getAttribute('data-view'));
+      var t = getRecharge(view.getAttribute('data-view'));
+      if (!t) return;
       var s = statusMap[t.status];
       FuloMaDrawer.open({ title:'充值订单详情 · '+t.id, body:'<div style="font-size:13px;line-height:2;"><div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border-color-secondary);padding-bottom:8px;margin-bottom:8px;"><span style="color:var(--text-tertiary);">订单号</span><span>'+t.id+'</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);">充值金额</span><span style="color:var(--color-error);font-weight:600;">'+money(t.amount)+'</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);">收款方</span><span>'+merchantName()+'</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);">支付方式</span><span>'+t.method+'</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);">到账状态</span><span class="tag '+s.cls+'">'+s.text+'</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);">申请时间</span><span>'+t.time+'</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);">到账时间</span><span>'+t.doneTime+'</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text-tertiary);">入账去向</span><span>钱包（无有效期）</span></div></div>' });
     }
@@ -182,9 +215,22 @@
     var pad = function(n){return n<10?'0'+n:''+n;};
     var nowStr = now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
     var id = 'R' + now.getFullYear() + pad(now.getMonth()+1) + pad(now.getDate()) + String(Date.now()).slice(-5);
-    FuloMaStore.add(sk('rechargeOrders'), { id:id, amount:amt, method:document.getElementById('r_method').value, status:'done', time:nowStr, doneTime:nowStr });
+    var method = document.getElementById('r_method').value;
+    // 对公转账需财务确认到账（平台端确认后才发 recharge.credited）；在线渠道（PayPal/Stripe）即时到账
+    var isTransfer = method === '对公转账';
+    if (window.EntLedger) {
+      EntLedger.addRecharge(toUnified({ id:id, amount:amt, method:method, status:isTransfer ? 'pending' : 'done', time:nowStr, doneTime:isTransfer ? '-' : nowStr }));
+      if (!isTransfer) EntLedger.addDelta(ENT_ID, SITE_ID, amt); // 在线渠道即时入账
+    }
     document.getElementById('rechargeModal').style.display = 'none';
-    FuloMaToast.success('充值成功，' + money(amt) + ' 已入钱包（收款方：' + merchantName() + '）');
+    if (isTransfer) {
+      FuloMaToast.success('对公转账充值申请已提交，' + money(amt) + ' 待财务确认到账（收款方：' + merchantName() + '）');
+    } else {
+      FuloMaToast.success('充值成功，' + money(amt) + ' 已入钱包（收款方：' + merchantName() + '）');
+      // 在线渠道即时到账：只发企业端、定向当前企业
+      try { if (window.FN) FN.emit('recharge.credited', { ref_no: id, amount: money(amt) },
+        { scopes: ['enterprise'], to: { enterprise: FuloMaEnt.enterpriseId() } }); } catch (e) {}
+    }
     renderTable();
   });
 
@@ -192,6 +238,11 @@
   document.getElementById('methodFilter').addEventListener('change', renderTable);
   document.getElementById('searchInput').addEventListener('input', renderTable);
   document.getElementById('headerSearch').addEventListener('input', function() { document.getElementById('searchInput').value = this.value; renderTable(); });
+
+  // 平台端确认到账/驳回/退款（其他标签页）后同步状态与余额
+  window.addEventListener('storage', function(e) {
+    if (window.EntLedger && (e.key === EntLedger.RC_KEY || e.key === EntLedger.DELTA_KEY)) renderTable();
+  });
 
   renderTable();
 </script>

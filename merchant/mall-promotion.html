@@ -259,6 +259,7 @@
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('mall-promotion', '优惠券', '营销中心', 'mall-promotion.html');
   FuloMaTabs.openTab('mall-promotion');
@@ -573,12 +574,25 @@
     var remain = Math.max(Number(c.totalCount || 0) - Number(c.claimedCount || 0), 0);
     var way = document.getElementById('gpWay').value;
     var count = 1;
+    var accs = ((window.TDB && window.TDB.accounts) || []).filter(function (a) { return a.merchantId === MERCHANT_ID; });
+    var targets = [];   /* 本次领券的消费者账号 ID（写 userCoupons + 通知定向） */
+    if (way !== 'batch') {
+      var uid = document.getElementById('gpUser').value;
+      if (!uid) { FuloMaToast.error('请选择发放用户'); return; }
+      targets = [uid];
+    }
     if (way === 'batch') {
       var raw = document.getElementById('gpPhones').value.trim();
       var phones = raw ? raw.split(/\n|,|，/).map(function (s) { return s.trim(); }).filter(function (s) { return !!s; }) : [];
       if (!phones.length) { document.getElementById('gpPhonesErr').textContent = '请填写至少一个手机号'; return; }
       document.getElementById('gpPhonesErr').textContent = '';
       count = phones.length;
+      /* 手机号 → 本商户消费者账号（去掉空格/横线比对）；未注册的号码只走短信，不写站内信 */
+      var norm = function (s) { return String(s || '').replace(/[\s-]/g, ''); };
+      phones.forEach(function (ph) {
+        var hit = accs.filter(function (a) { return a.phone && norm(a.phone) === norm(ph); })[0];
+        if (hit && targets.indexOf(hit.id) < 0) targets.push(hit.id);
+      });
     }
     if (count > remain) {
       FuloMaToast.error('本次需发放 ' + count + ' 张，剩余仅 ' + remain + ' 张，请减少数量或追加发放总量');
@@ -588,9 +602,21 @@
       return x.id === id ? Object.assign({}, x, { claimedCount: Number(x.claimedCount || 0) + count }) : x;
     });
     window.TDB.coupons = list;
+    /* 发放须落地到用户券（原仅累加 claimedCount，消费端「我的优惠券」看不到） */
+    var granted = targets.map(function (accId, i) {
+      var uc = { id: 'uc' + Date.now().toString().slice(-6) + i, merchantId: MERCHANT_ID, siteId: c.siteId, couponId: c.id,
+        accountId: accId, status: 'unused', claimedAt: new Date().toISOString(), usedAt: null, source: 'merchant_grant' };
+      window.TDB.userCoupons = (window.TDB.userCoupons || []).concat([uc]);
+      return uc;
+    });
     document.getElementById('cpGrantModal').style.display = 'none';
     renderTable();
     FuloMaToast.success('已发放 ' + count + ' 张「' + c.name + '」，剩余 ' + (remain - count) + ' 张');
+    /* 逐人通知（每张用户券一条，ref = 用户券 ID，避免同日同券重复发放被幂等吞掉） */
+    granted.forEach(function (uc) {
+      try { if (window.FN) FN.emit('coupon.received', { amount: money(c.amount), time: c.expireAt || '—' },
+        { to: { consumer: uc.accountId }, ref: uc.id }); } catch (e) {}
+    });
   }
 
   function toggleCoupon(id, on) {

@@ -335,7 +335,10 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   // ==================== Mock 数据 ====================
   // fulfillStatus: pending 待履约 / fulfilled 已履约 / invalid 履约失效
@@ -373,6 +376,22 @@
     { no:'PO-S20260320-019', product:'Spotify Premium 家庭版', sku:'SKU-SP002', mode:'manual', qty:2, supplyPrice:68.00, buyer:'远大数字', time:'2026-03-20 09:20', fulfillTime:'2026-03-20 10:00', fulfillStatus:'invalid', invalidReason:'超过履约时效未提交卡密' },
     { no:'PO-S20260319-020', product:'Steam 礼品卡$20', sku:'SKU-ST006', mode:'deduction', qty:3, supplyPrice:92.00, buyer:'西北电商', time:'2026-03-19 13:50', fulfillTime:'2026-03-19 14:25', fulfillStatus:'invalid', invalidReason:'卡密池库存不足，订单被关闭' }
   ];
+
+  // 订单来源寻址（与 TDB 主数据一致，供 order.fulfilled 定向）：本页履约单均为 m002 商城站点 s001 的消费者订单，
+  // 消费者账号按 TDB.accounts 中 m002 的正常账号轮转分配（排除封禁账号 acc004/acc010）；承接供应商 = SUP015
+  (function routeFulfillData() {
+    var ACC = ['acc001', 'acc002', 'acc003', 'acc006', 'acc007', 'acc009'];
+    fulfillData.forEach(function(o, i) {
+      if (o.merchantId === undefined) o.merchantId = 'm002';
+      if (o.siteId === undefined) o.siteId = 's001';
+      if (o.accountId === undefined) o.accountId = ACC[i % ACC.length];
+      if (o.enterpriseId === undefined) o.enterpriseId = null;
+    });
+    /* 承接供应商：少量归 SUP003 / SUP010，其余归 SUP015；本页只保留当前供应商身份（FSR.currentId()）的履约单 */
+    var OWNER = { 'PO-S20260328-007': 'SUP003', 'PO-S20260323-017': 'SUP003', 'PO-S20260329-005': 'SUP010' };
+    fulfillData.forEach(function(o) { if (!o.supplierId) o.supplierId = OWNER[o.no] || 'SUP015'; });
+    if (window.FSR) fulfillData = FSR.mine(fulfillData);
+  })();
 
   function findOrder(no) {
     return fulfillData.find(function(o) { return o.no === no; });
@@ -588,10 +607,26 @@
     order.fulfillTime = nowStr();
     delete order.invalidReason;
   }
+  // 履约完成通知：供应商自身（FN.identity('supplier')，默认 SUP015）必发；
+  // 订单若带 merchantId / accountId / enterpriseId 才加发对应端（本页采购单只有采购方名称，无法定向时不广播给该端全体）
+  function emitFulfilled(order) {
+    if (!order) return;
+    try {
+      if (window.FN) {
+        var to = { supplier: order.supplierId || (FN.identity && FN.identity('supplier')) || 'SUP015' }, scopes = ['supplier'];
+        if (order.merchantId) { to.merchant = order.merchantId; scopes.push('merchant'); }
+        if (order.accountId) { to.consumer = order.accountId; scopes.push('consumer'); }
+        if (order.enterpriseId) { to.enterprise = order.enterpriseId; scopes.push('enterprise'); }
+        FN.emit('order.fulfilled', { order_no: order.no }, { to: to, scopes: scopes });
+      }
+    } catch (e) {}
+  }
   function confirmFulfill() {
     var expireTimeRaw = document.getElementById('fulfillCodeExpireTime').value;
     if (!expireTimeRaw) { FuloMaToast.warning('请设置卡密失效时间'); return; }
+    if (!currentEditOrder || currentEditOrder.fulfillStatus !== 'pending') { closeModal('fulfillCodeEntryModal'); FuloMaToast.warning('订单状态已变化，请刷新'); renderTable(); return; }
     markFulfilled(currentEditOrder);
+    emitFulfilled(currentEditOrder);
     closeModal('fulfillCodeEntryModal');
     renderTable();
     clearPendingSelection();
@@ -676,7 +711,12 @@
       ? '已自动减扣 ' + order.qty + ' 张额度'
       : '已从卡密池扣除 ' + (order ? order.qty : 0) + ' 张卡密';
     setTimeout(function() {
+      if (!order || order.fulfillStatus !== 'pending') {
+        closeModal('confirmShipModal'); btn.disabled = false; btn.textContent = '确认发货';
+        FuloMaToast.warning('订单状态已变化，请刷新'); renderTable(); return;
+      }
       markFulfilled(order);
+      emitFulfilled(order);
       closeModal('confirmShipModal');
       btn.disabled = false; btn.textContent = '确认发货';
       renderTable();
@@ -823,8 +863,12 @@
   }
   function batchVerifyAll() { FuloMaToast.success('批量验证通过！所有履约码格式正确'); }
   function batchConfirmAll() {
-    var count = batchOrders.length;
-    batchOrders.forEach(function(ord) { markFulfilled(ord); });
+    var count = 0;
+    // 批量逐条履约、逐条通知（一单一条）；已非待履约的单跳过
+    batchOrders.forEach(function(ord) {
+      if (!ord || ord.fulfillStatus !== 'pending') return;
+      markFulfilled(ord); emitFulfilled(ord); count++;
+    });
     batchOrders = [];
     closeModal('batchFulfillModal');
     renderTable();

@@ -137,11 +137,14 @@
 </div>
 
 <script src="../data/platform-info.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/merchant-registry.js"></script>
 <script>
 // 对公收款账户只读引用：基础配置为唯一权威源（window.FuloMaPlatformInfo 兜底防未定义报错）
 window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
 </script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('recharge-management', '充值管理', '商户管理', 'recharge-management.html');
   FuloMaTabs.openTab('recharge-management');
@@ -156,25 +159,29 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
     cancelled: { text: '已取消', color: 'var(--text-tertiary)' }
   };
 
-  var MERCHANTS = [
-    { id: 'M1001', name: 'Shanghai Youyu Tech' },
-    { id: 'M1005', name: 'Chengdu AggrePay' },
-    { id: 'M1007', name: 'Wuhan Aurora Digital' },
-    { id: 'M1009', name: 'Nanjing StarSpark' },
-    { id: 'M1011', name: 'XiAn Dinli Cloud' }
-  ];
+  // 商户主数据：data/merchant-registry.js（TDB m001~m003 + 平台扩展 m004~m013，与商户列表/商户端同一 ID 体系）
+  var MERCHANTS = FMR.list();
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   var SEED_RECHARGES = [
-    { id: 'RC20260801001', merchantId: 'M1001', merchant: 'Shanghai Youyu Tech', amount: 50000, method: 'wire', status: 'success', createdAt: '2026-08-01 09:30', remark: '银行电汇到账', _credited: true },
-    { id: 'RC20260730002', merchantId: 'M1005', merchant: 'Chengdu AggrePay', amount: 100000, method: 'wire', status: 'success', createdAt: '2026-07-30 10:15', remark: '', _credited: true },
-    { id: 'RC20260729003', merchantId: 'M1007', merchant: 'Wuhan Aurora Digital', amount: 30000, method: 'paypal', status: 'pending', createdAt: '2026-07-29 14:20', remark: 'PayPal待确认' },
-    { id: 'RC20260728004', merchantId: 'M1009', merchant: 'Nanjing StarSpark', amount: 80000, method: 'wire', status: 'processing', createdAt: '2026-07-28 11:08', remark: '电汇已发起' },
-    { id: 'RC20260727005', merchantId: 'M1011', merchant: 'XiAn Dinli Cloud', amount: 20000, method: 'stripe', status: 'success', createdAt: '2026-07-27 16:42', remark: '', _credited: true },
-    { id: 'RC20260726006', merchantId: 'M1001', merchant: 'Shanghai Youyu Tech', amount: 15000, method: 'visa', status: 'failed', createdAt: '2026-07-26 08:55', remark: '银行卡拒绝', rejectReason: '金额不符' },
-    { id: 'RC20260725007', merchantId: 'M1005', merchant: 'Chengdu AggrePay', amount: 60000, method: 'wire', status: 'success', createdAt: '2026-07-25 13:20', remark: '', _credited: true },
-    { id: 'RC20260724008', merchantId: 'M1007', merchant: 'Wuhan Aurora Digital', amount: 40000, method: 'mastercard', status: 'success', createdAt: '2026-07-24 19:30', remark: '', _credited: true }
+    { id: 'RC20260801001', merchantId: 'm001', merchant: 'RapidGame Recharge', amount: 50000, method: 'wire', status: 'success', createdAt: '2026-08-01 09:30', remark: '银行电汇到账', _credited: true },
+    { id: 'RC20260730002', merchantId: 'm006', merchant: 'Chengdu AggrePay', amount: 100000, method: 'wire', status: 'success', createdAt: '2026-07-30 10:15', remark: '', _credited: true },
+    { id: 'RC20260729003', merchantId: 'm008', merchant: 'Wuhan E-Link Tech', amount: 30000, method: 'paypal', status: 'pending', createdAt: '2026-07-29 14:20', remark: 'PayPal待确认' },
+    { id: 'RC20260728004', merchantId: 'm010', merchant: 'Xiamen Dolphin Digital', amount: 80000, method: 'wire', status: 'processing', createdAt: '2026-07-28 11:08', remark: '电汇已发起' },
+    { id: 'RC20260727005', merchantId: 'm012', merchant: 'Chongqing SpeedEx', amount: 20000, method: 'stripe', status: 'success', createdAt: '2026-07-27 16:42', remark: '', _credited: true },
+    { id: 'RC20260726006', merchantId: 'm001', merchant: 'RapidGame Recharge', amount: 15000, method: 'visa', status: 'failed', createdAt: '2026-07-26 08:55', remark: '银行卡拒绝', rejectReason: '金额不符' },
+    { id: 'RC20260725007', merchantId: 'm006', merchant: 'Chengdu AggrePay', amount: 60000, method: 'wire', status: 'success', createdAt: '2026-07-25 13:20', remark: '', _credited: true },
+    { id: 'RC20260724008', merchantId: 'm008', merchant: 'Wuhan E-Link Tech', amount: 40000, method: 'mastercard', status: 'success', createdAt: '2026-07-24 19:30', remark: '', _credited: true }
   ];
   FuloMaStore.init('recharges', SEED_RECHARGES, { persist: true });
+  // D-06：与商户端对称——存储已存在时按 id 补入缺失的平台侧种子（不论哪端先写，均可见全量单据）
+  (function mergeSeed() {
+    var cur = FuloMaStore.list('recharges'), ids = {};
+    if (!Array.isArray(cur)) return;
+    cur.forEach(function(it) { if (it && it.id) ids[it.id] = true; });
+    var added = SEED_RECHARGES.filter(function(it) { return !ids[it.id]; });
+    if (added.length) { added.forEach(function(it) { cur.push(it); }); FuloMaStore._sync('recharges'); }
+  })();
 
   var TABLE_COLS = ['Recharge ID', 'Merchant', 'Payment Method', 'Recharge Amount', 'Status', 'Created At', 'Actions'];
 
@@ -242,7 +249,7 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
         }
         return '<tr data-id="' + r.id + '">'
           + '<td><strong style="font-family:monospace;font-size:12px;">' + r.id + '</strong></td>'
-          + '<td>' + r.merchant + '</td>'
+          + '<td>' + esc(FMR.name(r.merchantId)) + '<div style="font-size:12px;color:var(--text-tertiary);">' + esc(r.merchantId) + '</div></td>'
           + '<td>' + (METHOD_MAP[r.method] || r.method) + '</td>'
           + '<td><strong style="color:var(--color-success);">' + money(r.amount) + '</strong></td>'
           + '<td><span class="status-dot" style="background:' + s.color + ';"></span><span style="color:' + s.color + ';">' + s.text + '</span></td>'
@@ -258,11 +265,12 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
     var s = STATUS_MAP[r.status];
     var html = '<div class="form-grid">'
       + '<div class="form-item"><div class="form-item__label">充值单号</div><div style="font-family:monospace;font-size:13px;padding:8px 0;">' + r.id + '</div></div>'
-      + '<div class="form-item"><div class="form-item__label">商户</div><div style="padding:8px 0;">' + r.merchant + '</div></div>'
+      + '<div class="form-item"><div class="form-item__label">商户</div><div style="padding:8px 0;">' + esc(FMR.name(r.merchantId)) + ' · ' + esc(r.merchantId) + '</div></div>'
       + '<div class="form-item"><div class="form-item__label">支付方式</div><div style="padding:8px 0;">' + (METHOD_MAP[r.method] || r.method) + '</div></div>'
       + '<div class="form-item"><div class="form-item__label">充值金额</div><div style="padding:8px 0;color:var(--color-success);font-weight:var(--font-weight-semibold);">' + money(r.amount) + '</div></div>'
       + '<div class="form-item"><div class="form-item__label">状态</div><div style="padding:8px 0;"><span class="status-dot" style="background:' + s.color + ';"></span><span style="color:' + s.color + ';">' + s.text + '</span></div></div>'
       + '<div class="form-item"><div class="form-item__label">创建时间</div><div style="padding:8px 0;">' + (r.createdAt || r.createTime || '-') + '</div></div>'
+      + '<div class="form-item full"><div class="form-item__label">转账凭证</div><div style="padding:8px 0;">' + (r.voucher || '未上传') + '</div></div>'
       + '<div class="form-item full"><div class="form-item__label">备注</div><div style="padding:8px 0;">' + (r.remark || '无') + '</div></div>'
       + '</div>';
 
@@ -304,7 +312,7 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
     if (!r || (r.status !== 'pending' && r.status !== 'processing')) return;
     FuloMaConfirm.show({
       title: '确认到账',
-      content: '确认充值单 ' + r.id + '（' + r.merchant + ' · ' + money(r.amount) + '）已到账？确认后资金将计入商户预付余额。',
+      content: '确认充值单 ' + r.id + '（' + FMR.name(r.merchantId) + ' · ' + money(r.amount) + '）已到账？转账凭证：' + (r.voucher || '未上传') + '。确认后资金将计入商户预付余额。',
       onOk: function() {
         var now = new Date().toLocaleString('zh-CN');
         r.status = 'success';
@@ -312,6 +320,7 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
         r.arriveTime = now;
         r.remark = '平台审核确认到账';
         FuloMaStore.update('recharges', id, r);
+        try { if (window.FN && r.merchantId) FN.emit('recharge.credited', { ref_no: r.id, amount: money(r.amount) }, { to: { merchant: r.merchantId }, scopes: ['merchant'] }); } catch (e) {}
         renderKPI();
         renderTable();
         FuloMaToast.success('充值单 ' + id + ' 已确认到账');
@@ -348,6 +357,7 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
       r.status = 'failed';
       r.rejectReason = reason + (remark ? '（' + remark + '）' : '');
       FuloMaStore.update('recharges', id, r);
+      try { if (window.FN && r.merchantId) FN.emit('recharge.rejected', { ref_no: r.id, reason: r.rejectReason || '—' }, { to: { merchant: r.merchantId }, scopes: ['merchant'] }); } catch (e) {}
       renderKPI();
       renderTable();
       d.close();
@@ -357,7 +367,8 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
 
   // ── 新增充值（平台代录）──────────────────────
   function showCreateModal() {
-    var merchantOptions = MERCHANTS.map(function(m) {
+    // 代录仅可选启用商户（D-05：禁用商户不能交易）
+    var merchantOptions = MERCHANTS.filter(function(m) { return m.status === 'active'; }).map(function(m) {
       return '<option value="' + m.id + '">' + m.name + '</option>';
     }).join('');
     var methodOptions = Object.keys(METHOD_MAP).map(function(k) {
@@ -397,6 +408,7 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
         merchantId: mid,
         merchant: merchant ? merchant.name : mid,
         amount: amt,
+        currency: 'USD',
         method: method,
         status: status,
         createdAt: ts,
@@ -405,13 +417,16 @@ window.FuloMaPlatformInfo = window.FuloMaPlatformInfo || {};
       if (status === 'success') {
         rec.successAt = ts;
         rec.arriveTime = ts;
-        rec._credited = true;
         if (!rec.remark) rec.remark = '平台代录充值，已到账';
       } else {
         rec.arriveTime = '-';
         if (!rec.remark) rec.remark = '平台代录，待确认到账';
       }
       FuloMaStore.add('recharges', rec);
+      // 代录即到账：与「确认到账」同口径通知商户
+      if (rec.status === 'success') {
+        try { if (window.FN) FN.emit('recharge.credited', { ref_no: rec.id, amount: money(rec.amount) }, { to: { merchant: rec.merchantId }, scopes: ['merchant'] }); } catch (e) {}
+      }
       d.close();
       renderKPI();
       renderTable();

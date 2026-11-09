@@ -151,12 +151,6 @@
           </select>
           <select class="fl-select" id="alSupplier">
             <option value="">全部供应商</option>
-            <option>中国移动通信集团</option>
-            <option>腾讯视频科技有限公司</option>
-            <option>G2A 全球数字商品平台</option>
-            <option>Kinguin 游戏分发</option>
-            <option>CodesWholesale 数字分销</option>
-            <option>海南自贸港跨境数字娱乐科技发展有限公司</option>
           </select>
           <button class="btn btn-primary" id="btnSearch">搜索</button>
           <button class="btn" id="btnReset">重置</button>
@@ -302,7 +296,7 @@
       </div>
 
       <!-- 候选供应商列表 -->
-      <div class="candidate-card is-selected" data-supplier-name="China Mobile Group">
+      <div class="candidate-card is-selected" data-supplier-name="China Mobile Group" data-supplier-id="SUP001">
         <div class="candidate-card__header">
           <div class="candidate-card__name">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="var(--primary-color)" stroke-width="1.5"/><path d="M5 8l2 2 4-4" stroke="var(--primary-color)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -330,7 +324,7 @@
         </div>
       </div>
 
-      <div class="candidate-card" data-supplier-name="G2A 全球数字商品平台">
+      <div class="candidate-card" data-supplier-name="G2A 全球数字商品平台" data-supplier-id="SUP003">
         <div class="candidate-card__header">
           <div class="candidate-card__name">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="var(--border-color)" stroke-width="1.5"/></svg>
@@ -358,7 +352,7 @@
         </div>
       </div>
 
-      <div class="candidate-card is-disabled" data-supplier-name="CodesWholesale Digital Distribution">
+      <div class="candidate-card is-disabled" data-supplier-name="CodesWholesale Digital Distribution" data-supplier-id="SUP006">
         <div class="candidate-card__header">
           <div class="candidate-card__name">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="var(--text-quaternary)" stroke-width="1.5"/><path d="M5 8h6" stroke="var(--text-quaternary)" stroke-width="1.5"/></svg>
@@ -403,7 +397,11 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/supplier-orders.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('supplier-allocation', '分配订单', '供应商管理', 'supplier-allocation.html');
   FuloMaTabs.openTab('supplier-allocation');
@@ -428,7 +426,42 @@
     { id:'ORD20260730019', product:'Discord Nitro 月度订阅', qty:1, amount:78.00, priority:'高', status:'待分配', supplier:'—', time:'2026-07-30 09:02' },
     { id:'ORD20260731020', product:'微软 Xbox Live 金会员 12个月充值码', qty:1, amount:428.00, priority:'Standard', status:'待分配', supplier:'—', time:'2026-07-31 10:20' }
   ];
+  /* 承接供应商统一按注册表 FSR：补 supplierId（「China Mobile Group」「Tencent Video Tech」等历史写法经别名解析），展示名取 FSR.name，
+     分配失败的「(Unavailable)/(API Timeout)」括注保留在名称后 */
+  if (window.FSR) FSR.normalizeRows(SEED_ALLOCATIONS, 'supplier', 'supplierId');
   FuloMaStore.init('allocations', SEED_ALLOCATIONS);
+  /* 供应商筛选项（value = 供应商 ID）：原静态选项为中文写法，与记录名称不一致，筛选永远命中 0 条 */
+  (function () {
+    var sel = document.getElementById('alSupplier'), seen = {};
+    SEED_ALLOCATIONS.forEach(function (o) {
+      if (!o.supplierId || seen[o.supplierId]) return; seen[o.supplierId] = 1;
+      var op = document.createElement('option'); op.value = o.supplierId; op.textContent = window.FSR ? FSR.name(o.supplierId) : o.supplier; sel.appendChild(op);
+    });
+  })();
+  /* 候选供应商卡片：名称取注册表（原卡片显示「中国移动通信集团有限公司」、data-supplier-name 又是「China Mobile Group」，两处不一致） */
+  if (window.FSR) document.querySelectorAll('#allocationModal .candidate-card[data-supplier-id]').forEach(function (card) {
+    var id = card.getAttribute('data-supplier-id'), nm = FSR.name(id), box = card.querySelector('.candidate-card__name');
+    card.setAttribute('data-supplier-name', nm);
+    if (box) for (var i = 0; i < box.childNodes.length; i++) { var n = box.childNodes[i]; if (n.nodeType === 3 && n.nodeValue.trim()) { n.nodeValue = ' ' + nm + ' '; break; } }
+  });
+
+  /* D-11：供应商拒单（SupplierOrders status=reallocate_pending，localStorage['fuloma:supplier:orders:v1']）
+   * 自动并入分配列表为「待分配」，原承接供应商与拒单原因随行展示；平台重新分配后回写原订单 */
+  function mergeSupplierRejected() {
+    if (!window.SupplierOrders) return;
+    if (SupplierOrders.reload) SupplierOrders.reload();
+    SupplierOrders.list().forEach(function(so) {
+      if (so.status !== 'reallocate_pending' || so.reallocatedTo) return;
+      if (FuloMaStore.get('allocations', so.id)) return;
+      var reason = SupplierOrders.reasonLabel(so.rejectReason) + (so.rejectDetail ? '：' + so.rejectDetail : '');
+      FuloMaStore.add('allocations', {
+        id: so.id, product: so.productName, qty: so.qty, amount: so.amount, priority: so.priority === 'urgent' ? '高' : 'Standard',
+        status: '待分配', supplier: '—', time: so.time, fromSupplierOrders: true, rejectedBy: so.supplierId || '', rejectNote: '供应商拒单：' + reason
+      });
+    });
+  }
+  mergeSupplierRejected();
+  window.addEventListener('storage', function(e) { if (e.key === 'fuloma:supplier:orders:v1') { mergeSupplierRejected(); renderAllocationTable(); } });
 
   // 筛选值 → 状态标签（仅供筛选下拉使用；状态枚举值已内联于种子数据）
   var AL_STATUS_LABEL = { pending:'待分配', allocated:'已分配待发货', shipped:'Shipped', completed:'Completed', failed:'分配失败' };
@@ -452,7 +485,7 @@
       if (status && o.status !== AL_STATUS_LABEL[status]) return false;
       if (priority === 'high' && o.priority !== '高') return false;
       if (priority === 'normal' && o.priority !== 'Standard') return false;
-      if (supplier && o.supplier !== supplier) return false;
+      if (supplier && o.supplierId !== supplier) return false;
       return true;
     });
   }
@@ -480,6 +513,9 @@
           supplierHtml = '<span class="cell-ellipsis" style="max-width:180px;color:var(--color-error);" title="' + esc(o.supplier) + '">' + esc(o.supplier) + '</span>';
         } else {
           supplierHtml = '<span class="cell-ellipsis" style="max-width:180px;" title="' + esc(o.supplier) + '">' + esc(o.supplier) + '</span>';
+        }
+        if (o.fromSupplierOrders && o.status === '待分配') {
+          supplierHtml = '<span class="tag tag--error" title="' + esc(o.rejectNote || '') + '">供应商拒单</span> <span style="font-size:12px;color:var(--text-tertiary);">' + esc(o.rejectNote || '') + '</span>';
         }
         return '<tr data-id="' + o.id + '">'
           + '<td class="cell-nowrap"><a class="action-link" data-act="view" data-id="' + o.id + '">' + esc(o.id) + '</a></td>'
@@ -604,8 +640,11 @@
       priority: document.getElementById('fAllocPriority').value,
       status: document.getElementById('fAllocStatus').value,
       supplier: document.getElementById('fAllocSupplier').value.trim() || '—',
+      supplierId: '',
       time: document.getElementById('fAllocTime').value.trim()
     };
+    /* 手填供应商名称按注册表解析为 ID 并规范名称；解析不到保留原文、supplierId 为空（不会据此发通知） */
+    if (window.FSR) FSR.normalizeRecord(data, 'supplier', 'supplierId');
     if (isAdd) {
       if (FuloMaStore.get('allocations', orderNo)) { FuloMaToast.error('订单号「' + orderNo + '」已存在'); return; }
       data.id = orderNo;
@@ -692,9 +731,33 @@
       if (!o) return;
       var supplierName = getSelectedSupplierName();
       if (!supplierName) { FuloMaToast.error('请选择一个可分配的供应商'); return; }
-      FuloMaStore.update('allocations', currentAllocId, { status: '已分配待发货', supplier: supplierName });
+      var selCard = document.querySelector('#allocationModal .candidate-card.is-selected');
+      var supplierId = selCard && selCard.getAttribute('data-supplier-id');
+      /* 重复分配判断按供应商 ID（同一供应商名称写法不同也视为同一家） */
+      if (o.status === '已分配待发货' && supplierId && o.supplierId === supplierId) {
+        /* 重新分配给原供应商不产生变化：不改状态、不重复通知 */
+        FuloMaToast.info('订单 ' + o.id + ' 已由 ' + supplierName + ' 承接，无需重复分配');
+        return;
+      }
+      var orderNo = currentAllocId; /* toast 之后会置 null，先取值 */
+      FuloMaStore.update('allocations', currentAllocId, { status: '已分配待发货', supplier: supplierName, supplierId: supplierId || '' });
+      /* 供应商拒单的订单重新分配后回写原订单：分给原供应商 → 回到「待确认」；分给其他供应商 → 标记已改派 */
+      if (o.fromSupplierOrders && window.SupplierOrders) {
+        try {
+          if (SupplierOrders.reload) SupplierOrders.reload();
+          var so = SupplierOrders.get(orderNo);
+          if (so && so.status === 'reallocate_pending') {
+            if (supplierId && supplierId === so.supplierId) SupplierOrders.update(orderNo, { status: 'pending_confirmation', deliveryStatus: '待确认', reallocatedTo: '' });
+            else SupplierOrders.update(orderNo, { deliveryStatus: '已改派至 ' + supplierName, reallocatedTo: supplierName });
+          }
+        } catch (e) {}
+      }
       renderAllocationTable();
       document.getElementById('allocationModal').style.display = 'none';
+      /* 通知被分配供应商（取不到 supplierId 时不广播给全部供应商） */
+      if (supplierId) {
+        try { if (window.FN) FN.emit('order.assigned', { order_no: orderNo, time: '30 分钟' }, { to: { supplier: supplierId } }); } catch (e) {}
+      }
       FuloMaToast.success('订单 ' + currentAllocId + ' 已分配至 ' + supplierName + '，待供应商发货');
       currentAllocId = null;
     });

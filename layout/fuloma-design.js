@@ -437,23 +437,41 @@ function fyNotifyWrite(db) {
   try { localStorage.setItem('fuloma:notify:v1', JSON.stringify(db)); } catch (e) { }
   try { window.dispatchEvent(new CustomEvent('fuloma:notify:change')); } catch (e) { }
 }
+/* 2026-11-09：全体消息按当前商户记状态（m.states），定向消息只处理发给当前商户的 */
+function fyNotifySet(m, st, onlyUnread) {
+  var me = null; try { me = window.FuloMaTenant ? FuloMaTenant.merchantId() : null; } catch (e) { }
+  var all = !m.receiverId || m.receiverId === '*';
+  if (me && !all && String(m.receiverId) !== String(me)) return;
+  var cur = (all && me && m.states && m.states[me]) || m.readState;
+  if (onlyUnread && cur !== 'unread') return;
+  if (all && me) { m.states = m.states || {}; m.states[me] = st; } else m.readState = st;
+}
 function fyNotifyMarkRead(id) {
   if (window.FN) { FN.markRead(id); return; }
   var db = fyNotifyDb();
-  (db.messages || []).forEach(function (m) { if (String(m.id) === String(id) && m.readState === 'unread') m.readState = 'read'; });
+  (db.messages || []).forEach(function (m) { if (String(m.id) === String(id)) fyNotifySet(m, 'read'); });
   fyNotifyWrite(db);
 }
 function fyNotifyMarkAll(scope) {
   if (window.FN) { FN.markAllRead(scope); return; }
   var db = fyNotifyDb();
-  (db.messages || []).forEach(function (m) { if (m.scope === scope && m.readState === 'unread') m.readState = 'read'; });
+  (db.messages || []).forEach(function (m) { if (m.scope === scope) fyNotifySet(m, 'read', true); });
   fyNotifyWrite(db);
 }
 function syncNotifyBadge(dropdown) {
   var db = fyNotifyDb();
   var scope = 'merchant';
+  /* 2026-11-09：只显示「本端 + 发给当前商户或全体」；全体消息按商户记已读（m.states） */
+  var me = null;
+  try { me = (window.FN && FN.identity) ? FN.identity(scope) : (window.FuloMaTenant ? FuloMaTenant.merchantId() : null); } catch (e) { }
   var msgs = (db.messages || []).filter(function (m) {
+    var all = !m.receiverId || m.receiverId === '*';
+    if (me && !all && String(m.receiverId) !== String(me)) return false;
+    if (all && me && m.states && m.states[me]) m = Object.assign({}, m, { readState: m.states[me] });
     return m.scope === scope && m.readState !== 'deleted' && !m.deferred;
+  }).map(function (m) {
+    var all = !m.receiverId || m.receiverId === '*';
+    return (all && me && m.states && m.states[me]) ? Object.assign({}, m, { readState: m.states[me] }) : m;
   }).sort(function (a, b) { return (b.time || '') > (a.time || '') ? 1 : -1; });
   var unread = msgs.filter(function (m) { return m.readState === 'unread'; }).length;
   if (dropdown) {

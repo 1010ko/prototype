@@ -92,6 +92,33 @@
     <!-- Main Content -->
     <div style="padding:24px;flex:1;">
 
+      <!-- D-11：页面 Tab（?tab=extend 直达延期申请审核） -->
+      <div class="tabs-line" id="fmTabs" style="margin-bottom:16px;">
+        <div class="tab-item active" data-fm-tab="main">履约监控</div>
+        <div class="tab-item" data-fm-tab="extend">延期申请 <span class="tag tag--warning" id="fmExtendBadge" style="margin-left:4px;display:none;">0</span></div>
+      </div>
+      <div id="fmPanelExtend" style="display:none;">
+        <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input class="fl-input" id="exKeyword" placeholder="订单号 / 供应商 / 商品" style="width:260px;">
+            <select class="fl-select" id="exStatus" style="width:160px;">
+              <option value="">全部状态</option><option value="pending" selected>待审核</option><option value="approved">已通过</option><option value="rejected">已驳回</option>
+            </select>
+            <button class="btn" id="exReset">重置</button>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <div style="overflow-x:auto;">
+            <table class="fl-table fl-table-bordered">
+              <thead><tr><th>申请单号</th><th>订单号</th><th>供应商</th><th>商品</th><th>延期时长</th><th>原截止 → 申请截止</th><th>延期原因</th><th>申请时间</th><th>状态</th><th style="text-align:right;">操作</th></tr></thead>
+              <tbody id="exTbody"></tbody>
+            </table>
+          </div>
+          <div id="exEmpty" class="empty-state" style="display:none;"><div class="empty-state__text">暂无延期申请</div></div>
+        </div>
+      </div>
+      <div id="fmPanelMain">
+
       <!-- KPI Cards -->
       <div class="kpi-grid">
         <div class="kpi-card">
@@ -177,12 +204,6 @@
           </select>
           <select class="fl-select" id="fmSupplier">
             <option value="">全部供应商</option>
-            <option>MOL Accessportal Sdn Bhd</option>
-            <option>Razer Online Pte Ltd</option>
-            <option>G2A 全球数字商品</option>
-            <option>Kinguin 游戏分发</option>
-            <option>CodesWholesale 数字分销</option>
-            <option>海南自贸港跨境数字娱乐科技发展有限公司</option>
           </select>
           <input class="fl-input" type="date" id="fmStart" style="width:140px;">
           <span style="color:var(--text-quaternary);">~</span>
@@ -229,6 +250,26 @@
         </div>
       </div>
 
+      </div><!-- /fmPanelMain -->
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ D-11 延期申请审核弹窗 ════════════ -->
+<div class="modal-backdrop" id="exReviewModal" style="display:none;">
+  <div class="modal">
+    <div class="modal__header"><span id="exReviewTitle">审核延期申请</span><span class="drawer__close" data-ex-close>×</span></div>
+    <div class="modal__body">
+      <div class="form-item"><label class="form-item__label">申请信息</label><div class="detail-item__value" id="exReviewInfo">—</div></div>
+      <div class="form-item">
+        <label class="form-item__label" id="exReviewNoteLabel">审核意见</label>
+        <textarea class="fl-textarea" id="exReviewNote" rows="3" maxlength="200" placeholder="驳回时必填（5-200 字）"></textarea>
+        <div class="form-item__error" id="exReviewErr"></div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-ex-close>取消</button>
+      <button class="btn btn-primary" id="exReviewOk">确认</button>
     </div>
   </div>
 </div>
@@ -291,7 +332,12 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/supplier-orders.js"></script>
+<script src="../data/supplier-requests.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('fulfillment-monitor', '履约监控', '供应商管理', 'fulfillment-monitor.html');
   FuloMaTabs.openTab('fulfillment-monitor');
@@ -324,7 +370,28 @@
     { id:19, orderId:'ORD20250109019', orderType:'商户订单', adapter:'manual', product:'网易云音乐黑胶VIP年卡会员兑换码', supplier:'MOL Accessportal Sdn Bhd', supplyMode:'卡密池-手动发货', status:'unassigned', callback:'—', timeout:'55分00秒', progressPct:0, amount:0.00, time:'2025-01-09 08:40', rowClass:'' },
     { id:20, orderId:'ORD20241105020', orderType:'商城订单', adapter:'manual', product:'中国移动香港大湾区流量包30天', supplier:'MOL Accessportal Sdn Bhd', supplyMode:'无卡密池-发货', status:'completed', callback:'—', timeout:'—', progressPct:100, amount:68.00, time:'2024-11-05 07:20', rowClass:'' }
   ];
+  /* 承接供应商统一按供应商注册表 FSR 解析：补 supplierId、展示名取 FSR.name（各写法如「G2A 全球数字商品」→ SUP003） */
+  if (window.FSR) FSR.normalizeRows(SEED_FULFILLMENTS, 'supplier', 'supplierId');
   FuloMaStore.init('fulfillments', SEED_FULFILLMENTS);
+  /* 供应商筛选项：按记录中实际出现的 supplierId 生成，value = ID（原静态选项写法与记录不一致，筛选永远命中 0 条） */
+  (function () {
+    var sel = document.getElementById('fmSupplier'), seen = {};
+    SEED_FULFILLMENTS.forEach(function (f) {
+      if (!f.supplierId || seen[f.supplierId]) return; seen[f.supplierId] = 1;
+      var o = document.createElement('option'); o.value = f.supplierId; o.textContent = window.FSR ? FSR.name(f.supplierId) : f.supplier; sel.appendChild(o);
+    });
+  })();
+
+  /* 催单：仅对已分配给供应商且未完成的订单有意义（unassigned 尚无承接方，completed 已结束） */
+  function canUrge(f) { return !!f && f.status !== 'completed' && f.status !== 'unassigned'; }
+  /* 承接供应商 ID：记录 supplierId 优先，历史记录只有名称时经注册表 FSR.idByName 解析；解析不到则不发，避免广播全部供应商 */
+  function urgeOne(f) {
+    try {
+      var sid = f.supplierId || (window.FSR ? FSR.idByName(f.supplier) : '');
+      if (!window.FN || !sid) return;
+      FN.emit('order.urged', { order_no: f.orderId, reason: '平台催单：请加快履约' }, { to: { supplier: sid } });
+    } catch (e) {}
+  }
 
   var CALLBACK_STYLE = {
     '待回调':   ['var(--color-warning-bg)', 'var(--color-warning)'],
@@ -369,7 +436,7 @@
       if (mode && f.supplyMode !== mode) return false;
       if (fstatus && f.status !== fstatus) return false;
       if (cb && f.callback !== cb) return false;
-      if (supplier && f.supplier !== supplier) return false;
+      if (supplier && f.supplierId !== supplier) return false;
       return true;
     });
   }
@@ -399,7 +466,7 @@
         var pColor = progressColorFor(f);
         var progressHtml = '<span class="progress-bar"><span class="progress-bar__fill" style="width:' + f.progressPct + '%;background:' + pColor + ';"></span></span><span style="font-size:12px;color:var(--text-secondary);margin-left:6px;">' + f.progressPct + '%</span>';
         var actions = '<a class="action-link" data-act="detail" data-id="' + f.id + '">查看</a>';
-        if (f.status !== 'completed') actions += '<a class="action-link" data-act="urge" data-id="' + f.id + '">催单</a>';
+        if (canUrge(f)) actions += '<a class="action-link" data-act="urge" data-id="' + f.id + '">催单</a>';
         return '<tr class="' + f.rowClass + '" data-id="' + f.id + '">'
           + '<td><input type="checkbox" class="row-checkbox" data-id="' + f.id + '"></td>'
           + '<td class="cell-nowrap"><a class="action-link" data-act="detail" data-id="' + f.id + '">' + escapeHtml(f.orderId) + '</a></td>'
@@ -482,11 +549,12 @@
   document.getElementById('btnDetailUrge').addEventListener('click', function() {
     var f = FuloMaStore.get('fulfillments', window.__fmDetailId);
     if (!f) return;
+    if (!canUrge(f)) { FuloMaToast.warning(f.status === 'completed' ? '订单已完成，无需催单' : '订单尚未分配供应商，无法催单'); return; }
     FuloMaConfirm.show({
       title: '确认催单',
       content: '确定要对订单「' + f.orderId + '」（' + f.product + ' · ' + f.supplier + '）发送催单通知吗？',
       okText: '发送催单',
-      onOk: function() { FuloMaToast.success('已发送催单通知'); }
+      onOk: function() { urgeOne(f); FuloMaToast.success('已发送催单通知'); }
     });
   });
 
@@ -512,7 +580,7 @@
         title: '确认催单',
         content: '确定要对订单「' + fu.orderId + '」（' + fu.product + ' · ' + fu.supplier + '）发送催单通知吗？催单将通知供应商加快履约。',
         okText: '发送催单',
-        onOk: function() { FuloMaToast.success('已发送催单通知'); }
+        onOk: function() { urgeOne(fu); FuloMaToast.success('已发送催单通知'); }
       });
     }
   });
@@ -551,12 +619,109 @@
     }).filter(Boolean);
   }
   document.getElementById('btnBatchUrge').addEventListener('click', function() {
-    var list = getCheckedFulfillments();
-    if (!list.length) { FuloMaToast.warning('请先勾选记录'); return; }
-    FuloMaConfirm.show({ title: '批量催单', content: '确定对选中的 ' + list.length + ' 条订单发送催单通知吗？', okText: '发送催单',
-      onOk: function() { FuloMaToast.success('已发送催单通知（' + list.length + ' 条）'); }
+    var all = getCheckedFulfillments();
+    if (!all.length) { FuloMaToast.warning('请先勾选记录'); return; }
+    /* 只对「已分配 / 履约中 / 异常」的订单催单；已完成、未分配的跳过 */
+    var list = all.filter(canUrge);
+    var skipped = all.length - list.length;
+    if (!list.length) { FuloMaToast.warning('选中订单均已完成或未分配供应商，无需催单'); return; }
+    FuloMaConfirm.show({ title: '批量催单', content: '确定对选中的 ' + list.length + ' 条订单发送催单通知吗？' + (skipped ? '（另有 ' + skipped + ' 条已完成或未分配，将跳过）' : ''), okText: '发送催单',
+      onOk: function() {
+        list.forEach(function(f) { urgeOne(f); });
+        FuloMaToast.success('已发送催单通知（' + list.length + ' 条）');
+      }
     });
   });
+</script>
+<script>
+  /* ══════════ D-11 延期申请审核（数据：SupplierRequests 'extend' = localStorage['fuloma:sr:extend:v1']） ══════════
+   * 通过：回写 SupplierOrders 订单 extendedHours += hours、fulfillDeadline，申请 approved → emit fulfill.extend_result（to.supplier = 申请 supplierId）
+   * 驳回：原因必填（5-200 字），申请 rejected，订单 extendStatus=rejected，按原时限考核 → emit fulfill.extend_result
+   * 防重：SupplierRequests.transition 仅 pending 可处理；订单已非待履约时只能驳回 */
+  (function () {
+    var SR = window.SupplierRequests, SO = window.SupplierOrders;
+    if (!SR) return;
+    var REVIEWER = '平台运营（履约监控）';
+    var ST = { pending: { t: '待审核', c: 'tag--warning' }, approved: { t: '已通过', c: 'tag--success' }, rejected: { t: '已驳回', c: 'tag--error' } };
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function rows() {
+      var kw = document.getElementById('exKeyword').value.trim().toLowerCase(), st = document.getElementById('exStatus').value;
+      return SR.list('extend').filter(function (r) {
+        if (st && r.status !== st) return false;
+        if (kw && (r.orderNo + ' ' + r.supplierName + ' ' + r.productName).toLowerCase().indexOf(kw) < 0) return false;
+        return true;
+      });
+    }
+    function renderExtend() {
+      var list = rows(), tb = document.getElementById('exTbody');
+      var pend = SR.list('extend').filter(function (r) { return r.status === 'pending'; }).length, badge = document.getElementById('fmExtendBadge');
+      badge.textContent = pend; badge.style.display = pend ? '' : 'none';
+      document.getElementById('exEmpty').style.display = list.length ? 'none' : 'flex';
+      tb.innerHTML = list.map(function (r) {
+        var s = ST[r.status] || ST.pending;
+        var ops = r.status === 'pending'
+          ? '<a class="action-link action-link-success" data-ex-act="approve" data-id="' + esc(r.id) + '">通过</a><a class="action-link action-link-danger" data-ex-act="reject" data-id="' + esc(r.id) + '">驳回</a>'
+          : '<span class="text-muted" style="font-size:12px;">' + esc(r.reviewer || '') + ' ' + esc(r.reviewedAt || '') + (r.rejectReason ? '<br>驳回：' + esc(r.rejectReason) : '') + '</span>';
+        return '<tr><td style="font-family:monospace;font-size:12px;">' + esc(r.id) + '</td><td style="font-family:monospace;font-size:12px;">' + esc(r.orderNo) + '</td><td>' + esc(r.supplierName) + '</td><td>' + esc(r.productName || '—') + '</td><td>' + esc(r.hours) + ' 小时</td><td style="font-size:12px;">' + esc(r.oldDeadline || '—') + ' → ' + esc(r.newDeadline || '—') + '</td><td style="max-width:220px;font-size:12px;">' + esc(r.reason) + '</td><td style="font-size:12px;">' + esc(r.appliedAt) + '</td><td><span class="tag ' + s.c + '">' + s.t + '</span></td><td style="text-align:right;white-space:nowrap;">' + ops + '</td></tr>';
+      }).join('');
+    }
+    var cur = null, curAct = '';
+    function openReview(id, act) {
+      var r = SR.get('extend', id);
+      if (!r || r.status !== 'pending') { FuloMaToast.warning('该申请已处理，请刷新'); renderExtend(); return; }
+      cur = r; curAct = act;
+      document.getElementById('exReviewTitle').textContent = act === 'approve' ? '通过延期申请' : '驳回延期申请';
+      document.getElementById('exReviewInfo').innerHTML = esc(r.supplierName) + ' · 订单 ' + esc(r.orderNo) + ' · 申请延期 <b>' + esc(r.hours) + ' 小时</b>（' + esc(r.oldDeadline || '—') + ' → ' + esc(r.newDeadline || '—') + '）<br>原因：' + esc(r.reason);
+      document.getElementById('exReviewNoteLabel').className = 'form-item__label' + (act === 'reject' ? ' form-item__label--required' : '');
+      document.getElementById('exReviewNote').value = '';
+      document.getElementById('exReviewErr').textContent = '';
+      document.getElementById('exReviewModal').style.display = 'flex';
+    }
+    function closeReview() { document.getElementById('exReviewModal').style.display = 'none'; cur = null; }
+    function submitReview() {
+      if (!cur) return;
+      var note = document.getElementById('exReviewNote').value.trim();
+      if (curAct === 'reject' && (note.length < 5 || note.length > 200)) { document.getElementById('exReviewErr').textContent = '驳回原因必填，5-200 字'; return; }
+      var r = cur, t = SR.now();
+      var o = SO ? (SO.reload ? SO.reload() : null, SO.get(r.orderNo)) : null;
+      if (curAct === 'approve' && (!o || o.status !== 'assigned')) { document.getElementById('exReviewErr').textContent = '订单已非「待履约」，不能通过延期，请驳回'; return; }
+      var done = SR.transition('extend', r.id, ['pending'], curAct === 'approve'
+        ? { status: 'approved', reviewer: REVIEWER, reviewedAt: t, reviewNote: note }
+        : { status: 'rejected', reviewer: REVIEWER, reviewedAt: t, rejectReason: note });
+      if (!done) { closeReview(); FuloMaToast.warning('该申请已被处理（防重复）'); renderExtend(); return; }
+      if (o) {
+        if (curAct === 'approve') {
+          var hrs = (Number(o.extendedHours) || 0) + Number(r.hours || 0);
+          SO.update(o.id, { extendedHours: hrs, extendStatus: 'approved', extendRejectReason: '', fulfillDeadline: SO.fulfillDeadline(Object.assign({}, o, { extendedHours: hrs })) });
+        } else {
+          SO.update(o.id, { extendStatus: 'rejected', extendRejectReason: note });
+        }
+      }
+      closeReview(); renderExtend();
+      FuloMaToast.success(curAct === 'approve' ? '已通过，订单履约时限已顺延 ' + r.hours + ' 小时' : '已驳回延期申请');
+      try { if (window.FN) FN.emit('fulfill.extend_result', { order_no: r.orderNo, status: curAct === 'approve' ? '已通过（顺延 ' + r.hours + ' 小时）' : '已驳回', reason: curAct === 'approve' ? (note || '平台同意延期') : note },
+        { to: { supplier: r.supplierId }, ref: r.id + ':' + curAct }); } catch (e) {}
+    }
+    function switchTab(tab) {
+      document.querySelectorAll('[data-fm-tab]').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-fm-tab') === tab); });
+      document.getElementById('fmPanelMain').style.display = tab === 'main' ? '' : 'none';
+      document.getElementById('fmPanelExtend').style.display = tab === 'extend' ? '' : 'none';
+      if (tab === 'extend') renderExtend();
+      try { var u = new URL(location.href); if (tab === 'main') u.searchParams.delete('tab'); else u.searchParams.set('tab', tab); history.replaceState(null, '', u.toString()); } catch (e) {}
+    }
+    document.querySelectorAll('[data-fm-tab]').forEach(function (el) { el.addEventListener('click', function () { switchTab(el.getAttribute('data-fm-tab')); }); });
+    document.getElementById('exTbody').addEventListener('click', function (e) { var a = e.target.closest('[data-ex-act]'); if (a) openReview(a.getAttribute('data-id'), a.getAttribute('data-ex-act')); });
+    document.getElementById('exKeyword').addEventListener('input', renderExtend);
+    document.getElementById('exStatus').addEventListener('change', renderExtend);
+    document.getElementById('exReset').addEventListener('click', function () { document.getElementById('exKeyword').value = ''; document.getElementById('exStatus').value = 'pending'; renderExtend(); });
+    document.getElementById('exReviewOk').addEventListener('click', submitReview);
+    document.querySelectorAll('[data-ex-close]').forEach(function (el) { el.addEventListener('click', closeReview); });
+    window.addEventListener('storage', function (e) { if (e.key === SR.KEYS.extend) renderExtend(); });
+    window.fmExtend = { render: renderExtend, open: openReview, submit: submitReview, switchTab: switchTab };
+    renderExtend();
+    var q = new URLSearchParams(location.search).get('tab');
+    if (q === 'extend') switchTab('extend');
+  })();
 </script>
 </body>
 </html>

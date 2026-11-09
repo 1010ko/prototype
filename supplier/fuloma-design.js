@@ -225,13 +225,16 @@ var FULOMA_SIDEBAR_MENU = [
   ]},
   { group: '履约管理', items: [
     { key:'fulfillment', href:'fulfillment.html', label:'履约管理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 12h20" stroke="currentColor" stroke-width="2"/></svg>' },
+    { key:'circuit-breaker', href:'circuit-breaker.html', label:'熔断状态', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 12h20" stroke="currentColor" stroke-width="2"/></svg>' },
   ]},
   { group: '财务管理', items: [
     { key:'wallet', href:'wallet.html', label:'我的钱包', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/></svg>' },
+    { key:'settlements', href:'settlements.html', label:'结算记录', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M2 10h20" stroke="currentColor" stroke-width="2"/></svg>' },
     
   ]},
   { group: '售后管理', items: [
     { key:'refund-management', href:'refund-management.html', label:'退款处理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="9 14 4 9 9 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-7a4 4 0 0 0-4-4H4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+    { key:'after-sales', href:'after-sales.html', label:'售后争议处理', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="9 14 4 9 9 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-7a4 4 0 0 0-4-4H4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
   ]},
   { group: '账户设置', items: [
     { key:'profile-settings', href:'profile-settings.html', label:'基本信息', svg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2"/></svg>' },
@@ -868,6 +871,19 @@ FuloMaTableScroll = {
     cleanupHeaderDropdown();
   }
 
+  /* 2026-11-09：顶栏当前供应商名称取注册表 FSR.current()（各页静态写死「星辰科技」，切换演示身份后不一致） */
+  function syncHeaderSupplierName() {
+    if (!window.FSR) return;
+    var me = FSR.current();
+    document.querySelectorAll('[data-dropdown-trigger]').forEach(function (t) {
+      var sp = t.querySelector('span'), av = t.querySelector('div');
+      if (sp && /^星辰科技/.test(sp.textContent.trim())) { sp.textContent = me.name; sp.title = me.id; }
+      if (av && av.textContent.trim() === '星' && me.name) av.textContent = me.name.charAt(0);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncHeaderSupplierName);
+  else syncHeaderSupplierName();
+
   // 修改密码弹窗
   function openPasswordModal() {
     // 避免重复弹出
@@ -1067,11 +1083,25 @@ FuloMaTableScroll = {
     if (p.indexOf('/consumer/') > -1) return 'consumer';
     return 'merchant';
   }
-  function unreadCount(s) {
+  /* 2026-11-09：只计「本端 + 发给当前身份或全体」的未读；中台已加载时直接用 FN.unread */
+  function notifyMe(s) {
+    if (window.FN && FN.identity) return FN.identity(s);
     try {
-      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}');
+      if (s === 'merchant' && window.FuloMaTenant) return FuloMaTenant.merchantId();
+      if (s === 'enterprise' && window.FuloMaEnt) return FuloMaEnt.enterpriseId();
+      if (s === 'supplier' && window.FSR) return FSR.currentId();
+      if (s === 'supplier') return sessionStorage.getItem('mockSupplierId') || localStorage.getItem('fuloma:supplier:id') || 'SUP015';
+    } catch (e) { }
+    return null;
+  }
+  function unreadCount(s) {
+    if (window.FN && FN.unread) return FN.unread(s);
+    try {
+      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}'), me = notifyMe(s);
       return (d.messages || []).filter(function (m) {
-        return m.scope === s && m.readState === 'unread' && !m.deferred;
+        var all = !m.receiverId || m.receiverId === '*';
+        if (m.scope !== s || m.deferred || (me && !all && String(m.receiverId) !== String(me))) return false;
+        return ((all && me && m.states && m.states[me]) || m.readState) === 'unread';
       }).length;
     } catch (e) { return 0; }
   }

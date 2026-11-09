@@ -158,7 +158,9 @@
 </div>
 
 <script src="../data/platform-info.js"></script>
+<script src="../data/tenant-db.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   function platformCfg() {
     var P = window.FuloMaPlatformInfo || {};
@@ -197,6 +199,38 @@
     else { input.classList.remove('is-error'); errEl.textContent = ''; }
   }
 
+  // 商户状态校验（裁决 D-05：商户被禁用后不能登录、不能交易）
+  // 账号来源 TDB.merchants[]（loginAccount 或演示账号 demoLoginAccount）；
+  // 状态 = 平台端「商户列表」启用/禁用写入的覆盖值 localStorage['fuloma:merchant:status'][商户ID]，无覆盖时取 TDB.status
+  var MERCHANT_STATUS_KEY = 'fuloma:merchant:status';
+  function findTdbMerchant(account) {
+    var list = (window.TDB && window.TDB.merchants) || [];
+    var key = String(account || '').toLowerCase();
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].loginAccount || '').toLowerCase() === key || String(list[i].demoLoginAccount || '').toLowerCase() === key) return list[i];
+    }
+    return null;
+  }
+  function credentialOk(m, account, pwd) {
+    if (!m) return false;
+    var key = String(account || '').toLowerCase();
+    if (String(m.demoLoginAccount || '').toLowerCase() === key) return m.demoLoginPassword === pwd;
+    return m.loginPassword === pwd;
+  }
+  function merchantStatus(m) {
+    try {
+      var o = JSON.parse(localStorage.getItem(MERCHANT_STATUS_KEY) || '{}');
+      if (o && (o[m.id] === 'active' || o[m.id] === 'disabled')) return o[m.id];
+    } catch (e) { /* 读取失败按 TDB 状态 */ }
+    return m.status === 'active' ? 'active' : 'disabled';
+  }
+  function blockDisabled() {
+    failCount = 0;
+    setError('username', '该商户已被禁用，无法登录');
+    FuloMaToast.error('商户已被禁用，无法登录，请联系平台客服 ' + platformCfg().servicePhone);
+  }
+  var loginMerchant = null; // 通过密码验证的商户
+
   ['username', 'password', 'otp'].forEach(function(id) {
     var el = document.getElementById(id);
     if (el) el.addEventListener('input', function() { setError(id, ''); });
@@ -230,6 +264,11 @@
     var otp = document.getElementById('otp').value.trim();
     if (!otp) { setError('otp', '请输入验证码'); return; }
     if (otp.length !== 6) { setError('otp', '请输入6位验证码'); return; }
+    if (loginMerchant && merchantStatus(loginMerchant) !== 'active') {
+      document.getElementById('backToPwd').click();
+      blockDisabled();
+      return;
+    }
     var btn = this;
     btn.disabled = true; btn.textContent = '验证中...';
     setTimeout(function() {
@@ -244,7 +283,11 @@
         }
         // 根据账号存储模式 + 写入该模式默认权限码全集
         // （角色管理/操作员页可增删权限码并即时生效，菜单按 codes 过滤）
-        var loginMode = uname.indexOf('mall@') === 0 ? 'mall' : 'api';
+        var loginMode = loginMerchant ? (loginMerchant.mode === 'mall' ? 'mall' : 'api') : (uname.indexOf('mall@') === 0 ? 'mall' : 'api');
+        if (loginMerchant) {
+          sessionStorage.setItem('mockMerchantId', loginMerchant.id); // 后续页面 FuloMaTenant / TDBH / FMR 当前商户指向登录商户
+          localStorage.setItem('fuloma:current-merchant-id', loginMerchant.id); // 新开标签页（无 sessionStorage）同样落到登录商户
+        }
         if (window.FuloMaAuth && FuloMaAuth.save) {
           FuloMaAuth.save(loginMode, FuloMaAuth.defaultCodes(loginMode));
         } else {
@@ -275,12 +318,13 @@
     btn.disabled = true; btn.textContent = '登录中...';
     setTimeout(function() {
       btn.disabled = false; btn.textContent = '登 录';
-      // Mock: 账号通过密码验证
-      var validAccounts = {
-        'api@fuloma.demo': 'Api123456',
-        'mall@fuloma.demo': 'Mall123456'
-      };
-      if (validAccounts[u] === p) {
+      // Mock: 账号密码按 TDB 商户校验（演示账号 api@/mall@ 映射 m001/m002）；TDB 未加载时退回演示账号表
+      var tdbMerchant = findTdbMerchant(u);
+      var fallback = { 'api@fuloma.demo': 'Api123456', 'mall@fuloma.demo': 'Mall123456' };
+      var pwdOk = window.TDB ? credentialOk(tdbMerchant, u, p) : fallback[u] === p;
+      if (pwdOk && tdbMerchant && merchantStatus(tdbMerchant) !== 'active') { blockDisabled(); return; }
+      if (pwdOk) {
+        loginMerchant = tdbMerchant;
         failCount = 0;
         pwdVerified = true;
         document.getElementById('loginForm').style.display = 'none';
@@ -304,6 +348,11 @@
             }
           }, 60000);
           FuloMaToast.error('密码错误次数过多，账号已锁定30分钟');
+          /* 安全提醒发给被尝试登录的商户本人；账号不存在时无接收人，不发 */
+          if (tdbMerchant && tdbMerchant.id) {
+            try { if (window.FN) FN.emit('account.security', { reason: '连续登录失败，账号已锁定 ' + lockMinutes + ' 分钟', time: new Date().toLocaleString() },
+              { scopes: ['merchant'], to: { merchant: tdbMerchant.id }, ref: 'LOCK-' + tdbMerchant.id + '-' + Date.now() }); } catch (e) {}
+          }
         } else {
           FuloMaToast.error('账号或密码错误，剩余 ' + (5 - failCount) + ' 次机会');
         }

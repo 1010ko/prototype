@@ -241,6 +241,7 @@
 
 <script src="fuloma-design.js?v=20261106"></script>
 <script src="dictionaries.js"></script>
+<script src="../data/notification-center.js"></script>
 
 <!-- ════════════ 批量导入弹窗 ════════════ -->
 <div class="import-overlay" id="importOverlay" style="display:none;">
@@ -326,6 +327,30 @@
     return '<div class="i18n-indicator">' + flags + '<span class="i18n-indicator__count">' + langs.length + '/4</span></div>';
   }
   FuloMaStore.init('products', SEED_PRODUCTS);
+  /* 下架通知接收人（与 merchant-product-auth.html 的 active 授权 RG-SPU-00x、supply-mapping.html 按 SKU 的 mapped 映射保持一致）。
+     未列出 = 无有效授权商户 / 无有效供货映射，下架时不向该端发送（不广播） */
+  var OFFLINE_ROUTE = {
+    SPU001: { merchants: ['m001', 'm006'], suppliers: ['SUP001'] },
+    SPU002: { merchants: ['m001'], suppliers: [] },
+    SPU003: { merchants: ['m001'], suppliers: ['SUP003'] },
+    SPU004: { merchants: ['m004', 'm005'], suppliers: [] },
+    SPU005: { merchants: [], suppliers: ['SUP006'] },
+    SPU008: { merchants: [], suppliers: ['SUP001'] },
+    SPU010: { merchants: [], suppliers: ['SUP003'] },
+    SPU012: { merchants: [], suppliers: ['SUP004'] }
+  };
+  function notifyOffline(p) {
+    try {
+      if (!window.FN) return;
+      var r = OFFLINE_ROUTE[p.id] || { merchants: [], suppliers: [] };
+      var to = {}, scopes = [];
+      if (r.merchants.length) { to.merchant = r.merchants; scopes.push('merchant'); }
+      if (r.suppliers.length) { to.supplier = r.suppliers; scopes.push('supplier'); }
+      if (!scopes.length) return;
+      FN.emit('product.offline', { product_name: p.name || p.id, reason: '平台下架' },
+        { to: to, scopes: scopes, ref: p.id + ':off:' + Date.now() }); /* 可多次上下架，每次下架独立通知 */
+    } catch (e) {}
+  }
   FuloMaProductTemplate.fill(document.getElementById('fTemplate'), '全部商品模版');
 
   function getFilteredProducts() {
@@ -453,6 +478,7 @@
       onOk: function() {
         FuloMaStore.update('products', id, { status: 'off_shelf' });
         renderProductTable();
+        notifyOffline(p);
         FuloMaToast.success('商品 ' + p.id + ' 已下架，商户端已同步锁定');
       }
     });

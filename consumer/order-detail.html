@@ -11,6 +11,7 @@
 
     <script src="../data/platform-info.js"></script>
   <script src="common.js?v=10"></script>
+  <script src="../data/notification-center.js"></script>
     <link rel="stylesheet" href="consumer.css?v=5">
     <style>
         /* ===== page: order-detail —— 卡密 L0/L1/L2 ===== */
@@ -123,53 +124,71 @@
 
 <script>
 /* ============================================================
- * 订单详情（消费端）— F1 状态机 + 卡密 L0/L1/L2
- * 口径：01-产品文档/04-执行方案/20261013-消费端对齐商户端/02-PRD.md §2.7
+ * 订单详情（消费端）— 订单 8 态（与 orders.html 列表同一口径，裁决 D-02）+ 卡密 L0/L1/L2
+ * 主状态：pending / paid / fulfilling / fulfilled / completed / refunding / refunded / closed
+ *   pending → paid → fulfilling → fulfilled → completed（正常）
+ *   pending → closed（取消 / 超时，终态）
+ *   completed → refunding → refunded（售后退款，终态）
+ * 子状态（仅详情页的过程说明，不改变主状态，写在叠加层 ov.sub）：
+ *   paid       + sub=alloc_failed   → 供应商分配失败（可重试分配 / 申请退款 → refunding）
+ *   fulfilling + sub=deliver_failed → 交付失败（可申请退款 → refunding）
  * 数据源：TDB.orders（amount / status / currency / createdAt）
- *        + localStorage fuloma_order_f1_v1（状态叠加层，与 orders/aftersale 共用）
+ *        + localStorage fuloma_order_v2（订单状态叠加层，与 orders.html / aftersale.html 共用）
+ *        + localStorage fuloma_aftersale_tickets（售后工单，与 aftersale.html / 商户端 / 平台端共用）
  * 卡密分级：L0 不展示 → L1 点击「查看卡密」脱敏（不可选中/复制）
  *          → L2 二次验证后 60 秒完整明文，超时自动回落 L1
  * ============================================================ */
 (function () {
   'use strict';
 
-  /* ============================ F1 状态机 ============================ */
+  /* ============================ 订单 8 态（文案 / 色调与 orders.html F1 一致） ============================ */
   var F1 = {
-    PENDING_PAY:      { zh: '待支付',   en: 'Pending Payment',    ja: '未払い',       tone: 'warning', icon: 'fa-clock' },
-    PENDING_ALLOC:    { zh: '待分配',   en: 'Pending Allocation', ja: '割当待ち',     tone: 'info',    icon: 'fa-share-nodes' },
-    PENDING_DELIVERY: { zh: '待交付',   en: 'Pending Delivery',   ja: '納品待ち',     tone: 'info',    icon: 'fa-box-open' },
-    DELIVERING:       { zh: '交付中',   en: 'Delivering',         ja: '納品中',       tone: 'info',    icon: 'fa-truck-fast' },
-    COMPLETED:        { zh: '已完成',   en: 'Completed',          ja: '完了',         tone: 'success', icon: 'fa-flag-checkered' },
-    ALLOC_FAILED:     { zh: '分配失败', en: 'Allocation Failed',  ja: '割当失敗',     tone: 'danger',  icon: 'fa-link-slash' },
-    FAILED:           { zh: '交付失败', en: 'Delivery Failed',    ja: '納品失敗',     tone: 'danger',  icon: 'fa-triangle-exclamation' },
-    REFUNDING:        { zh: '退款中',   en: 'Refunding',          ja: '返金中',       tone: 'warning', icon: 'fa-rotate-left' },
-    REFUNDED:         { zh: '已退款',   en: 'Refunded',           ja: '返金済み',     tone: 'muted',   icon: 'fa-check-double' },
-    CANCELLED:        { zh: '已取消',   en: 'Cancelled',          ja: 'キャンセル済', tone: 'muted',   icon: 'fa-ban' }
+    pending:    { zh: '待支付', en: 'Pending Payment', ja: '未払い',   tone: 'warning', icon: 'fa-clock' },
+    paid:       { zh: '已支付', en: 'Paid',            ja: '支払済み', tone: 'info',    icon: 'fa-check-circle' },
+    fulfilling: { zh: '履约中', en: 'Fulfilling',      ja: '履行中',   tone: 'info',    icon: 'fa-spinner' },
+    fulfilled:  { zh: '已履约', en: 'Fulfilled',       ja: '履行済み', tone: 'info',    icon: 'fa-box' },
+    completed:  { zh: '已完成', en: 'Completed',       ja: '完了',     tone: 'success', icon: 'fa-flag-checkered' },
+    refunding:  { zh: '退款中', en: 'Refunding',       ja: '返金中',   tone: 'warning', icon: 'fa-rotate-left' },
+    refunded:   { zh: '已退款', en: 'Refunded',        ja: '返金済み', tone: 'muted',   icon: 'fa-check-double' },
+    closed:     { zh: '已关闭', en: 'Closed',          ja: 'クローズ', tone: 'muted',   icon: 'fa-ban' }
   };
+  /* 旧值归一（与 orders.html LEGACY 保持完全一致，保证同一订单列表与详情显示同一状态） */
   var LEGACY = {
-    pending: 'PENDING_PAY', pending_payment: 'PENDING_PAY',
-    paid: 'PENDING_ALLOC', fulfilling: 'PENDING_DELIVERY',
-    fulfilled: 'DELIVERING', delivered: 'DELIVERING',
-    completed: 'COMPLETED', refunding: 'REFUNDING', refunded: 'REFUNDED',
-    closed: 'CANCELLED', cancelled: 'CANCELLED'
+    pending: 'pending', paid: 'paid', fulfilling: 'fulfilling',
+    fulfilled: 'fulfilled', completed: 'completed',
+    refunding: 'refunding', refunded: 'refunded', closed: 'closed',
+    pending_payment: 'pending', delivered: 'fulfilled', cancelled: 'closed',
+    PENDING_PAY: 'pending', PENDING_ALLOC: 'paid',
+    PENDING_DELIVERY: 'fulfilling', DELIVERING: 'fulfilled',
+    COMPLETED: 'completed', REFUNDING: 'refunding', REFUNDED: 'refunded',
+    CANCELLED: 'closed', ALLOC_FAILED: 'paid', FAILED: 'fulfilling'
   };
+  /* 旧失败态 → 子状态（与 orders.html LEGACY_SUB 一致） */
+  var LEGACY_SUB = { ALLOC_FAILED: 'alloc_failed', FAILED: 'deliver_failed' };
+  /* 子状态（过程说明） */
+  var SUB = {
+    alloc_failed:   { zh: '供应商分配失败', en: 'Supplier allocation failed', ja: '仕入先の割当失敗', tone: 'danger', icon: 'fa-link-slash', on: 'paid' },
+    deliver_failed: { zh: '交付失败',       en: 'Delivery failed',            ja: '納品失敗',         tone: 'danger', icon: 'fa-triangle-exclamation', on: 'fulfilling' }
+  };
+  /* 合法迁移：主干与 orders.html NEXT 一致；refund / allocFail / retry / deliverFail 为详情页异常分支
+   * NEXT[当前态][动作] = [目标主状态, 目标子状态]（子状态 null 表示清除） */
   var NEXT = {
-    PENDING_PAY:      { pay: 'PENDING_ALLOC', cancel: 'CANCELLED' },
-    PENDING_ALLOC:    { allocOk: 'PENDING_DELIVERY', allocFail: 'ALLOC_FAILED' },
-    ALLOC_FAILED:     { retry: 'PENDING_ALLOC', refund: 'REFUNDING' },
-    PENDING_DELIVERY: { deliver: 'DELIVERING' },
-    DELIVERING:       { done: 'COMPLETED', fail: 'FAILED' },
-    FAILED:           { refund: 'REFUNDING' },
-    COMPLETED:        { aftersale: 'REFUNDING' },
-    REFUNDING:        { refunded: 'REFUNDED' },
-    REFUNDED:         {},
-    CANCELLED:        {}
+    pending:    { pay: ['paid', null], cancel: ['closed', null] },
+    paid:       { fulfill: ['fulfilling', null], allocFail: ['paid', 'alloc_failed'] },
+    paid_alloc_failed:       { retry: ['paid', null], refund: ['refunding', 'alloc_failed'] },
+    fulfilling: { done: ['fulfilled', null], deliverFail: ['fulfilling', 'deliver_failed'] },
+    fulfilling_deliver_failed: { refund: ['refunding', 'deliver_failed'] },
+    fulfilled:  { complete: ['completed', null] },
+    completed:  { aftersale: ['refunding', null] },
+    refunding:  { refunded: ['refunded', undefined] },
+    refunded:   {},
+    closed:     {}
   };
-  var TERMINAL = ['COMPLETED', 'CANCELLED', 'REFUNDED'];
-  /* 卡密已发放的状态（分配后交付阶段起） */
-  var CODED = ['DELIVERING', 'COMPLETED', 'REFUNDING', 'REFUNDED'];
-  var OV_KEY = 'fuloma_order_f1_v1';
-  var AS_KEY = 'fuloma_aftersales_v1';   /* TDB.afterSales 实体暂缺，本地挂载体（字段口径对齐 TDB） */
+  var TERMINAL = ['completed', 'refunded', 'closed'];
+  /* 卡密已发放的状态（已履约起；失败分支退款的订单从未发放卡密） */
+  var CODED = ['fulfilled', 'completed', 'refunding', 'refunded'];
+  var OV_KEY = 'fuloma_order_v2';                  /* 与 orders.html / aftersale.html 共用 */
+  var AS_TICKETS_KEY = 'fuloma_aftersale_tickets'; /* 与 aftersale.html / 商户端 / 平台端共用 */
   var L2_TTL = 60;                        /* L2 明文展示时长（秒），超时自动回落 */
 
   /* ============================ 工具 ============================ */
@@ -197,18 +216,40 @@
     return null;
   }
   function productOf(pid) {
-    var sp = [];
-    try { sp = FY.db.siteProducts() || []; } catch (e) { sp = []; }
-    for (var i = 0; i < sp.length; i++) if (sp[i].productId === pid) return sp[i];
-    var ps = (window.TDB && window.TDB.products) || [];
-    for (var j = 0; j < ps.length; j++) if (ps[j].id === pid) return ps[j];
-    return null;
+    return FY.db.productByAnyId(pid);
   }
+  /* 主状态：与 orders.html f1Status 同一算法（叠加层优先 → TDB 行状态 → 兜底 pending） */
   function f1Status(row) {
-    if (!row) return 'PENDING_PAY';
+    if (!row) return 'pending';
     var ov = ovOf(row.id);
-    if (ov && ov.status) return ov.status;
-    return LEGACY[row.status] || (F1[row.status] ? row.status : 'PENDING_PAY');
+    if (ov && ov.status) return LEGACY[ov.status] || (F1[ov.status] ? ov.status : 'pending');
+    return LEGACY[row.status] || (F1[row.status] ? row.status : 'pending');
+  }
+  /* 子状态：仅在其所属主状态下生效；进入退款分支后保留来源，用于说明与卡密判断 */
+  function subOf(row, status) {
+    var ov = ovOf(row.id) || {};
+    var s = ov.sub && SUB[ov.sub] ? ov.sub : (LEGACY_SUB[ov.status] || '');
+    if (!s) return '';
+    if (SUB[s].on === status) return s;
+    if (status === 'refunding' || status === 'refunded') {
+      /* 仅当最近一次进入 refunding 来自本页失败分支的「申请退款」时保留来源（售后进入的退款不带子状态） */
+      var tl = ov.timeline || [];
+      for (var i = tl.length - 1; i >= 0; i--) {
+        if (tl[i] && tl[i].status === 'refunding') return String(tl[i].desc || '').indexOf('detail:refund:') === 0 ? s : '';
+      }
+    }
+    return '';
+  }
+  function nextKey(status, sub) {
+    return (sub && SUB[sub] && SUB[sub].on === status) ? status + '_' + sub : status;
+  }
+  /* 售后工单：与 aftersale.html asTicketOfOrder 同一口径（按订单取最新一条未撤销工单） */
+  function ticketOf(orderId) {
+    var list = FY.store.get(AS_TICKETS_KEY, []) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].orderId === orderId && list[i].status !== 'withdrawn') return list[i];
+    }
+    return null;
   }
   /* 供应商：站点副本 supplierId → TDB.suppliers（displayStrategy anonymous 时匿名展示） */
   function supplierOf(v) {
@@ -226,13 +267,14 @@
   function viewOf(row) {
     var ov = ovOf(row.id) || {};
     var status = f1Status(row);
+    var sub = subOf(row, status);
     var p = productOf(row.productId);
     return {
       id: row.id, orderNo: row.id,
       amount: Number(row.amount) || 0,
       currency: row.currency || FY.tenant.currency() || 'USD',
       createdAt: row.createdAt,
-      status: status, terminal: isTerminal(status),
+      status: status, sub: sub, terminal: isTerminal(status),
       productId: row.productId,
       productName: (p && p.name) || row.productId || '—',
       productImage: (p && (p.image || p.cover)) || '',
@@ -240,24 +282,93 @@
       supplierId: (p && p.supplierId) || '',
       supplierName: (p && p.supplierName) || '',
       cardCodes: ov.cardCodes || null,
-      afterSaleId: ov.afterSaleId || ''
+      ticket: ticketOf(row.id)
     };
   }
 
-  /* 状态迁移 */
+  /* 状态迁移（写 fuloma_order_v2 叠加层，字段口径与 orders.html / aftersale.html 一致：status / updatedAt / timeline） */
   function move(id, act) {
     var row = rowOf(id);
     if (!row) return { ok: false, msg: L('err_notfound') };
     var from = f1Status(row);
-    var to = NEXT[from] && NEXT[from][act];
-    if (!to) return { ok: false, msg: L('err_transition') };
+    var fromSub = subOf(row, from);
+    var map = NEXT[nextKey(from, fromSub)] || {};
+    var hit = map[act];
+    if (!hit) return { ok: false, msg: L('err_transition') };
+    var to = hit[0], toSub = hit[1];
     var all = ovAll();
     var ov = all[id] || {};
     ov.status = to;
+    if (toSub === null) delete ov.sub;
+    else if (toSub !== undefined) ov.sub = toSub;
     ov.updatedAt = nowStr();
+    ov.timeline = (ov.timeline || []).concat([{ status: to, time: nowStr(), desc: 'detail:' + act + (ov.sub ? ':' + ov.sub : '') }]);
     all[id] = ov;
     ovSave(all);
-    return { ok: true, msg: L('toast_' + to) || L('act_ok'), to: to };
+    var tk = 'toast_' + act;
+    return { ok: true, msg: (DICT.zh[tk] ? L(tk) : L('act_ok')), to: to };
+  }
+
+  /* ============================ 通知接入（FN.emit 只在状态写入成功后调用，失败不影响业务） ============================ */
+  /* 下单账号：订单 userId → users.email → accounts.id；取不到回落当前登录账号 */
+  function accIdOf(r) {
+    var T = window.TDB || {}, us = T.users || [], ac = T.accounts || [], u = null, i;
+    for (i = 0; r && i < us.length; i++) if (us[i].id === r.userId) { u = us[i]; break; }
+    for (i = 0; u && i < ac.length; i++) if (ac[i].email === u.email) return ac[i].id;
+    var a = FY.tenant.account(); return a ? a.id : '';
+  }
+  /* 定向接收人：只投递取得到 ID 的端（opts.to 缺省会被中台解析为该端全体）；platform 不定向 */
+  function nOpts(id, scopes) {
+    var r = rowOf(id) || {}, v = r.id ? viewOf(r) : {};
+    var ids = { consumer: accIdOf(r), merchant: r.merchantId || FY.tenant.merchantId(), supplier: v.supplierId || '', platform: '*' };
+    var to = {}, sc = [];
+    scopes.forEach(function (s) { if (ids[s]) { to[s] = ids[s]; sc.push(s); } });
+    return { to: to, scopes: sc };
+  }
+  /* 分配失败 / 交付失败后「申请退款」：生成售后工单（与 aftersale.html 同一存储与字段，类型 = 退款申请），
+   * 否则商户审核台、平台退款监控看不到这笔退款，订单会一直停在 refunding */
+  function refundTicket(id, prevStatus, prevSub) {
+    var r = rowOf(id) || {}, v = viewOf(r), u = FY.db.currentUser() || {}, a = FY.tenant.account() || {}, site = FY.tenant.currentSite() || {};
+    var ts = nowStr(), who = u.name || u.nickname || u.email || '消费者';
+    var desc = prevSub === 'alloc_failed' ? '供应商分配失败，申请退款' : '交付失败，未收到卡密，申请退款';
+    var ticket = {
+      id: 'AS' + Date.now(), orderId: id, orderNo: id,
+      userId: u.id || '', userEmail: u.email || a.email || '', userName: who,
+      siteId: r.siteId || FY.tenant.siteId() || '', siteName: site.name || '',
+      merchantId: r.merchantId || FY.tenant.merchantId() || '', accountId: accIdOf(r), supplierId: v.supplierId || '',
+      type: 'refund', typeLabel: '退款申请', reason: 'not_received', reasonLabel: '未收到卡密', desc: desc, evidence: 0,
+      product: v.productName, qty: r.qty || 1, amount: v.amount, currency: v.currency,
+      status: 'pending', prevOrderStatus: prevStatus, prevSub: prevSub || '',
+      applyAt: ts, reviewNote: '', reviewedAt: '', refundedAt: '',
+      timeline: [{ at: ts, actor: who, action: '提起售后', desc: desc }]
+    };
+    var list = FY.store.get(AS_TICKETS_KEY, []) || [];
+    list.unshift(ticket);
+    FY.store.set(AS_TICKETS_KEY, list);
+    try {
+      if (window.FN) {
+        var to = {}, sc = [], ids = { merchant: ticket.merchantId, consumer: ticket.accountId, supplier: ticket.supplierId };
+        ['merchant', 'consumer', 'supplier'].forEach(function (s) { if (ids[s]) { to[s] = ids[s]; sc.push(s); } });
+        FN.emit('aftersale.apply', { ref_no: ticket.id }, { to: to, scopes: sc });
+      }
+    } catch (e) {}
+    return ticket;
+  }
+  /* 执行迁移，成功后按动作补发通知 */
+  function moveAndNotify(id, act) {
+    var r = move(id, act);
+    if (!r.ok) return r;
+    try {
+      if (window.FN) {
+        if (act === 'pay') { FN.emit('order.paid', { order_no: id, amount: money(view.amount) }, nOpts(id, ['consumer', 'merchant', 'supplier'])); if (!view.supplierId) FY.db.reportNoSupplier(id, view.productId); }
+        else if (act === 'cancel') FN.emit('order.cancelled', { order_no: id, reason: '用户主动取消' }, nOpts(id, ['consumer', 'merchant']));
+        else if (act === 'complete') FN.emit('order.completed', { order_no: id }, nOpts(id, ['consumer', 'supplier']));
+        /* 系统事件演示：履约中心判定分配失败 / 交付失败（原型唯一模拟入口） */
+        else if (act === 'allocFail') FN.emit('order.fulfill_failed', { order_no: id, reason: '供应商分配失败' }, nOpts(id, ['merchant', 'supplier', 'platform', 'consumer']));
+        else if (act === 'deliverFail') FN.emit('order.fulfill_failed', { order_no: id, reason: '交付失败' }, nOpts(id, ['merchant', 'supplier', 'platform', 'consumer']));
+      }
+    } catch (e) {}
+    return r;
   }
 
   /* ============================ 卡密：确定性生成 + 分级 ============================ */
@@ -344,29 +455,31 @@
       f_amount: '订单金额', f_currency: '币种', f_pay: '支付方式',
       pay_intl: '国际支付（USD）', pay_pending: '待支付',
       row_goods: '商品金额', row_total: '实付金额', row_currency: '结算币种',
-      act_pay: '去支付', act_cancel: '取消订单', act_alloc_ok: '模拟分配成功', act_alloc_fail: '模拟分配失败',
-      act_retry: '重试分配', act_deliver: '开始交付', act_done: '交付完成', act_fail: '模拟交付失败',
+      sub_label: '进度说明',
+      act_pay: '去支付', act_cancel: '取消订单', act_fulfill: '模拟分配成功', act_alloc_fail: '模拟分配失败',
+      act_retry: '重试分配', act_done: '履约成功', act_deliver_fail: '模拟交付失败', act_complete: '确认收货',
       act_refund: '申请退款', act_refund_done: '退款完成', act_aftersale: '申请售后', act_rebuy: '再次购买',
-      toast_PENDING_ALLOC: '支付成功，订单进入待分配', toast_PENDING_DELIVERY: '分配成功，订单待交付',
-      toast_ALLOC_FAILED: '分配失败，可重试分配或申请退款', toast_DELIVERING: '已开始交付，卡密已发放',
-      toast_COMPLETED: '交付完成，订单已完成', toast_FAILED: '交付失败，可申请退款',
-      toast_REFUNDING: '已提交，退款处理中', toast_REFUNDED: '退款已完成，订单关闭', toast_CANCELLED: '订单已取消',
+      toast_pay: '支付成功，订单待履约', toast_cancel: '订单已关闭',
+      toast_fulfill: '供应商分配成功，订单履约中', toast_allocFail: '供应商分配失败，可重试分配或申请退款',
+      toast_retry: '已重新提交分配，等待供应商分配', toast_refund: '已申请退款，订单进入退款中',
+      toast_done: '履约成功，卡密已发放，请确认收货', toast_deliverFail: '交付失败，可申请退款',
+      toast_complete: '确认收货，订单已完成', toast_refunded: '退款已完成，订单关闭',
       act_ok: '操作成功', act_failed: '操作失败，请重试', err_notfound: '未找到该订单', err_transition: '当前状态不支持该操作',
       confirm_cancel_title: '取消订单', confirm_cancel: '确定取消订单 {no} 吗？取消后订单关闭且不可恢复。',
       confirm_refund_title: '申请退款', confirm_refund: '确定为订单 {no} 申请退款吗？退款将在 1-3 个工作日内退回原支付渠道。',
-      banner_PENDING_PAY: '订单待支付，请在有效期内完成支付',
-      banner_PENDING_ALLOC: '支付成功，等待分配供应商',
-      banner_PENDING_DELIVERY: '已分配供应商，等待交付',
-      banner_DELIVERING: '交付中，卡密发放中',
-      banner_COMPLETED: '订单已完成，感谢您的购买',
-      banner_ALLOC_FAILED: '供应商分配失败，可重试分配或申请退款',
-      banner_FAILED: '交付失败，可申请退款',
-      banner_REFUNDING: '退款处理中，预计 1-3 个工作日到账',
-      banner_REFUNDED: '退款已完成，款项已退回原支付渠道',
-      banner_CANCELLED: '订单已取消',
+      banner_pending: '订单待支付，请在有效期内完成支付',
+      banner_paid: '支付成功，等待分配供应商',
+      banner_paid_alloc_failed: '供应商分配失败，可重试分配或申请退款',
+      banner_fulfilling: '已分配供应商，等待交付',
+      banner_fulfilling_deliver_failed: '交付失败，可申请退款',
+      banner_fulfilled: '已履约，卡密已发放，请确认收货',
+      banner_completed: '订单已完成，感谢您的购买',
+      banner_refunding: '退款处理中，由平台执行退款，预计 1-3 个工作日到账',
+      banner_refunded: '退款已完成，款项已退回原支付渠道',
+      banner_closed: '订单已关闭',
       as_title: '售后详情', as_no: '售后单号', as_type: '售后类型', as_status: '售后状态',
-      as_amount: '退款金额', as_reason: '问题原因', as_desc: '问题描述', as_time: '申请时间',
-      as_t_refund: '退款', as_t_exchange: '换货',
+      as_amount: '申请金额', as_reason: '问题原因', as_desc: '问题描述', as_time: '申请时间', as_note: '审核备注',
+      as_go: '前往售后服务', as_platform_tip: '商户审核通过后上报平台，由平台执行退款，款项原路退回',
       no_order: '未找到该订单', no_order_desc: '订单可能已被删除或不属于当前商城', empty_btn: '返回订单列表'
     },
     en: {
@@ -388,29 +501,31 @@
       f_amount: 'Amount', f_currency: 'Currency', f_pay: 'Payment method',
       pay_intl: 'International payment (USD)', pay_pending: 'Awaiting payment',
       row_goods: 'Subtotal', row_total: 'Paid', row_currency: 'Currency',
-      act_pay: 'Pay Now', act_cancel: 'Cancel', act_alloc_ok: 'Simulate Alloc OK', act_alloc_fail: 'Simulate Alloc Fail',
-      act_retry: 'Retry Allocation', act_deliver: 'Start Delivery', act_done: 'Delivery Done', act_fail: 'Simulate Delivery Fail',
+      sub_label: 'Progress',
+      act_pay: 'Pay Now', act_cancel: 'Cancel', act_fulfill: 'Simulate Alloc OK', act_alloc_fail: 'Simulate Alloc Fail',
+      act_retry: 'Retry Allocation', act_done: 'Fulfill OK', act_deliver_fail: 'Simulate Delivery Fail', act_complete: 'Confirm Receipt',
       act_refund: 'Request Refund', act_refund_done: 'Refund Done', act_aftersale: 'After-sales', act_rebuy: 'Buy Again',
-      toast_PENDING_ALLOC: 'Paid — pending allocation', toast_PENDING_DELIVERY: 'Allocated — pending delivery',
-      toast_ALLOC_FAILED: 'Allocation failed — retry or request a refund', toast_DELIVERING: 'Delivery started — codes issued',
-      toast_COMPLETED: 'Delivered — order completed', toast_FAILED: 'Delivery failed — you may request a refund',
-      toast_REFUNDING: 'Submitted — refund in progress', toast_REFUNDED: 'Refunded — order closed', toast_CANCELLED: 'Order cancelled',
+      toast_pay: 'Paid — order pending fulfillment', toast_cancel: 'Order closed',
+      toast_fulfill: 'Supplier allocated — fulfilling', toast_allocFail: 'Allocation failed — retry or request a refund',
+      toast_retry: 'Allocation resubmitted', toast_refund: 'Refund requested — order is refunding',
+      toast_done: 'Fulfilled — codes issued, please confirm receipt', toast_deliverFail: 'Delivery failed — you may request a refund',
+      toast_complete: 'Confirmed — order completed', toast_refunded: 'Refunded — order closed',
       act_ok: 'Done', act_failed: 'Action failed, please retry', err_notfound: 'Order not found', err_transition: 'Not allowed in current status',
       confirm_cancel_title: 'Cancel Order', confirm_cancel: 'Cancel order {no}? It will be closed and cannot be undone.',
       confirm_refund_title: 'Request Refund', confirm_refund: 'Request a refund for order {no}? Refund returns to the original channel in 1-3 business days.',
-      banner_PENDING_PAY: 'Awaiting payment — please pay before the deadline',
-      banner_PENDING_ALLOC: 'Paid — waiting for supplier allocation',
-      banner_PENDING_DELIVERY: 'Supplier allocated — awaiting delivery',
-      banner_DELIVERING: 'Delivering — codes are being issued',
-      banner_COMPLETED: 'Completed. Thank you for your purchase',
-      banner_ALLOC_FAILED: 'Supplier allocation failed — retry or request a refund',
-      banner_FAILED: 'Delivery failed — you may request a refund',
-      banner_REFUNDING: 'Refund in progress, 1-3 business days',
-      banner_REFUNDED: 'Refunded to the original payment channel',
-      banner_CANCELLED: 'Order cancelled',
+      banner_pending: 'Awaiting payment — please pay before the deadline',
+      banner_paid: 'Paid — waiting for supplier allocation',
+      banner_paid_alloc_failed: 'Supplier allocation failed — retry or request a refund',
+      banner_fulfilling: 'Supplier allocated — awaiting delivery',
+      banner_fulfilling_deliver_failed: 'Delivery failed — you may request a refund',
+      banner_fulfilled: 'Fulfilled — codes issued, please confirm receipt',
+      banner_completed: 'Completed. Thank you for your purchase',
+      banner_refunding: 'Refund in progress — executed by the platform, 1-3 business days',
+      banner_refunded: 'Refunded to the original payment channel',
+      banner_closed: 'Order closed',
       as_title: 'After-sales Detail', as_no: 'Case No.', as_type: 'Type', as_status: 'Status',
-      as_amount: 'Refund amount', as_reason: 'Reason', as_desc: 'Description', as_time: 'Submitted',
-      as_t_refund: 'Refund', as_t_exchange: 'Exchange',
+      as_amount: 'Amount', as_reason: 'Reason', as_desc: 'Description', as_time: 'Submitted', as_note: 'Review note',
+      as_go: 'Go to After-sales', as_platform_tip: 'Once approved by the merchant, the case is reported to the platform, which issues the refund to the original channel',
       no_order: 'Order not found', no_order_desc: 'It may be deleted or belongs to another store', empty_btn: 'Back to orders'
     },
     ja: {
@@ -432,29 +547,31 @@
       f_amount: '金額', f_currency: '通貨', f_pay: '支払方法',
       pay_intl: '国際決済（USD）', pay_pending: '未払い',
       row_goods: '商品金額', row_total: '支払金額', row_currency: '通貨',
-      act_pay: '支払う', act_cancel: 'キャンセル', act_alloc_ok: '割当成功を模擬', act_alloc_fail: '割当失敗を模擬',
-      act_retry: '割当を再試行', act_deliver: '納品開始', act_done: '納品完了', act_fail: '納品失敗を模擬',
+      sub_label: '進捗',
+      act_pay: '支払う', act_cancel: 'キャンセル', act_fulfill: '割当成功を模擬', act_alloc_fail: '割当失敗を模擬',
+      act_retry: '割当を再試行', act_done: '履行成功', act_deliver_fail: '納品失敗を模擬', act_complete: '受取確認',
       act_refund: '返金申請', act_refund_done: '返金完了', act_aftersale: 'アフター申請', act_rebuy: '再購入',
-      toast_PENDING_ALLOC: '支払完了 — 割当待ちです', toast_PENDING_DELIVERY: '割当完了 — 納品待ちです',
-      toast_ALLOC_FAILED: '割当失敗 — 再試行または返金申請が可能です', toast_DELIVERING: '納品開始 — コードを発行しました',
-      toast_COMPLETED: '納品完了 — 注文完了です', toast_FAILED: '納品失敗 — 返金申請が可能です',
-      toast_REFUNDING: '申請受付 — 返金処理中です', toast_REFUNDED: '返金完了 — 注文はクローズしました', toast_CANCELLED: '注文をキャンセルしました',
+      toast_pay: '支払完了 — 履行待ちです', toast_cancel: '注文をクローズしました',
+      toast_fulfill: '割当完了 — 履行中です', toast_allocFail: '割当失敗 — 再試行または返金申請が可能です',
+      toast_retry: '割当を再申請しました', toast_refund: '返金を申請しました — 返金中です',
+      toast_done: '履行成功 — コードを発行しました。受取確認をお願いします', toast_deliverFail: '納品失敗 — 返金申請が可能です',
+      toast_complete: '受取確認 — 注文完了です', toast_refunded: '返金完了 — 注文はクローズしました',
       act_ok: '完了しました', act_failed: '失敗しました。再試行してください', err_notfound: '注文が見つかりません', err_transition: '現在のステータスでは実行できません',
       confirm_cancel_title: '注文キャンセル', confirm_cancel: '注文 {no} をキャンセルしますか？クローズ後は復元できません。',
       confirm_refund_title: '返金申請', confirm_refund: '注文 {no} の返金を申請しますか？1〜3営業日で元の決済手段に返金されます。',
-      banner_PENDING_PAY: '未払い — 期限内にお支払いください',
-      banner_PENDING_ALLOC: '支払完了 — 仕入先の割当待ちです',
-      banner_PENDING_DELIVERY: '仕入先を割当済み — 納品待ちです',
-      banner_DELIVERING: '納品中 — コードを発行しています',
-      banner_COMPLETED: '完了しました。ご購入ありがとうございます',
-      banner_ALLOC_FAILED: '割当失敗 — 再試行または返金申請が可能です',
-      banner_FAILED: '納品失敗 — 返金申請が可能です',
-      banner_REFUNDING: '返金処理中、1〜3 営業日見込み',
-      banner_REFUNDED: '返金完了、元の決済渠道へ返金済み',
-      banner_CANCELLED: '注文はキャンセルされました',
+      banner_pending: '未払い — 期限内にお支払いください',
+      banner_paid: '支払完了 — 仕入先の割当待ちです',
+      banner_paid_alloc_failed: '割当失敗 — 再試行または返金申請が可能です',
+      banner_fulfilling: '仕入先を割当済み — 納品待ちです',
+      banner_fulfilling_deliver_failed: '納品失敗 — 返金申請が可能です',
+      banner_fulfilled: '履行済み — コードを発行しました。受取確認をお願いします',
+      banner_completed: '完了しました。ご購入ありがとうございます',
+      banner_refunding: '返金処理中（プラットフォームが返金を実行）、1〜3 営業日見込み',
+      banner_refunded: '返金完了、元の決済手段へ返金済み',
+      banner_closed: '注文はクローズされました',
       as_title: 'アフター詳細', as_no: '申請番号', as_type: '種別', as_status: 'ステータス',
-      as_amount: '返金額', as_reason: '原因', as_desc: '説明', as_time: '申請日時',
-      as_t_refund: '返金', as_t_exchange: '交換',
+      as_amount: '申請金額', as_reason: '原因', as_desc: '説明', as_time: '申請日時', as_note: '審査メモ',
+      as_go: 'アフターサービスへ', as_platform_tip: '加盟店の承認後にプラットフォームへ報告され、プラットフォームが元の決済手段へ返金します',
       no_order: '注文が見つかりません', no_order_desc: '削除されたか、他のストアの注文です', empty_btn: '注文一覧へ'
     }
   };
@@ -495,39 +612,48 @@
     function b(act, cls, label) {
       return '<button type="button" class="fx-btn fx-btn--sm ' + cls + '" data-act="' + act + '">' + label + '</button>';
     }
-    if (v.status === 'PENDING_PAY') {
+    /* 主干按钮与 orders.html actionsHtml 一致；子状态按钮为详情页异常分支（演示按钮生产由系统驱动） */
+    var k = nextKey(v.status, v.sub);
+    if (k === 'pending') {
       a.push(b('pay', 'fx-btn--primary', L('act_pay')));
       a.push(b('cancel', 'fx-btn--danger', L('act_cancel')));
-    } else if (v.status === 'PENDING_ALLOC') {
-      a.push(b('allocOk', 'fx-btn--primary', L('act_alloc_ok')));
+    } else if (k === 'paid') {
+      a.push(b('fulfill', 'fx-btn--primary', L('act_fulfill')));
       a.push(b('allocFail', 'fx-btn--ghost', L('act_alloc_fail')));
-    } else if (v.status === 'ALLOC_FAILED') {
+    } else if (k === 'paid_alloc_failed') {
       a.push(b('retry', 'fx-btn--primary', L('act_retry')));
       a.push(b('refund', 'fx-btn--danger', L('act_refund')));
-    } else if (v.status === 'PENDING_DELIVERY') {
-      a.push(b('deliver', 'fx-btn--primary', L('act_deliver')));
-    } else if (v.status === 'DELIVERING') {
+    } else if (k === 'fulfilling') {
       a.push(b('done', 'fx-btn--primary', L('act_done')));
-      a.push(b('fail', 'fx-btn--ghost', L('act_fail')));
-    } else if (v.status === 'FAILED') {
+      a.push(b('deliverFail', 'fx-btn--ghost', L('act_deliver_fail')));
+    } else if (k === 'fulfilling_deliver_failed') {
       a.push(b('refund', 'fx-btn--primary', L('act_refund')));
-    } else if (v.status === 'COMPLETED') {
+    } else if (k === 'fulfilled') {
+      a.push(b('complete', 'fx-btn--primary', L('act_complete')));
+      a.push(b('rebuy', 'fx-btn--tonal', L('act_rebuy')));
+    } else if (k === 'completed') {
       a.push(b('aftersale', 'fx-btn--danger', L('act_aftersale')));
       a.push(b('rebuy', 'fx-btn--tonal', L('act_rebuy')));
-    } else if (v.status === 'REFUNDING') {
+    } else if (k === 'refunding') {
       a.push(b('refundDone', 'fx-btn--primary', L('act_refund_done')));
     }
     return a.join('');
   }
+  function subLabel(s) { var m = SUB[s]; return m ? (m[lang()] || m.zh) : ''; }
   function renderHeader() {
     var v = view;
+    var k = nextKey(v.status, v.sub);
+    var onSub = k !== v.status;                     /* 子状态仅在所属主状态下改变图标 / 色调 */
+    var tone = onSub ? SUB[v.sub].tone : stTone(v.status);
     var icon = document.getElementById('fyStatusIcon');
-    icon.className = 'fx-status-banner__icon od-head__icon fx-status-banner__icon--' + stTone(v.status);
-    icon.innerHTML = '<i class="fa-solid ' + (F1[v.status] || {}).icon + '"></i>';
-    document.getElementById('fyStatusTitle').textContent = stLabel(v.status);
-    document.getElementById('fyStatusDesc').textContent = L('banner_' + v.status);
+    icon.className = 'fx-status-banner__icon od-head__icon fx-status-banner__icon--' + tone;
+    icon.innerHTML = '<i class="fa-solid ' + (onSub ? SUB[v.sub].icon : (F1[v.status] || {}).icon) + '"></i>';
+    document.getElementById('fyStatusTitle').textContent = stLabel(v.status);   /* 主状态与列表一致 */
+    document.getElementById('fyStatusDesc').textContent = L('banner_' + k);
     document.getElementById('fyStatusMeta').innerHTML =
       '<span class="fx-badge fx-badge--' + stTone(v.status) + '">' + esc(stLabel(v.status)) + '</span>' +
+      (v.sub ? '<span class="fx-badge fx-badge--' + SUB[v.sub].tone + '"><i class="fa-solid ' + SUB[v.sub].icon + '"></i>' +
+        esc(L('sub_label')) + '：' + esc(subLabel(v.sub)) + '</span>' : '') +
       '<span class="od-head__tip"><i class="fa-solid fa-money-bill-wave"></i>' + money(v.amount) + ' · ' + esc(v.currency) + '</span>' +
       (v.terminal ? '<span class="od-head__tip"><i class="fa-solid fa-lock"></i>' + esc(L('tl_terminal')) + '</span>' : '');
     var acts = actionsHtml(v);
@@ -574,10 +700,10 @@
   function renderDelivery() {
     var box = document.getElementById('fyDelivery');
     var v = view;
-    /* 未发放：PENDING_PAY / PENDING_ALLOC / PENDING_DELIVERY / CANCELLED / ALLOC_FAILED */
-    if (CODED.indexOf(v.status) < 0) {
+    /* 未发放：pending / paid / fulfilling / closed，以及分配失败、交付失败分支（含其后的退款中 / 已退款） */
+    if (CODED.indexOf(v.status) < 0 || v.sub) {
       box.innerHTML = '<div class="od-delivery__hint"><i class="fa-regular fa-clock"></i>' +
-        esc(v.status === 'CANCELLED' || v.status === 'ALLOC_FAILED' ? L('code_none_tip') : L('code_pending_tip')) + '</div>';
+        esc(v.status === 'closed' || v.sub ? L('code_none_tip') : L('code_pending_tip')) + '</div>';
       return;
     }
     var groups = cardCodesOf(v);
@@ -675,7 +801,7 @@
       '<div class="fx-price-row fx-price-row--total"><span>' + esc(L('row_total')) + '</span><b>' + money(v.amount) + '</b></div>';
 
     var ov = ovOf(v.id) || {};
-    var paid = v.status !== 'PENDING_PAY' && v.status !== 'CANCELLED';
+    var paid = v.status !== 'pending' && v.status !== 'closed';
     document.getElementById('fyInfoRows').innerHTML =
       kv(esc(L('f_order_no')), esc(v.orderNo)) +
       kv(esc(L('f_status')), '<span class="fx-pill fx-pill--' + stTone(v.status) + '">' + esc(stLabel(v.status)) + '</span>') +
@@ -687,45 +813,58 @@
   }
 
   /* ============================ 渲染：售后详情 ============================ */
+  /* 售后工单统一状态（与 aftersale.html AS_STATUS 同一套值 / 文案 / 色调，裁决 D-02） */
   var AS_STATUS = {
-    REVIEWING:        { zh: '审核中',   en: 'Under Review', ja: '審査中',   tone: 'warning' },
-    PENDING_MATERIAL: { zh: '待补材料', en: 'More Info',    ja: '資料待ち', tone: 'warning' },
-    APPROVED:         { zh: '审核通过', en: 'Approved',     ja: '承認済',   tone: 'info' },
-    REFUNDING:        { zh: '退款中',   en: 'Refunding',    ja: '返金中',   tone: 'info' },
-    REFUNDED:         { zh: '已退款',   en: 'Refunded',     ja: '返金済',   tone: 'muted' },
-    REJECTED:         { zh: '已驳回',   en: 'Rejected',     ja: '却下済',   tone: 'danger' }
+    pending:     { zh: '待处理',     en: 'Pending',              ja: '処理待ち',     tone: 'muted' },
+    negotiating: { zh: '协商中',     en: 'Negotiating',          ja: '協議中',       tone: 'info' },
+    approved:    { zh: '已通过',     en: 'Approved',             ja: '承認済み',     tone: 'info' },
+    rejected:    { zh: '已拒绝',     en: 'Rejected',             ja: '却下',         tone: 'danger' },
+    reported:    { zh: '已上报平台', en: 'Reported to Platform', ja: 'プラットフォーム報告済み', tone: 'warning' },
+    refunding:   { zh: '平台退款中', en: 'Platform Refunding',   ja: 'プラットフォーム返金中',   tone: 'warning' },
+    completed:   { zh: '已退款',     en: 'Refunded',             ja: '返金済み',     tone: 'success' },
+    failed:      { zh: '退款失败',   en: 'Refund Failed',        ja: '返金失敗',     tone: 'danger' },
+    resolved:    { zh: '已解决',     en: 'Resolved',             ja: '解決済み',     tone: 'success' },
+    closed:      { zh: '已关闭',     en: 'Closed',               ja: 'クローズ',     tone: 'muted' },
+    withdrawn:   { zh: '已撤销',     en: 'Withdrawn',            ja: '取り下げ',     tone: 'muted' }
   };
-  function asLabel(s) { var m = AS_STATUS[s]; return m ? (m[lang()] || m.zh) : (s || '—'); }
-  function asTone(s) { return (AS_STATUS[s] || {}).tone || 'muted'; }
+  var AS_TYPE = {
+    dispute: { zh: '售后申请（协商类）', en: 'Negotiation', ja: '協議' },
+    code:    { zh: '卡密问题',           en: 'Code Issue',  ja: 'コード問題' },
+    refund:  { zh: '退款申请',           en: 'Refund',      ja: '返金' },
+    other:   { zh: '其他问题',           en: 'Other',       ja: 'その他' }
+  };
+  function asLabel(s) { var m = AS_STATUS[s] || AS_STATUS.pending; return m[lang()] || m.zh; }
+  function asTone(s) { return (AS_STATUS[s] || AS_STATUS.pending).tone; }
+  function asTypeLabel(t) { var m = AS_TYPE[t] || AS_TYPE.other; return m[lang()] || m.zh; }
   function renderAfterSale() {
     var card = document.getElementById('fyAsCard');
     var v = view;
-    var rec = null;
-    if (v.afterSaleId) {
-      var list = FY.store.get(AS_KEY, []) || [];
-      for (var i = 0; i < list.length; i++) if (list[i].id === v.afterSaleId) { rec = list[i]; break; }
-    }
+    var rec = v.ticket;
     if (!rec) { card.style.display = 'none'; return; }
     card.style.display = '';
     document.getElementById('fyAsTitle').textContent = L('as_title');
     var badge = document.getElementById('fyAsBadge');
     badge.className = 'fx-badge fx-badge--' + asTone(rec.status);
     badge.textContent = asLabel(rec.status);
-    var typeLabel = rec.type === 'exchange' ? L('as_t_exchange') : L('as_t_refund');
+    var platformStage = rec.status === 'approved' || rec.status === 'reported' || rec.status === 'refunding' || rec.status === 'failed';
     document.getElementById('fyAsBody').innerHTML =
       '<div class="fx-info-grid">' +
       cell(L('as_no'), esc(rec.id), true) +
-      cell(L('as_type'), esc(typeLabel)) +
-      cell(L('as_amount'), money(rec.refundAmount != null ? rec.refundAmount : rec.amount)) +
-      cell(L('as_time'), esc(fmt(rec.createdAt)), true) +
+      cell(L('as_type'), esc(asTypeLabel(rec.type))) +
+      cell(L('as_amount'), money(rec.amount)) +
+      cell(L('as_time'), esc(rec.applyAt || '—'), true) +
       '</div>' +
+      (rec.reviewNote ? '<div style="font-size:13px;color:var(--text-3);background:var(--surface-2);padding:10px 12px;border-radius:var(--r-md);line-height:1.6;margin-top:12px">' +
+        '<span style="color:var(--text-4);font-size:12px;display:block;margin-bottom:4px">' + esc(L('as_note')) + '</span>' +
+        esc(rec.reviewNote) + '</div>' : '') +
+      (platformStage ? '<div class="od-delivery__hint" style="margin-top:12px"><i class="fa-solid fa-building-shield"></i>' + esc(L('as_platform_tip')) + '</div>' : '') +
       '<div style="font-size:13px;color:var(--text-3);background:var(--surface-2);padding:10px 12px;border-radius:var(--r-md);line-height:1.6;margin-top:12px">' +
       '<span style="color:var(--text-4);font-size:12px;display:block;margin-bottom:4px">' + esc(L('as_reason')) + '</span>' +
       esc(rec.reasonLabel || rec.reason || '—') + '</div>' +
       '<div style="font-size:13px;color:var(--text-3);background:var(--surface-2);padding:10px 12px;border-radius:var(--r-md);line-height:1.6;margin-top:10px">' +
       '<span style="color:var(--text-4);font-size:12px;display:block;margin-bottom:4px">' + esc(L('as_desc')) + '</span>' +
       esc(rec.desc || '—') + '</div>' +
-      '<div style="margin-top:12px"><a class="fx-btn fx-btn--tonal fx-btn--sm" href="aftersale.html?order=' + encodeURIComponent(v.id) + '">' + esc(L('as_title')) + '</a></div>';
+      '<div style="margin-top:12px"><a class="fx-btn fx-btn--tonal fx-btn--sm" href="aftersale.html?order=' + encodeURIComponent(v.id) + '">' + esc(L('as_go')) + '</a></div>';
   }
   function cell(label, value, mono) {
     return '<div class="fx-info-cell"><div class="fx-info-cell__label">' + label + '</div>' +
@@ -773,23 +912,30 @@
   function handleAction(act, btn) {
     var id = view.id;
     switch (act) {
-      case 'pay': runBtn(btn, function () { return move(id, 'pay'); }); break;
+      case 'pay': runBtn(btn, function () { return moveAndNotify(id, 'pay'); }); break;
       case 'cancel':
         FY.confirm.show(L('confirm_cancel_title'), L('confirm_cancel', { no: id }), function () {
-          runBtn(btn, function () { return move(id, 'cancel'); });
+          runBtn(btn, function () { return moveAndNotify(id, 'cancel'); });
         });
         break;
+      /* 确认收货：fulfilled → completed（原先缺少该分支，按钮点击无响应） */
+      case 'complete': runBtn(btn, function () { return moveAndNotify(id, 'complete'); }); break;
       case 'refund':
         FY.confirm.show(L('confirm_refund_title'), L('confirm_refund', { no: id }), function () {
-          runBtn(btn, function () { return move(id, 'refund'); });
+          runBtn(btn, function () {
+            var prevStatus = view.status, prevSub = view.sub;
+            var r = move(id, 'refund');
+            if (r.ok) refundTicket(id, prevStatus, prevSub);
+            return r;
+          });
         });
         break;
-      case 'allocOk': runBtn(btn, function () { return move(id, 'allocOk'); }); break;
-      case 'allocFail': runBtn(btn, function () { return move(id, 'allocFail'); }); break;
+      /* 演示分支：按钮 data-act 与 NEXT 动作名对齐（原 allocOk / deliver / fail 在 NEXT 中不存在，fulfill / deliverFail 按钮无分支） */
+      case 'fulfill': runBtn(btn, function () { return move(id, 'fulfill'); }); break;
+      case 'allocFail': runBtn(btn, function () { return moveAndNotify(id, 'allocFail'); }); break;
       case 'retry': runBtn(btn, function () { return move(id, 'retry'); }); break;
-      case 'deliver': runBtn(btn, function () { return move(id, 'deliver'); }); break;
       case 'done': runBtn(btn, function () { return move(id, 'done'); }); break;
-      case 'fail': runBtn(btn, function () { return move(id, 'fail'); }); break;
+      case 'deliverFail': runBtn(btn, function () { return moveAndNotify(id, 'deliverFail'); }); break;
       case 'refundDone': runBtn(btn, function () { return move(id, 'refunded'); }); break;
       case 'aftersale':
         window.location.href = 'aftersale.html?order=' + encodeURIComponent(id);

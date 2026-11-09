@@ -68,17 +68,25 @@
       ]
     },
     {
-      key: 'settle-cycle', name: '结算周期', desc: '结算账期（2026-08-07 扩展 T+0/T+2/T+3/T+7）',
+      // 2026-11-09 拆分：结算周期（出账节奏，code 与 TDB.merchants.settlementCycle 同枚举）与观察期（T+N，见 settle-observe）是两个独立概念
+      key: 'settle-cycle', name: '结算周期', desc: '出账节奏（多久出一次结算单）；商户取 prepaid/monthly/quarterly，周结仅供应商协议使用',
       options: [
-        { code: 'T+1', name: 'T+1', status: 'active', sort: 1 },
-        { code: 'T+15', name: 'T+15', status: 'active', sort: 2 },
-        { code: '周结', name: '周结', status: 'active', sort: 3 },
-        { code: '月结', name: '月结', status: 'active', sort: 4 },
-        { code: '季结', name: '季结', status: 'active', sort: 5 },
-        { code: 'T+0', name: 'T+0', status: 'active', sort: 6 },
-        { code: 'T+2', name: 'T+2', status: 'active', sort: 7 },
-        { code: 'T+3', name: 'T+3', status: 'active', sort: 8 },
-        { code: 'T+7', name: 'T+7', status: 'active', sort: 9 }
+        { code: 'prepaid', name: '预付扣款（不出账）', status: 'active', sort: 1 },
+        { code: 'weekly', name: '周结', status: 'active', sort: 2 },
+        { code: 'monthly', name: '月结', status: 'active', sort: 3 },
+        { code: 'quarterly', name: '季结', status: 'active', sort: 4 }
+      ]
+    },
+    {
+      key: 'settle-observe', name: '观察期', desc: '款项释放为可结算前的冻结/账期天数（T+N），与结算周期独立；商户冻结池默认 T+30（参数 merchant.settlement.freeze.days）',
+      options: [
+        { code: 'T+0', name: 'T+0', status: 'active', sort: 1 },
+        { code: 'T+1', name: 'T+1', status: 'active', sort: 2 },
+        { code: 'T+2', name: 'T+2', status: 'active', sort: 3 },
+        { code: 'T+3', name: 'T+3', status: 'active', sort: 4 },
+        { code: 'T+7', name: 'T+7', status: 'active', sort: 5 },
+        { code: 'T+15', name: 'T+15', status: 'active', sort: 6 },
+        { code: 'T+30', name: 'T+30', status: 'active', sort: 7 }
       ]
     },
     {

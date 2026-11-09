@@ -498,6 +498,14 @@
       phone: u.phone || (a && a.phone) || ''
     };
   }
+  /* ---------- 通知接入：账号安全变更（只发本人，FN.emit 失败不影响业务） ---------- */
+  function curAccId() { var a = FY.tenant.account(); return a ? String(a.id) : ''; }
+  function emitSecurity(accId, reason) {
+    try {
+      if (window.FN && accId) FN.emit('account.security', { reason: reason, time: FY.utils.formatDate(new Date(), 'YYYY-MM-DD HH:mm') },
+        { to: { consumer: accId }, scopes: ['consumer'], ref: 'SEC' + Date.now() });   /* 每次变更一条，不按日去重 */
+    } catch (e) {}
+  }
   function saveUser(patch) {
     var u = FY.auth.user() || { nickname: 'Demo User', email: 'demo@fulomax.com' };
     for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) u[k] = patch[k];
@@ -552,6 +560,7 @@
    * 申请单由 agent-apply.html 写入 fm_agent_application，
    * 兼容英文状态机（pending/approved/rejected）与历史中文状态。 */
   function getAgentStatus() {
+    if (FY.tenant.isAgent()) return 'approved';   /* TDB 代理档案启用即代理 */
     var app = FY.store.get('fm_agent_application', null);
     if (!app || !app.status) return 'none';
     var st = String(app.status);
@@ -726,7 +735,9 @@
     if (!isEmail(v)) { markError(input, document.getElementById('addrEmailErr'), L('err_email')); return; }
     markError(input, document.getElementById('addrEmailErr'), '');
     var had = !!(FY.auth.user() && FY.auth.user().email);
+    var accId = curAccId(), oldEmail = getUser().email;   /* 改邮箱前取账号：账号按邮箱命中，改后可能解析不到 */
     saveUser({ email: v });
+    if (v !== oldEmail) emitSecurity(accId, '邮箱已修改');
     renderAccount();
     FY.shell.renderTopbar();
     FY.modal.close('addrEmailModal');
@@ -753,7 +764,9 @@
     if (!isPhone(v)) { markError(input, document.getElementById('phoneBindErr'), L('err_phone')); return; }
     markError(input, document.getElementById('phoneBindErr'), '');
     var had = !!(FY.auth.user() && FY.auth.user().phone && (FY.auth.user().phone + '').length >= 8);
+    var oldPhone = getUser().phone;
     saveUser({ phone: v });
+    if (v !== oldPhone) emitSecurity(curAccId(), had ? '手机号已变更' : '手机号已绑定');
     renderAccount();
     FY.modal.close('phoneBindModal');
     FY.toast.show(L(had ? 'phone_ok_update' : 'phone_ok_new'), 'success');
@@ -783,6 +796,7 @@
     } else if (ok) markError(nw2, document.getElementById('lpNew2Err'), '');
     if (!ok) return;
     saveUser({ password: nw.value });
+    emitSecurity(curAccId(), '登录密码已修改');
     FY.modal.close('loginPwModal');
     FY.toast.show(L('pw_ok'), 'success');
   }
@@ -808,6 +822,7 @@
     if (!ok) return;
     var had = !!FY.store.get('fulomax_pay_password');
     FY.store.set('fulomax_pay_password', nw.value);
+    emitSecurity(curAccId(), had ? '支付密码已修改' : '支付密码已设置');
     FY.modal.close('payPwModal');
     renderPayHint();
     FY.toast.show(L(had ? 'pay_mod' : 'pay_set'), 'success');

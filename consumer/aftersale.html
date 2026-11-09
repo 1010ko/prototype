@@ -12,6 +12,7 @@
   <script src="../data/tenant-db.js?v=3"></script><script src="../data/tdb-helpers.js?v=3"></script>
   <script src="../data/platform-info.js"></script>
   <script src="common.js?v=10"></script>
+  <script src="../data/notification-center.js"></script>
   <link rel="stylesheet" href="consumer.css?v=4">
 
   <style>
@@ -135,9 +136,10 @@
           af_desc: '问题详细描述', af_desc_ph: '请描述遇到的问题（订单时间、卡密表现等），不少于 10 个字',
           af_proof: '商城截图凭证', af_upload: '点击上传截图（可多张）', af_remove: '移除',
           af_submit: '提交申请', af_need_order: '请先选择订单', af_need_desc: '请填写问题详细描述（不少于 10 个字）',
-          af_done: '售后申请已提交，订单进入售后服务中', af_empty: '暂无售后记录', af_withdraw: '撤销申请',
+          af_done: '售后申请已提交，订单进入「退款中」', af_empty: '暂无售后记录', af_withdraw: '撤销申请',
           af_withdraw_ok: '售后申请已撤销，订单恢复为已完成', af_view: '查看详情',
           af_no_eligible: '暂无可申请售后的订单（仅「已完成」订单可申请）',
+          af_limit: '该订单售后申请次数已达上限（每单最多 3 次）',
         },
         en: {
           af_title: 'After-sales Service', af_sub: 'Open an after-sales request only for your completed orders on this site; support responds in 1-3 business days',
@@ -148,9 +150,10 @@
           af_desc: 'Detailed Description', af_desc_ph: 'Describe the problem (order time, code behavior, etc.), at least 10 characters',
           af_proof: 'Screenshot Evidence', af_upload: 'Click to upload screenshots (multiple allowed)', af_remove: 'Remove',
           af_submit: 'Submit', af_need_order: 'Please select an order', af_need_desc: 'Please describe the problem (at least 10 characters)',
-          af_done: 'Request submitted, the order is now in after-sales', af_empty: 'No after-sales records', af_withdraw: 'Withdraw',
+          af_done: 'Request submitted, the order is now Refunding', af_empty: 'No after-sales records', af_withdraw: 'Withdraw',
           af_withdraw_ok: 'Withdrawn, the order is restored to Completed', af_view: 'View',
           af_no_eligible: 'No eligible orders (only Completed orders can request after-sales)',
+          af_limit: 'This order has reached the after-sales request limit (3 per order)',
           af_site_note: 'Current store: {name} ({cur}) · this site only'
         },
         ja: {
@@ -162,9 +165,10 @@
           af_desc: '問題の詳細', af_desc_ph: '問題の詳細を記入してください（10文字以上）',
           af_proof: 'スクリーンショット証憑', af_upload: 'クリックしてアップロード（複数可）', af_remove: '削除',
           af_submit: '提出する', af_need_order: '注文を選択してください', af_need_desc: '問題の詳細を記入してください（10文字以上）',
-          af_done: '申請を提出しました。注文はアフター対応中です', af_empty: 'アフター記録はありません', af_withdraw: '取り下げ',
+          af_done: '申請を提出しました。注文は「返金中」です', af_empty: 'アフター記録はありません', af_withdraw: '取り下げ',
           af_withdraw_ok: '取り下げました。注文は完了に戻ります', af_view: '詳細',
           af_no_eligible: '申請可能な注文がありません（「完了」注文のみ申請可）',
+          af_limit: 'この注文のアフター申請は上限に達しました（1 注文につき 3 回まで）',
           af_site_note: '現在のストア：{name}（{cur}） · 本站点のみ'
         }
       };
@@ -178,31 +182,48 @@
     /* ===== 共享售后工单存储（消费端 ↔ 商户端 ↔ 平台端 共用 localStorage） ===== */
     var AS_TICKETS_KEY = 'fuloma_aftersale_tickets';
     var AS_ORDER_OV_KEY = 'fuloma_order_v2';
-    /* 商户端工单状态 → 消费端展示文案（退款类：卡密问题 / 退款申请 / 其他问题） */
-    var AS_STATUS_LABEL = {
-      pending:   { zh: '待审核', en: 'Pending Review', ja: '審査待ち' },
-      approved:  { zh: '已通过', en: 'Approved',       ja: '承認済み' },
-      rejected:  { zh: '已拒绝', en: 'Rejected',       ja: '却下' },
-      reported:  { zh: '已上报', en: 'Reported',       ja: '報告済み' },
-      refunding: { zh: '退款中', en: 'Refunding',      ja: '返金中' },
-      completed: { zh: '已退款', en: 'Refunded',       ja: '返金済み' },
-      failed:    { zh: '退款失败', en: 'Refund Failed', ja: '返金失敗' },
-      withdrawn: { zh: '已撤销', en: 'Withdrawn',      ja: '取り下げ' }
-    };
-    /* 协商类（售后申请·协商类）统一状态 → 消费端展示文案：商户受理协商 → 上报平台 → 平台执行退款 → 办结 */
-    var AS_DP_STATUS_LABEL = {
-      pending:     { zh: '待受理', en: 'Pending Accept', ja: '受付待ち' },
-      negotiating: { zh: '协商中', en: 'Negotiating', ja: '協議中' },
-      reported:    { zh: '已上报平台', en: 'Reported to Platform', ja: 'プラットフォーム報告済み' },
-      refunding:   { zh: '平台退款中', en: 'Platform Refunding', ja: 'プラットフォーム返金中' },
-      resolved:    { zh: '已解决', en: 'Resolved', ja: '解決済み' },
-      closed:      { zh: '已关闭', en: 'Closed', ja: 'クローズ' }
+    /* 售后工单统一状态（裁决 D-02：一套状态值，跨端同值；与 order-detail.html 售后卡共用同一口径）
+     * 退款类（卡密问题 / 退款申请 / 其他问题）：pending → approved / rejected；approved → reported（商户上报平台）→ refunding（平台退款）→ completed / failed
+     * 协商类（售后申请·协商类）：pending → negotiating → reported（上报 / 升级平台）→ refunding（平台退款）→ resolved；或 resolved（补发）/ closed
+     * pending 状态消费者可撤销 → withdrawn；退款均由平台执行（裁决 D-04） */
+    var AS_STATUS = {
+      pending:     { zh: '待处理',     en: 'Pending',              ja: '処理待ち',     tone: 'muted' },
+      negotiating: { zh: '协商中',     en: 'Negotiating',          ja: '協議中',       tone: 'info' },
+      approved:    { zh: '已通过',     en: 'Approved',             ja: '承認済み',     tone: 'info' },
+      rejected:    { zh: '已拒绝',     en: 'Rejected',             ja: '却下',         tone: 'danger' },
+      reported:    { zh: '已上报平台', en: 'Reported to Platform', ja: 'プラットフォーム報告済み', tone: 'warning' },
+      refunding:   { zh: '平台退款中', en: 'Platform Refunding',   ja: 'プラットフォーム返金中',   tone: 'warning' },
+      completed:   { zh: '已退款',     en: 'Refunded',             ja: '返金済み',     tone: 'success' },
+      failed:      { zh: '退款失败',   en: 'Refund Failed',        ja: '返金失敗',     tone: 'danger' },
+      resolved:    { zh: '已解决',     en: 'Resolved',             ja: '解決済み',     tone: 'success' },
+      closed:      { zh: '已关闭',     en: 'Closed',               ja: 'クローズ',     tone: 'muted' },
+      withdrawn:   { zh: '已撤销',     en: 'Withdrawn',            ja: '取り下げ',     tone: 'muted' }
     };
 
     function asTicketsAll() { return FY.store.get(AS_TICKETS_KEY, []) || []; }
     function asTicketsSave(list) { FY.store.set(AS_TICKETS_KEY, list); }
+    /* 售后申请次数上限：同一订单累计（不含已撤销）最多 AS_MAX_PER_ORDER 次 */
+    var AS_MAX_PER_ORDER = 3;
+    /* 已结束的工单：驳回 / 已退款 / 已解决 / 已关闭 / 已撤销（不再占用订单，可在上限内重新申请） */
+    var AS_ENDED = { rejected: 1, completed: 1, resolved: 1, closed: 1, withdrawn: 1 };
+    /* 活跃工单：尚未结束的工单（pending / negotiating / approved / reported / refunding / failed） */
     function asTicketOfOrder(orderId) {
-      return asTicketsAll().filter(function (t) { return t.orderId === orderId && t.status !== 'withdrawn'; })[0] || null;
+      return asTicketsAll().filter(function (t) { return t.orderId === orderId && !AS_ENDED[t.status]; })[0] || null;
+    }
+    function asApplyCount(orderId) {
+      return asTicketsAll().filter(function (t) { return t.orderId === orderId && t.status !== 'withdrawn'; }).length;
+    }
+    /* 订单当前主状态：共享叠加层优先，回落订单行（与 orders.html 同口径，含旧值归一） */
+    var ORDER_NORM = { pending_payment: 'pending', delivered: 'fulfilled', cancelled: 'closed', dispute: 'refunding',
+      PENDING_PAY: 'pending', PENDING_ALLOC: 'paid', ALLOC_FAILED: 'paid', PENDING_DELIVERY: 'fulfilling', FAILED: 'fulfilling',
+      DELIVERING: 'fulfilled', COMPLETED: 'completed', REFUNDING: 'refunding', REFUNDED: 'refunded', CANCELLED: 'closed' };
+    function orderStatusOf(o) {
+      var ov = orderOvAll()[o.id];
+      var st = (ov && ov.status) || o.status;
+      return ORDER_NORM[st] || st;
+    }
+    function canApply(o) {
+      return orderStatusOf(o) === 'completed' && !asTicketOfOrder(o.id) && asApplyCount(o.id) < AS_MAX_PER_ORDER;
     }
     /* 订单叠加层读写（与 orders.html 共用 fuloma_order_v2） */
     function orderOvAll() { return FY.store.get(AS_ORDER_OV_KEY, {}) || {}; }
@@ -216,6 +237,26 @@
       ov.timeline = ov.timeline.concat([{ status: status, time: nowStr(), desc: 'aftersale' }]);
       all[orderId] = ov;
       orderOvSave(all);
+    }
+    /* ===== 通知接入（FN.emit 只在工单写入成功后调用，失败不影响业务） ===== */
+    /* 申请账号：订单 userId → users.email → accounts.id；取不到回落当前登录账号 */
+    function asAccId(o) {
+      var T = window.TDB || {}, us = T.users || [], ac = T.accounts || [], u = null, i;
+      for (i = 0; o && i < us.length; i++) if (us[i].id === o.userId) { u = us[i]; break; }
+      for (i = 0; u && i < ac.length; i++) if (ac[i].email === u.email) return ac[i].id;
+      var a = FY.tenant.account(); return a ? a.id : '';
+    }
+    /* 承接供应商：站点商品副本 supplierId，回落平台 SPU */
+    function asSupplierId(o) {
+      return FY.db.supplierIdOfProduct(o && o.productId);
+    }
+    /* 定向接收人：只投递取得到 ID 的端（opts.to 缺省会被中台解析为该端全体）；旧工单无 accountId/supplierId 时按订单补取 */
+    function asNotifyOpts(t, scopes) {
+      var o = FY.db.order(t.orderId) || {};
+      var ids = { merchant: t.merchantId || o.merchantId || '', consumer: t.accountId || asAccId(o), supplier: t.supplierId || asSupplierId(o) };
+      var to = {}, sc = [];
+      scopes.forEach(function (s) { if (ids[s]) { to[s] = ids[s]; sc.push(s); } });
+      return { to: to, scopes: sc };
     }
     function orderOvClear(orderId) {
       var all = orderOvAll();
@@ -252,11 +293,8 @@
     /* ===== 订单下拉：本人本站点「已完成」且无活跃售后工单的订单 ===== */
     function renderOrderOptions() {
       var sel = document.getElementById('afOrder');
-      var completed = FY.db.myOrders(['mall']).filter(function (o) {
-        if (o.status !== 'completed') return false;
-        /* 已有活跃售后工单的订单不再重复申请 */
-        return !asTicketOfOrder(o.id);
-      });
+      /* 已完成 + 无活跃工单 + 未达申请上限；驳回等已结束工单不阻止再次申请 */
+      var completed = FY.db.myOrders(['mall']).filter(canApply);
       var pre = FY.utils.qs('order');
       if (!completed.length) {
         sel.innerHTML = '<option value="">' + FY.t('af_no_eligible') + '</option>';
@@ -299,7 +337,9 @@
       if (!id) { FY.toast.show(FY.t('af_need_order'), 'warning'); return; }
       if (desc.length < 10) { FY.toast.show(FY.t('af_need_desc'), 'warning'); return; }
       var o = FY.db.order(id);
-      if (!o || o.status !== 'completed') { FY.toast.show(FY.t('af_need_order'), 'warning'); return; }
+      if (!o || orderStatusOf(o) !== 'completed' || asTicketOfOrder(o.id)) { FY.toast.show(FY.t('af_need_order'), 'warning'); return; }
+      if (asApplyCount(o.id) >= AS_MAX_PER_ORDER) { FY.toast.show(FY.t('af_limit'), 'warning'); return; }
+      var prevOrderStatus = orderStatusOf(o);   /* 发起售后前的订单状态，结束（驳回 / 撤销 / 补发解决 / 关闭）时据此回写 */
 
       var type = document.getElementById('afType').value;
       var reason = document.getElementById('afReason').value;
@@ -316,7 +356,9 @@
         userName: u.nickname || u.email || '用户',
         siteId: o.siteId || FY.tenant.siteId() || '',
         siteName: site.name || '',
-        merchantId: FY.tenant.merchantId() || '',
+        merchantId: o.merchantId || FY.tenant.merchantId() || '',   /* 以订单归属商户为准（原先取当前站点商户） */
+        accountId: asAccId(o),                                     /* 申请账号：商户审核 / 平台退款通知的接收人 */
+        supplierId: asSupplierId(o),
         type: type,
         typeLabel: FY.t(TYPE_LABEL[type] || 'af_type_other'),
         reason: reason,
@@ -328,6 +370,7 @@
         amount: Number(o.amount) || 0,
         currency: o.currency || FY.tenant.currency() || 'USD',
         status: 'pending',          /* 待商户审核 */
+        prevOrderStatus: prevOrderStatus,
         applyAt: nowStr(),
         reviewNote: '',
         reviewedAt: '',
@@ -340,6 +383,9 @@
 
       /* 2. 订单叠加层：completed → refunding（与 orders.html 共用 fuloma_order_v2） */
       orderOvSetStatus(o.id, 'refunding');
+
+      /* 3. 通知：订单商户 + 申请人 + 承接供应商（仅投递取得到 ID 的端） */
+      try { if (window.FN) FN.emit('aftersale.apply', { ref_no: ticket.id }, asNotifyOpts(ticket, ['merchant', 'consumer', 'supplier'])); } catch (e) {}
 
       FY.toast.show(FY.t('af_done'), 'success');
       document.getElementById('afDesc').value = '';
@@ -362,25 +408,13 @@
 
       var lang = FY.i18n.getCurrent();
       box.innerHTML = myTickets.map(function (t) {
-        /* 协商类工单走统一协商状态（待受理→协商中→已上报平台→平台退款中→已解决/已关闭），退款类走审核状态 */
-        var isDp = t.type === 'dispute';
-        var dict = isDp ? AS_DP_STATUS_LABEL : AS_STATUS_LABEL;
-        var st = dict[t.status] || (isDp ? AS_DP_STATUS_LABEL.pending : AS_STATUS_LABEL.pending);
-        var badgeCls = (isDp
-          ? (t.status === 'resolved' ? 'success'
-            : t.status === 'closed' ? 'muted'
-            : t.status === 'reported' || t.status === 'refunding' ? 'warning'
-            : t.status === 'negotiating' ? 'info'
-            : 'muted')
-          : (t.status === 'completed' ? 'success'
-            : t.status === 'rejected' ? 'danger'
-            : t.status === 'refunding' || t.status === 'reported' ? 'warning'
-            : t.status === 'approved' ? 'info'
-            : 'muted'));
-        var badge = '<span class="fx-badge fx-badge--' + badgeCls + '">' + st[lang] + '</span>';
+        /* 一套状态值：所有类型共用 AS_STATUS（文案 / 色调） */
+        var st = AS_STATUS[t.status] || AS_STATUS.pending;
+        var badgeCls = st.tone;
+        var badge = '<span class="fx-badge fx-badge--' + badgeCls + '">' + (st[lang] || st.zh) + '</span>';
         var dsp = t.reasonLabel ? ' · ' + FY.utils.escapeHtml(t.reasonLabel) : '';
         var actions = '';
-        /* 仅待审核状态可撤销 */
+        /* 仅 pending（待处理）可撤销 */
         if (t.status === 'pending') {
           actions = '<button type="button" class="fx-btn fx-btn--ghost fx-btn--sm" data-withdraw="' + t.id + '">' + FY.t('af_withdraw') + '</button>';
         }
@@ -411,8 +445,9 @@
         t.timeline = (t.timeline || []).concat([{ at: nowStr(), actor: t.userName, action: '撤销售后', desc: '消费者主动撤销' }]);
         list[idx] = t;
         asTicketsSave(list);
-        /* 恢复订单状态为已完成 */
-        orderOvSetStatus(t.orderId, 'completed');
+        /* 恢复为发起售后前的订单状态（缺省已完成） */
+        orderOvSetStatus(t.orderId, t.prevOrderStatus || 'completed');
+        try { if (window.FN) FN.emit('aftersale.withdrawn', { ref_no: tid }, asNotifyOpts(t, ['merchant'])); } catch (e) {}
         FY.toast.show(FY.t('af_withdraw_ok'), 'success');
         renderRecords();
         renderOrderOptions();

@@ -347,7 +347,11 @@
 
 <div class="toast-container"></div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/supplier-requests.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   // ── 种子数据 ──
   var seedData = [
@@ -360,7 +364,34 @@
     { id: 'AS20260724003', orderNo: 'PO20260724041', prodName: 'YouTube Premium 1月', prodType: 'api', buyer: '周*杰', phone: '139****2222', type: 'other', typeText: '其他', desc: '已完成退款', time: '2026-07-24 15:20', priority: 'low', priorityText: '低', status: 'resolved', statusText: '已解决', amount: 25 },
     { id: 'AS20260723001', orderNo: 'PO20260723088', prodName: 'Steam Wallet $20', prodType: 'normal', buyer: '吴*霏', phone: '135****9999', type: 'usage_account', typeText: '账号问题', desc: '账号被封禁，需核实', time: '2026-07-23 10:12', priority: 'medium', priorityText: '中', status: 'closed', statusText: '已关闭', amount: 20 }
   ];
-  FuloMaStore.init('disputes', seedData);
+  // D-11：售后争议与平台 admin/refund-monitor.html?tab=dispute 共用 SupplierRequests 'dispute'（origin='after-sales'）
+  // 共享状态 pending|reviewing|cleared|confirmed|closed ↔ 本页 pending 待我处理 | processing 处理中 | resolved 已解决 | closed 已关闭
+  var SR = window.SupplierRequests, AS_SID = SR.supplierId();
+  var AS_TO_SHARED = { pending: 'pending', processing: 'reviewing', resolved: 'cleared', closed: 'closed' };
+  var SHARED_TO_AS = { pending: 'pending', reviewing: 'processing', cleared: 'resolved', confirmed: 'resolved', closed: 'closed' };
+  var AS_TEXT = { pending: '待我处理', processing: '处理中', resolved: '已解决', closed: '已关闭' };
+  SR.mergeSeed('dispute', seedData.map(function(d) {
+    return Object.assign({}, d, { supplierId: AS_SID, origin: 'after-sales', stage: 'dispute', goods: d.prodName, createdAt: d.time,
+      status: AS_TO_SHARED[d.status] || 'pending', responseType: d.status === 'processing' ? 'other' : '', canAppeal: false });
+  }));
+  function asReload() {
+    FuloMaStore._data['disputes'] = SR.mine('dispute', AS_SID).filter(function(r) { return r.origin === 'after-sales'; }).map(function(r) {
+      var v = SHARED_TO_AS[r.status] || 'pending';
+      var txt = AS_TEXT[v] + (r.status === 'confirmed' ? '（平台判定我方责任）' : (r.status === 'cleared' && r.decision ? '（平台判定非我方责任）' : ''));
+      return Object.assign({}, r, { status: v, statusText: txt, sharedStatus: r.status });
+    });
+  }
+  FuloMaStore.init('disputes', []);
+  asReload();
+  // 提交处理（举证 / 补发 / 协商退款 / 技术支持）→ 共享状态 reviewing，通知平台裁决
+  function asRespond(type, note) {
+    var r = SR.transition('dispute', currentDisputeId, ['pending'], { status: 'reviewing', stage: 'dispute', responseType: type, responseNote: note, respondedAt: SR.now() });
+    asReload();
+    if (!r) { FuloMaToast.warning('该争议状态已变化（平台可能已处理），请查看最新状态'); renderStats(); renderTable(); return null; }
+    try { if (window.FN) FN.emit('dispute.responded', { ref_no: r.id, order_no: r.orderNo || '—', supplier_name: SR.supplierName(AS_SID) }, { to: { platform: '*' } }); } catch (e) {}
+    return r;
+  }
+  window.addEventListener('storage', function(e) { if (e.key === SR.KEYS.dispute) { asReload(); renderStats(); renderTable(); } });
 
   // ── 状态映射 ──
   var STATUS_MAP = {
@@ -655,7 +686,8 @@
   }
 
   function submitProcess() {
-    FuloMaStore.update('disputes', currentDisputeId, { status: 'processing', statusText: '处理中' });
+    var actText = { counter: '提交反证：交付日志与回调记录已上传', support: '提供技术支持，指导买家使用', other: '其他解决方案：与买家协商补偿' }[selectedAction] || '提交处理方案';
+    if (!asRespond(selectedAction || 'other', actText)) { closeModal('processModal'); return; }
     closeModal('processModal');
     renderStats();
     renderTable();
@@ -676,7 +708,7 @@
       }
     }
     closeModal('resendModal');
-    FuloMaStore.update('disputes', currentDisputeId, { status: 'processing', statusText: '处理中' });
+    if (!asRespond('resend', '重新发送卡密：' + (document.getElementById('cardSelect').value || document.getElementById('cardInput').value.trim() || '新卡密'))) return;
     renderStats();
     renderTable();
     FuloMaToast.success('卡密已重新发送给买家');
@@ -695,7 +727,7 @@
     }
     closeModal('refundModal');
     document.getElementById('refundForm').reset();
-    FuloMaStore.update('disputes', currentDisputeId, { status: 'processing', statusText: '处理中' });
+    if (!asRespond('refund', '协商退款 HK$' + amount.toFixed(2))) return;
     renderStats();
     renderTable();
     FuloMaToast.success('退款申请已提交，等待平台确认');

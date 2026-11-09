@@ -19,6 +19,9 @@ window.TDB = {
    * 1. merchant merchants[]
    *    mode: 'api' = APIAPI prepaid merchant | 'mall' = Mall settlement merchant
    *    settlementCycle: 'prepaid' | 'monthly' | 'quarterly'
+   *      prepaid = API 预付（实时扣余额，不出结算单）；monthly = 月结（每月 1-5 日出上月账单，period 'YYYY-MM'）；
+   *      quarterly = 季结（季后首月 1-10 日出上季账单，period 'YYYYQn'）。平台端统一按此展示，T+30 为冻结观察期而非出账周期。
+   *    m004~m013 平台扩展商户见 data/merchant-registry.js（FMR，同一 ID 体系；旧编号 M10xx 的兼容映射也在该文件）
    *    Mall-required fields: bankName / bankAccount / bankHolder / bankAuditStatus
    * ================================================================ */
   merchants: [
@@ -35,6 +38,9 @@ window.TDB = {
       ipWhitelist: ['203.0.113.10', '203.0.113.11'],
       loginAccount: 'rapid_admin',
       loginPassword: 'pass123',
+      /* 商户端登录页演示账号映射（merchant/login.html；平台端禁用本商户后该账号被拦截） */
+      demoLoginAccount: 'api@fuloma.demo',
+      demoLoginPassword: 'Api123456',
       googleSecret: 'JBSWY3DPEHPK3PXP',
       createdAt: '2024-03-15T08:00:00Z'
     },
@@ -51,6 +57,9 @@ window.TDB = {
       ipWhitelist: [],
       loginAccount: 'arcade_admin',
       loginPassword: 'admin888',
+      /* 商户端登录页演示账号映射（merchant/login.html；平台端禁用本商户后该账号被拦截） */
+      demoLoginAccount: 'mall@fuloma.demo',
+      demoLoginPassword: 'Mall123456',
       googleSecret: 'JBSWY3DPEHPK3PXP',
       /* Payment account — Mall-required */
       bankName: 'DBS Bank',
@@ -338,7 +347,7 @@ window.TDB = {
     { id: 'b002', merchantId: 'm002', siteId: 's002', period: '2026-09', amountOrigin: 50000,  currency: 'USD', exchangeRate: 1,    amountUSD: 50000,    status: 'settled',        dueDate: '2026-10-20', freezeAmount: 0,     debtAmount: 0 },
     { id: 'b003', merchantId: 'm002', siteId: 's001', period: '2026-10', amountOrigin: 180000, currency: 'USD', exchangeRate: 1,    amountUSD: 180000,   status: 'pending',        dueDate: '2026-11-15', freezeAmount: 5000,  debtAmount: 0 },
     { id: 'b004', merchantId: 'm001', siteId: null,   period: '2026-09', amountOrigin: 30000,  currency: 'USD', exchangeRate: 1,    amountUSD: 30000,    status: 'settled',        dueDate: '2026-10-10', freezeAmount: 0,     debtAmount: 0 },
-    { id: 'b005', merchantId: 'm003', siteId: 's003', period: '2026-09', amountOrigin: 20000,  currency: 'USD', exchangeRate: 1,    amountUSD: 20000,    status: 'disputed',       dueDate: '2026-10-15', freezeAmount: 20000, debtAmount: 0 },
+    { id: 'b005', merchantId: 'm003', siteId: 's003', period: '2026Q3',amountOrigin: 20000,  currency: 'USD', exchangeRate: 1,    amountUSD: 20000,    status: 'disputed',       dueDate: '2026-10-15', freezeAmount: 20000, debtAmount: 0 },
     { id: 'b006', merchantId: 'm002', siteId: 's001', period: '2026-08', amountOrigin: 120000, currency: 'USD', exchangeRate: 1,    amountUSD: 120000, status: 'frozen',          dueDate: '2026-09-15', freezeAmount: 120000, debtAmount: 0 },
     { id: 'b007', merchantId: 'm002', siteId: 's002', period: '2026-08', amountOrigin: 35000,  currency: 'USD', exchangeRate: 1,    amountUSD: 35000,    status: 'written_off',    dueDate: '2026-09-20', freezeAmount: 0,     debtAmount: 35000 }
   ],
@@ -450,32 +459,36 @@ window.TDB = {
   ],
 
   /* ================================================================
-   * 11. Agents agents[]（OQ-6：严格 2 级，无等级概念）
-   *     parentId: 上级代理（null = 一级/根代理；二级 parentId = 一级 ID） | depth: 层级深度（一级 = 1，二级 = 2，全表 ≤2）
+   * 11. Agents agents[]（D-03：无等级，只有推荐层级，不限层数）
+   *     parentId: 上级代理（null = 一级/根代理；二级 parentId = 一级 ID） | depth: 层级深度（根代理 = 1，逐级 +1，不设上限；演示数据恰好只到 2 层）
    *     commissionBalance: 佣金余额（USD）| status: enabled 启用 / disabled 禁用
    *     佣金比例不再挂在代理上，改为站点级 agentCommissionConfigs
    * ================================================================ */
   agents: [
+    /* accountId：代理本人的消费者账号（accounts.id，提现单 agentId 反查 / 通知定向用）。2026-11-09 按现有数据推断：
+       a001→acc003（wd001 + 6 条佣金）、a002→acc002（wd003 + 5 条佣金）、a003→acc001（wd002 + 5 条佣金）、
+       a009→acc009（7 条佣金，演示账号 zhangsan）、a013→acc006（agentApplications aga003：s002 已通过）；
+       其余推断不出（佣金 / 代理订单上的 accountId 与上述代理冲突或为下单人），置 null，待补真实账号 */
     /* ── 站点 s001（Global Arcade - SEA）── */
-    { id: 'a001', merchantId: 'm002', siteId: 's001', name: 'Kevin Lee',     parentId: null,  depth: 1, commissionBalance: 1280.50, status: 'enabled' },
-    { id: 'a002', merchantId: 'm002', siteId: 's001', name: 'Sophia Tan',    parentId: 'a001', depth: 2, commissionBalance: 642.30,  status: 'enabled' },
-    { id: 'a004', merchantId: 'm002', siteId: 's001', name: 'Rachel Kim',    parentId: 'a001', depth: 2, commissionBalance: 0.00,    status: 'disabled' },
-    /* OQ-6 清洗：原 parentId=a002/depth=3 超 2 级，最小破坏方案为上提到一级 a001 名下（depth 3→2），id 与订单快照（ao004 等）不动 */
-    { id: 'a005', merchantId: 'm002', siteId: 's001', name: 'Daniel Wong',   parentId: 'a001', depth: 2, commissionBalance: 218.60,  status: 'enabled' },
-    /* OQ-6 清洗：同 a005，上提到一级 a001，depth 3→2（ao005 快照 agentId=a008 不动） */
-    { id: 'a008', merchantId: 'm002', siteId: 's001', name: 'Mia Zhang',     parentId: 'a001', depth: 2, commissionBalance: 512.40,  status: 'enabled' },
-    { id: 'a009', merchantId: 'm002', siteId: 's001', name: 'Lucas Park',    parentId: null,  depth: 1, commissionBalance: 1500.00, status: 'enabled' },
-    { id: 'a010', merchantId: 'm002', siteId: 's001', name: 'Grace Huang',   parentId: 'a009', depth: 2, commissionBalance: 430.90,  status: 'enabled' },
-    { id: 'a011', merchantId: 'm002', siteId: 's001', name: 'Henry Liu',     parentId: 'a009', depth: 2, commissionBalance: 85.50,   status: 'disabled' },
-    { id: 'a012', merchantId: 'm002', siteId: 's001', name: 'Zara Kwon',     parentId: null,  depth: 1, commissionBalance: 320.00,  status: 'enabled' },
+    { id: 'a001', merchantId: 'm002', siteId: 's001', accountId: 'acc003', name: 'Kevin Lee',     parentId: null,  depth: 1, commissionBalance: 1280.50, status: 'enabled' },
+    { id: 'a002', merchantId: 'm002', siteId: 's001', accountId: 'acc002', name: 'Sophia Tan',    parentId: 'a001', depth: 2, commissionBalance: 642.30,  status: 'enabled' },
+    { id: 'a004', merchantId: 'm002', siteId: 's001', accountId: null, name: 'Rachel Kim',    parentId: 'a001', depth: 2, commissionBalance: 0.00,    status: 'disabled' },
+    /* 历史：OQ-6 曾按「严格 2 级」把原 parentId=a002/depth=3 上提到 a001 名下（D-03 后不限层级，此处保留演示数据现状），id 与订单快照（ao004 等）不动 */
+    { id: 'a005', merchantId: 'm002', siteId: 's001', accountId: null, name: 'Daniel Wong',   parentId: 'a001', depth: 2, commissionBalance: 218.60,  status: 'enabled' },
+    /* 历史：同 a005（OQ-6 上提，D-03 后保留现状）（ao005 快照 agentId=a008 不动） */
+    { id: 'a008', merchantId: 'm002', siteId: 's001', accountId: null, name: 'Mia Zhang',     parentId: 'a001', depth: 2, commissionBalance: 512.40,  status: 'enabled' },
+    { id: 'a009', merchantId: 'm002', siteId: 's001', accountId: 'acc009', name: 'Lucas Park',    parentId: null,  depth: 1, commissionBalance: 1500.00, status: 'enabled' },
+    { id: 'a010', merchantId: 'm002', siteId: 's001', accountId: null, name: 'Grace Huang',   parentId: 'a009', depth: 2, commissionBalance: 430.90,  status: 'enabled' },
+    { id: 'a011', merchantId: 'm002', siteId: 's001', accountId: null, name: 'Henry Liu',     parentId: 'a009', depth: 2, commissionBalance: 85.50,   status: 'disabled' },
+    { id: 'a012', merchantId: 'm002', siteId: 's001', accountId: null, name: 'Zara Kwon',     parentId: null,  depth: 1, commissionBalance: 320.00,  status: 'enabled' },
     /* ── 站点 s002（Global Arcade - NA）── */
-    { id: 'a003', merchantId: 'm002', siteId: 's002', name: 'James Chen',    parentId: null,  depth: 1, commissionBalance: 890.00,  status: 'enabled' },
-    { id: 'a006', merchantId: 'm002', siteId: 's002', name: 'Nora Sato',     parentId: 'a003', depth: 2, commissionBalance: 356.80,  status: 'enabled' },
-    { id: 'a007', merchantId: 'm002', siteId: 's002', name: 'Leo Ferreira',  parentId: null,  depth: 1, commissionBalance: 74.20,   status: 'disabled' },
-    { id: 'a013', merchantId: 'm002', siteId: 's002', name: 'Alice Yamamoto',parentId: null,  depth: 1, commissionBalance: 2450.30, status: 'enabled' },
-    { id: 'a014', merchantId: 'm002', siteId: 's002', name: 'Tommy Nguyen',  parentId: 'a003', depth: 2, commissionBalance: 176.50,  status: 'disabled' },
-    { id: 'a015', merchantId: 'm002', siteId: 's002', name: 'Priya Das',     parentId: 'a013', depth: 2, commissionBalance: 928.75,  status: 'enabled' },
-    { id: 'a016', merchantId: 'm002', siteId: 's002', name: 'Carlos Rivera', parentId: 'a013', depth: 2, commissionBalance: 189.20,  status: 'enabled' }
+    { id: 'a003', merchantId: 'm002', siteId: 's002', accountId: 'acc001', name: 'James Chen',    parentId: null,  depth: 1, commissionBalance: 890.00,  status: 'enabled' },
+    { id: 'a006', merchantId: 'm002', siteId: 's002', accountId: null, name: 'Nora Sato',     parentId: 'a003', depth: 2, commissionBalance: 356.80,  status: 'enabled' },
+    { id: 'a007', merchantId: 'm002', siteId: 's002', accountId: null, name: 'Leo Ferreira',  parentId: null,  depth: 1, commissionBalance: 74.20,   status: 'disabled' },
+    { id: 'a013', merchantId: 'm002', siteId: 's002', accountId: 'acc006', name: 'Alice Yamamoto',parentId: null,  depth: 1, commissionBalance: 2450.30, status: 'enabled' },
+    { id: 'a014', merchantId: 'm002', siteId: 's002', accountId: null, name: 'Tommy Nguyen',  parentId: 'a003', depth: 2, commissionBalance: 176.50,  status: 'disabled' },
+    { id: 'a015', merchantId: 'm002', siteId: 's002', accountId: null, name: 'Priya Das',     parentId: 'a013', depth: 2, commissionBalance: 928.75,  status: 'enabled' },
+    { id: 'a016', merchantId: 'm002', siteId: 's002', accountId: null, name: 'Carlos Rivera', parentId: 'a013', depth: 2, commissionBalance: 189.20,  status: 'enabled' }
   ],
 
   /* ================================================================
@@ -687,7 +700,7 @@ window.TDB = {
    * ================================================================ */
   /* 代理佣金：系统按站点佣金规则自动结算（过售后期自动计入可提现佣金余额）/ 自动回退（全额退款）
      type: direct 直接佣金 | gap 间距佣金（仅向上传导一层）| referral 发展奖励
-     status: pending 待结算（售后期内）| settled 已结算（可提现）| withdraw_pending 提现冻结中（已发起提现，待双审）| withdrawn 已提现（提现单 paid）| refunded 已回退（订单全额退款）
+     status: pending 待结算（售后期内）| settled 已结算（可提现）| withdraw_pending 提现冻结中（已发起提现，待商户审核/打款；驳回即解冻回 settled）| withdrawn 已提现（提现单 paid，商户已打款）| refunded 已回退（订单全额退款）
      withdrawOrderId: 回链提现单（status=withdraw_pending/withdrawn 时填写） */
   agentCommissions: [
     { id: 'acm001', merchantId: 'm002', siteId: 's001', agentId: 'a002', agentOrderId: 'ao001', accountId: 'acc002', type: 'direct',   amount: 1.40, currency: 'USD', status: 'pending',         payMethod: 'offline', createdAt: '2026-10-02T10:00:00Z', withdrawOrderId: '' },
@@ -711,24 +724,26 @@ window.TDB = {
   /* ================================================================
    * 25b. Withdrawals withdrawals[]（统一提现单模型，跨端权威源）
    *      覆盖来源：commission 代理佣金提现（储值余额不可提现，提现入口仅在消费端代理中心）
-   *      六态状态机：merchant_review（待商户初审）→ platform_review（待平台复审）→ payout_pending（待打款）→ paid（已打款，终态）
-   *                  异常：rejected（已驳回，终态）| failed（打款失败，可重试）
-   *      双审字段：merchantReviewer / merchantReviewAt / merchantSkip（小额免审）
-   *                platformReviewer / platformReviewAt / riskHits（命中风控规则）
-   *      出款字段：payoutMethod（card|paypal|offline）/ payoutBank / payoutProof / payoutAt / settledFlag（佣金核销标记）
+   *      出款裁决 D-01（2026-11-09）：商户审核后自行打款并回填打款信息，平台仅监测记录，不参与审核与出款
+   *      五态状态机：merchant_review（待商户审核）→ payout_pending（待打款）→ paid（已打款，终态）
+   *                  异常：rejected（已驳回，终态，佣金解冻回 settled）| failed（打款失败，商户登记失败原因 → 重新打款 → paid）
+   *      审核字段：merchantReviewer / merchantReviewAt / merchantSkip（小额免审，仍需商户打款）/ rejectReason
+   *      风控字段：riskHits（命中风控规则，只读）
+   *      出款字段（商户回填）：payoutMethod（card|paypal|offline）/ payoutProof / payoutAt / failReason / failAt
+   *                settledFlag（佣金已兑付：paid 时置 true，关联佣金同步 withdrawn；商户自行打款，不再从结算账单扣减）
    *      佣金来源：commissionIds（回链 agentCommissions）/ agentId
    *      收款信息：payAccount（卡号末四位或 PayPal 账号）
    * ================================================================ */
   withdrawals: [
     /* source=commission 代理佣金提现（唯一提现来源） */
-    { id: 'wd001', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a001', accountId: 'acc003', commissionIds: ['acm008'], amount: 80.00,  currency: 'USD', status: 'merchant_review', applyAt: '2026-10-11T09:00:00Z', merchantReviewer: '', merchantReviewAt: null, merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'card', payAccount: '**** 4321', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
-    { id: 'wd002', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a003', accountId: 'acc001', commissionIds: [],          amount: 50.00,  currency: 'USD', status: 'payout_pending',  applyAt: '2026-10-09T14:20:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-10T10:00:00Z', merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'paypal', payAccount: 'user@paypal.com', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
-    { id: 'wd003', merchantId: 'm002', siteId: 's002', source: 'commission', agentId: 'a002', accountId: 'acc002', commissionIds: [],          amount: 120.00, currency: 'USD', status: 'rejected',        applyAt: '2026-10-08T11:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-08T15:00:00Z', merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'card', payAccount: '**** 8888', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '提现金额超出可提现佣金余额' },
-    { id: 'wd004', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a006', accountId: 'acc007', commissionIds: ['acm009'], amount: 30.00,  currency: 'USD', status: 'paid',            applyAt: '2026-10-05T10:10:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-06T09:00:00Z', merchantSkip: false, platformReviewer: '李平台', platformReviewAt: '2026-10-06T14:00:00Z', riskHits: [], payoutMethod: 'offline', payAccount: '招商银行 **** 6666', payoutAt: '2026-10-07T09:30:00Z', payoutProof: '转账凭证_20261007.png', settledFlag: true, rejectReason: '' },
-    { id: 'wd005', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a002', accountId: 'acc002', commissionIds: [], amount: 200.00, currency: 'USD', status: 'payout_pending', applyAt: '2026-10-12T08:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-12T09:00:00Z', merchantSkip: true, platformReviewer: '李平台', platformReviewAt: '2026-10-12T10:00:00Z', riskHits: [], payoutMethod: 'card', payAccount: '**** 1234', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
-    { id: 'wd006', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a003', accountId: 'acc001', commissionIds: [], amount: 500.00, currency: 'USD', status: 'paid',             applyAt: '2026-10-01T11:00:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-01T12:00:00Z', merchantSkip: false, platformReviewer: '李平台', platformReviewAt: '2026-10-01T14:00:00Z', riskHits: [], payoutMethod: 'paypal', payAccount: 'acc001@paypal.com', payoutAt: '2026-10-02T09:00:00Z', payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd001', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a001', accountId: 'acc003', commissionIds: ['acm008'], amount: 80.00,  currency: 'USD', status: 'merchant_review', applyAt: '2026-10-11T09:00:00Z', merchantReviewer: '', merchantReviewAt: null, merchantSkip: false, riskHits: [], payoutMethod: 'card', payAccount: '**** 4321', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd002', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a003', accountId: 'acc001', commissionIds: [],          amount: 50.00,  currency: 'USD', status: 'payout_pending',  applyAt: '2026-10-09T14:20:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-10T10:00:00Z', merchantSkip: false, riskHits: [], payoutMethod: 'paypal', payAccount: 'user@paypal.com', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd003', merchantId: 'm002', siteId: 's002', source: 'commission', agentId: 'a002', accountId: 'acc002', commissionIds: [],          amount: 120.00, currency: 'USD', status: 'rejected',        applyAt: '2026-10-08T11:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-08T15:00:00Z', merchantSkip: false, riskHits: [], payoutMethod: 'card', payAccount: '**** 8888', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '提现金额超出可提现佣金余额' },
+    { id: 'wd004', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a001', accountId: 'acc003', commissionIds: ['acm009'], amount: 20.00,  currency: 'USD', status: 'paid',            applyAt: '2026-10-05T10:10:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-06T09:00:00Z', merchantSkip: false, riskHits: [], payoutMethod: 'offline', payAccount: '招商银行 **** 6666', payoutAt: '2026-10-07T09:30:00Z', payoutProof: '转账凭证_20261007.png', settledFlag: true, rejectReason: '' },
+    { id: 'wd005', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a002', accountId: 'acc002', commissionIds: [], amount: 200.00, currency: 'USD', status: 'payout_pending', applyAt: '2026-10-12T08:30:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-12T09:00:00Z', merchantSkip: true, riskHits: [], payoutMethod: 'card', payAccount: '**** 1234', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' },
+    { id: 'wd006', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a003', accountId: 'acc001', commissionIds: [], amount: 500.00, currency: 'USD', status: 'paid',             applyAt: '2026-10-01T11:00:00Z', merchantReviewer: '张经理', merchantReviewAt: '2026-10-01T12:00:00Z', merchantSkip: false, riskHits: [], payoutMethod: 'paypal', payAccount: 'acc001@paypal.com', payoutAt: '2026-10-02T09:00:00Z', payoutProof: 'PayPal打款回执_20261002.png', settledFlag: true, rejectReason: '' },
     /* 演示账号 acc009 的提现冻结单（对应 acm015 withdraw_pending） */
-    { id: 'wd007', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a009', accountId: 'acc009', commissionIds: ['acm015'], amount: 15.00, currency: 'USD', status: 'merchant_review', applyAt: '2026-10-18T10:00:00Z', merchantReviewer: '', merchantReviewAt: null, merchantSkip: false, platformReviewer: '', platformReviewAt: null, riskHits: [], payoutMethod: 'card', payAccount: '**** 4321', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' }
+    { id: 'wd007', merchantId: 'm002', siteId: 's001', source: 'commission', agentId: 'a009', accountId: 'acc009', commissionIds: ['acm015'], amount: 15.00, currency: 'USD', status: 'merchant_review', applyAt: '2026-10-18T10:00:00Z', merchantReviewer: '', merchantReviewAt: null, merchantSkip: false, riskHits: [], payoutMethod: 'card', payAccount: '**** 4321', payoutAt: null, payoutProof: '', settledFlag: false, rejectReason: '' }
   ],
   /* 兼容旧调用：页面历史写法 agentWithdrawals 指向统一提现单 */
   get agentWithdrawals() { return this.withdrawals; },
@@ -965,6 +980,130 @@ window.TDB = {
   ]
 
 };
+
+/* ================================================================
+ * 运行时持久化覆盖层 window.TDBRT（2026-11-09）：原型无后端，跨页 / 跨端写操作落 localStorage，
+ * 本文件加载时回写到 TDB，消费端、商户端、平台端读到同一份订单 / 提现单 / 佣金：
+ *   fulomax_orders_extra           消费端下单新建的订单（状态取 fuloma_order_v2 叠加层）
+ *   fulomax_withdrawals_extra      消费端提交的提现单
+ *   fulomax_withdrawal_overrides   提现单审核 / 打款 / 失败 / 驳回后的字段（{ 提现单 ID: 字段 }）
+ *   fulomax_commission_overrides   佣金状态 / 金额（[{ id, status, withdrawOrderId, amount }]）
+ *   fulomax_commission_splits      提现拆分出的佣金子记录（splitFrom = 原佣金 ID）
+ * 规则：提现只冻结申请金额，整条不够扣时拆分；驳回时子记录并回原佣金（原佣金已不在可提现状态时，子记录自身解冻）
+ * ================================================================ */
+(function () {
+  var K = { orders: 'fulomax_orders_extra', orderOv: 'fuloma_order_v2', wds: 'fulomax_withdrawals_extra', wdPatch: 'fulomax_withdrawal_overrides', comm: 'fulomax_commission_overrides', split: 'fulomax_commission_splits' };
+  var applied = false;
+  function read(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
+  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function round(n) { return Math.round(Number(n || 0) * 100) / 100; }
+  function comms() { return window.TDB.agentCommissions || []; }
+  function commById(id) { return comms().filter(function (c) { return c.id === id; })[0] || null; }
+  function linked(w) {
+    var ids = (w && w.commissionIds) || [];
+    return comms().filter(function (c) { return ids.indexOf(c.id) >= 0 || (c.withdrawOrderId && c.withdrawOrderId === w.id); });
+  }
+  function saveComm(c) {
+    var list = read(K.comm, []).filter(function (o) { return o.id !== c.id; });
+    list.push({ id: c.id, status: c.status, withdrawOrderId: c.withdrawOrderId || '', amount: c.amount });
+    write(K.comm, list);
+  }
+  function dropComm(c) {
+    window.TDB.agentCommissions = comms().filter(function (x) { return x.id !== c.id; });
+    write(K.split, read(K.split, []).filter(function (x) { return x.id !== c.id; }));
+    write(K.comm, read(K.comm, []).filter(function (x) { return x.id !== c.id; }));
+  }
+  var RT = {
+    apply: function () {
+      if (applied || !window.TDB) return;
+      applied = true;
+      var T = window.TDB, seen = {};
+      var ov = read(K.orderOv, {});
+      (T.orders || []).forEach(function (o) { seen[o.id] = true; });
+      read(K.orders, []).forEach(function (o) {
+        if (!o || !o.id || seen[o.id]) return;
+        seen[o.id] = true;
+        if (ov[o.id] && ov[o.id].status) o.status = ov[o.id].status;
+        T.orders.push(o);
+      });
+      seen = {};
+      comms().forEach(function (c) { seen[c.id] = true; });
+      read(K.split, []).forEach(function (c) { if (c && c.id && !seen[c.id]) { seen[c.id] = true; comms().push(c); } });
+      var cmap = {};
+      read(K.comm, []).forEach(function (o) { cmap[o.id] = o; });
+      comms().forEach(function (c) {
+        var o = cmap[c.id];
+        if (!o) return;
+        c.status = o.status;
+        c.withdrawOrderId = o.withdrawOrderId || '';
+        if (o.amount !== undefined && o.amount !== null) c.amount = o.amount;
+      });
+      seen = {};
+      (T.withdrawals || []).forEach(function (w) { seen[w.id] = true; });
+      read(K.wds, []).forEach(function (w) { if (w && w.id && !seen[w.id]) { seen[w.id] = true; T.withdrawals.unshift(w); } });
+      var wmap = read(K.wdPatch, {});
+      (T.withdrawals || []).forEach(function (w) { if (wmap[w.id]) Object.assign(w, wmap[w.id]); });
+    },
+    addOrder: function (order) {
+      var T = window.TDB;
+      if (!(T.orders || []).some(function (o) { return o.id === order.id; })) T.orders.push(order);
+      var list = read(K.orders, []).filter(function (o) { return o.id !== order.id; });
+      list.push(order);
+      return write(K.orders, list);
+    },
+    /* 先进先出冻结 amount：candidates 为页面算出的可提现佣金；不够整条时拆分，返回提现单 commissionIds */
+    freezeCommissions: function (candidates, amount, wdId) {
+      var remain = round(amount), ids = [];
+      (candidates || []).slice().sort(function (a, b) { return (a.createdAt || '').localeCompare(b.createdAt || ''); }).forEach(function (x) {
+        if (remain <= 0) return;
+        var c = commById(x.id);
+        if (!c || c.status !== 'settled') return;
+        var a = round(c.amount);
+        if (a <= remain) {
+          c.status = 'withdraw_pending'; c.withdrawOrderId = wdId;
+          saveComm(c); ids.push(c.id); remain = round(remain - a);
+        } else {
+          var child = Object.assign({}, c, { id: c.id + '-' + wdId, amount: remain, status: 'withdraw_pending', withdrawOrderId: wdId, splitFrom: c.id });
+          c.amount = round(a - remain);
+          comms().push(child);
+          var sp = read(K.split, []); sp.push(child); write(K.split, sp);
+          saveComm(c); ids.push(child.id); remain = 0;
+        }
+      });
+      return ids;
+    },
+    addWithdrawal: function (wd) {
+      window.TDB.withdrawals.unshift(wd);
+      var list = read(K.wds, []); list.unshift(wd);
+      return write(K.wds, list);
+    },
+    saveWithdrawal: function (w) {
+      var map = read(K.wdPatch, {});
+      map[w.id] = Object.assign({}, w);
+      return write(K.wdPatch, map);
+    },
+    /* 已打款：关联佣金 → withdrawn */
+    settleCommissions: function (w) {
+      linked(w).forEach(function (c) { c.status = 'withdrawn'; c.withdrawOrderId = w.id; saveComm(c); });
+    },
+    /* 驳回：关联佣金解冻回 settled；拆分子记录并回原佣金 */
+    releaseCommissions: function (w) {
+      linked(w).forEach(function (c) {
+        if (c.status !== 'withdraw_pending') return;
+        var p = c.splitFrom ? commById(c.splitFrom) : null;
+        if (p && p.status === 'settled') {
+          p.amount = round(Number(p.amount) + Number(c.amount));
+          saveComm(p); dropComm(c);
+          return;
+        }
+        c.status = 'settled'; c.withdrawOrderId = '';
+        saveComm(c);
+      });
+    }
+  };
+  window.TDBRT = RT;
+  RT.apply();
+})();
 
 /* ================================================================
  * Site persistence merge — merchant 'Create Mall' new sites stored in localStorage

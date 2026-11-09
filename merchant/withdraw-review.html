@@ -148,9 +148,29 @@
   </div>
 </div>
 
+<!-- 登记打款失败弹窗 -->
+<div class="modal-backdrop" id="wrFailModal" style="display:none;">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal__header"><span>登记打款失败</span><span class="drawer__close" data-modal-close>×</span></div>
+    <div class="modal__body">
+      <p class="ag-note" id="wrFailHint" style="margin-bottom:12px;"></p>
+      <div class="form-item">
+        <label class="form-item__label form-item__label--required">失败原因</label>
+        <textarea class="fl-input" id="wrFailReason" rows="3" style="width:100%;box-sizing:border-box;" placeholder="请填写打款失败原因，如银行退票、收款账户异常"></textarea>
+        <div class="form-item__error"></div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-primary" id="wrFailSubmit">确认登记</button>
+    </div>
+  </div>
+</div>
+
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('withdraw-review', '提现审核', '订单中心', 'withdraw-review.html');
   FuloMaTabs.openTab('withdraw-review');
@@ -169,6 +189,12 @@
     var v = Number(n || 0);
     if (window.TDBH && typeof TDBH.money === 'function') return TDBH.money(v, CUR);
     return '$' + v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  /* 通知金额按提现单自身币种（w.currency）格式化，缺省回落商户币种 */
+  function wMoney(w) {
+    var v = Number(w.amount || 0);
+    if (window.TDBH && typeof TDBH.money === 'function') return TDBH.money(v, w.currency || CUR);
+    return money(v);
   }
   function fmtDT(iso) {
     if (!iso) return '—';
@@ -282,9 +308,14 @@
       var ops = '';
       if (w.status === 'merchant_review') {
         ops = '<a class="action-link" data-act="approve" data-id="' + esc(w.id) + '">通过</a>'
-          + '<a class="action-link action-link-danger" data-act="reject" data-id="' + esc(w.id) + '">驳回</a>';
-      } else if (w.status === 'payout_pending' || w.status === 'failed') {
-        ops = '<a class="action-link" data-act="payout" data-id="' + esc(w.id) + '">' + (w.status === 'failed' ? '重新打款' : '打款') + '</a>'
+          + '<a class="action-link action-link-danger" data-act="reject" data-id="' + esc(w.id) + '">驳回</a>'
+          + '<a class="action-link" data-act="detail" data-id="' + esc(w.id) + '">详情</a>';
+      } else if (w.status === 'payout_pending') {
+        ops = '<a class="action-link" data-act="payout" data-id="' + esc(w.id) + '">打款</a>'
+          + '<a class="action-link action-link-danger" data-act="fail" data-id="' + esc(w.id) + '">登记失败</a>'
+          + '<a class="action-link" data-act="detail" data-id="' + esc(w.id) + '">详情</a>';
+      } else if (w.status === 'failed') {
+        ops = '<a class="action-link" data-act="payout" data-id="' + esc(w.id) + '">重新打款</a>'
           + '<a class="action-link" data-act="detail" data-id="' + esc(w.id) + '">详情</a>';
       } else {
         ops = '<a class="action-link" data-act="detail" data-id="' + esc(w.id) + '">详情</a>';
@@ -343,14 +374,18 @@
       + detailItem('平台监测', '平台侧同步监测本笔打款记录，不参与审核与出款')
       + detailItem('状态', tag(st.cls, st.text))
       + (w.status === 'rejected' ? detailItem('驳回原因', esc(w.rejectReason) || '—') : '')
+      + (w.failReason ? detailItem('打款失败', esc(w.failReason) + (w.failAt ? ' · ' + esc(fmtDT(w.failAt)) : '')) : '')
       + '</div>';
     var footer = (w.status === 'merchant_review'
       ? '<button class="btn" data-rj="' + esc(w.id) + '">驳回</button><button class="btn btn-primary" data-ap="' + esc(w.id) + '">审核通过</button>'
-      : (w.status === 'payout_pending' || w.status === 'failed'
-        ? '<button class="btn btn-primary" data-po="' + esc(w.id) + '">' + (w.status === 'failed' ? '重新打款' : '确认打款') + '</button>'
-        : '<button class="btn" data-close>关闭</button>'));
+      : (w.status === 'payout_pending'
+        ? '<button class="btn" data-fl="' + esc(w.id) + '">登记打款失败</button><button class="btn btn-primary" data-po="' + esc(w.id) + '">确认打款</button>'
+        : (w.status === 'failed'
+          ? '<button class="btn btn-primary" data-po="' + esc(w.id) + '">重新打款</button>'
+          : '<button class="btn" data-close>关闭</button>')));
     var d = FuloMaDrawer.open({ title: '提现详情', body: body, footer: footer, width: '600px' });
     var rj = d.drawer.querySelector('[data-rj]'); if (rj) rj.addEventListener('click', function () { d.close(); openReject(w.id); });
+    var fl = d.drawer.querySelector('[data-fl]'); if (fl) fl.addEventListener('click', function () { d.close(); openFail(w.id); });
     var ap = d.drawer.querySelector('[data-ap]'); if (ap) ap.addEventListener('click', function () { d.close(); approve(w.id); });
     var po = d.drawer.querySelector('[data-po]'); if (po) po.addEventListener('click', function () { d.close(); payout(w.id); });
     var cl = d.drawer.querySelector('[data-close]'); if (cl) cl.addEventListener('click', function () { d.close(); });
@@ -366,10 +401,14 @@
       content: '确认通过用户「' + a.name + '」的提现申请 ' + money(w.amount) + '？通过后请在「待打款」中完成打款。',
       okText: '确认通过',
       onOk: function () {
+        if (w.status !== 'merchant_review') { FuloMaToast.info('该提现已处理，无需重复操作'); renderTable(); return; }
         w.status = 'payout_pending';
         w.merchantReviewAt = new Date().toISOString();
         w.merchantReviewer = REVIEWER;
+        TDBRT.saveWithdrawal(w);
         renderTable(); FuloMaToast.success('审核已通过，请尽快完成打款');
+        try { if (window.FN) FN.emit('withdraw.approved', { withdraw_no: w.id, amount: wMoney(w) },
+          { to: { consumer: w.accountId, merchant: w.merchantId || MERCHANT_ID } }); } catch (e) {}
       },
       onCancel: function () { FuloMaToast.info('已取消'); }
     });
@@ -386,10 +425,19 @@
       content: '确认已向用户「' + a.name + '」（' + esc(w.payAccount || '收款账户') + '）打款 ' + money(w.amount) + '？打款完成后平台侧将同步监测记录。',
       okText: '确认已打款',
       onOk: function () {
+        if (w.status !== 'payout_pending' && w.status !== 'failed') { FuloMaToast.info('该提现不在待打款状态'); renderTable(); return; }
         w.status = 'paid';
         w.payoutAt = new Date().toISOString();
         w.payoutProof = w.payoutProof || ('线下打款凭证_' + today() + '.png');
+        /* 佣金兑付：商户已打款 → 提现单 settledFlag=true，关联佣金 withdraw_pending → withdrawn（回填 withdrawOrderId） */
+        if (w.source === 'commission') {
+          w.settledFlag = true;
+          TDBRT.settleCommissions(w);
+        }
+        TDBRT.saveWithdrawal(w);
         renderTable(); FuloMaToast.success('打款已完成，平台侧同步监测记录');
+        try { if (window.FN) FN.emit('withdraw.paid', { withdraw_no: w.id, amount: wMoney(w) },
+          { to: { consumer: w.accountId } }); } catch (e) {}
       },
       onCancel: function () { FuloMaToast.info('已取消'); }
     });
@@ -411,10 +459,42 @@
     if (reason.length < 5) { FuloMaToast.error('驳回原因至少 5 个字'); return; }
     var w = withdrawals().filter(function (x) { return x.id === REJECT_ID; })[0];
     if (!w) { FuloMaToast.warning('提现申请不存在'); return; }
+    if (w.status !== 'merchant_review') { FuloMaToast.info('该提现已处理，无法驳回'); return; }
     w.status = 'rejected'; w.rejectReason = reason;
     w.merchantReviewAt = new Date().toISOString(); w.merchantReviewer = REVIEWER;
+    /* 驳回即解冻：关联佣金 withdraw_pending → settled（回到可提现），清空 withdrawOrderId */
+    TDBRT.releaseCommissions(w);
+    TDBRT.saveWithdrawal(w);
     document.getElementById('wrRejectModal').style.display = 'none';
     renderTable(); FuloMaToast.success('提现已驳回，金额已解冻');
+    try { if (window.FN) FN.emit('withdraw.rejected', { withdraw_no: w.id, reason: reason },
+      { to: { consumer: w.accountId, merchant: w.merchantId || MERCHANT_ID } }); } catch (e) {}
+  }
+
+  /* 登记打款失败：payout_pending → failed，资金保持冻结，之后可「重新打款」 */
+  var FAIL_ID = null;
+  function openFail(id) {
+    var w = withdrawals().filter(function (x) { return x.id === id; })[0];
+    if (!w) { FuloMaToast.warning('提现申请不存在'); renderTable(); return; }
+    if (w.status !== 'payout_pending') { FuloMaToast.info('该提现不在待打款状态'); return; }
+    FAIL_ID = id;
+    var a = agentOf(w.agentId) || { name: w.accountId || w.agentId };
+    document.getElementById('wrFailHint').textContent = '登记用户「' + a.name + '」的提现 ' + money(w.amount) + ' 打款失败，资金保持冻结，登记后可「重新打款」。';
+    document.getElementById('wrFailReason').value = '';
+    document.getElementById('wrFailModal').style.display = 'flex';
+  }
+  function submitFail() {
+    var reason = document.getElementById('wrFailReason').value.trim();
+    if (reason.length < 5) { FuloMaToast.error('失败原因至少 5 个字'); return; }
+    var w = withdrawals().filter(function (x) { return x.id === FAIL_ID; })[0];
+    if (!w) { FuloMaToast.warning('提现申请不存在'); return; }
+    if (w.status !== 'payout_pending') { FuloMaToast.info('该提现不在待打款状态'); return; }
+    w.status = 'failed'; w.failReason = reason; w.failAt = new Date().toISOString();
+    TDBRT.saveWithdrawal(w);
+    document.getElementById('wrFailModal').style.display = 'none';
+    renderTable(); FuloMaToast.success('已登记打款失败，请核实收款账户后重新打款');
+    try { if (window.FN) FN.emit('withdraw.pay_failed', { withdraw_no: w.id, reason: reason },
+      { to: { consumer: w.accountId, merchant: w.merchantId || MERCHANT_ID } }); } catch (e) {}
   }
 
   function resetFilter() {
@@ -457,6 +537,7 @@
     else if (act === 'approve') approve(id);
     else if (act === 'reject') openReject(id);
     else if (act === 'payout') payout(id);
+    else if (act === 'fail') openFail(id);
   });
 
   document.getElementById('wrPager').addEventListener('click', function (e) {
@@ -472,6 +553,7 @@
   });
 
   document.getElementById('wrRejectSubmit').addEventListener('click', submitReject);
+  document.getElementById('wrFailSubmit').addEventListener('click', submitFail);
   Array.prototype.forEach.call(document.querySelectorAll('[data-modal-close]'), function (btn) {
     btn.addEventListener('click', function () {
       var modal = btn.closest('.modal-backdrop');

@@ -94,7 +94,11 @@
             <div class="status-hero__meta-item">下次评估 <strong id="nextEval">2 分钟后</strong></div>
           </div>
         </div>
-        <button class="btn" onclick="manualRecover()" id="recoverBtn" style="display:none;">手动恢复</button>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+          <button class="btn btn-primary" onclick="applyRecover()" id="recoverBtn" style="display:none;">申请恢复</button>
+          <button class="btn btn-sm" onclick="simulateProbeFail()" id="probeFailBtn" style="display:none;" title="演示用：模拟半开探测失败">模拟探测失败</button>
+          <div id="recoverMeta" style="display:none;font-size:12px;color:var(--text-tertiary);text-align:right;max-width:260px;"></div>
+        </div>
       </div>
 
       <!-- 健康指标 + 通道状态 -->
@@ -128,7 +132,7 @@
       <div class="table-card">
         <div class="table-card__header">
           <h3 class="table-card__title">熔断历史 <span style="font-size:12px;color:var(--text-tertiary);font-weight:400;margin-left:8px;">近 30 天</span></h3>
-          <button class="btn btn-sm" onclick="simulateBreak()">模拟熔断测试</button>
+          <button class="btn btn-sm" id="simulateBtn" onclick="simulateBreak()">模拟熔断测试</button>
         </div>
         <div style="padding:0 20px;overflow-x:auto;">
           <table class="fl-table">
@@ -169,22 +173,52 @@
           <div class="rule-item__desc">放行 10% 的探测请求。若探测全部成功，则恢复至关闭状态；若任一失败，则重新进入打开状态。</div>
         </div>
         <div class="rule-item">
-          <div class="rule-item__title">4. 手动恢复</div>
-          <div class="rule-item__desc">供应商可在熔断打开状态下点击"手动恢复"按钮强制重置熔断器，但需在 1 小时内仅可使用 1 次。</div>
+          <div class="rule-item__title">4. 申请恢复（需平台确认）<span class="rule-tag rule-tag--orange">待确认</span></div>
+          <div class="rule-item__desc">供应商在熔断打开状态下可点击"申请恢复"并填写整改说明，提交后进入"恢复待确认"，期间不可重复提交、仍拒绝新订单。平台确认后进入半开探测（放行 10% 流量），探测成功恢复正常、失败重新熔断；平台驳回则保持熔断。驳回或探测失败后可整改后再次申请。</div>
+        </div>
+      </div>
+
+      <!-- 申请恢复弹窗 -->
+      <div class="modal-backdrop" id="recoverApplyModal" style="display:none;">
+        <div class="modal">
+          <div class="modal__header">
+            <span>申请恢复熔断器</span>
+            <span class="drawer__close" data-modal-close>×</span>
+          </div>
+          <div class="modal__body">
+            <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;line-height:1.6;">提交后进入「恢复待确认」，平台确认后才会进入半开探测（放行 10% 流量验证），确认前仍拒绝新订单。</div>
+            <form id="recoverApplyForm">
+              <div class="form-item">
+                <label class="form-item__label">熔断通道</label>
+                <div id="raChannel" style="font-size:13px;color:var(--text-primary);">—</div>
+              </div>
+              <div class="form-item" style="margin-bottom:0;">
+                <label class="form-item__label form-item__label--required">整改说明</label>
+                <textarea class="fl-textarea" id="raNote" maxlength="200" data-rule="required" placeholder="请说明故障原因与已完成的整改措施（≤200 字）" style="min-height:80px;"></textarea>
+                <div class="form-item__error"></div>
+              </div>
+            </form>
+          </div>
+          <div class="modal__footer">
+            <button class="btn" data-modal-close>取消</button>
+            <button class="btn btn-primary" id="raSubmit">提交申请</button>
+          </div>
         </div>
       </div>
     </div>
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   var seedBreaks = [
     { id: 'B1', time: '2026-07-15 14:32', channel: 'API对接-PSN', reason: '连续失败 5 次（上游超时）', fails: 5, impact: 8, duration: '5 分 12 秒', recover: '自动恢复', status: '已恢复' },
     { id: 'B2', time: '2026-07-08 09:15', channel: '卡密供货-iTunes', reason: '失败率 32%（卡密无可用）', fails: 12, impact: 3, duration: '8 分 45 秒', recover: '手动恢复', status: '已恢复' },
     { id: 'B3', time: '2026-06-22 21:48', channel: 'API对接-Netflix', reason: '连续失败 5 次（上游限流）', fails: 5, impact: 6, duration: '5 分 30 秒', recover: '自动恢复', status: '已恢复' }
   ];
-  FuloMaStore.init('breaks', seedBreaks);
 
   var channels = [
     { name: '卡密供货-Steam', status: 'closed', health: 96 },
@@ -193,54 +227,223 @@
     { name: 'API对接-Netflix', status: 'closed', health: 90 }
   ];
 
+  // ════════════ 恢复申请：与平台端 admin/supplier-circuit-breaker.html 共享的演示存储 ════════════
+  // key: fuloma:breaker:recoverRequests  →  [{ id, supplierName, breakId, breakTime, channel, reason, fails,
+  //   note, appliedAt, status: pending|probing|recovered|rejected|probe_failed, reviewer, reviewedAt,
+  //   rejectReason, probeEndsAt(ms), resolvedAt }]
+  var RR_KEY = 'fuloma:breaker:recoverRequests';
+  // 当前供应商身份（通知定向用）：与通知中台 FN.identity('supplier') 同源（均委托注册表 FSR.currentId），默认 SUP015
+  // 名称取注册表 FSR.name（原写死简称「星辰科技」，与平台端档案全称不一致，切换演示身份后仍显示星辰科技）
+  var SUPPLIER_NAME = window.FSR ? FSR.name(mySupplierId()) : '星辰科技有限公司';
+  function mySupplierId() {
+    try { if (window.FN && FN.identity) return FN.identity('supplier') || 'SUP015'; } catch (e) {}
+    return 'SUP015';
+  }
+  var PROBE_MS = 5000;
+
+  function rrLoad() {
+    try { var raw = localStorage.getItem(RR_KEY); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; }
+    catch (e) { return []; }
+  }
+  function rrSave(list) {
+    try { localStorage.setItem(RR_KEY, JSON.stringify(list)); return true; }
+    catch (e) { FuloMaToast.error('本地存储不可用，演示联动失败'); return false; }
+  }
+  // 半开探测到期且未被标记失败 → 探测成功，恢复正常（两端页面共用同一结算规则）
+  function rrSettle(list) {
+    var changed = false, now = Date.now();
+    list.forEach(function(r) {
+      if (r.status === 'probing' && r.probeEndsAt && now >= r.probeEndsAt) {
+        r.status = 'recovered'; r.resolvedAt = fmtNow(); changed = true;
+        // 只有真正完成 probing → recovered 的一方进入此分支；opts.ref = 恢复申请 ID，两端同时结算时中台永久幂等
+        try { if (window.FN) FN.emit('supplier.circuit_recovered', { supplier_name: r.supplierName || SUPPLIER_NAME },
+          { to: { supplier: r.supplierId || mySupplierId(), platform: '*' }, ref: r.id }); } catch (e) {}
+      }
+    });
+    if (changed) rrSave(list);
+    return list;
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtNow() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+  /* 本供应商的恢复申请：按 supplierId 归属（原按名称「星辰科技」匹配，名称规范化或身份切换后会串号/丢记录）；无 ID 的历史记录按名称经注册表解析 */
+  function myRequests() {
+    var me = mySupplierId();
+    return rrSettle(rrLoad()).filter(function(r) {
+      var sid = r.supplierId || (window.FSR ? FSR.idByName(r.supplierName) : (r.supplierName === SUPPLIER_NAME ? me : ''));
+      return sid === me;
+    });
+  }
+  function latestFor(list, breakId) {
+    var hit = null;
+    list.forEach(function(r) { if (r.breakId === breakId && (!hit || r.id > hit.id)) hit = r; });
+    return hit;
+  }
+
+  // 当前熔断事件（内存）：模拟熔断创建；页面加载时若存在未恢复的申请则从申请还原
+  var currentBreak = null;
+  /* 当前熔断事件持久化：模拟熔断后、提交申请前刷新不丢失；恢复后清除 */
+  function breakKey() { return 'fuloma:breaker:currentBreak:' + mySupplierId(); }
+  function saveBreak() { try { if (currentBreak) localStorage.setItem(breakKey(), JSON.stringify(currentBreak)); else localStorage.removeItem(breakKey()); } catch (e) {} }
+  (function restoreBreak() {
+    try { var saved = JSON.parse(localStorage.getItem(breakKey()) || 'null'); if (saved && saved.id) { currentBreak = saved; return; } } catch (e) {}
+    var mine = myRequests();
+    if (!mine.length) return;
+    var last = mine.reduce(function(a, b) { return a.id > b.id ? a : b; });
+    if (last.status !== 'recovered') {
+      currentBreak = { id: last.breakId, time: last.breakTime, channel: last.channel, reason: last.reason, fails: last.fails || 5 };
+    }
+  })();
+
+  // 供应商侧熔断状态：closed 运行正常 / open 熔断中 / pending 恢复待确认 / half_open 半开探测
+  function deriveState() {
+    if (!currentBreak) return { state: 'closed', req: null };
+    var req = latestFor(myRequests(), currentBreak.id);
+    if (!req) return { state: 'open', req: null };
+    if (req.status === 'pending') return { state: 'pending', req: req };
+    if (req.status === 'probing') return { state: 'half_open', req: req };
+    if (req.status === 'recovered') return { state: 'closed', req: req };
+    return { state: 'open', req: req }; // rejected / probe_failed → 保持熔断，可再次申请
+  }
+
   function statusTag(s) {
     if (s === '已恢复') return '<span class="tag tag--success">' + s + '</span>';
     if (s === '熔断中') return '<span class="tag tag--error">' + s + '</span>';
+    if (s === '恢复待确认') return '<span class="tag tag--warning">' + s + '</span>';
     if (s === '半开探测') return '<span class="tag tag--warning">' + s + '</span>';
     return '<span class="tag tag--default">' + s + '</span>';
   }
 
+  // 熔断历史：申请记录派生行（每个熔断事件取最新一条申请）+ 当前无申请的熔断 + 种子
+  function derivedBreakRows() {
+    var mine = myRequests();
+    var seen = {}, rows = [];
+    mine.slice().sort(function(a, b) { return a.id < b.id ? 1 : -1; }).forEach(function(r) {
+      if (seen[r.breakId]) return;
+      seen[r.breakId] = true;
+      var map = { pending: '恢复待确认', probing: '半开探测', recovered: '已恢复', rejected: '熔断中', probe_failed: '熔断中' };
+      rows.push({
+        time: r.breakTime, channel: r.channel, reason: r.reason, fails: r.fails || 5, impact: 0,
+        duration: r.status === 'recovered' ? ('至 ' + (r.resolvedAt || '—')) : '进行中',
+        recover: '申请恢复（平台确认）', status: map[r.status] || '熔断中'
+      });
+    });
+    if (currentBreak && !seen[currentBreak.id]) {
+      rows.unshift({ time: currentBreak.time, channel: currentBreak.channel, reason: currentBreak.reason, fails: currentBreak.fails, impact: 0, duration: '进行中', recover: '待申请', status: '熔断中' });
+    }
+    return rows;
+  }
+
   function renderHistory() {
-    var list = FuloMaStore.list('breaks');
+    var list = derivedBreakRows().concat(seedBreaks);
     var tbody = document.getElementById('breakTbody');
     var empty = document.getElementById('emptyState');
     if (!list.length) { tbody.innerHTML = ''; empty.style.display = 'flex'; return; }
     empty.style.display = 'none';
     tbody.innerHTML = list.map(function(b) {
+      var recTone = b.recover === '自动恢复' ? 'success' : (b.recover === '待申请' ? 'default' : 'info');
       return '<tr>' +
-        '<td style="font-size:12px;">' + b.time + '</td>' +
-        '<td style="font-size:13px;">' + b.channel + '</td>' +
-        '<td style="font-size:12px;color:var(--text-secondary);">' + b.reason + '</td>' +
+        '<td style="font-size:12px;">' + esc(b.time) + '</td>' +
+        '<td style="font-size:13px;">' + esc(b.channel) + '</td>' +
+        '<td style="font-size:12px;color:var(--text-secondary);">' + esc(b.reason) + '</td>' +
         '<td>' + b.fails + '</td>' +
         '<td>' + b.impact + ' 单</td>' +
-        '<td style="font-size:12px;">' + b.duration + '</td>' +
-        '<td><span class="tag tag--' + (b.recover === '自动恢复' ? 'success' : 'info') + '">' + b.recover + '</span></td>' +
+        '<td style="font-size:12px;">' + esc(b.duration) + '</td>' +
+        '<td><span class="tag tag--' + recTone + '">' + esc(b.recover) + '</span></td>' +
         '<td>' + statusTag(b.status) + '</td>' +
       '</tr>';
     }).join('');
   }
-  renderHistory();
 
-  function renderChannels() {
+  function renderChannels(state) {
     var body = document.getElementById('channelsBody');
     body.innerHTML = channels.map(function(c) {
-      var color = c.health >= 90 ? 'var(--color-success)' : (c.health >= 80 ? 'var(--color-warning)' : 'var(--color-error)');
-      var st = c.status === 'closed' ? '正常' : (c.status === 'open' ? '熔断' : '探测');
+      var st = c.status;
+      if (currentBreak && c.name === currentBreak.channel) st = (state === 'half_open') ? 'half' : (state === 'closed' ? 'closed' : 'open');
+      var health = st === 'open' ? 62 : (st === 'half' ? 85 : c.health);
+      var color = health >= 90 ? 'var(--color-success)' : (health >= 80 ? 'var(--color-warning)' : 'var(--color-error)');
+      var label = st === 'closed' ? '正常' : (st === 'open' ? '熔断' : '探测');
       return '<div style="padding:8px 0;border-bottom:1px solid var(--border-color-secondary);">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;">' +
-          '<span>' + c.name + '</span>' +
-          '<span style="color:' + color + ';font-weight:600;">' + st + '</span>' +
+          '<span>' + esc(c.name) + '</span>' +
+          '<span style="color:' + color + ';font-weight:600;">' + label + '</span>' +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px;margin-top:4px;">' +
           '<div style="flex:1;height:4px;background:var(--neutral-3);border-radius:2px;overflow:hidden;">' +
-            '<div style="height:100%;width:' + c.health + '%;background:' + color + ';"></div>' +
+            '<div style="height:100%;width:' + health + '%;background:' + color + ';"></div>' +
           '</div>' +
-          '<span style="font-size:11px;color:var(--text-tertiary);">' + c.health + '</span>' +
+          '<span style="font-size:11px;color:var(--text-tertiary);">' + health + '</span>' +
         '</div>' +
       '</div>';
     }).join('');
   }
-  renderChannels();
+
+  function setHero(tone, text, sub, score, fails, rate) {
+    var hero = document.getElementById('statusHero');
+    hero.className = 'status-hero' + (tone ? ' status-hero--' + tone : '');
+    var color = tone === 'danger' ? 'var(--color-error)' : (tone === 'warning' ? 'var(--color-warning)' : 'var(--color-success)');
+    var st = document.getElementById('statusText');
+    st.textContent = text; st.style.color = color;
+    document.getElementById('statusSub').textContent = sub;
+    document.getElementById('failCount').textContent = fails;
+    document.getElementById('successRate').textContent = rate;
+    document.getElementById('healthScore').textContent = score;
+    document.getElementById('healthNum').textContent = score;
+    document.getElementById('healthNum').className = 'health-num' + (tone ? ' health-num--' + tone : '');
+    document.getElementById('healthBar').style.width = score + '%';
+    document.getElementById('healthBar').className = 'health-bar__fill' + (tone ? ' health-bar__fill--' + tone : '');
+  }
+
+  var probeTimer = null;
+  function renderAll() {
+    var d = deriveState();
+    var btn = document.getElementById('recoverBtn');
+    var meta = document.getElementById('recoverMeta');
+    var failBtn = document.getElementById('probeFailBtn');
+    var simBtn = document.getElementById('simulateBtn');
+    btn.style.display = 'none'; btn.disabled = false; btn.classList.add('btn-primary'); btn.classList.remove('btn-disabled');
+    meta.style.display = 'none'; meta.textContent = '';
+    failBtn.style.display = 'none';
+    if (probeTimer) { clearTimeout(probeTimer); probeTimer = null; }
+
+    if (d.state === 'closed') {
+      setHero('', '运行正常', '所有履约通道健康，无熔断风险', 92, '0', '99.2%');
+      if (d.req && currentBreak) { currentBreak = null; saveBreak(); FuloMaToast.success('探测成功，熔断器已恢复正常'); }
+    } else if (d.state === 'open') {
+      var sub = '已拒绝新订单，等待冷却期';
+      btn.textContent = '申请恢复';
+      if (d.req && d.req.status === 'rejected') {
+        sub = '恢复申请已被平台驳回：' + (d.req.rejectReason || '—') + '；整改后可再次申请';
+        btn.textContent = '再次申请恢复';
+      } else if (d.req && d.req.status === 'probe_failed') {
+        sub = '半开探测失败，已重新熔断；整改后可再次申请';
+        btn.textContent = '再次申请恢复';
+      }
+      setHero('danger', '熔断中', sub, 62, '5', '68.0%');
+      btn.style.display = 'inline-block';
+    } else if (d.state === 'pending') {
+      setHero('danger', '恢复待确认', '已提交恢复申请，等待平台确认；确认前仍拒绝新订单', 62, '5', '68.0%');
+      btn.textContent = '恢复待确认';
+      btn.disabled = true; btn.classList.remove('btn-primary'); btn.classList.add('btn-disabled');
+      btn.style.display = 'inline-block';
+      meta.textContent = '申请时间：' + d.req.appliedAt;
+      meta.style.display = 'block';
+    } else if (d.state === 'half_open') {
+      setHero('warning', '半开探测', '平台已确认恢复申请，已放行 10% 探测流量，验证中…', 85, '0', '95.0%');
+      meta.textContent = '平台确认：' + (d.req.reviewer || '平台运营') + ' · ' + (d.req.reviewedAt || '');
+      meta.style.display = 'block';
+      failBtn.style.display = 'inline-block';
+      var wait = Math.max(0, (d.req.probeEndsAt || 0) - Date.now()) + 50;
+      probeTimer = setTimeout(renderAll, wait);
+    }
+    // 熔断进行中（含待确认/探测）不允许再次模拟熔断
+    if (simBtn) { simBtn.disabled = d.state !== 'closed'; simBtn.classList.toggle('btn-disabled', d.state !== 'closed'); }
+    renderChannels(d.state);
+    renderHistory();
+  }
 
   // 健康评分趋势
   var healthData = [
@@ -253,79 +456,75 @@
 
   // 模拟熔断测试
   window.simulateBreak = function() {
+    if (deriveState().state !== 'closed') { FuloMaToast.warning('当前已处于熔断流程中，无需重复模拟'); return; }
     FuloMaConfirm.show({
       title: '模拟熔断测试',
       content: '将模拟一次熔断事件用于验证机制是否生效。这会产生一条历史记录并临时降低健康评分，是否继续？',
       onOk: function() {
-        // 切换状态
-        var hero = document.getElementById('statusHero');
-        hero.className = 'status-hero status-hero--danger';
-        document.getElementById('statusText').textContent = '熔断中';
-        document.getElementById('statusText').style.color = 'var(--color-error)';
-        document.getElementById('statusSub').textContent = '已拒绝新订单，等待冷却期';
-        document.getElementById('failCount').textContent = '5';
-        document.getElementById('successRate').textContent = '68.0%';
-        document.getElementById('healthScore').textContent = '62';
-        document.getElementById('healthNum').textContent = '62';
-        document.getElementById('healthNum').className = 'health-num health-num--danger';
-        document.getElementById('healthBar').style.width = '62%';
-        document.getElementById('healthBar').className = 'health-bar__fill health-bar__fill--danger';
-        document.getElementById('recoverBtn').style.display = 'inline-block';
-        // 添加历史
-        FuloMaStore.add('breaks', {
-          time: '2026-07-28 ' + new Date().toTimeString().slice(0,5),
-          channel: 'API对接-PSN',
-          reason: '模拟熔断测试（手动触发）',
-          fails: 5, impact: 0, duration: '进行中', recover: '手动恢复', status: '熔断中'
-        });
-        renderHistory();
+        currentBreak = { id: 'BK' + Date.now(), time: fmtNow(), channel: 'API对接-PSN', reason: '模拟熔断测试（手动触发）', fails: 5 };
+        saveBreak();
+        renderAll();
+        // 模拟熔断引擎触发（演示页）：通知被熔断供应商本人 + 平台运营
+        try { if (window.FN) FN.emit('supplier.circuit_break', { supplier_name: SUPPLIER_NAME, reason: currentBreak.reason },
+          { to: { supplier: mySupplierId(), platform: '*' }, ref: currentBreak.id }); } catch (e) {}
         FuloMaToast.warning('已触发模拟熔断，新订单已暂停');
       }
     });
   };
 
-  window.manualRecover = function() {
-    FuloMaConfirm.show({
-      title: '手动恢复熔断器',
-      content: '确认手动恢复熔断器？系统将进入半开探测状态，放行 10% 流量验证。',
-      onOk: function() {
-        var hero = document.getElementById('statusHero');
-        hero.className = 'status-hero status-hero--warning';
-        document.getElementById('statusText').textContent = '半开探测';
-        document.getElementById('statusText').style.color = 'var(--color-warning)';
-        document.getElementById('statusSub').textContent = '已放行 10% 探测流量，验证中…';
-        document.getElementById('failCount').textContent = '0';
-        document.getElementById('successRate').textContent = '95.0%';
-        document.getElementById('healthScore').textContent = '85';
-        document.getElementById('healthNum').textContent = '85';
-        document.getElementById('healthNum').className = 'health-num health-num--warning';
-        document.getElementById('healthBar').style.width = '85%';
-        document.getElementById('healthBar').className = 'health-bar__fill health-bar__fill--warning';
-        document.getElementById('recoverBtn').style.display = 'none';
-        FuloMaToast.success('已进入半开探测状态');
-        // 3 秒后恢复
-        setTimeout(function() {
-          hero.className = 'status-hero';
-          document.getElementById('statusText').textContent = '运行正常';
-          document.getElementById('statusText').style.color = 'var(--color-success)';
-          document.getElementById('statusSub').textContent = '所有履约通道健康，无熔断风险';
-          document.getElementById('healthScore').textContent = '92';
-          document.getElementById('healthNum').textContent = '92';
-          document.getElementById('healthNum').className = 'health-num';
-          document.getElementById('healthBar').style.width = '92%';
-          document.getElementById('healthBar').className = 'health-bar__fill';
-          // 更新最新历史记录为已恢复
-          var list = FuloMaStore.list('breaks');
-          if (list.length) {
-            var latest = list[0];
-            FuloMaStore.update('breaks', latest.id, { status: '已恢复', duration: '5 分 00 秒' });
-            renderHistory();
-          }
-          FuloMaToast.success('探测成功，熔断器已恢复正常');
-        }, 3000);
-      }
-    });
+  // 申请恢复：仅熔断中（含驳回/探测失败后）可提交；提交后进入「恢复待确认」，不直接进入半开
+  window.applyRecover = function() {
+    var d = deriveState();
+    if (d.state !== 'open') { FuloMaToast.warning(d.state === 'pending' ? '恢复申请待平台确认，请勿重复提交' : '当前状态无需申请恢复'); return; }
+    var form = document.getElementById('recoverApplyForm');
+    form.reset();
+    FuloMaForm.reset(form);
+    document.getElementById('raChannel').textContent = currentBreak.channel + '（' + currentBreak.reason + '）';
+    document.getElementById('recoverApplyModal').style.display = 'flex';
   };
+
+  document.getElementById('raSubmit').addEventListener('click', function() {
+    var form = document.getElementById('recoverApplyForm');
+    if (!FuloMaForm.validate(form)) return;
+    if (deriveState().state !== 'open') { document.getElementById('recoverApplyModal').style.display = 'none'; renderAll(); return; }
+    var list = rrLoad();
+    var rrId = 'RR' + Date.now(), rrNote = document.getElementById('raNote').value.trim();
+    list.push({
+      id: rrId, supplierId: mySupplierId(), supplierName: SUPPLIER_NAME, breakId: currentBreak.id, breakTime: currentBreak.time,
+      channel: currentBreak.channel, reason: currentBreak.reason, fails: currentBreak.fails,
+      note: rrNote, appliedAt: fmtNow(), status: 'pending',
+      reviewer: '', reviewedAt: '', rejectReason: '', probeEndsAt: 0, resolvedAt: ''
+    });
+    if (!rrSave(list)) return;
+    document.getElementById('recoverApplyModal').style.display = 'none';
+    renderAll();
+    FuloMaToast.success('恢复申请已提交，等待平台确认');
+    // 通知平台运营审核恢复申请（平台不定向）
+    try { if (window.FN) FN.emit('supplier.circuit_recover_request', { supplier_name: SUPPLIER_NAME, reason: rrNote || currentBreak.reason },
+      { to: { platform: '*' }, ref: rrId }); } catch (e) {}
+  });
+
+  // 演示：半开探测期间模拟探测失败 → 重新熔断
+  window.simulateProbeFail = function() {
+    var d = deriveState();
+    if (d.state !== 'half_open') return;
+    var list = rrLoad();
+    var failed = null;
+    list.forEach(function(r) { if (r.id === d.req.id && r.status === 'probing') { r.status = 'probe_failed'; r.resolvedAt = fmtNow(); failed = r; } });
+    // 若平台端已先行结算（recovered），不再误报探测失败
+    if (!failed) { renderAll(); return; }
+    if (!rrSave(list)) return;
+    renderAll();
+    // 半开探测失败 → 熔断引擎重新熔断（演示页）
+    try { if (window.FN) FN.emit('supplier.circuit_break', { supplier_name: SUPPLIER_NAME, reason: '半开探测失败，重新熔断' },
+      { to: { supplier: failed.supplierId || mySupplierId(), platform: '*' }, ref: failed.id + '-PF' }); } catch (e) {}
+    FuloMaToast.error('探测失败，熔断器已重新打开');
+  };
+
+  // 平台端在其他标签页确认/驳回后同步刷新
+  window.addEventListener('storage', function(e) { if (e.key === RR_KEY) renderAll(); });
+
+  renderAll();
 
   FuloMaTabs.register('circuit-breaker', '熔断状态', '履约管理', 'circuit-breaker.html');
   FuloMaTabs.openTab('circuit-breaker');

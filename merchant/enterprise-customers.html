@@ -239,23 +239,25 @@
 </div>
 
 <script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
-  // ── 确保使用商城商户（m002 = 环球游戏城） ──
-  try { sessionStorage.setItem('mockMerchantId', 'm002'); } catch(e) {}
+  // ── 当前商户（商城模式登录 = m002 Global Arcade） ──
+  try { FuloMaTenant.sync(); } catch (e) {} // 当前商户取登录账号（FuloMaTenant 统一口径），不再强制写死 m002
 
   // ── 补充 Mock 创建时间（TDB 无此字段） ──
   (function() {
-    var enterprises = window.TDB.enterprises || [];
-    if (!enterprises[0].createdAt) {
-      enterprises[0].createdAt = '2025-03-15T08:00:00Z'; // 腾讯互娱
+    var enterprises = (window.FER ? FER.list() : window.TDB.enterprises) || [];
+    if (enterprises[0] && !enterprises[0].createdAt) {
+      enterprises[0].createdAt = '2025-03-15T08:00:00Z'; // NovaTech Solutions
     }
     if (enterprises[1] && !enterprises[1].createdAt) {
-      enterprises[1].createdAt = '2025-06-01T08:00:00Z'; // 字节跳动
+      enterprises[1].createdAt = '2025-06-01T08:00:00Z'; // Pacific Digital Group
     }
     if (enterprises[2] && !enterprises[2].createdAt) {
-      enterprises[2].createdAt = '2025-09-10T08:00:00Z'; // 网易游戏
+      enterprises[2].createdAt = '2025-09-10T08:00:00Z'; // Atlas Media Corp
     }
   })();
 
@@ -264,10 +266,16 @@
   FuloMaTabs.openTab('enterprise-customers');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'enterprise-customers');
 
+  function nextEnterpriseId() {
+    var max = 0;
+    (window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || [])).forEach(function (e) { var n = parseInt(String(e.id).replace(/^e/, ''), 10); if (n > max) max = n; });
+    var s = String(max + 1); while (s.length < 3) s = '0' + s; return 'e' + s;
+  }
   // ── 获取当前商户的企业客户 ──
   function getEnterprises() {
     var mid = TDBH.merchantId();
-    var enterprises = (window.TDB && window.TDB.enterprises) || [];
+    /* 企业取注册表 FER（TDB 主数据 + 扩展企业，对象引用，页内启停/重置密码直接生效） */
+    var enterprises = (window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || []));
     return enterprises.filter(function(e) { return e.merchantId === mid; });
   }
 
@@ -447,11 +455,11 @@
   document.getElementById('btnGenAll').addEventListener('click', function() {
     var name = document.getElementById('ecName').value.trim();
     var account = generateAccount(name);
-    var exists = (window.TDB.enterprises || []).some(function(e) { return e.account === account; });
+    var exists = ((window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || []))).some(function(e) { return e.account === account; });
     var guard = 0;
     while (exists && guard++ < 5) {
       account = generateAccount(name);
-      exists = (window.TDB.enterprises || []).some(function(e) { return e.account === account; });
+      exists = ((window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || []))).some(function(e) { return e.account === account; });
     }
     document.getElementById('ecAccount').value = account;
     setFieldError('ecAccount', '');
@@ -500,7 +508,7 @@
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setFieldError('ecEmail', '请输入正确的邮箱地址'); firstError = firstError || '请输入正确的邮箱地址'; }
       if (!account) { setFieldError('ecAccount', '请输入登录账号'); firstError = firstError || '请输入登录账号'; }
       else if (!/^[A-Za-z0-9_]{4,20}$/.test(account)) { setFieldError('ecAccount', '账号为 4-20 位字母、数字或下划线'); firstError = firstError || '账号为 4-20 位字母、数字或下划线'; }
-      else if ((window.TDB.enterprises || []).some(function(e) { return e.account === account; })) { setFieldError('ecAccount', '该登录账号已存在'); firstError = firstError || '该登录账号已存在'; }
+      else if (((window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || []))).some(function(e) { return e.account === account; })) { setFieldError('ecAccount', '该登录账号已存在'); firstError = firstError || '该登录账号已存在'; }
       if (!password) { setFieldError('ecPassword', '请输入初始密码'); firstError = firstError || '请输入初始密码'; }
       else if (password.length < 8 || password.length > 20) { setFieldError('ecPassword', '密码长度为 8-20 位'); firstError = firstError || '密码长度为 8-20 位'; }
       else if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) { setFieldError('ecPassword', '密码需同时包含字母与数字'); firstError = firstError || '密码需同时包含字母与数字'; }
@@ -510,7 +518,7 @@
       // 保存到 TDB
       var mid = TDBH.merchantId();
       var newEnterprise = {
-        id: 'e_' + Date.now(),
+        id: nextEnterpriseId(),   /* 沿用 e0xx 连续编号（原 'e_' + 时间戳，与主数据编号体系不一致） */
         name: name,
         merchantId: mid,
         contactName: contact,
@@ -536,6 +544,8 @@
 
       renderEnterpriseList();
       FuloMaToast.success('企业「' + name + '」创建成功');
+      try { if (window.FN) FN.emit('account.created', { user_name: account, site_name: name },
+        { scopes: ['enterprise'], to: { enterprise: newEnterprise.id }, ref: 'ENT-' + newEnterprise.id }); } catch (e) {}
     }
   });
 
@@ -566,15 +576,16 @@
       okText: '确认' + actionText,
       danger: newStatus === 'inactive',
       onOk: function() {
-        var enterprises = window.TDB.enterprises;
+        var enterprises = (window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || [])), hit = null;
         for (var i = 0; i < enterprises.length; i++) {
-          if (enterprises[i].id === entId) {
-            enterprises[i].status = newStatus;
-            break;
-          }
+          if (enterprises[i].id === entId) { hit = enterprises[i]; break; }
         }
+        if (!hit || hit.status === newStatus) { FuloMaToast.info('企业状态已变更，请刷新后重试'); renderEnterpriseList(); return; }
+        hit.status = newStatus;
         renderEnterpriseList();
         FuloMaToast.success('企业「' + ent.name + '」已' + actionText);
+        try { if (window.FN) FN.emit('account.status_changed', { status: '已' + actionText, reason: '商户调整企业账号状态' },
+          { scopes: ['enterprise'], to: { enterprise: entId }, ref: 'ENTST-' + entId + '-' + Date.now() }); } catch (e) {}
       }
     });
   }
@@ -591,7 +602,7 @@
       danger: true,
       onOk: function() {
         var newPwd = generatePassword();
-        var enterprises = window.TDB.enterprises;
+        var enterprises = (window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || []));
         for (var i = 0; i < enterprises.length; i++) {
           if (enterprises[i].id === entId) { enterprises[i].initPassword = newPwd; break; }
         }

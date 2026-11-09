@@ -11,6 +11,7 @@
 
     <script src="../data/platform-info.js"></script>
   <script src="common.js?v=10"></script>
+  <script src="../data/notification-center.js"></script>
     <link rel="stylesheet" href="consumer.css?v=4">
     <style>
       /* 站点归属提示条（多租户：仅展示本站点数据） */
@@ -155,6 +156,37 @@
 
   function money(v) { return FY.tenant.money(v); }
 
+  /* ---------- 订单状态叠加层（与 orders / order-detail / aftersale 共用 fuloma_order_v2） ----------
+   * 支付 / 取消 / 超时关单的结果必须落盘，否则返回订单列表仍显示「待付款」、已关闭订单还能再次进入支付 */
+  var OV_KEY = 'fuloma_order_v2';
+  function ovStatus(id) { var ov = (FY.store.get(OV_KEY, {}) || {})[id]; return ov && ov.status ? ov.status : ''; }
+  function ovSetStatus(id, status, desc) {
+    var all = FY.store.get(OV_KEY, {}) || {}, ov = all[id] || {}, ts = FY.utils.formatDate(new Date(), 'YYYY-MM-DD HH:mm');
+    ov.status = status; ov.updatedAt = ts;
+    ov.timeline = (ov.timeline || []).concat([{ status: status, time: ts, desc: 'payment:' + desc }]);
+    all[id] = ov; FY.store.set(OV_KEY, all);
+  }
+
+  /* ---------- 通知接入（FN.emit 只在状态写入成功后调用，失败不影响业务） ---------- */
+  /* 下单账号：订单 userId → users.email → accounts.id；取不到回落当前登录账号 */
+  function accIdOf(o) {
+    var T = window.TDB || {}, us = T.users || [], ac = T.accounts || [], u = null, i;
+    for (i = 0; o && i < us.length; i++) if (us[i].id === o.userId) { u = us[i]; break; }
+    for (i = 0; u && i < ac.length; i++) if (ac[i].email === u.email) return ac[i].id;
+    var a = FY.tenant.account(); return a ? a.id : '';
+  }
+  /* 被分配供应商：站点商品副本 supplierId，回落平台 SPU */
+  function supplierIdOf(o) {
+    return FY.db.supplierIdOfProduct(o && o.productId);   /* 兼容平台 SPU 与站点商品 id（sp001） */
+  }
+  /* 定向接收人：只投递取得到 ID 的端（opts.to 缺省会被中台解析为该端全体） */
+  function nOpts(scopes) {
+    var ids = { consumer: accIdOf(order), merchant: (order && order.merchantId) || FY.tenant.merchantId(), supplier: supplierIdOf(order) };
+    var to = {}, sc = [];
+    scopes.forEach(function (s) { if (ids[s]) { to[s] = ids[s]; sc.push(s); } });
+    return { to: to, scopes: sc };
+  }
+
   /* ---------- 三重过滤：获取当前站点可用的支付方式 ----------
    * 1. 路由矩阵过滤：按站点国家+币种从 TDB.paymentRouting 获取可用方式
    * 2. 商户开关过滤：仅展示商户已启用(active)的方式
@@ -272,21 +304,27 @@
     el.innerHTML = '<i class="fa-regular fa-clock"></i><span>' +
       t('pp_countdown', { time: '<b class="fx-num">' + fmtTime(remaining) + '</b>' }) + '</span>';
   }
-  function closeOrder(state, toastKey, toastTone) {
+  function closeOrder(state, toastKey, toastTone, reason) {
     if (order) order.status = state;                       /* 内存态对齐 8 态 */
+    ovSetStatus(orderId, state, state);
     FY.store.set('fulomax_payment_result', { orderId: orderId, status: state });
     FY.store.remove('fulomax_pending_order');
+    if (reason) { try { if (window.FN) FN.emit('order.cancelled', { order_no: orderId, reason: reason }, nOpts(['consumer', 'merchant'])); } catch (e) {} }
     if (toastKey) FY.toast.show(t(toastKey), toastTone || 'info');
   }
+  var PAY_TIMEOUT_WARN = 60;                               /* 剩余 60 秒：演示「订单即将超时」（生产由订单超时任务触发） */
   function startCountdown() {
     renderCountdown();
     countdownTimer = setInterval(function () {
       remaining--;
+      if (remaining === PAY_TIMEOUT_WARN) {
+        try { if (window.FN) FN.emit('order.pay_timeout', { order_no: orderId, count: 1 }, nOpts(['merchant', 'consumer'])); } catch (e) {}
+      }
       if (remaining <= 0) {
         stopCountdown();
         document.getElementById('fyCountdown').classList.add('is-expired');
         renderCountdown();
-        closeOrder('closed', 'pp_toast_timeout', 'warning');
+        closeOrder('closed', 'pp_toast_timeout', 'warning', '支付超时自动关闭');
         setTimeout(function () { window.location.href = 'orders.html?tab=closed'; }, 900);
         return;
       }
@@ -331,6 +369,22 @@
   }
 
   /* ---------- 确认支付 ---------- */
+  /* 余额扣款：扣减当前站点 + 账号的储值余额（TDB.balances，与 balance.html 充值同一记录），并写一条消费流水
+   * 流水结构与 balance.html 一致：{ type, title, amount(负数), status, orderNo }；余额不足返回 false */
+  function debitBalance() {
+    var acc = FY.tenant.account(), sid = FY.tenant.siteId(), amt = Number(order.amount) || 0;
+    var recs = (window.TDB && window.TDB.balances) || [], rec = null;
+    for (var i = 0; acc && i < recs.length; i++) if (recs[i].accountId === acc.id && recs[i].siteId === sid) { rec = recs[i]; break; }
+    if (!rec || Number(rec.balance || 0) < amt) return false;
+    rec.balance = Math.round((Number(rec.balance || 0) - amt) * 100) / 100;
+    var name = '';
+    if (order.items && order.items[0]) name = order.items[0].name + (order.items.length > 1 ? ' …' : '');
+    if (!name) { try { (FY.db.siteProducts() || []).some(function (p) { if (p.productId === order.productId) { name = p.name; return true; } return false; }); } catch (e) { } }
+    FY.wallet.addTxn({ type: 'consume', title: name || orderId, amount: -amt, status: 'success', orderNo: orderId });
+    var top = document.getElementById('fxTopbarBalance');
+    if (top) top.textContent = FY.tenant.money(FY.tenant.balance());
+    return true;
+  }
   function doPay() {
     if (paying) return;
     if (FY.tenant.isClosed()) { FY.toast.show(t('pp_err_closed_site'), 'error'); return; }
@@ -353,7 +407,19 @@
         setTimeout(function () { window.location.href = 'orders.html'; }, 800);
         return;
       }
+      /* 余额支付：成功前复核余额（期间可能在其他页消费），不足则拦截、不进入成功分支 */
+      if (payMethod === 'balance' && !debitBalance()) {
+        paying = false;
+        btn.disabled = false;
+        btn.textContent = t('pp_confirm');
+        FY.toast.show(t('pp_err_balance'), 'error');
+        startCountdown();
+        return;
+      }
       order.status = 'paid';                               /* 内存态：pending → paid（8 态） */
+      ovSetStatus(orderId, 'paid', 'pay');                 /* 落盘：订单列表 / 详情同步为已支付 */
+      try { if (window.FN) FN.emit('order.paid', { order_no: orderId, amount: money(order.amount) }, nOpts(['consumer', 'merchant', 'supplier'])); } catch (e) {}
+      if (!supplierIdOf(order)) FY.db.reportNoSupplier(orderId, order.productId);
       FY.store.set('fulomax_payment_result', { orderId: orderId, status: 'paid' });
       FY.store.remove('fulomax_pending_order');
       FY.toast.show(t('pp_toast_paid'), 'success');
@@ -365,7 +431,7 @@
   function doCancel() {
     FY.confirm.show(t('pp_confirm_cancel_title'), t('pp_confirm_cancel_body'), function () {
       stopCountdown();
-      closeOrder('closed', 'pp_toast_cancelled', 'info');
+      closeOrder('closed', 'pp_toast_cancelled', 'info', '用户取消支付');
       setTimeout(function () { window.location.href = 'orders.html?tab=closed'; }, 600);
     });
   }
@@ -382,6 +448,8 @@
     renderSiteNote();
     orderId = resolveOrderId();
     order = orderId ? FY.db.order(orderId) : null;
+    /* 叠加层优先：已在列表 / 详情 / 本页取消或支付过的订单不再按 TDB 种子的 pending 放行 */
+    if (order && ovStatus(orderId)) order.status = ({ pending_payment: 'pending', cancelled: 'closed' })[ovStatus(orderId)] || ovStatus(orderId);
     if (!order) {
       renderSteps();
       FY.toast.show(t('pp_err_no_order'), 'error');

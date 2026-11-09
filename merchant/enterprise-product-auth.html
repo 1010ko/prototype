@@ -195,7 +195,7 @@
       <div class="form-item">
         <label class="form-item__label"><i style="color:var(--color-error);">*</i> 采购企业</label>
         <select class="fl-select" id="epaEnterprise" style="width:100%;"><option value="">请选择企业</option></select>
-        <div class="form-item__help">数据源：TDB.enterprises（按当前商户过滤）</div>
+        <div class="form-item__help">数据源：企业注册表 FER（TDB.enterprises + 扩展企业，按当前商户过滤）</div>
       </div>
       <div class="form-item" id="epaPickField">
         <label class="form-item__label"><i style="color:var(--color-error);">*</i> 选择商品（可多选）</label>
@@ -221,8 +221,10 @@
 </div>
 
 <script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
 (function () {
   FuloMaTabs.register('enterprise-product-auth', '商品采购授权', '企业管理', 'enterprise-product-auth.html');
@@ -241,8 +243,8 @@
   if (FuloMaTenant.guardMall('商品采购授权')) { var T = window.TDB || {}, STORE_KEY = 'epa_auths';
 
   /* 数据源：企业 TDB.enterprises（按商户过滤）/ 商品 TDB.productAuths→products / 授权记录 TDB.enterprisePriceRules（BR-67） */
-  /* 页内补充企业种子：TDB 暂缺更多企业实体，目标态接 TDB（enterprises 落库后删除） */
-  var SEED_ENTS = [
+  /* 原页内补充企业种子 e101~e104 已并入企业注册表 FER（e016 广州视界传媒→Guangzhou Shijie Media Group、e018、e017、e019；与商户同名者已更名），此处仅作 FER 未加载时的兜底 */
+  var SEED_ENTS = window.FER ? [] : [
     { id: 'e101', name: '广州视界传媒', type: '传媒', merchantId: MERCHANT_ID, contactName: '陈婷', contactEmail: 'chenting@example.com', status: 'inactive', seed: true },
     { id: 'e102', name: '成都聚合支付', type: '金融', merchantId: MERCHANT_ID, contactName: '赵敏', contactEmail: 'zhaomin@example.com', status: 'active', seed: true },
     { id: 'e103', name: '杭州畅购电商', type: '电商', merchantId: MERCHANT_ID, contactName: '孙超', contactEmail: 'sunchao@example.com', status: 'active', seed: true },
@@ -281,7 +283,7 @@
 
   /* 企业清单：TDB 实体 + 页内种子（目标态全量接 TDB） */
   function enterprisesOf() {
-    var base = (T.enterprises || []).filter(function (e) { return e.merchantId === MERCHANT_ID; });
+    var base = window.FER ? FER.byMerchant(MERCHANT_ID) : (T.enterprises || []).filter(function (e) { return e.merchantId === MERCHANT_ID; });
     return base.concat(SEED_ENTS);
   }
   function enterpriseById(eid) { return pick(enterprisesOf(), eid); }
@@ -587,14 +589,16 @@
     } else {
       var created = 0;
       draft.productIds.forEach(function (pid2) {
-        var p2 = productById(pid2), raw2 = draft.prices[pid2];
-        FuloMaStore.add(STORE_KEY, {
+        var p2 = productById(pid2), raw2 = draft.prices[pid2], newRec;
+        FuloMaStore.add(STORE_KEY, newRec = {
           id: 'EPA-' + Date.now() + '-' + created, enterpriseId: draft.enterpriseId, productId: pid2,
           siteId: (p2 && p2.siteId) ? p2.siteId : SITE_ID, supplyPrice: p2 ? p2.supplyPrice : null,
           purchasePrice: (raw2 === '') ? (p2 ? p2.sitePrice : null) : parseFloat(raw2), priceFromRule: (raw2 !== ''),
           status: 'authorized', authTime: new Date().toISOString(), operator: '张经理', remark: remark
         });
         created++;
+        try { if (window.FN) FN.emit('auth.result', { ref_no: newRec.id, reason: ('authorized' === 'authorized' ? '已授权采购商品「' : '已取消采购商品「') + epaProductName(newRec) + '」' },
+          { scopes: ['enterprise'], to: { enterprise: newRec.enterpriseId }, ref: newRec.id + '-' + 'authorized' + '-' + Date.now() }); } catch (e) {}
       });
       FuloMaToast.success('已新增 ' + created + ' 条商品采购授权');
     }
@@ -604,6 +608,7 @@
     renderBody();
   }
 
+  function epaProductName(r) { var p = productById(r.productId); return p ? p.name : r.productId; }
   /* ── 行操作：取消授权 / 重新授权 / 批量 ── */
   function labelOf(r) {
     var ent = enterpriseById(r.enterpriseId), p = productById(r.productId);
@@ -627,6 +632,8 @@
         renderEnts();
         renderBody();
         FuloMaToast.success('「' + labelOf(r) + '」已' + act);
+        try { if (window.FN) FN.emit('auth.result', { ref_no: id, reason: (next === 'authorized' ? '已授权采购商品「' : '已取消采购商品「') + epaProductName(r) + '」' },
+          { scopes: ['enterprise'], to: { enterprise: r.enterpriseId }, ref: id + '-' + next + '-' + Date.now() }); } catch (e) {}
       }
     });
   }
@@ -651,6 +658,8 @@
             authTime: next === 'authorized' ? new Date().toISOString() : r.authTime,
             operator: '张经理'
           });
+          try { if (window.FN) FN.emit('auth.result', { ref_no: id, reason: (next === 'authorized' ? '已授权采购商品「' : '已取消采购商品「') + epaProductName(r) + '」' },
+            { scopes: ['enterprise'], to: { enterprise: r.enterpriseId }, ref: id + '-' + next + '-' + Date.now() }); } catch (e) {}
         });
         state.selected = [];
         renderEnts();

@@ -138,9 +138,12 @@
   </div>
 </div>
 
-<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/tdb-helpers.js"></script>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   var failCount = 0;
   var locked = false;
@@ -255,6 +258,16 @@
             }
           }, 60000);
           FuloMaToast.error('验证失败次数过多，账号已锁定30分钟');
+          // 账号安全提醒：只发企业端，定向被锁定邮箱所属企业（按 TDB.enterprises.contactEmail 匹配，回退当前企业身份）
+          try {
+            if (window.FN) {
+              var lockEid = null, ents = (window.FER ? FER.list() : ((window.TDB && window.TDB.enterprises) || []));
+              for (var li = 0; li < ents.length; li++) if ((ents[li].contactEmail || '').toLowerCase() === em.toLowerCase()) lockEid = ents[li].id;
+              if (!lockEid && okEmail) lockEid = FuloMaEnt.enterpriseId();
+              if (lockEid) FN.emit('account.security', { reason: '连续登录失败，账号已锁定 30 分钟', time: new Date().toLocaleString() },
+                { scopes: ['enterprise'], to: { enterprise: lockEid }, ref: 'LOCK-' + lockEid + '-' + Date.now() });
+            }
+          } catch (e) {}
         } else {
           FuloMaToast.error('邮箱或动态码错误，剩余 ' + (5 - failCount) + ' 次机会');
         }

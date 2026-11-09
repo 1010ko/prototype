@@ -1216,11 +1216,25 @@ document.addEventListener('click', function (e) {
     if (p.indexOf('/consumer/') > -1) return 'consumer';
     return 'merchant';
   }
-  function unreadCount(s) {
+  /* 2026-11-09：只计「本端 + 发给当前身份或全体」的未读；中台已加载时直接用 FN.unread */
+  function notifyMe(s) {
+    if (window.FN && FN.identity) return FN.identity(s);
     try {
-      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}');
+      if (s === 'merchant' && window.FuloMaTenant) return FuloMaTenant.merchantId();
+      if (s === 'enterprise' && window.FuloMaEnt) return FuloMaEnt.enterpriseId();
+      if (s === 'supplier' && window.FSR) return FSR.currentId();
+      if (s === 'supplier') return sessionStorage.getItem('mockSupplierId') || localStorage.getItem('fuloma:supplier:id') || 'SUP015';
+    } catch (e) { }
+    return null;
+  }
+  function unreadCount(s) {
+    if (window.FN && FN.unread) return FN.unread(s);
+    try {
+      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}'), me = notifyMe(s);
       return (d.messages || []).filter(function (m) {
-        return m.scope === s && m.readState === 'unread' && !m.deferred;
+        var all = !m.receiverId || m.receiverId === '*';
+        if (m.scope !== s || m.deferred || (me && !all && String(m.receiverId) !== String(me))) return false;
+        return ((all && me && m.states && m.states[me]) || m.readState) === 'unread';
       }).length;
     } catch (e) { return 0; }
   }

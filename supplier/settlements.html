@@ -65,10 +65,10 @@
 
     <div class="admin-content">
       <div class="stat-row">
-        <div class="stat-card"><div class="stat-card__label">待结算金额</div><div class="stat-card__value stat-card__value--warning">$89,620.00</div><div class="stat-card__sub">2 张日结单已生成，等待平台提交</div></div>
-        <div class="stat-card"><div class="stat-card__label">审核中（待打款）</div><div class="stat-card__value">$385,140.00</div><div class="stat-card__sub">1 张周结单平台财务复核中</div></div>
-        <div class="stat-card"><div class="stat-card__label">本月已结算</div><div class="stat-card__value stat-card__value--success">$486,720.00</div><div class="stat-card__sub">较上月 +12.5%</div></div>
-        <div class="stat-card"><div class="stat-card__label">累计已结算</div><div class="stat-card__value">$1,730,700.00</div><div class="stat-card__sub">结算币种：USD（美元）· 按结算单线下公对公打款</div></div>
+        <div class="stat-card"><div class="stat-card__label">待结算金额</div><div class="stat-card__value stat-card__value--warning" id="stPending">—</div><div class="stat-card__sub" id="stPendingSub">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">审核中（待打款）</div><div class="stat-card__value" id="stReviewing">—</div><div class="stat-card__sub" id="stReviewingSub">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">本月已结算</div><div class="stat-card__value stat-card__value--success" id="stMonth">—</div><div class="stat-card__sub">按打款日期统计</div></div>
+        <div class="stat-card"><div class="stat-card__label">累计已结算</div><div class="stat-card__value" id="stTotal">—</div><div class="stat-card__sub" id="stTotalSub">—</div></div>
       </div>
 
       <div class="tabs-line" id="statusTabs">
@@ -152,22 +152,49 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
+<script src="../data/supplier-settlements.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
 <script>
-  var seedSet = [
-    { id: 'ST20260728001', cycle: '日结', period: '2026-07-28', orders: 128, income: 48720.00, refundOffset: 0.00, actual: 48720.00, status: '待结算', settleTime: '—', account: '招商银行 ****8862' },
-    { id: 'ST20260727001', cycle: '日结', period: '2026-07-27', orders: 105, income: 41220.00, refundOffset: 320.00, actual: 40900.00, status: '待结算', settleTime: '—', account: '招商银行 ****8862' },
-    { id: 'ST20260726001', cycle: '日结', period: '2026-07-26', orders: 92, income: 38600.00, refundOffset: 0.00, actual: 38600.00, status: '已结算', settleTime: '2026-07-27 09:30', account: '招商银行 ****8862' },
-    { id: 'ST20260728002', cycle: '周结', period: '2026-07-22 至 2026-07-28', orders: 842, income: 386420.00, refundOffset: 1280.00, actual: 385140.00, status: '审核中', settleTime: '—', account: '招商银行 ****8862' },
-    { id: 'ST20260715001', cycle: '月结', period: '2026-06', orders: 3280, income: 1248960.00, refundOffset: 4980.00, actual: 1243980.00, status: '已结算', settleTime: '2026-07-05 10:00', account: '招商银行 ****8862' }
-  ];
-  FuloMaStore.init('settlements', seedSet);
+  /* 结算单与平台端 admin/settlements.html 共用一份数据（data/supplier-settlements.js → localStorage['fuloma:settlements:v1']），
+     按当前供应商身份 FSR.currentId() 过滤；状态与平台端一致（待审核/审核中/待打款/已打款/已驳回/已关闭），本页只读。
+     原内联 seedSet（ST2026…，状态 待结算/已结算，币种写死 USD）已并入共享种子（SUP015，币种按档案 HKD） */
+  var CUR_SYM = { HKD:'HK$', USD:'$', CNY:'¥', VND:'₫', PHP:'₱', SGD:'S$', MYR:'RM' };
+  function view(r) {
+    return { id: r.id, no: r.no || r.id, cycle: r.cycle || '月结', period: r.period, orders: r.orderCount || 0,
+      income: Number(r.supplyAmount) || 0, refundOffset: Number(r.deductAmount) || 0, actual: Number(r.amount) || 0,
+      currency: r.currency || 'HKD', status: r.status, settleTime: r.payDate || '—', account: r.account || '—',
+      payFailReason: r.payFailReason || '', rejectReason: r.rejectReason || '' };
+  }
+  function money(s, n) { var c = s.currency, d = c === 'VND' ? 0 : 2; return (CUR_SYM[c] || (c + ' ')) + Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function loadMine() { return window.SupplierSettlements ? SupplierSettlements.mine().map(view) : []; }
+  FuloMaStore.init('settlements', loadMine());
+  function reloadMine() { FuloMaStore._data['settlements'] = loadMine(); renderStats(); applyFilter(); }
+  window.addEventListener('storage', function (e) { if (window.SupplierSettlements && e.key === SupplierSettlements.KEY) reloadMine(); });
+  function renderStats() {
+    var l = FuloMaStore.list('settlements'), cur = (l[0] && l[0].currency) || (window.FSR ? FSR.current().currency : 'HKD');
+    var sum = function (st) { return l.filter(function (x) { return st.indexOf(x.status) > -1; }).reduce(function (t, x) { return t + x.actual; }, 0); };
+    var cnt = function (st) { return l.filter(function (x) { return st.indexOf(x.status) > -1; }).length; };
+    var ym = new Date().toISOString().slice(0, 7);
+    var el = function (id, v) { var e = document.getElementById(id); if (e) e.textContent = v; };
+    el('stPending', money({ currency: cur }, sum(['待审核'])));
+    el('stPendingSub', cnt(['待审核']) + ' 张结算单已生成，等待平台审核');
+    el('stReviewing', money({ currency: cur }, sum(['审核中', '待打款'])));
+    el('stReviewingSub', cnt(['审核中', '待打款']) + ' 张平台审核中 / 待打款');
+    el('stMonth', money({ currency: cur }, l.filter(function (x) { return x.status === '已打款' && String(x.settleTime).slice(0, 7) === ym; }).reduce(function (t, x) { return t + x.actual; }, 0)));
+    el('stTotal', money({ currency: cur }, sum(['已打款'])));
+    el('stTotalSub', '结算币种：' + cur + ' · 按结算单线下公对公打款');
+    el('cntPending', cnt(['待审核']));
+  }
+
 
   var currentTab = 'all';
 
   function statusTag(s) {
-    if (s === '已结算') return '<span class="tag tag--success">' + s + '</span>';
-    if (s === '待结算') return '<span class="tag tag--warning">' + s + '</span>';
+    if (s === '已打款') return '<span class="tag tag--success">' + s + '</span>';
+    if (s === '待审核' || s === '待打款') return '<span class="tag tag--warning">' + s + '</span>';
+    if (s === '已驳回') return '<span class="tag tag--error">' + s + '</span>';
     if (s === '审核中') return '<span class="tag tag--info">' + s + '</span>';
     return '<span class="tag tag--default">' + s + '</span>';
   }
@@ -181,17 +208,17 @@
     empty.style.display = 'none';
     tbody.innerHTML = list.map(function(s) {
       return '<tr>' +
-        '<td><span class="settlement-no" onclick="viewDetail(\'' + s.id + '\')">' + s.id + '</span></td>' +
+        '<td><span class="settlement-no" onclick="viewDetail(\'' + s.id + '\')">' + s.no + '</span></td>' +
         '<td><span class="tag tag--default">' + s.cycle + '</span><div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">' + s.period + '</div></td>' +
         '<td>' + s.orders + ' 单</td>' +
-        '<td><span class="amount">$' + s.income.toFixed(2) + '</span></td>' +
-        '<td><span style="color:' + (s.refundOffset > 0 ? 'var(--color-error);' : 'var(--text-tertiary);') + '">' + (s.refundOffset > 0 ? '-' : '') + '$' + s.refundOffset.toFixed(2) + '</span></td>' +
-        '<td><span class="amount" style="color:var(--color-success);">$' + s.actual.toFixed(2) + '</span></td>' +
-        '<td>' + statusTag(s.status) + '</td>' +
+        '<td><span class="amount">' + money(s, s.income) + '</span></td>' +
+        '<td><span style="color:' + (s.refundOffset > 0 ? 'var(--color-error);' : 'var(--text-tertiary);') + '">' + (s.refundOffset > 0 ? '-' : '') + money(s, s.refundOffset) + '</span></td>' +
+        '<td><span class="amount" style="color:var(--color-success);">' + money(s, s.actual) + '</span></td>' +
+        '<td>' + statusTag(s.status) + (s.payFailReason && s.status === '待打款' ? '<div style="font-size:11px;color:var(--color-error);margin-top:2px;">打款失败，待重新打款</div>' : '') + '</td>' +
         '<td style="font-size:12px;color:var(--text-tertiary);">' + s.settleTime + '</td>' +
         '<td>' +
           '<a class="action-link" onclick="viewDetail(\'' + s.id + '\')">详情</a>' +
-          (s.status === '已结算' ? '<a class="action-link" onclick="FuloMaToast.info(\'凭证下载（演示）\')">凭证</a>' : '') +
+          (s.status === '已打款' ? '<a class="action-link" onclick="FuloMaToast.info(\'凭证下载（演示）\')">凭证</a>' : '') +
         '</td>' +
       '</tr>';
     }).join('');
@@ -203,10 +230,10 @@
     var df = document.getElementById('dateFrom').value;
     var dt = document.getElementById('dateTo').value;
     var filtered = FuloMaStore.list('settlements', function(s) {
-      if (currentTab === 'pending' && s.status !== '待结算') return false;
-      if (currentTab === 'reviewing' && s.status !== '审核中') return false;
-      if (currentTab === 'settled' && s.status !== '已结算') return false;
-      if (kw && s.id.toLowerCase().indexOf(kw) < 0) return false;
+      if (currentTab === 'pending' && s.status !== '待审核') return false;
+      if (currentTab === 'reviewing' && s.status !== '审核中' && s.status !== '待打款') return false;
+      if (currentTab === 'settled' && s.status !== '已打款') return false;
+      if (kw && String(s.no).toLowerCase().indexOf(kw) < 0) return false;
       if (cy && s.cycle !== cy) return false;
       if (df && s.period < df) return false;
       if (dt && s.period > dt) return false;
@@ -214,6 +241,7 @@
     });
     renderTable(filtered);
   }
+  renderStats();
   renderTable(FuloMaStore.list('settlements'));
 
   // Tab 切换
@@ -258,14 +286,14 @@
       rows.push('<tr>' +
         '<td style="font-family:monospace;font-size:12px;">' + orderNo + '</td>' +
         '<td>' + ORDER_GOODS[seed % ORDER_GOODS.length] + '</td>' +
-        '<td>$' + amt.toFixed(2) + '</td>' +
-        '<td style="color:' + (refund > 0 ? 'var(--color-error);' : 'var(--text-tertiary);') + '">' + (refund > 0 ? '-$' + refund.toFixed(2) : '—') + '</td>' +
+        '<td>' + money(s, amt) + '</td>' +
+        '<td style="color:' + (refund > 0 ? 'var(--color-error);' : 'var(--text-tertiary);') + '">' + (refund > 0 ? '-' + money(s, refund) : '—') + '</td>' +
         '<td>' + (refund > 0 ? '<span class="tag tag--error">部分退款</span>' : '<span class="tag tag--success">已完成</span>') + '</td>' +
       '</tr>');
     }
     return '<div style="border:1px solid var(--border-color-secondary);border-radius:8px;overflow:hidden;">' +
         '<table class="fl-table" style="margin:0;">' +
-          '<thead><tr><th>订单号</th><th>商品</th><th>金额（$）</th><th>退款冲抵（$）</th><th>状态</th></tr></thead>' +
+          '<thead><tr><th>订单号</th><th>商品</th><th>金额（' + s.currency + '）</th><th>退款冲抵（' + s.currency + '）</th><th>状态</th></tr></thead>' +
           '<tbody>' + rows.join('') + '</tbody>' +
         '</table>' +
       '</div>' +
@@ -281,17 +309,17 @@
     var body =
         '<div class="detail-section">' +
           '<div class="detail-section-title">基本信息</div>' +
-          '<div class="detail-row"><span class="detail-label">结算单号</span><span class="detail-value" style="font-family:monospace;">' + s.id + '</span></div>' +
+          '<div class="detail-row"><span class="detail-label">结算单号</span><span class="detail-value" style="font-family:monospace;">' + s.no + '</span></div>' +
           '<div class="detail-row"><span class="detail-label">结算账期</span><span class="detail-value">' + s.cycle + ' · ' + s.period + '</span></div>' +
-          '<div class="detail-row"><span class="detail-label">状态</span><span class="detail-value">' + statusTag(s.status) + (s.status === '待结算' ? '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">已生成，等待平台提交</span>' : '') + (s.status === '审核中' ? '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">平台已受理 / 财务复核 / 待打款</span>' : '') + '</span></div>' +
+          '<div class="detail-row"><span class="detail-label">状态</span><span class="detail-value">' + statusTag(s.status) + (s.status === '待审核' ? '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">已生成，等待平台审核</span>' : '') + (s.status === '审核中' ? '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">平台已受理 / 财务复核</span>' : '') + (s.status === '待打款' ? '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">审核通过，等待线下打款' + (s.payFailReason ? '；上次打款失败：' + s.payFailReason : '') + '</span>' : '') + (s.status === '已驳回' && s.rejectReason ? '<span style="font-size:11px;color:var(--color-error);margin-left:6px;">' + s.rejectReason + '</span>' : '') + '</span></div>' +
           '<div class="detail-row"><span class="detail-label">打款时间</span><span class="detail-value">' + s.settleTime + '</span></div>' +
         '</div>' +
         '<div class="detail-section">' +
-          '<div class="detail-section-title">金额明细（结算币种 USD 美元）</div>' +
+          '<div class="detail-section-title">金额明细（结算币种 ' + s.currency + '）</div>' +
           '<div class="detail-row"><span class="detail-label">订单数</span><span class="detail-value">' + s.orders + ' 单</span></div>' +
-          '<div class="detail-row"><span class="detail-label">结算金额</span><span class="detail-value" style="font-weight:600;">$' + s.income.toFixed(2) + '</span></div>' +
-          '<div class="detail-row"><span class="detail-label">退款冲抵</span><span class="detail-value">-$' + s.refundOffset.toFixed(2) + '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">仅计判责供应商担责的退款</span></span></div>' +
-          '<div class="detail-row"><span class="detail-label">实付金额</span><span class="detail-value" style="color:var(--color-success);font-weight:600;font-size:16px;">$' + s.actual.toFixed(2) + '</span></div>' +
+          '<div class="detail-row"><span class="detail-label">结算金额</span><span class="detail-value" style="font-weight:600;">' + money(s, s.income) + '</span></div>' +
+          '<div class="detail-row"><span class="detail-label">退款冲抵</span><span class="detail-value">-' + money(s, s.refundOffset) + '<span style="font-size:11px;color:var(--text-tertiary);margin-left:6px;">仅计判责供应商担责的退款</span></span></div>' +
+          '<div class="detail-row"><span class="detail-label">实付金额</span><span class="detail-value" style="color:var(--color-success);font-weight:600;font-size:16px;">' + money(s, s.actual) + '</span></div>' +
         '</div>' +
         '<div class="detail-section">' +
           '<div class="detail-section-title">结算订单明细</div>' +
@@ -302,7 +330,7 @@
           '<div class="detail-row"><span class="detail-label">收款账户</span><span class="detail-value">' + s.account + '</span></div>' +
           '<div class="detail-row"><span class="detail-label">结算方式</span><span class="detail-value">平台按结算单执行线下公对公打款，款项不记入钱包余额</span></div>' +
         '</div>';
-    document.getElementById('detailTitle').textContent = '结算单详情 · ' + s.id;
+    document.getElementById('detailTitle').textContent = '结算单详情 · ' + s.no;
     var dBody = document.getElementById('detailBody');
     dBody.innerHTML = body;
     dBody.scrollTop = 0;
@@ -312,7 +340,7 @@
     document.getElementById('detailModal').style.display = 'flex';
     document.getElementById('dVoucher').addEventListener('click', function() { FuloMaToast.info('凭证下载（演示）'); });
     var deo = document.getElementById('dExportOrders');
-    if (deo) deo.addEventListener('click', function() { FuloMaToast.success('已导出结算单 ' + s.id + ' 全部 ' + s.orders + ' 笔订单明细（结算币种 USD 原值）'); });
+    if (deo) deo.addEventListener('click', function() { FuloMaToast.success('已导出结算单 ' + s.no + ' 全部 ' + s.orders + ' 笔订单明细（结算币种 ' + s.currency + ' 原值）'); });
   };
 
   FuloMaTabs.register('settlements', '结算管理', '财务管理', 'settlements.html');

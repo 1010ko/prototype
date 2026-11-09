@@ -462,7 +462,10 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
 // ── 库存数据 ──────────────────────────────
 var inventoryData = [
@@ -943,12 +946,19 @@ document.getElementById('drFilterBtn').addEventListener('click', function() {
 });
 
 // 工具函数
+var WATER_RANK = { NORMAL: 0, LOW: 1, CRITICAL: 2, OUT_OF_STOCK: 3 };
 function recalcWaterLevel(item) {
   if (item.source !== 'card_pool') return;
-  if (item.available === 0) { item.waterLevel = 'OUT_OF_STOCK'; }
+  var prev = item.waterLevel;
+  if (item.available <= 0) { item.waterLevel = 'OUT_OF_STOCK'; }
   else if (item.available <= 5) { item.waterLevel = 'CRITICAL'; }
   else if (item.available <= 20) { item.waterLevel = 'LOW'; }
   else { item.waterLevel = 'NORMAL'; }
+  // 水位恶化（NORMAL→LOW/CRITICAL/OUT_OF_STOCK 或进一步下降）时模拟库存阈值任务发预警；补录回升不发
+  if ((WATER_RANK[item.waterLevel] || 0) > (WATER_RANK[prev] || 0)) {
+    try { if (window.FN) FN.emit('inventory.low', { product_name: item.name, count: String(Math.max(0, item.available)) },
+      { to: { supplier: (FN.identity && FN.identity('supplier')) || 'SUP015', platform: '*' }, ref: item.sku + ':' + item.waterLevel + ':' + Date.now() }); } catch (e) {}
+  }
 }
 
 function closeDrawer(id) {

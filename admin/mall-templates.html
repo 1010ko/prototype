@@ -233,6 +233,7 @@
 <script src="../merchant/mall-versions.js"></script>
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('mall-templates', '商城模版管理', '商户管理', 'mall-templates.html');
   FuloMaTabs.openTab('mall-templates');
@@ -786,6 +787,18 @@
     $('actReasonError').textContent = len > 0 && !ok ? '请输入 5–100 字处置原因' : '';
   }
 
+  // 通知：模版停用/删除 → 已授权或正在使用该模版的商城商户；取消授权 → 仅被取消的商户
+  function affectedMerchantsOfTpl(tplId) {
+    var out = authorizedMerchantsOfTpl(tplId).slice();
+    sitesOfTpl(tplId).forEach(function (s) { if (s.merchantId && out.indexOf(s.merchantId) === -1) out.push(s.merchantId); });
+    return out;
+  }
+  function notifyTplDisabled(tplId, mids, reason, ref) {
+    if (!mids || !mids.length) return;  // 无受影响商户时不发，避免广播全体商户
+    var t = tplMeta(tplId);
+    try { if (window.FN) FN.emit('template.disabled', { template_name: (t && t.name) || tplId, reason: reason }, { to: { merchant: mids }, ref: ref }); } catch (e) {}
+  }
+
   function executePendingAction() {
     if (!pendingAction) return;
     var p = pendingAction;
@@ -795,14 +808,17 @@
 
     if (p.type === 'disable') {
       STATE.tplState[p.tplId] = { enabled: false, reason: reason, at: now, by: OPERATOR };
-      writeLS(LS_TPL_STATE, STATE.tplState);
+      if (!writeLS(LS_TPL_STATE, STATE.tplState)) { FuloMaToast.error('浏览器存储不可用，处置未生效'); loadTplState(); return; }
+      notifyTplDisabled(p.tplId, affectedMerchantsOfTpl(p.tplId), reason, 'TPL-OFF-' + p.tplId + '-' + Date.now());
       FuloMaToast.success('模版已停用');
     } else if (p.type === 'deauthorize') {
       if (!STATE.grants[p.tplId]) STATE.grants[p.tplId] = {};
       STATE.grants[p.tplId][p.mid] = { enabled: false, reason: reason, at: now, by: OPERATOR };
-      writeLS(LS_TPL_GRANTS, STATE.grants);
+      if (!writeLS(LS_TPL_GRANTS, STATE.grants)) { FuloMaToast.error('浏览器存储不可用，处置未生效'); loadGrants(); return; }
+      if (p.mid) notifyTplDisabled(p.tplId, [p.mid], '取消授权：' + reason, 'TPL-DEAUTH-' + p.tplId + '-' + p.mid + '-' + Date.now());
       FuloMaToast.success('已取消对「' + merchantName(p.mid) + '」的授权');
     } else if (p.type === 'delete') {
+      var delMids = affectedMerchantsOfTpl(p.tplId);  // 删除前先取受影响商户
       if (STATE.deleted.indexOf(p.tplId) === -1) {
         STATE.deleted.push(p.tplId);
         writeLS(LS_TPL_DELETED, STATE.deleted);
@@ -811,6 +827,7 @@
       writeLS(LS_TPL_STATE, STATE.tplState);
       delete STATE.grants[p.tplId];
       writeLS(LS_TPL_GRANTS, STATE.grants);
+      notifyTplDisabled(p.tplId, delMids, '模版已删除：' + reason, 'TPL-DEL-' + p.tplId + '-' + Date.now());
       FuloMaToast.success('模版已删除');
     }
 

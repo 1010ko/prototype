@@ -1083,12 +1083,15 @@ var FuloMaEnt = {
 
   /* 当前企业 ID：sessionStorage 覆盖 → 本地记忆 → 首个企业 */
   enterpriseId: function () {
+    /* 2026-11-09：统一委托企业注册表 FER（同一来源顺序；旧 EU0xx 编号自动换算为 e0xx） */
+    if (window.FER && typeof FER.currentId === 'function') return FER.currentId();
     var s = this._ss('mockEnterpriseId', '') || this._ls(this.ENT_KEY, '');
     if (s) return s;
     var list = this.TDB().enterprises || [];
     return list.length ? list[0].id : 'e001';
   },
   enterprise: function () {
+    if (window.FER && typeof FER.get === 'function') return FER.get(this.enterpriseId());
     var id = this.enterpriseId(), list = this.TDB().enterprises || [];
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
@@ -1130,6 +1133,9 @@ var FuloMaEnt = {
   defaultSiteId: function () {
     var list = this.sites();
     if (!list.length) return '';
+    /* 2026-11-09：优先企业钱包所在站点（如 e002 钱包在 s002，原默认取商户首个站点 s001，余额显示为 0、到账增量不可见） */
+    var eid = this.enterpriseId(), ws = (this.TDB().enterpriseWallet) || [];
+    for (var w = 0; w < ws.length; w++) if (ws[w].enterpriseId === eid) for (var k = 0; k < list.length; k++) if (list[k].id === ws[w].siteId && list[k].status === 'active') return list[k].id;
     for (var i = 0; i < list.length; i++) if (list[i].status === 'active') return list[i].id;
     return list[0].id;
   },
@@ -1272,11 +1278,25 @@ var FuloMaEnt = {
     if (p.indexOf('/consumer/') > -1) return 'consumer';
     return 'merchant';
   }
-  function unreadCount(s) {
+  /* 2026-11-09：只计「本端 + 发给当前身份或全体」的未读；中台已加载时直接用 FN.unread */
+  function notifyMe(s) {
+    if (window.FN && FN.identity) return FN.identity(s);
     try {
-      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}');
+      if (s === 'merchant' && window.FuloMaTenant) return FuloMaTenant.merchantId();
+      if (s === 'enterprise' && window.FuloMaEnt) return FuloMaEnt.enterpriseId();
+      if (s === 'supplier' && window.FSR) return FSR.currentId();
+      if (s === 'supplier') return sessionStorage.getItem('mockSupplierId') || localStorage.getItem('fuloma:supplier:id') || 'SUP015';
+    } catch (e) { }
+    return null;
+  }
+  function unreadCount(s) {
+    if (window.FN && FN.unread) return FN.unread(s);
+    try {
+      var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}'), me = notifyMe(s);
       return (d.messages || []).filter(function (m) {
-        return m.scope === s && m.readState === 'unread' && !m.deferred;
+        var all = !m.receiverId || m.receiverId === '*';
+        if (m.scope !== s || m.deferred || (me && !all && String(m.receiverId) !== String(me))) return false;
+        return ((all && me && m.states && m.states[me]) || m.readState) === 'unread';
       }).length;
     } catch (e) { return 0; }
   }

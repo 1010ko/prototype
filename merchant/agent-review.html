@@ -83,7 +83,7 @@
 
       <div class="ar-tip">
         审核通过后按推荐关系创建代理档案：<b>有推荐人</b>则挂在其下级（层级 = 上级层级 + 1）并触发<b>发展奖励</b>；<b>无推荐人</b>则创建为根代理（层级 1）。
-        pending 超过 <b>7 天</b>自动置为已过期，不可再审核；同一手机号已存在启用中的代理将拦截通过。
+        pending 超过 <b>7 天</b>自动置为已过期，不可再审核；同一账号在同一站点已存在启用中的代理将拦截通过。
       </div>
 
       <div class="kpi-grid" id="arKpi"></div>
@@ -170,6 +170,7 @@
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('agent-review', '代理审核', '代理管理', 'agent-review.html');
   FuloMaTabs.openTab('agent-review');
@@ -228,6 +229,18 @@
     for (var i = 0; i < list.length; i++) if (list[i].siteId === siteId) return list[i];
     return null;
   }
+  /* 代理 → 消费者账号 ID（通知接收人）：代理档案 accountId → 提现单 → 非发展奖励类佣金 → 已通过的同名同站点申请 */
+  function agentAccountOf(ag) {
+    if (!ag) return null;
+    if (ag.accountId) return ag.accountId;
+    var TD = window.TDB || {}, hit;
+    hit = (TD.withdrawals || []).filter(function (w) { return w.agentId === ag.id && w.accountId; })[0];
+    if (hit) return hit.accountId;
+    hit = (TD.agentCommissions || []).filter(function (c) { return c.agentId === ag.id && c.type !== 'referral' && c.accountId; })[0];
+    if (hit) return hit.accountId;
+    hit = (TD.agentApplications || []).filter(function (p) { return p.status === 'approved' && p.name === ag.name && p.siteId === ag.siteId && p.accountId; })[0];
+    return hit ? hit.accountId : null;
+  }
   function accountName(id) {
     var list = ((window.TDB && window.TDB.accounts) || []);
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].name || list[i].email;
@@ -244,7 +257,12 @@
   function autoExpire() {
     var changed = false;
     apps().forEach(function (a) {
-      if (a.status === 'pending' && daysAgo(a.applyAt) > EXPIRE_DAYS) { a.status = 'expired'; changed = true; }
+      if (a.status === 'pending' && daysAgo(a.applyAt) > EXPIRE_DAYS) {
+        a.status = 'expired'; changed = true;
+        /* 系统事件（7 天过期任务）的原型模拟点：opts.ref = 申请 ID 永久幂等，刷新页面不会重复投递 */
+        try { if (window.FN) FN.emit('agent.expired', { ref_no: a.id },
+          { to: { consumer: a.accountId, merchant: a.merchantId || MERCHANT_ID }, ref: a.id }); } catch (e) {}
+      }
     });
     return changed;
   }
@@ -419,7 +437,11 @@
                : '创建为根代理（层级 1），无上级与发展奖励。')
         + '是否继续？',
       okText: '确认通过',
-      onOk: function () { doApprove(a, depth); },
+      onOk: function () {
+        var err2 = checkApprove(a);
+        if (err2) { FuloMaToast.error(err2); renderTable(); return; }
+        doApprove(a, depth);
+      },
       onCancel: function () { FuloMaToast.info('已取消通过'); }
     });
   }
@@ -436,22 +458,32 @@
       commissionBalance: 0, status: 'enabled'
     };
     window.TDB.agents = (window.TDB.agents || []).concat([newAgent]);
-    /* 推荐人发展奖励一次性发放 */
-    if (a.referrerId) {
-      var cfg = cfgOf(a.siteId);
-      var ref = agentOf(a.referrerId);
-      if (ref && cfg) {
-        window.TDB.agentCommissions = (window.TDB.agentCommissions || []).concat([{
-          id: 'acm' + Date.now().toString().slice(-6),
-          merchantId: MERCHANT_ID, siteId: a.siteId, agentId: ref.id, agentOrderId: '',
-          accountId: a.accountId, type: 'referral', amount: Number(cfg.referralBonus || 0),
-          currency: CUR, status: 'pending', payMethod: 'offline', batchNo: '',
-          createdAt: new Date().toISOString(), paidAt: null
-        }]);
-      }
-    }
+    grantReferral(a);
     renderTable();
     FuloMaToast.success('已通过「' + a.name + '」的代理申请，代理档案已创建（层级 ' + depth + '）');
+    try { if (window.FN) FN.emit('agent.approved', { ref_no: a.id }, { to: { consumer: a.accountId } }); } catch (e) {}
+  }
+
+  /* 推荐人发展奖励一次性发放（单条与批量通过共用，待结算） */
+  function grantReferral(a) {
+    if (!a.referrerId) return;
+    var cfg = cfgOf(a.siteId);
+    var ref = agentOf(a.referrerId);
+    if (!ref || !cfg) return;
+    /* 发展奖励归属推荐人：accountId 取推荐人代理的账号（原写成申请人账号，奖励会记到被推荐人名下） */
+    var refAcc = agentAccountOf(ref);
+    var bonus = Number(cfg.referralBonus || 0);
+    window.TDB.agentCommissions = (window.TDB.agentCommissions || []).concat([{
+      id: 'acm' + Date.now().toString().slice(-6) + Math.floor(Math.random() * 1000),
+      merchantId: MERCHANT_ID, siteId: a.siteId, agentId: ref.id, agentOrderId: '',
+      accountId: refAcc || '', fromAccountId: a.accountId, type: 'referral', amount: bonus,
+      currency: CUR, status: 'pending', payMethod: 'offline', batchNo: '',
+      createdAt: new Date().toISOString(), paidAt: null
+    }]);
+    if (refAcc && bonus > 0) {
+      try { if (window.FN) FN.emit('agent.referral_reward', { user_name: a.name, amount: money(bonus) },
+        { to: { consumer: refAcc }, ref: 'REF-' + a.id }); } catch (e) {}
+    }
   }
 
   function rejectOne(id) {
@@ -471,6 +503,7 @@
     if (reason.length < 10) { FuloMaToast.error('驳回原因需不少于 10 字，以便申请人理解并修改'); return; }
     var a = apps().filter(function (x) { return x.id === id; })[0];
     if (!a) { FuloMaToast.warning('申请记录不存在'); return; }
+    if (a.status !== 'pending') { FuloMaToast.error('仅「待审核」申请可驳回'); document.getElementById('arRejectModal').style.display = 'none'; renderTable(); return; }
     a.status = 'rejected';
     a.reviewedAt = new Date().toISOString();
     a.reviewer = '张经理';
@@ -478,13 +511,22 @@
     document.getElementById('arRejectModal').style.display = 'none';
     renderTable();
     FuloMaToast.success('已驳回申请，原因已同步至消费端');
+    try { if (window.FN) FN.emit('agent.rejected', { ref_no: a.id, reason: reason }, { to: { consumer: a.accountId } }); } catch (e) {}
   }
 
   function batchApprove() {
     if (!state.selected.length) { FuloMaToast.warning('请先勾选待审核的申请'); return; }
     var list = state.selected.map(function (id) { return apps().filter(function (x) { return x.id === id; })[0]; }).filter(function (a) { return !!a; });
     var blocked = [];
-    list.forEach(function (a) { var e = checkApprove(a); if (e) blocked.push(a.name + '：' + e); });
+    var seen = {};
+    list.forEach(function (a) {
+      var e = checkApprove(a);
+      /* 同批次内同站点同账号只能通过一条，避免批量建出重复代理 */
+      var key = a.siteId + '|' + a.accountId;
+      if (!e && seen[key]) e = '与本批次其他申请为同站点同账号，不可重复通过';
+      seen[key] = true;
+      if (e) blocked.push(a.name + '：' + e);
+    });
     if (blocked.length) {
       FuloMaToast.error('以下申请不可通过：' + blocked.slice(0, 2).join('；') + (blocked.length > 2 ? ' 等 ' + blocked.length + ' 条' : ''));
       return;
@@ -515,6 +557,9 @@
       accountId: a.accountId, parentId: a.referrerId || null, depth: depth,
       commissionBalance: 0, status: 'enabled'
     }]);
+    grantReferral(a);
+    /* 批量通过逐条通知，每条一个申请单号 */
+    try { if (window.FN) FN.emit('agent.approved', { ref_no: a.id }, { to: { consumer: a.accountId } }); } catch (e) {}
   }
 
   /* ─── 事件 ─── */

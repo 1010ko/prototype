@@ -222,6 +222,7 @@
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   // ── Tab 注册 ──
   FuloMaTabs.register('merchant-payment-auth', '商户支付授权', '支付管理', 'merchant-payment-auth.html');
@@ -421,7 +422,7 @@
       return '<tr data-id="' + m.id + '">' +
         '<td>' + merchantName(m.merchantId) + '</td>' +
         '<td>' + siteName(m.siteId) + '</td>' +
-        '<td><div class="auth-method-cell">' + methodIcon(m.name) + '<span>' + m.name + '</span></div></td>' +
+        '<td><div class="auth-method-cell">' + methodIcon(m.name || m.methodCode) + '<span>' + (m.name || m.methodCode) + '</span></div></td>' +
         '<td>' + ((m.currencies || []).join(', ') || '-') + '</td>' +
         '<td>' + authStatusTag(m.status) + '</td>' +
         '<td style="white-space:nowrap;">' + ops + '</td>' +
@@ -437,10 +438,10 @@
     document.getElementById('authAction').value = action;
     var titleMap = { grant: '授权开通', revoke: '取消授权', enable: '启用支付方式', disable: '停用支付方式' };
     var descMap = {
-      grant:   '确定为商户「' + merchantName(m.merchantId) + '」站点「' + siteName(m.siteId) + '」授权开通「' + m.name + '」支付方式吗？<br>授权后商户可在支付配置中开启使用。',
-      revoke:  '确定取消商户「' + merchantName(m.merchantId) + '」站点「' + siteName(m.siteId) + '」的「' + m.name + '」支付方式授权吗？<br>取消后该支付方式将变为未授权状态，商户需重新申请。',
-      enable:  '确定启用「' + m.name + '」支付方式吗？',
-      disable: '确定停用「' + m.name + '」支付方式吗？停用后商户端该支付方式将关闭。'
+      grant:   '确定为商户「' + merchantName(m.merchantId) + '」站点「' + siteName(m.siteId) + '」授权开通「' + (m.name || m.methodCode) + '」支付方式吗？<br>授权后商户可在支付配置中开启使用。',
+      revoke:  '确定取消商户「' + merchantName(m.merchantId) + '」站点「' + siteName(m.siteId) + '」的「' + (m.name || m.methodCode) + '」支付方式授权吗？<br>取消后该支付方式将变为未授权状态，商户需重新申请。',
+      enable:  '确定启用「' + (m.name || m.methodCode) + '」支付方式吗？',
+      disable: '确定停用「' + (m.name || m.methodCode) + '」支付方式吗？停用后商户端该支付方式将关闭。'
     };
     document.getElementById('authModalTitle').textContent = titleMap[action];
     document.getElementById('authModalBody').innerHTML = descMap[action];
@@ -509,6 +510,7 @@
 
     var a = FuloMaStore.get('payAuthApps', appId);
     if (!a) return;
+    if (a.status !== 'pending') { document.getElementById('reviewModal').style.display = 'none'; FuloMaToast.warning('该申请已处理，无需重复审核'); return; }
     var now = new Date();
     var ts = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
 
@@ -520,9 +522,17 @@
     });
 
     // 通过申请时，同步将对应支付方式授权状态改为 active
-    if (action === 'approve' && a.methodId) {
-      mpStore.update( a.methodId, { status: 'active' });
+    //（申请记录只有 merchantId + siteId + methodCode，没有 methodId：按三元组定位授权矩阵行，缺失则补建）
+    if (action === 'approve') {
+      var mp = a.methodId ? mpStore.get(a.methodId) : mpStore.list(function(m) {
+        return m.merchantId === a.merchantId && m.siteId === a.siteId && m.methodCode === a.methodCode;
+      })[0];
+      if (mp) mpStore.update(mp.id, { status: 'active' });
+      else if (window.TDB && TDB.merchantPaymentSettings && a.methodCode) {
+        TDB.merchantPaymentSettings.push({ id: 'mps' + Date.now(), merchantId: a.merchantId, siteId: a.siteId, methodCode: a.methodCode, name: a.methodName || a.methodCode, status: 'active', isDefault: false });
+      }
     }
+    try { if (window.FN && a.merchantId) FN.emit('payment_auth.result', { ref_no: appId, status: action === 'approve' ? '已通过' : '已驳回', reason: remark || (action === 'approve' ? '审核通过' : '平台驳回') }, { to: { merchant: a.merchantId }, scopes: ['merchant'] }); } catch (e) {}
 
     document.getElementById('reviewModal').style.display = 'none';
     renderApps();

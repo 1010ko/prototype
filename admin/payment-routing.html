@@ -461,7 +461,7 @@
         </div>
         <div class="form-item" style="margin-bottom:0;">
           <label class="form-item__label form-item__label--required">支付优先权重</label>
-          <input class="fl-input" id="channelPriority" type="number" placeholder="1-10，数字越小越优先" min="1" max="10" data-rule="required|number" style="width:100%;">
+          <input class="fl-input" id="channelPriority" type="number" placeholder="1-10，数字越大越优先（主路由权重高于备用）" min="1" max="10" data-rule="required|number" style="width:100%;">
           <div class="form-item__error"></div>
         </div>
       </form>
@@ -575,7 +575,7 @@
           </div>
           <div class="form-item">
             <label class="form-item__label form-item__label--required">路由权重 (1-10)</label>
-            <input class="fl-input" id="rtWeight" type="number" min="1" max="10" step="1" placeholder="数字越小越优先" data-rule="required|number" style="width:100%;">
+            <input class="fl-input" id="rtWeight" type="number" min="1" max="10" step="1" placeholder="1-10，数字越大越优先" data-rule="required|number" style="width:100%;">
             <div class="form-item__error"></div>
             <div class="form-item__help" style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">与主/备路由在降级链路中的权重一致</div>
           </div>
@@ -1250,6 +1250,22 @@
     }
     clearRouteFieldError('rtBackup');
 
+    /* D-07：经编辑弹窗关闭「启用状态」等同于禁用支付方式，须与列表「禁用支付方式」一样二次确认 */
+    var curMethod = findCountry(ctx.countryId).methods[ctx.mi];
+    var willDisable = curMethod.enabled && !document.getElementById('rtStatusSwitch').classList.contains('switch--checked');
+    if (willDisable) {
+      FuloMaConfirm.show({
+        title: '禁用支付方式',
+        content: '确定禁用「' + curMethod.name + '」吗？禁用后该方式下的 ' + curMethod.channels.length + ' 个渠道将停止路由。',
+        okText: '禁用并保存',
+        danger: true,
+        onOk: doSaveRoute
+      });
+      return;
+    }
+    doSaveRoute();
+
+    function doSaveRoute() {
     btn.disabled = true;
     var oldText = btn.textContent;
     btn.textContent = '保存中…';
@@ -1274,8 +1290,10 @@
       renderAll();
       btn.disabled = false;
       btn.textContent = oldText;
-      FuloMaToast.success('路由配置「' + name + '」已保存');
+      if (!m.enabled) FuloMaToast.warning('支付方式「' + name + '」已禁用');
+      else FuloMaToast.success('路由配置「' + name + '」已保存');
     }, 400);
+    }
   });
 
   // ══ 弹窗工具 ══

@@ -120,6 +120,7 @@
         <div class="tab-item active" data-tab-target="tab-rules">熔断规则</div>
         <div class="tab-item" data-tab-target="tab-logs">熔断日志</div>
         <div class="tab-item" data-tab-target="tab-health">健康检查</div>
+        <div class="tab-item" data-tab-target="tab-recover">恢复申请 <span class="badge" id="rrTabBadge" style="display:none;">0</span></div>
       </div>
 
       <!-- Tab Panels Container -->
@@ -292,12 +293,6 @@
               <input class="fl-input" type="text" id="blogKeyword" placeholder="关键词搜索" style="width:180px;">
               <select class="fl-select" id="blogSupplier">
                 <option value="">全部供应商</option>
-                <option>G2A 全球数字商品</option>
-                <option>CodesWholesale 数字分销</option>
-                <option>Kinguin 游戏分发</option>
-                <option>Razer Online Pte Ltd</option>
-                <option>MOL Accessportal Sdn Bhd</option>
-                <option>海南自贸港跨境数字娱乐科技发展有限公司</option>
               </select>
               <select class="fl-select" id="blogOpType">
                 <option value="">全部操作类型</option>
@@ -353,6 +348,66 @@
                 <div class="pagination" id="logPagerList" style="padding:0;"></div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- ════ Tab 4: 恢复申请（供应商提交 → 平台确认/驳回）════ -->
+        <div class="tab-panel" data-tab-panel="tab-recover" style="padding:0;display:none;">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-card__label">待确认</div>
+              <div class="kpi-card__value" id="rrKpiPending" style="color:var(--color-warning);">0</div>
+              <div class="kpi-card__trend">供应商已提交，等待平台处理</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-card__label">半开探测中</div>
+              <div class="kpi-card__value" id="rrKpiProbing" style="color:var(--color-info);">0</div>
+              <div class="kpi-card__trend">已确认，放行 10% 流量验证</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-card__label">已恢复</div>
+              <div class="kpi-card__value" id="rrKpiRecovered" style="color:var(--color-success);">0</div>
+              <div class="kpi-card__trend">探测成功，恢复分配</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-card__label">已驳回 / 探测失败</div>
+              <div class="kpi-card__value" id="rrKpiRejected" style="color:var(--color-error);">0</div>
+              <div class="kpi-card__trend">保持熔断，供应商可再次申请</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+            <div class="filter-bar">
+              <select class="fl-select" id="rrStatusFilter">
+                <option value="">全部状态</option>
+                <option value="pending">待确认</option>
+                <option value="probing">半开探测</option>
+                <option value="recovered">已恢复</option>
+                <option value="rejected">已驳回</option>
+                <option value="probe_failed">探测失败</option>
+              </select>
+              <div style="flex:1;"></div>
+              <span style="font-size:12px;color:var(--text-tertiary);">确认后进入半开探测；驳回需填写原因，供应商保持熔断</span>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="fl-table fl-table--sticky-actions">
+              <thead>
+                <tr>
+                  <th>申请时间</th>
+                  <th>供应商</th>
+                  <th>熔断通道</th>
+                  <th>熔断原因</th>
+                  <th>整改说明</th>
+                  <th>状态</th>
+                  <th>处理人 / 时间</th>
+                  <th>驳回原因</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="rrTbody"></tbody>
+            </table>
           </div>
         </div>
 
@@ -532,6 +587,30 @@
   </div>
 </div>
 
+<!-- ════════════ 驳回恢复申请弹窗 ════════════ -->
+<div class="modal-backdrop" id="rrRejectModal" style="display:none;">
+  <div class="modal">
+    <div class="modal__header">
+      <span>驳回恢复申请</span>
+      <span class="drawer__close" data-modal-close>×</span>
+    </div>
+    <div class="modal__body">
+      <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">驳回后供应商「<strong id="rrRejectSupplier">—</strong>」保持熔断，可整改后再次申请。</div>
+      <form id="rrRejectForm">
+        <div class="form-item" style="margin-bottom:0;">
+          <label class="form-item__label form-item__label--required">驳回原因</label>
+          <textarea class="fl-textarea" id="rrRejectReason" maxlength="200" data-rule="required" placeholder="请填写驳回原因（≤200 字），将展示给供应商" style="min-height:80px;width:100%;"></textarea>
+          <div class="form-item__error"></div>
+        </div>
+      </form>
+    </div>
+    <div class="modal__footer">
+      <button class="btn" data-modal-close>取消</button>
+      <button class="btn btn-danger" id="rrRejectSubmit">确认驳回</button>
+    </div>
+  </div>
+</div>
+
 <!-- ════════════ 新增/编辑/查看 熔断规则弹窗（三态复用） ════════════ -->
 <div class="modal-backdrop" id="ruleFormModal" style="display:none;">
   <div class="modal modal--lg">
@@ -594,7 +673,10 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('supplier-circuit-breaker', '熔断机制', '供应商管理', 'supplier-circuit-breaker.html');
   FuloMaTabs.openTab('supplier-circuit-breaker');
@@ -647,7 +729,16 @@
   ];
   var LOG_OP_CLASS = { '触发熔断':'op-type--trigger', '自动恢复':'op-type--auto-recover', '人工恢复':'op-type--manual-recover', '手动熔断':'op-type--manual-break' };
   var LOG_RESULT_TAG = { '成功':'tag--success', '失败':'tag--error', '待处理':'tag--warning' };
+  /* 熔断日志 / 健康度的供应商统一按注册表 FSR：补 supplierId，展示名取 FSR.name（熔断状态仍由本页自管，不并入注册表） */
+  if (window.FSR) FSR.normalizeRows(SEED_BREAKER_LOGS, 'supplier', 'supplierId');
   FuloMaStore.init('breakerLogs', SEED_BREAKER_LOGS);
+  (function () {
+    var sel = document.getElementById('blogSupplier'), seen = {};
+    if (sel) SEED_BREAKER_LOGS.forEach(function (l) {
+      if (!l.supplierId || seen[l.supplierId]) return; seen[l.supplierId] = 1;
+      var o = document.createElement('option'); o.value = l.supplierId; o.textContent = window.FSR ? FSR.name(l.supplierId) : l.supplier; sel.appendChild(o);
+    });
+  })();
 
   // ════════════ 健康检查（12 行）════════════
   // 边界样本：健康分 0（HT009）与满分 100（HT006）、长供应商名（HT006）、跨年（HT012）。
@@ -665,6 +756,7 @@
     { id:'HT011', supplier:'阿里云通信', adapter:'codeswholesale-api', conn:'正常', heartbeat:'normal', rt:'420ms', fail:0, score:90, last:'2026-07-28 10:10' },
     { id:'HT012', supplier:'华为云数字商品', adapter:'manual', conn:'—', heartbeat:'checking', rt:'—', fail:2, score:64, last:'2024-12-20 09:00' }
   ];
+  if (window.FSR) FSR.normalizeRows(SEED_HEALTH, 'supplier', 'supplierId');
   FuloMaStore.init('breakerHealth', SEED_HEALTH);
 
   // ════════════ 受影响供货项（顺延，12 行）════════════
@@ -892,7 +984,7 @@
     var end = document.getElementById('blogEnd').value;
     return FuloMaStore.list('breakerLogs').filter(function(l) {
       if (kw && ((l.time || '') + ' ' + (l.supplier || '') + ' ' + (l.rule || '')).toLowerCase().indexOf(kw) === -1) return false;
-      if (sup && l.supplier !== sup) return false;
+      if (sup && l.supplierId !== sup) return false;
       if (op && l.opType !== op) return false;
       if (res && l.result !== res) return false;
       if (start && (l.time || '').slice(0, 10) < start) return false;
@@ -963,7 +1055,11 @@
     document.getElementById('lgOperator').textContent = l.operator;
     document.getElementById('lgResult').innerHTML = '<span class="tag ' + (LOG_RESULT_TAG[l.result] || 'tag--default') + '">' + esc(l.result) + '</span>';
     renderCarryover();
+    // 「人工恢复」仅对熔断类事件（触发熔断/手动熔断）可用；恢复类日志隐藏，避免对已恢复事件重复恢复
+    currentLogId = l.id;
+    document.getElementById('btnManualRecover').style.display = (l.opType === '触发熔断' || l.opType === '手动熔断') ? '' : 'none';
   }
+  var currentLogId = null;
   document.addEventListener('click', function(e) {
     var trigger = e.target.closest('[data-modal-open="logDetailModal"]');
     if (!trigger) return;
@@ -1075,7 +1171,23 @@
       okText: '确认恢复',
       onOk: function() {
         if (logModal) logModal.style.display = 'none';
-        FuloMaToast.success('已执行人工恢复，货源重新参与分配');
+        // 平台直接人工恢复：同一供应商的待确认恢复申请一并视为确认，进入半开探测
+        var lg = FuloMaStore.get('breakerLogs', currentLogId);
+        if (lg) {
+          var rl = rrLoad(), touched = false, confirmed = [];
+          rl.forEach(function(r) {
+            if (r.status === 'pending' && (r.breakId === lg.id || (rrSupplierId(r) && rrSupplierId(r) === (lg.supplierId || (window.FSR ? FSR.idByName(lg.supplier) : ''))))) {
+              r.status = 'probing'; r.reviewer = RR_REVIEWER; r.reviewedAt = rrNow(); r.probeEndsAt = Date.now() + RR_PROBE_MS; touched = true;
+              if (!r.supplierId && rrSupplierId(r)) r.supplierId = rrSupplierId(r);  // 回写，保证两端结算时接收人一致
+              confirmed.push(r);
+            }
+          });
+          if (touched && rrSave(rl)) {
+            confirmed.forEach(function(r) { rrNotifyResult(r, '已确认（人工恢复）', '平台人工恢复'); });
+            renderRecoverTable();
+          }
+        }
+        FuloMaToast.success('已执行人工恢复，进入半开探测（放行 10% 流量）');
       }
     });
   });
@@ -1093,6 +1205,157 @@
       FuloMaDrawer.open({ title: '熔断配置 — ' + h2.supplier, body: '<div style="display:grid;grid-template-columns:140px 1fr;gap:12px 16px;"><span style="color:var(--text-tertiary);">供应商</span><span>' + esc(h2.supplier) + '</span><span style="color:var(--text-tertiary);">供货来源</span><span>' + esc(h2.adapter) + '</span><span style="color:var(--text-tertiary);">连接状态</span><span>' + esc(h2.conn) + '</span><span style="color:var(--text-tertiary);">响应时间</span><span>' + esc(h2.rt) + '</span><span style="color:var(--text-tertiary);">连续失败</span><span>' + h2.fail + '</span><span style="color:var(--text-tertiary);">健康评分</span><span>' + h2.score + '</span><span style="color:var(--text-tertiary);">最近检测时间</span><span>' + esc(h2.last) + '</span></div>' });
     }
   });
+
+  // ════════════ 恢复申请（与供应商端 supplier/circuit-breaker.html 共享演示存储）════════════
+  // key: fuloma:breaker:recoverRequests；状态 pending 待确认 → probing 半开探测 → recovered 已恢复 / probe_failed 探测失败；
+  // pending → rejected 已驳回。驳回与探测失败后供应商可再次提交新申请。
+  var RR_KEY = 'fuloma:breaker:recoverRequests';
+  var RR_PROBE_MS = 5000;
+  var RR_REVIEWER = '平台运营（张经理）';
+  var RR_STATUS = {
+    pending:      { text:'待确认',   tag:'tag--warning' },
+    probing:      { text:'半开探测', tag:'tag--processing' },
+    recovered:    { text:'已恢复',   tag:'tag--success' },
+    rejected:     { text:'已驳回',   tag:'tag--error' },
+    probe_failed: { text:'探测失败', tag:'tag--error' }
+  };
+  var RR_SEED = [
+    { id:'RR-SEED-1', supplierId:'SUP006', supplierName:'CodesWholesale 数字分销', breakId:'BL001', breakTime:'2026-07-28 10:23', channel:'codeswholesale-api', reason:'连续失败熔断（连续失败 7 次）', fails:7, note:'上游证书过期已续签，接口已恢复，申请恢复分配', appliedAt:'2026-07-28 11:05', status:'pending', reviewer:'', reviewedAt:'', rejectReason:'', probeEndsAt:0, resolvedAt:'' },
+    { id:'RR-SEED-2', supplierId:'SUP004', supplierName:'Kinguin 游戏分发', breakId:'BL008', breakTime:'2026-07-24 09:05', channel:'kinguin-api', reason:'连续失败即时熔断', fails:5, note:'已扩容库存同步服务', appliedAt:'2026-07-24 10:12', status:'rejected', reviewer:'平台运营（张经理）', reviewedAt:'2026-07-24 10:40', rejectReason:'心跳仍异常，请完成接口联调后再申请', probeEndsAt:0, resolvedAt:'' },
+    { id:'RR-SEED-3', supplierId:'SUP003', supplierName:'G2A 全球数字商品', breakId:'BL002', breakTime:'2026-07-28 09:45', channel:'g2a-api', reason:'超时熔断规则', fails:5, note:'超时原因为上游限流，已调整调用频率', appliedAt:'2026-07-28 09:58', status:'recovered', reviewer:'平台运营（张经理）', reviewedAt:'2026-07-28 10:02', rejectReason:'', probeEndsAt:1, resolvedAt:'2026-07-28 10:07' }
+  ];
+  // 通知接收人：恢复申请的 supplierId（供应商端提交时写入）；历史记录只有名称时经注册表 FSR.idByName 解析，取不到则不定向发送
+  if (window.FSR) FSR.normalizeRows(RR_SEED, 'supplierName', 'supplierId');
+  function rrSupplierId(r) { return (r && (r.supplierId || (window.FSR ? FSR.idByName(r.supplierName) : ''))) || ''; }
+  function rrNotifyResult(r, status, reason) {
+    var sid = rrSupplierId(r);
+    if (!sid) return;  // 取不到供应商 ID 时不发，避免广播给全体供应商
+    try { if (window.FN) FN.emit('supplier.circuit_recover_result', { status: status, reason: reason || '—' }, { to: { supplier: sid }, ref: r.id + '-RESULT' }); } catch (e) {}
+  }
+  function rrPad(n) { return (n < 10 ? '0' : '') + n; }
+  function rrNow() { var d = new Date(); return d.getFullYear() + '-' + rrPad(d.getMonth() + 1) + '-' + rrPad(d.getDate()) + ' ' + rrPad(d.getHours()) + ':' + rrPad(d.getMinutes()); }
+  function rrLoad() {
+    try { var raw = localStorage.getItem(RR_KEY); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; }
+    catch (e) { return []; }
+  }
+  function rrSave(list) {
+    try { localStorage.setItem(RR_KEY, JSON.stringify(list)); return true; }
+    catch (e) { FuloMaToast.error('本地存储不可用，演示联动失败'); return false; }
+  }
+  (function rrSeed() {
+    var list = rrLoad(), ids = {};
+    list.forEach(function(r) { ids[r.id] = true; });
+    var add = RR_SEED.filter(function(s) { return !ids[s.id]; });
+    if (add.length) rrSave(add.concat(list));
+  })();
+  // 半开探测到期且未被标记失败 → 探测成功（与供应商端同一结算规则）
+  function rrSettle(list) {
+    var changed = false, now = Date.now();
+    list.forEach(function(r) {
+      if (r.status === 'probing' && r.probeEndsAt && now >= r.probeEndsAt) {
+        r.status = 'recovered'; r.resolvedAt = rrNow(); changed = true;
+        // 只有真正完成 probing → recovered 的一方进入此分支；opts.ref = 恢复申请 ID，与供应商端同时结算时中台永久幂等
+        var sid = rrSupplierId(r);
+        try { if (window.FN) FN.emit('supplier.circuit_recovered', { supplier_name: (sid && window.FSR ? FSR.name(sid) : r.supplierName) || sid || '—' },
+          sid ? { to: { supplier: sid, platform: '*' }, ref: r.id } : { scopes: ['platform'], ref: r.id }); } catch (e) {}
+      }
+    });
+    if (changed) rrSave(list);
+    return list;
+  }
+  var rrTimer = null;
+  function renderRecoverTable() {
+    var all = rrSettle(rrLoad()).sort(function(a, b) { return (a.appliedAt < b.appliedAt) ? 1 : (a.appliedAt > b.appliedAt ? -1 : 0); });
+    var cnt = { pending:0, probing:0, recovered:0, rejected:0, probe_failed:0 };
+    all.forEach(function(r) { if (cnt[r.status] != null) cnt[r.status]++; });
+    document.getElementById('rrKpiPending').textContent = cnt.pending;
+    document.getElementById('rrKpiProbing').textContent = cnt.probing;
+    document.getElementById('rrKpiRecovered').textContent = cnt.recovered;
+    document.getElementById('rrKpiRejected').textContent = cnt.rejected + cnt.probe_failed;
+    var badge = document.getElementById('rrTabBadge');
+    badge.textContent = cnt.pending; badge.style.display = cnt.pending ? '' : 'none';
+    var sf = document.getElementById('rrStatusFilter').value;
+    var list = all.filter(function(r) { return !sf || r.status === sf; });
+    var tbody = document.getElementById('rrTbody');
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="9" style="padding:40px 16px;text-align:center;color:var(--text-tertiary);">暂无恢复申请</td></tr>';
+    } else {
+      tbody.innerHTML = list.map(function(r) {
+        var st = RR_STATUS[r.status] || { text:r.status, tag:'tag--default' };
+        var ops = r.status === 'pending'
+          ? '<a class="action-link" data-rr-act="approve" data-id="' + esc(r.id) + '">确认</a><a class="action-link action-link-danger" data-rr-act="reject" data-id="' + esc(r.id) + '">驳回</a>'
+          : '<span style="color:var(--text-quaternary);">—</span>';
+        return '<tr data-id="' + esc(r.id) + '">'
+          + '<td class="cell-nowrap">' + esc(r.appliedAt) + '</td>'
+          + '<td><span class="cell-ellipsis" style="max-width:180px;" title="' + esc(r.supplierName) + '">' + esc(r.supplierName) + '</span></td>'
+          + '<td class="cell-nowrap">' + esc(r.channel) + '</td>'
+          + '<td><span class="cell-ellipsis" style="max-width:180px;" title="' + esc(r.reason) + '">' + esc(r.reason) + '</span></td>'
+          + '<td><span class="cell-ellipsis" style="max-width:200px;" title="' + esc(r.note) + '">' + esc(r.note || '—') + '</span></td>'
+          + '<td class="cell-nowrap"><span class="tag ' + st.tag + '">' + st.text + '</span></td>'
+          + '<td class="cell-nowrap">' + (r.reviewer ? esc(r.reviewer) + '<br><span style="font-size:12px;color:var(--text-tertiary);">' + esc(r.reviewedAt) + '</span>' : '—') + '</td>'
+          + '<td><span class="cell-ellipsis" style="max-width:180px;" title="' + esc(r.rejectReason) + '">' + esc(r.rejectReason || '—') + '</span></td>'
+          + '<td style="text-align:right;" class="table-actions">' + ops + '</td>'
+          + '</tr>';
+      }).join('');
+    }
+    if (rrTimer) { clearTimeout(rrTimer); rrTimer = null; }
+    var next = 0;
+    all.forEach(function(r) { if (r.status === 'probing' && r.probeEndsAt && (!next || r.probeEndsAt < next)) next = r.probeEndsAt; });
+    if (next) rrTimer = setTimeout(renderRecoverTable, Math.max(0, next - Date.now()) + 50);
+  }
+  function rrUpdate(id, patch) {
+    var list = rrLoad(), hit = null;
+    list.forEach(function(r) { if (r.id === id) hit = r; });
+    if (!hit || hit.status !== 'pending') { FuloMaToast.warning('该申请已被处理或已撤回'); renderRecoverTable(); return null; }
+    Object.keys(patch).forEach(function(k) { hit[k] = patch[k]; });
+    return rrSave(list) ? hit : null;
+  }
+  var rrRejectingId = null;
+  document.getElementById('rrTbody').addEventListener('click', function(e) {
+    var a = e.target.closest('[data-rr-act]');
+    if (!a) return;
+    var id = a.getAttribute('data-id');
+    var r = rrLoad().filter(function(x) { return x.id === id; })[0];
+    if (!r) return;
+    if (a.getAttribute('data-rr-act') === 'approve') {
+      FuloMaConfirm.show({
+        title: '确认恢复申请',
+        content: '确认供应商「' + esc(r.supplierName) + '」的恢复申请？确认后进入半开探测，放行 10% 流量验证；探测成功恢复订单分配，失败重新熔断。',
+        okText: '确认并进入半开',
+        onOk: function() {
+          var patch = { status:'probing', reviewer:RR_REVIEWER, reviewedAt:rrNow(), probeEndsAt:Date.now() + RR_PROBE_MS };
+          if (!r.supplierId && rrSupplierId(r)) patch.supplierId = rrSupplierId(r);  // 回写，保证两端结算时接收人一致
+          var hit = rrUpdate(id, patch);
+          if (!hit) return;
+          rrNotifyResult(hit, '已确认（进入半开探测）', '平台确认恢复申请');
+          FuloMaStore.add('breakerLogs', { time:rrNow(), supplier:hit.supplierName, supplierId:rrSupplierId(hit), adapter:hit.channel, rule:'—', opType:'人工恢复', operator:RR_REVIEWER, affected:null, carryNote:'半开探测中（10% 流量）', result:'待处理' });
+          renderLogTable();
+          renderRecoverTable();
+          FuloMaToast.success('已确认，供应商进入半开探测');
+        }
+      });
+    } else {
+      rrRejectingId = id;
+      var form = document.getElementById('rrRejectForm');
+      form.reset();
+      FuloMaForm.reset(form);
+      document.getElementById('rrRejectSupplier').textContent = r.supplierName;
+      document.getElementById('rrRejectModal').style.display = 'flex';
+    }
+  });
+  document.getElementById('rrRejectSubmit').addEventListener('click', function() {
+    var form = document.getElementById('rrRejectForm');
+    if (!FuloMaForm.validate(form)) return;
+    var hit = rrUpdate(rrRejectingId, { status:'rejected', reviewer:RR_REVIEWER, reviewedAt:rrNow(), rejectReason:document.getElementById('rrRejectReason').value.trim() });
+    document.getElementById('rrRejectModal').style.display = 'none';
+    rrRejectingId = null;
+    if (!hit) return;
+    rrNotifyResult(hit, '已驳回', hit.rejectReason || '平台驳回恢复申请');
+    renderRecoverTable();
+    FuloMaToast.warning('已驳回恢复申请，供应商保持熔断');
+  });
+  document.getElementById('rrStatusFilter').addEventListener('change', renderRecoverTable);
+  window.addEventListener('storage', function(e) { if (e.key === RR_KEY) renderRecoverTable(); });
 
   // ════════════ Tab 切换 ════════════
   document.querySelectorAll('.tabs-line .tab-item').forEach(function(tab) {
@@ -1114,6 +1377,15 @@
   renderRuleTable();
   renderLogTable();
   renderHealthTable();
+  renderRecoverTable();
+
+  // 深链：工作台待办 supplier-circuit-breaker.html?tab=recover 直达「恢复申请」Tab（侧边栏隐藏本页）
+  (function openTabFromQuery() {
+    var m = /[?&]tab=([\w-]+)/.exec(location.search || '');
+    if (!m) return;
+    var tab = document.querySelector('.tabs-line .tab-item[data-tab-target="tab-' + m[1] + '"]');
+    if (tab) tab.click();
+  })();
 </script>
 </body>
 </html>

@@ -181,7 +181,7 @@
 <!-- 模拟业务事件弹窗（验证跨端触发链路） -->
 <div class="modal-backdrop" id="eventModal" style="display:none;">
   <div class="modal modal--lg">
-    <div class="modal__header"><span>模拟业务事件触发（22 个统一事件）</span><span class="drawer__close" data-modal-close>×</span></div>
+    <div class="modal__header"><span>模拟业务事件触发（<span id="evtTotal">73</span> 个统一事件）</span><span class="drawer__close" data-modal-close>×</span></div>
     <div class="modal__body">
       <div class="fallback-note">事件 → 已发布模版渲染（变量白名单校验）→ 按接收端订阅与渠道开关投递 → 各端收件箱。重复事件按 dedupKey 幂等去重；缺变量或缺多语言版本将拒发并告警。</div>
       <div class="form-item"><label class="form-item__label">业务事件</label>
@@ -472,7 +472,20 @@
     var tSel = document.getElementById('nTemplate').value;
     var TYPE_CAT = {'系统通知':'system','订单通知':'order','结算通知':'fund','售后通知':'aftersale','风控告警':'risk'};
     var nType = document.getElementById('nType').value;
-    FN.sendManual({
+    // 全体 + 引用「平台公告」模版 + 立即发送 → 走事件 system.announcement（按订阅渠道投递 5 端，ref_no 由此生成）；
+    // 此时不再 sendManual，避免每端收件箱同一公告出现两条。事件被拒发（如模版未发布）时回落为手工发送，不阻塞业务。
+    var annSent = false;
+    if (rv === '全体' && tSel === 'system_announcement' && timing === 'now') {
+      try {
+        if (window.FN) {
+          var d = new Date(), pad = function(n){ return (n < 10 ? '0' : '') + n; };
+          var annNo = 'ANN' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+          var annRes = FN.emit('system.announcement', { ref_no: annNo }, { scopes: scopes });
+          annSent = !!(annRes && annRes.ok);
+        }
+      } catch (e) {}
+    }
+    if (!annSent) FN.sendManual({
       title: document.getElementById('nTitle').value.trim(),
       content: document.getElementById('nContent').value.trim(),
       type: nType, category: TYPE_CAT[nType] || 'system',
@@ -771,6 +784,7 @@
   // ── 模拟业务事件：验证「事件 → 模版 → 渠道 → 各端收件箱」闭环 ──
   var evtSel = document.getElementById('evtCode');
   evtSel.innerHTML = FN.EVENTS.map(function(ev){ return '<option value="'+ev.c+'">'+ev.c+' · '+ev.n+'</option>'; }).join('');
+  var evtTotalEl = document.getElementById('evtTotal'); if (evtTotalEl) evtTotalEl.textContent = FN.EVENTS.length;
   function showEvtMeta() {
     var ev = FN.eventOf(evtSel.value); if (!ev) return;
     document.getElementById('evtMeta').innerHTML =

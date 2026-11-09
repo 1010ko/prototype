@@ -84,28 +84,42 @@
 <!-- Detail drawer holder -->
 <div id="detailHolder"></div>
 
-<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="../data/enterprise-ledger.js"></script>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('purchase-order', '采购订单', '采购管理', 'purchase-order.html');
   FuloMaTabs.openTab('purchase-order');
   FuloMaTabs.renderTabs('.nav-bar__tabs', 'purchase-order');
 
   // 订单来源：本企业采购单（type=enterprise，不可退回）
+  // 采购单来源 = TDB.enterprisePurchaseOrders + EntLedger 覆盖层（采购中心新下单、商户端处置、本页付款/取消均持久化，商户端同源可见）
+  if (window.EntLedger) EntLedger.patchBalance(FuloMaEnt);
   var ORDERS = (FuloMaEnt.purchaseOrders ? FuloMaEnt.purchaseOrders() : []).slice();
   function money(n) { return FuloMaEnt.money(n); }
 
   function oid(o) { return o.orderNo || o.id; }
   function oitems(o) { return o.items || []; }
   function oqty(o) { if (o.qty != null) return o.qty; return oitems(o).reduce(function(s,it){ return s + (it.qty||0); }, 0); }
-  function oproduct(o) { if (o.product) return o.product; return oitems(o).map(function(it){ return it.name + (it.qty ? ' ×' + it.qty : ''); }).join('，'); }
+  function prodNameOf(pid) { var l = (window.TDB && (TDB.products || []).concat(TDB.siteProducts || [])) || []; for (var i = 0; i < l.length; i++) if (l[i].id === pid || l[i].productId === pid) return l[i].name; return pid || '—'; }
+  function oproduct(o) {
+    if (o.product) return o.product;
+    if (oitems(o).length) return oitems(o).map(function(it){ return it.name + (it.qty ? ' ×' + it.qty : ''); }).join('，');
+    return (o.productName || prodNameOf(o.productId)) + (o.quantity ? ' ×' + o.quantity : '');
+  }
   function ototal(o) { if (o.amount != null) return o.amount; return oitems(o).reduce(function(s,it){ return s + (it.price||0)*(it.qty||0); }, 0); }
   function otime(o) { var t = String(o.time || o.createdAt || ''); if (t.indexOf('T') > -1) t = t.replace('T', ' '); return t.slice(0, 16); }
 
   // 订单状态映射（企业采购单不可退回；覆盖常见态并含兜底）
   var statusMap = {
     pending:    { text:'待付款', cls:'tag--warning' },
+    pending_pay:{ text:'待付款', cls:'tag--warning' },
+    fulfilling: { text:'发放中', cls:'tag--info' },
+    fulfilled:  { text:'已发放', cls:'tag--success' },
     unpaid:     { text:'待付款', cls:'tag--warning' },
     paid:       { text:'已付款', cls:'tag--info' },
     processing: { text:'处理中', cls:'tag--info' },
@@ -120,8 +134,8 @@
     failed:     { text:'已失败', cls:'tag--default' }
   };
   function statusInfo(s) { return statusMap[s] || { text: s || '未知', cls: 'tag--default' }; }
-  var IS_PENDING = { pending:1, unpaid:1 };
-  var IS_DONE = { completed:1, done:1, delivered:1 };
+  var IS_PENDING = { pending:1, unpaid:1, pending_pay:1 };
+  var IS_DONE = { completed:1, done:1, delivered:1, fulfilled:1 };
   var IS_CANCEL = { cancelled:1, cancel:1, closed:1, expired:1, failed:1 };
 
   function renderTable() {
@@ -190,9 +204,17 @@
         okText: '确认付款',
         onOk: function() {
           var po = ORDERS.filter(function(x){ return String(oid(x)) === String(pid); })[0];
-          if (po) { po.status = 'processing'; po.payMethod = '余额支付'; }
+          // 只有仍为待付款的单才能付款（防重复点击/状态已变化）
+          if (!po || !IS_PENDING[po.status]) { FuloMaToast.warning('订单状态已变化，请刷新'); renderTable(); return; }
+          var need = Number(ototal(po)) || 0, bal = FuloMaEnt.balance ? FuloMaEnt.balance() : 0;
+          if (need > bal) { FuloMaToast.error('账户余额不足（差 ' + money(need - bal) + '），请先充值'); return; }
+          // 状态沿用 TDB 口径 paid（商户端映射为「已支付·待履约」）；扣减钱包增量并持久化
+          po.status = 'paid'; po.payMethod = '余额支付';
+          if (window.EntLedger) { EntLedger.patchPurchase(po.id, { status:'paid', payMethod:'余额支付' }); EntLedger.addDelta(FuloMaEnt.enterpriseId(), po.siteId || FuloMaEnt.siteId(), -need); }
           FuloMaToast.success('付款成功，订单已进入处理中');
           renderTable();
+          try { if (window.FN) FN.emit('purchase.status_changed', { order_no: String(oid(po)), status: '已付款，处理中' },
+            { to: { enterprise: FuloMaEnt.enterpriseId() } }); } catch (e) {}
         }
       });
     }
@@ -205,9 +227,13 @@
         danger: true,
         onOk: function() {
           var co = ORDERS.filter(function(x){ return String(oid(x)) === String(cid); })[0];
-          if (co) co.status = 'cancelled';
+          if (!co || !IS_PENDING[co.status]) { FuloMaToast.warning('订单状态已变化，请刷新'); renderTable(); return; }
+          co.status = 'cancelled';
+          if (window.EntLedger) EntLedger.patchPurchase(co.id, { status:'cancelled' });
           FuloMaToast.success('订单已取消');
           renderTable();
+          try { if (window.FN) FN.emit('purchase.status_changed', { order_no: String(oid(co)), status: '已取消' },
+            { to: { enterprise: FuloMaEnt.enterpriseId() } }); } catch (e) {}
         }
       });
     }

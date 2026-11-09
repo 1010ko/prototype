@@ -99,6 +99,7 @@
             <option value="paid">已支付</option>
             <option value="settled">已结算</option>
             <option value="refunded">已退款</option>
+            <option value="closed">已关闭</option>
           </select>
           <select class="fl-select" id="aoSite" data-placeholder="全部商城站点"></select>
           <button class="btn" id="aoReset">重置</button>
@@ -176,7 +177,8 @@
     pending: { text: '待处理', cls: 'tag--warning' },
     paid: { text: '已支付', cls: 'tag--primary' },
     settled: { text: '已结算', cls: 'tag--success' },
-    refunded: { text: '已退款', cls: 'tag--default' }
+    refunded: { text: '已退款', cls: 'tag--default' },
+    closed: { text: '已关闭', cls: 'tag--default' }
   };
 
   var state = { tab: 'order', page: 1, pageSize: 10, filters: { kw: '', agent: '', status: '', site: '' } };
@@ -224,7 +226,14 @@
     });
   }
 
-  /* 代理汇总：按代理聚合订单与佣金 */
+  /* 订单上的间距佣金仅在归属代理存在直接上级时成立（根代理订单不产生间距佣金） */
+  function gapOf(o) {
+    var a = agentOf(o.agentId);
+    return a && a.parentId ? Number(o.gapAmount || 0) : 0;
+  }
+  function isDead(o) { return o.status === 'refunded' || o.status === 'closed'; }
+
+  /* 代理汇总：按代理聚合「本人订单」与「本人应得佣金」（直接佣金归本人，间距佣金归直接上级） */
   function agentSummary() {
     var base = orders().filter(function (o) {
       var f = state.filters;
@@ -233,10 +242,7 @@
       return true;
     });
     var map = {};
-    base.forEach(function (o) {
-      var a = agentOf(o.agentId);
-      if (!a) return;
-      if (state.filters.agent && a.id !== state.filters.agent) return;
+    function rowOf(a) {
       if (!map[a.id]) {
         map[a.id] = {
           id: a.id, name: a.name, depth: a.depth || 1, siteId: a.siteId,
@@ -244,15 +250,27 @@
           orderCount: 0, amount: 0, direct: 0, gap: 0, pending: 0, settled: 0
         };
       }
-      var s = map[a.id];
+      return map[a.id];
+    }
+    function addEarn(s, o, v) {
+      if (o.status === 'settled') s.settled += v;
+      else if (o.status === 'paid') s.pending += v;
+    }
+    base.forEach(function (o) {
+      var a = agentOf(o.agentId);
+      if (!a) return;
+      var dead = isDead(o);
+      var s = rowOf(a);
       s.orderCount += 1;
-      s.amount += Number(o.amount || 0);
-      s.direct += Number(o.commissionAmount || 0);
-      s.gap += Number(o.gapAmount || 0);
-      if (o.status === 'settled') s.settled += Number(o.commissionAmount || 0) + Number(o.gapAmount || 0);
-      else if (o.status === 'pending' || o.status === 'paid') s.pending += Number(o.commissionAmount || 0) + Number(o.gapAmount || 0);
+      if (o.status !== 'closed') s.amount += Number(o.amount || 0);
+      var d = dead ? 0 : Number(o.commissionAmount || 0);
+      s.direct += d; addEarn(s, o, d);
+      var p = a.parentId ? agentOf(a.parentId) : null;
+      var g = dead ? 0 : gapOf(o);
+      if (p && g) { var ps = rowOf(p); ps.gap += g; addEarn(ps, o, g); }
     });
     return Object.keys(map).map(function (k) { return map[k]; })
+      .filter(function (s) { return !state.filters.agent || s.id === state.filters.agent; })
       .sort(function (x, y) { return (y.direct + y.gap) - (x.direct + x.gap); });
   }
 
@@ -269,9 +287,9 @@
     var list = orders();
     var cards = [
       { label: '代理订单数', value: list.length, sub: '含已退款订单' },
-      { label: '成交金额', value: money(list.reduce(function (s, o) { return s + Number(o.amount || 0); }, 0)), sub: '订单实付合计' },
-      { label: '直接佣金', value: money(list.reduce(function (s, o) { return s + Number(o.commissionAmount || 0); }, 0)), sub: '归属代理本人' },
-      { label: '间距佣金', value: money(list.reduce(function (s, o) { return s + Number(o.gapAmount || 0); }, 0)), sub: '归直接上级（仅一层）' }
+      { label: '成交金额', value: money(list.reduce(function (s, o) { return s + (o.status === 'pending' || o.status === 'closed' ? 0 : Number(o.amount || 0)); }, 0)), sub: '已支付订单实付合计（含已退款）' },
+      { label: '直接佣金', value: money(list.reduce(function (s, o) { return s + (isDead(o) ? 0 : Number(o.commissionAmount || 0)); }, 0)), sub: '归属代理本人（不含已取消）' },
+      { label: '间距佣金', value: money(list.reduce(function (s, o) { return s + (isDead(o) ? 0 : gapOf(o)); }, 0)), sub: '归直接上级（仅一层）' }
     ];
     document.getElementById('aoKpi').innerHTML = cards.map(function (c) {
       return '<div class="kpi-card"><div class="kpi-card__label">' + esc(c.label) + '</div>'
@@ -313,7 +331,7 @@
         var a = agentOf(o.agentId);
         var parent = a && a.parentId ? agentOf(a.parentId) : null;
         var st = ORDER_STATUS[o.status] || { text: o.status, cls: 'tag--default' };
-        var refunded = o.status === 'refunded';
+        var refunded = isDead(o);
         return '<tr data-id="' + esc(o.id) + '">'
           + '<td><div class="cell-strong">' + esc(o.id) + '</div><div class="cell-sub">' + esc(o.orderId || '—') + '</div></td>'
           + '<td>' + esc(a ? a.name : o.agentId) + '</td>'
@@ -323,8 +341,8 @@
           + '<td>' + esc(accountName(o.accountId)) + '</td>'
           + '<td style="font-size:12px;">' + esc(productName(o.productId)) + '</td>'
           + '<td class="num-right"><span class="ao-num">' + money(o.amount) + '</span></td>'
-          + '<td class="num-right"><span class="ao-num">' + (refunded ? '<span class="text-muted">已取消</span>' : money(o.commissionAmount) + '<div class="ao-chain">' + rate(o.commissionRate) + '</div>') + '</span></td>'
-          + '<td class="num-right"><span class="ao-num">' + (refunded ? '<span class="text-muted">已取消</span>' : (parent ? money(o.gapAmount) + '<div class="ao-chain">' + rate(o.gapRate) + '</div>' : '<span class="text-muted">无上级</span>')) + '</span></td>'
+          + '<td class="num-right"><span class="ao-num">' + (refunded ? '<span class="text-muted">' + (o.status === 'closed' ? '无佣金' : '已取消') + '</span>' : money(o.commissionAmount) + '<div class="ao-chain">' + rate(o.commissionRate) + '</div>') + '</span></td>'
+          + '<td class="num-right"><span class="ao-num">' + (refunded ? '<span class="text-muted">' + (o.status === 'closed' ? '无佣金' : '已取消') + '</span>' : (parent ? money(o.gapAmount) + '<div class="ao-chain">' + rate(o.gapRate) + '</div>' : '<span class="text-muted">无上级</span>')) + '</span></td>'
           + '<td>' + tag(st.cls, st.text) + '</td>'
           + '<td style="font-size:12px;color:var(--text-tertiary);">' + esc(fmtDT(o.createdAt)) + '</td>'
           + '</tr>';

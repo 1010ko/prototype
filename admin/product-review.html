@@ -266,6 +266,7 @@
 
 <script src="fuloma-design.js?v=20261106"></script>
 <script src="dictionaries.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('product-review', '商品审核', '商品管理', 'product-review.html');
   FuloMaTabs.openTab('product-review');
@@ -420,6 +421,21 @@
     FuloMaStore.update('product-reviews', id, patch);
     renderKPI();
     renderTable();
+    if (status === 'approved' || status === 'rejected') notifyReview(id, status, rejectReason);
+  }
+
+  /* 商品审核结果 → 提交商户。种子为平台 SPU，无提交商户 ID 时不发（避免广播给全部商户） */
+  function notifyReview(id, status, rejectReason) {
+    try {
+      var p = FuloMaStore.get('product-reviews', id);
+      var mid = p && (p.merchantId || p.submitterMerchantId);
+      if (!window.FN || !mid) return;
+      FN.emit('product.review_result', {
+        product_name: p.name || p.sku || id,
+        status: status === 'approved' ? '已通过' : '已驳回',
+        reason: status === 'approved' ? '审核通过' : (rejectReason || '—')
+      }, { to: { merchant: mid }, ref: id + ':' + status + ':' + Date.now() }); /* 可重新提交多轮审核：每次决定都是独立通知 */
+    } catch (e) {}
   }
 
   function openRejectModal(id) {

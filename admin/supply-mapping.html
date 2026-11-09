@@ -361,7 +361,10 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('supply-mapping', '供货映射', '商品管理', 'supply-mapping.html');
   FuloMaTabs.openTab('supply-mapping');
@@ -389,7 +392,28 @@
     { id:'MAP-017', name:'Free Fire 100+10-接口', supplier:'G2A 全球数字商品', adapter:'manual', adapterType:'manual', cost:'$ 0.98', status:'mapped', auditStatus:'approved', sku:'RG-GM-FREEFIRE-100', productName:'Free Fire 100 + 10 Diamonds', spuCode:'SPU-FR-100', flags:['🇺🇸'], spec:'100+10 Diamonds', costPrice:'$ 0.98', createdAt:'2025-10-22' },
     { id:'MAP-018', name:'Free Fire 100+10-备用', supplier:'CodesWholesale Digital Distribution', adapter:'manual', adapterType:'manual', cost:'$ 1.02', status:'expired', auditStatus:'rejected', sku:'RG-GM-FREEFIRE-100', productName:'Free Fire 100 + 10 Diamonds', spuCode:'SPU-FR-100', flags:['🇺🇸'], spec:'100+10 Diamonds', costPrice:'$ 1.02', createdAt:'2025-12-03' },
   ];
+  /* 供应商统一按注册表 FSR：映射记录补 supplierId、名称取 FSR.name；筛选/编辑下拉的值同步规范为注册表名称，名称比较两侧一致 */
+  if (window.FSR) {
+    FSR.normalizeRows(SEED_MAPPINGS, 'supplier', 'supplierId');
+    ['mSupplier', 'mmSupplier'].forEach(function (sid) {
+      var sel = document.getElementById(sid); if (!sel) return;
+      Array.prototype.forEach.call(sel.options, function (o) { var id = o.value && FSR.idByName(o.value); if (id) { o.value = FSR.name(id); o.textContent = FSR.name(id); } });
+    });
+  }
   FuloMaStore.init('supplyMappings', SEED_MAPPINGS);
+
+  /* 供应商 ID：记录 supplierId 优先，否则经注册表 FSR.idByName 解析名称（兼容各写法）。解析不到时不发，避免广播 */
+  function notifyMappingResult(m, approved) {
+    try {
+      var sid = m && (m.supplierId || (window.FSR ? FSR.idByName(m.supplier) : ''));
+      if (!window.FN || !sid) return;
+      FN.emit('supply_mapping.result', {
+        product_name: m.name || m.productName || m.id,
+        status: approved ? '已通过' : '已驳回',
+        reason: approved ? '审核通过' : '—'
+      }, { to: { supplier: sid }, ref: m.id + ':' + (approved ? 'approved' : 'rejected') });
+    } catch (e) {}
+  }
 
   // ── FuloMaStore: supply mapping groups（12 个 SKU 组，含 2 个未配供货的空组）──
   var SEED_MAPPING_GROUPS = [
@@ -650,6 +674,8 @@
     FuloMaStore.update('supplyMappings', id, {
       name: document.getElementById('mmName').value.trim(),
       supplier: document.getElementById('mmSupplier').value,
+      /* 改了供应商要同步 supplierId，否则审核通知仍投给原供应商 */
+      supplierId: window.FSR ? FSR.idByName(document.getElementById('mmSupplier').value) : (m.supplierId || ''),
       adapter: document.getElementById('mmAdapter').value,
       cost: document.getElementById('mmCost').value.trim(),
       costPrice: document.getElementById('mmCostPrice').value.trim(),
@@ -660,6 +686,11 @@
     closeMappingModal();
     renderKPI();
     renderMappingTable();
+    /* 编辑弹窗也可直接改审核状态：仅当由「待审核」改为通过/驳回时视为审核动作并通知 */
+    var mNew = FuloMaStore.get('supplyMappings', id);
+    if (m.auditStatus === 'pending' && mNew && (mNew.auditStatus === 'approved' || mNew.auditStatus === 'rejected')) {
+      notifyMappingResult(mNew, mNew.auditStatus === 'approved');
+    }
     FuloMaToast.success('映射「' + id + '」已更新');
   });
 
@@ -699,6 +730,7 @@
               : { auditStatus: 'rejected', status: 'expired' });
             renderKPI();
             renderMappingTable();
+            notifyMappingResult(FuloMaStore.get('supplyMappings', m.id), isApprove);
             FuloMaToast.success('供货项「' + m.name + '」审核已' + (isApprove ? '通过' : '驳回'));
           }
         });
@@ -912,6 +944,7 @@
       id: 'MAP-' + Date.now(),
       name: item.name,
       supplier: item.supplier,
+      supplierId: item.supplierId || (window.FSR ? FSR.idByName(item.supplier) : ''),
       adapter: 'manual',
       adapterType: 'manual',
       cost: item.cost,

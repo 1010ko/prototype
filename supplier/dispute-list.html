@@ -691,7 +691,11 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/supplier-requests.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
 // ── 数据初始化 ──────────────────────────────────────────────
 (function() {
@@ -708,8 +712,33 @@
     { id: 'D20260724009', orderNo: 'PO20260724022', goods: 'Apple Gift Card $50', type: 'card_invalid', typeText: '卡密无效', amount: 360.00, status: 'confirmed', statusText: '确认我方责任', remainSec: 0, createdAt: '2026-07-24 15:45', platformNote: '供应商确认卡密批次异常，已扣减结算款 HK$360。', canAppeal: true },
     { id: 'D20260724010', orderNo: 'PO20260724030', goods: 'Steam Wallet $10', type: 'other', typeText: '其他', amount: 64.00, status: 'confirmed', statusText: '确认我方责任', remainSec: 0, createdAt: '2026-07-24 17:00', platformNote: '其他原因，已扣减结算款 HK$64。', canAppeal: false }
   ];
-  FuloMaStore.init('disputeList', seed);
+  // D-11：争议单与平台 admin/refund-monitor.html?tab=dispute|appeal 共用 SupplierRequests 'dispute'（localStorage['fuloma:sr:disputes:v1']）
+  var sid = SupplierRequests.supplierId();
+  seed.forEach(function(d) {
+    d.supplierId = sid; d.origin = 'dispute-list'; d.stage = 'dispute';
+    if (d.status === 'confirmed') { d.settleDeduct = true; d.deductAmount = d.amount; }
+  });
+  SupplierRequests.mergeSeed('dispute', seed);
+  FuloMaStore.init('disputeList', []);
+  dlReload();
 })();
+
+function dlReload() {
+  FuloMaStore._data['disputeList'] = SupplierRequests.mine('dispute').filter(function(d) { return d.origin === 'dispute-list'; });
+}
+// 写共享存储（带状态守卫）+ 本页内存；from = 允许的当前状态
+function dlUpdate(id, from, patch) {
+  var r = SupplierRequests.transition('dispute', id, from, patch);
+  if (!r) { dlReload(); renderStats(); renderTable(); FuloMaToast.warning('争议单状态已变化（平台可能已处理），请查看最新状态'); return null; }
+  FuloMaStore.update('disputeList', id, patch);
+  return r;
+}
+function dlSupplierName() { return SupplierRequests.supplierName(); }
+function dlNotifyResponded(d) {
+  try { if (window.FN) FN.emit('dispute.responded', { ref_no: d.id, order_no: d.orderNo || '—', supplier_name: dlSupplierName() }, { to: { platform: '*' } }); } catch (e) {}
+}
+// 平台裁决 / 复核后同步
+window.addEventListener('storage', function(e) { if (e.key === SupplierRequests.KEYS.dispute) { dlReload(); renderStats(); renderTable(); } });
 
 // ── 状态映射 ──────────────────────────────────────────────
 var STATUS_MAP = {
@@ -981,7 +1010,9 @@ function submitAppeal() {
     okText: '确认提交',
     onOk: function() {
       // 更新状态：申诉后变为平台审核中
-      FuloMaStore.update('disputeList', currentAppealId, { status: 'reviewing', statusText: '平台审核中', canAppeal: false, platformNote: '供应商已发起申诉，平台 72 小时内复核。' });
+      var ap = dlUpdate(currentAppealId, ['confirmed'], { status: 'reviewing', statusText: '平台审核中', stage: 'appeal', canAppeal: false, appealReason: reason, appealAt: SupplierRequests.now(), platformNote: '供应商已发起申诉，平台 72 小时内复核。' });
+      if (!ap) { closeModal('appealModal'); return; }
+      try { if (window.FN) FN.emit('appeal.submitted', { ref_no: ap.id, supplier_name: dlSupplierName(), reason: reason }, { to: { platform: '*' }, ref: ap.id + ':appeal' }); } catch (e) {}
       closeModal('appealModal');
       renderStats();
       renderTable();
@@ -1071,10 +1102,12 @@ function submitVerifyEvidence() {
     content: '提交后平台将在 72 小时内审核您的证据。确认提交？',
     okText: '确认提交',
     onOk: function() {
-      FuloMaStore.update('disputeList', currentVerifyId, {
-        status: 'reviewing', statusText: '平台审核中',
+      var vr = dlUpdate(currentVerifyId, ['pending'], {
+        status: 'reviewing', statusText: '平台审核中', stage: 'dispute', responseType: 'verify', responseNote: explanation, respondedAt: SupplierRequests.now(),
         platformNote: '供应商已提交核实证据和说明，平台审核中，预计 72 小时内出判定。'
       });
+      if (!vr) { closeModal('verifyModal'); return; }
+      dlNotifyResponded(vr);
       closeModal('verifyModal');
       renderStats();
       renderTable();
@@ -1097,10 +1130,14 @@ function confirmResponsibility() {
     okDanger: true,
     onOk: function() {
       var d = FuloMaStore.get('disputeList', currentVerifyId);
-      FuloMaStore.update('disputeList', currentVerifyId, {
-        status: 'confirmed', statusText: '确认我方责任', canAppeal: true,
+      // 供应商自认责任：结算扣减标记；自认不可再申诉（原逻辑 canAppeal:true 与「此操作不可撤销」矛盾，已修正）
+      var cr = dlUpdate(currentVerifyId, ['pending'], {
+        status: 'confirmed', statusText: '确认我方责任', canAppeal: false, responseType: 'self_confirm', responseNote: explanation.value.trim(), respondedAt: SupplierRequests.now(),
+        settleDeduct: true, deductAmount: d.amount, decision: { result: 'supplier', note: '供应商自认责任', at: SupplierRequests.now(), by: dlSupplierName() },
         platformNote: '供应商确认存在交付问题，已扣减结算款 HK$' + d.amount.toFixed(2) + '，记录违约次数 1 次。'
       });
+      if (!cr) { closeModal('verifyModal'); return; }
+      dlNotifyResponded(cr);
       closeModal('verifyModal');
       renderStats();
       renderTable();
@@ -1180,10 +1217,12 @@ function submitCounterEvidence() {
     content: '提交后平台将在 72 小时内审核您的反证材料。确认提交？',
     okText: '确认提交',
     onOk: function() {
-      FuloMaStore.update('disputeList', currentCounterId, {
-        status: 'reviewing', statusText: '平台审核中',
+      var cv = dlUpdate(currentCounterId, ['pending'], {
+        status: 'reviewing', statusText: '平台审核中', stage: 'dispute', responseType: 'counter', responseNote: explanation, respondedAt: SupplierRequests.now(),
         platformNote: '供应商已提交反证材料和说明，平台审核中，预计 72 小时内出判定。'
       });
+      if (!cv) { closeModal('counterModal'); return; }
+      dlNotifyResponded(cv);
       closeModal('counterModal');
       renderStats();
       renderTable();
@@ -1198,6 +1237,8 @@ var selectedSettlement = null;
 function openNegotiate(id) {
   var d = FuloMaStore.get('disputeList', id);
   if (!d) return;
+  // 补状态守卫：仅「待我核实」可提交协商方案（原逻辑任何状态都可打开）
+  if (d.status !== 'pending') { FuloMaToast.warning('该争议当前状态不可提交协商方案'); return; }
   currentNegotiateId = id;
   selectedSettlement = null;
   var body = document.getElementById('negotiateBody');
@@ -1284,10 +1325,12 @@ function submitNegotiation() {
     content: '方案：' + schemeMap[selectedSettlement] + '。提交后平台将审核协商方案，确认提交？',
     okText: '确认提交',
     onOk: function() {
-      FuloMaStore.update('disputeList', currentNegotiateId, {
-        status: 'reviewing', statusText: '平台审核中',
+      var ng = dlUpdate(currentNegotiateId, ['pending'], {
+        status: 'reviewing', statusText: '平台审核中', stage: 'dispute', responseType: 'negotiate', responseNote: '协商方案：' + schemeMap[selectedSettlement] + (selectedSettlement === 'partial' ? '（退款 HK$' + document.getElementById('partialAmount').value.trim() + '）' : '') + (selectedSettlement === 'reject' ? '（' + document.getElementById('rejectReason').value.trim() + '）' : ''), respondedAt: SupplierRequests.now(),
         platformNote: '供应商已提交协商方案（' + schemeMap[selectedSettlement] + '），平台审核中。'
       });
+      if (!ng) { closeModal('negotiateModal'); return; }
+      dlNotifyResponded(ng);
       closeModal('negotiateModal');
       renderStats();
       renderTable();

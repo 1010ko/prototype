@@ -298,7 +298,7 @@ var FULOMA_MENU = [
   // ── 订单中心 ──
   { group: '订单中心', items: [
     { key: 'mall-orders', href: 'mall-orders.html', label: '商城订单', svg: _ICON.orders, modes: ['mall'] },
-    { key: 'mall-recharge-orders', href: 'mall-recharge-orders.html', label: '充值订单', svg: _ICON.fund, modes: ['mall'] },
+    { key: 'mall-recharge-orders', href: 'mall-recharge-orders.html', label: '充值订单', svg: _ICON.fund, modes: ['mall', 'api'] },
     { key: 'after-sales-review', href: 'after-sales-review.html', label: '售后审核', svg: _ICON.afterSale, modes: ['mall'] },
     { key: 'withdraw-review', href: 'withdraw-review.html', label: '提现审核', svg: _ICON.commission, modes: ['mall'] },
     { key: 'distribution-orders', href: 'distribution-orders.html', label: '分销订单', svg: _ICON.distribution, modes: ['mall'] },
@@ -342,7 +342,7 @@ var FULOMA_MENU = [
   ]},
   // ── 账号管理 ──
   { group: '账号管理', items: [
-    { key: 'account-overview', href: 'account-overview.html', label: '账户总览', svg: _ICON.acctOverview, modes: ['api'] },
+    { key: 'account-overview', href: 'account-overview.html', label: '账户总览', svg: _ICON.acctOverview, modes: ['mall', 'api'] },
     { key: 'account-info', href: 'account-info.html', label: '账号信息', svg: _ICON.accountInfo }
   ]},
   // ── 财务管理 ──
@@ -402,13 +402,26 @@ var FuloMaTenant = (function () {
   function isMall() { return mode() === 'mall'; }
   function isApi() { return mode() === 'api'; }
 
-  /* 当前商户 ID */
-  function merchantId() {
-    var s = _ss('mockMerchantId', '');
-    if (s) { _ls(KEY.merchant, s); return s; }
-    var l = _ls(KEY.merchant, '');
-    if (l) return l;
+  /* 当前商户 ID（商户端唯一来源；TDBH.merchantId / FMR.current 均委托此处）
+     顺序：登录写入的 sessionStorage('mockMerchantId') → localStorage('fuloma:current-merchant-id')
+           → 当前经营模式下首个 active 商户（api → m001 / mall → m002）
+     候选值须存在于 TDB 且经营模式与当前登录模式一致，避免页面残留的演示覆盖值串号 */
+  function _validMerchant(id) {
+    var list = (window.TDB && window.TDB.merchants) || [];
+    if (!list.length) return true; /* TDB 未加载时不校验 */
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].mode === mode();
+    return false;
+  }
+  function _defaultMerchant() {
+    var list = (window.TDB && window.TDB.merchants) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].mode === mode() && list[i].status === 'active') return list[i].id;
     return mode() === 'api' ? 'm001' : 'm002';
+  }
+  function merchantId() {
+    var s = _ss('mockMerchantId', '') || _ls(KEY.merchant, '');
+    var id = (s && _validMerchant(s)) ? s : _defaultMerchant();
+    try { localStorage.setItem(KEY.merchant, id); } catch (e) {}
+    return id;
   }
 
   /* 当前商户对象（需已加载 data/tenant-db.js） */
@@ -907,23 +920,41 @@ function fyNotifyWrite(db) {
   try { localStorage.setItem('fuloma:notify:v1', JSON.stringify(db)); } catch (e) { }
   try { window.dispatchEvent(new CustomEvent('fuloma:notify:change')); } catch (e) { }
 }
+/* 2026-11-09：全体消息按当前商户记状态（m.states），定向消息只处理发给当前商户的 */
+function fyNotifySet(m, st, onlyUnread) {
+  var me = null; try { me = window.FuloMaTenant ? FuloMaTenant.merchantId() : null; } catch (e) { }
+  var all = !m.receiverId || m.receiverId === '*';
+  if (me && !all && String(m.receiverId) !== String(me)) return;
+  var cur = (all && me && m.states && m.states[me]) || m.readState;
+  if (onlyUnread && cur !== 'unread') return;
+  if (all && me) { m.states = m.states || {}; m.states[me] = st; } else m.readState = st;
+}
 function fyNotifyMarkRead(id) {
   if (window.FN) { FN.markRead(id); return; }
   var db = fyNotifyDb();
-  (db.messages || []).forEach(function (m) { if (String(m.id) === String(id) && m.readState === 'unread') m.readState = 'read'; });
+  (db.messages || []).forEach(function (m) { if (String(m.id) === String(id)) fyNotifySet(m, 'read'); });
   fyNotifyWrite(db);
 }
 function fyNotifyMarkAll(scope) {
   if (window.FN) { FN.markAllRead(scope); return; }
   var db = fyNotifyDb();
-  (db.messages || []).forEach(function (m) { if (m.scope === scope && m.readState === 'unread') m.readState = 'read'; });
+  (db.messages || []).forEach(function (m) { if (m.scope === scope) fyNotifySet(m, 'read', true); });
   fyNotifyWrite(db);
 }
 function syncNotifyBadge(dropdown) {
   var db = fyNotifyDb();
   var scope = 'merchant';
+  /* 2026-11-09：只显示「本端 + 发给当前商户或全体」；全体消息按商户记已读（m.states） */
+  var me = null;
+  try { me = (window.FN && FN.identity) ? FN.identity(scope) : (window.FuloMaTenant ? FuloMaTenant.merchantId() : null); } catch (e) { }
   var msgs = (db.messages || []).filter(function (m) {
+    var all = !m.receiverId || m.receiverId === '*';
+    if (me && !all && String(m.receiverId) !== String(me)) return false;
+    if (all && me && m.states && m.states[me]) m = Object.assign({}, m, { readState: m.states[me] });
     return m.scope === scope && m.readState !== 'deleted' && !m.deferred;
+  }).map(function (m) {
+    var all = !m.receiverId || m.receiverId === '*';
+    return (all && me && m.states && m.states[me]) ? Object.assign({}, m, { readState: m.states[me] }) : m;
   }).sort(function (a, b) { return (b.time || '') > (a.time || '') ? 1 : -1; });
   var unread = msgs.filter(function (m) { return m.readState === 'unread'; }).length;
   if (dropdown) {
@@ -1061,8 +1092,38 @@ function FuloMaStore(key) {
   if (!FuloMaStore._data[key]) FuloMaStore._data[key] = [];
 }
 FuloMaStore._data = {};
-FuloMaStore.init = function(key, seedData) {
+// 持久化（2026-11-09 D-06）：仅白名单集合 + 调用方显式 {persist:true} 时生效，其余集合保持纯内存（零回归）。
+//   recharges：商户预充值单，与平台端 admin/recharge-management 共用 localStorage key「FuloMaStore:recharges」
+//   balance  ：预付余额（与 recharges._credited 成对持久化，避免刷新后已入账金额丢失）
+FuloMaStore._persist = {};
+FuloMaStore._LS_PREFIX = 'FuloMaStore:';
+FuloMaStore._PERSIST_KEYS = { recharges: true, balance: true };
+FuloMaStore.init = function(key, seedData, opts) {
+  // balance 按商户拆分为 'balance:<商户ID>'（data/merchant-registry.js FMR.balanceKey），同属白名单
+  var persist = !!(opts && opts.persist && (FuloMaStore._PERSIST_KEYS[key] || /^balance:[\w-]+$/.test(key)));
+  FuloMaStore._persist[key] = persist;
+  if (persist) {
+    try {
+      var stored = localStorage.getItem(FuloMaStore._LS_PREFIX + key);
+      if (stored) {
+        var parsed = JSON.parse(stored);
+        // 数组集合：补入存储中缺失的种子记录（按 id），使商户端与平台端种子并存
+        if (Array.isArray(parsed) && Array.isArray(seedData)) {
+          var ids = {};
+          parsed.forEach(function(it) { if (it && it.id) ids[it.id] = true; });
+          seedData.forEach(function(it) { if (it && it.id && !ids[it.id]) parsed.push(it); });
+        }
+        this._data[key] = parsed;
+        FuloMaStore._sync(key);
+        return;
+      }
+    } catch (e) { /* 解析失败回落种子 */ }
+  }
   if (!this._data[key] || !this._data[key].length) this._data[key] = seedData || [];
+};
+FuloMaStore._sync = function(key) {
+  if (!FuloMaStore._persist[key]) return;
+  try { localStorage.setItem(FuloMaStore._LS_PREFIX + key, JSON.stringify(FuloMaStore._data[key])); } catch (e) {}
 };
 FuloMaStore.list = function(key, filterFn) {
   var data = this._data[key] || [];
@@ -1079,13 +1140,21 @@ FuloMaStore.add = function(key, item) {
   if (!this._data[key]) this._data[key] = [];
   item.id = item.id || ('id_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5));
   this._data[key].unshift(item);
+  FuloMaStore._sync(key);
   return item;
 };
 FuloMaStore.update = function(key, id, updates) {
   var data = this._data[key] || [];
+  // 单例对象集合（如 balance）：直接合并（原实现对对象调用 findIndex 会抛错）
+  if (!Array.isArray(data)) {
+    this._data[key] = Object.assign(data, updates);
+    FuloMaStore._sync(key);
+    return this._data[key];
+  }
   var idx = data.findIndex(function(item) { return item.id === id; });
   if (idx !== -1) {
     data[idx] = Object.assign({}, data[idx], updates);
+    FuloMaStore._sync(key);
     return data[idx];
   }
   return null;
@@ -1366,17 +1435,9 @@ FuloMaTableScroll = {
         // 移除原有 onclick 以免双重触发
         item.removeAttribute('onclick');
       }
-      // 3. mall 模式「账户总览」改指资金账户（OQ-5：account-overview 仅 api 可见后的全局死链治理）
+      // 3. 「账户总览」两种模式均指向 account-overview.html（D-06，2026-11-09：账户总览 mall/api 均可用，OQ-5 改指资金账户的旧逻辑作废）
       if (text === '账户总览') {
-        var __m = (typeof fulomaMerchantMode === 'function') ? fulomaMerchantMode() : 'mall';
-        if (__m === 'mall') {
-          item.setAttribute('href', 'fund-account.html');
-          Array.prototype.forEach.call(item.childNodes, function(n) {
-            if (n.nodeType === 3 && n.textContent.indexOf('账户总览') !== -1) {
-              n.textContent = n.textContent.replace('账户总览', '资金账户');
-            }
-          });
-        }
+        item.setAttribute('href', 'account-overview.html');
       }
     });
   }

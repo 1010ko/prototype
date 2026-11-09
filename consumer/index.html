@@ -11,6 +11,7 @@
   <script src="../data/tenant-db.js?v=3"></script><script src="../data/tdb-helpers.js?v=3"></script>
   <script src="../data/platform-info.js"></script>
   <script src="common.js?v=10"></script>
+  <script src="../data/notification-center.js"></script>
   <link rel="stylesheet" href="consumer.css?v=4">
 
   <style>
@@ -192,7 +193,7 @@
           claim_all: '一键领取全部', claimed_all: '已全部领取',
           popup_close: '暂不需要', popup_view: '查看我的优惠券',
           gift_title: '福利礼包', view_all_coupons: '查看全部优惠券',
-          grab: '立即领取', claimed_btn: '已领取', soldout: '已抢完', limit_reached: '已达限领',
+          grab: '立即领取', claimed_btn: '已领取', soldout: '已抢完', expired: '已过期', toast_expired: '该券已过期，看看其他券吧', limit_reached: '已达限领',
           left_label: '剩余 {0} 张', cond_min: '满{0}可用', cond_free: '无门槛', valid_to: '有效期至',
           toast_claimed: '领取成功，券已放入可用券包', toast_soldout: '手慢了，该券已被抢完', toast_limit: '已达限领数量，看看其他券吧',
           empty_gift: '暂无可领取的优惠券'
@@ -218,7 +219,7 @@
           claim_all: 'Claim All', claimed_all: 'All Claimed',
           popup_close: 'Not Now', popup_view: 'My Coupons',
           gift_title: 'Bonus Packs', view_all_coupons: 'View all coupons',
-          grab: 'Claim', claimed_btn: 'Claimed', soldout: 'Sold Out', limit_reached: 'Limit Reached',
+          grab: 'Claim', claimed_btn: 'Claimed', soldout: 'Sold Out', expired: 'Expired', toast_expired: 'This coupon has expired', limit_reached: 'Limit Reached',
           left_label: '{0} left', cond_min: 'Min. spend {0}', cond_free: 'No minimum', valid_to: 'Valid until',
           toast_claimed: 'Claimed! Coupon added to your wallet', toast_soldout: 'Too late — this coupon is sold out', toast_limit: 'Claim limit reached for this coupon',
           empty_gift: 'No coupons to claim right now'
@@ -244,7 +245,7 @@
           claim_all: 'すべて受け取る', claimed_all: '受取済み',
           popup_close: '今は不要', popup_view: 'クーポンを見る',
           gift_title: '特典パック', view_all_coupons: 'すべてのクーポンを見る',
-          grab: '受け取る', claimed_btn: '受取済み', soldout: '売り切れ', limit_reached: '上限到達',
+          grab: '受け取る', claimed_btn: '受取済み', soldout: '売り切れ', expired: '期限切れ', toast_expired: 'このクーポンは期限切れです', limit_reached: '上限到達',
           left_label: '残り {0} 枚', cond_min: '{0}以上で利用可', cond_free: '条件なし', valid_to: '有効期限',
           toast_claimed: '受け取りました。クーポンに追加しました', toast_soldout: 'このクーポンは売り切れました', toast_limit: 'このクーポンの受取上限に達しました',
           empty_gift: '受け取れるクーポンはありません'
@@ -346,7 +347,9 @@
     });
   }
   /* 可领判定：有剩余且未达限领 */
-  function claimable(c) { return c.left > 0 && c.claimed < c.limit; }
+  /* 过期判定：有效期（expiry，含当日）早于今天或状态为 expired 即不可领 */
+  function claimExpired(c) { return c.status === 'expired' || (!!c.expiry && String(c.expiry) < claimToday()); }
+  function claimable(c) { return !claimExpired(c) && c.left > 0 && c.claimed < c.limit; }
   /* 领取校验（left>0、claimed<limit、防连点）→ 更新 claimed/left → 写回 localStorage */
   function doClaim(id) {
     if (CLAIM_BUSY[id]) return { ok: false, reason: 'busy' };
@@ -362,7 +365,9 @@
     var left = (typeof store.left[id] === 'number') ? store.left[id] : seed.left;
     var claimed = store.claimed[id] || 0;
     var res;
-    if (left <= 0) {
+    if (claimExpired(seed)) {
+      res = { ok: false, reason: 'expired' };
+    } else if (left <= 0) {
       res = { ok: false, reason: 'soldout' };
     } else if (claimed >= seed.limit) {
       res = { ok: false, reason: 'limit' };
@@ -371,6 +376,12 @@
       store.claimed[id] = claimed + 1;
       claimWriteStore(store);
       res = { ok: true };
+      /* 通知：领券账号（游客 / 未登录不发；ref 带张序，限领 2 张时每张各一条） */
+      try {
+        var acc = FY.tenant.account();
+        if (window.FN && acc && acc.id) FN.emit('coupon.received', { amount: FY.tenant.money(seed.value), time: seed.expiry || '—' },
+          { to: { consumer: String(acc.id) }, scopes: ['consumer'], ref: id + '#' + (claimed + 1) });
+      } catch (e) {}
     }
     CLAIM_BUSY[id] = false;
     return res;
@@ -393,7 +404,9 @@
     var name = c.name[lang] || c.name.zh;
     var cond = c.min > 0 ? FY.t('cond_min').replace('{0}', FY.utils.formatMoney(c.min)) : FY.t('cond_free');
     var btn;
-    if (c.left <= 0) {
+    if (claimExpired(c)) {
+      btn = '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" disabled>' + FY.t('expired') + '</button>';
+    } else if (c.left <= 0) {
       btn = '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" disabled>' + FY.t('soldout') + '</button>';
     } else if (c.claimed >= c.limit) {
       btn = '<button type="button" class="fx-btn fx-btn--tonal fx-btn--sm" disabled><i class="fa-solid fa-check"></i>' + FY.t('claimed_btn') + '</button>';
@@ -506,6 +519,8 @@
       FY.toast.show(FY.t('toast_soldout'), 'warning');
     } else if (res.reason === 'limit') {
       FY.toast.show(FY.t('toast_limit'), 'warning');
+    } else if (res.reason === 'expired') {
+      FY.toast.show(FY.t('toast_expired'), 'warning');
     } else {
       btn.disabled = false; /* 未知异常恢复按钮，便于重试 */
       return;

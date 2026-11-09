@@ -337,8 +337,11 @@
     </div>
   </div>
 </div>
-<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════
    商品发放 — 发放列表 + 4步向导（两阶段架构）
@@ -1261,6 +1264,22 @@ function finishDistribution() {
   });
   wizard.distributing = false;
   FuloMaToast.success('发放任务已创建，' + (isH5 ? '客户可通过 H5 链接领取' : '权益已直接到账') + '，领取链接 ' + buildClaimLink(newId));
+  // 直充（非 H5）= 发放完成：通知发起企业 + 有消费账号的领取人（按邮箱映射 TDB.accounts，无账号只走邮件不发站内信）；
+  // H5 领取模式到账发生在客户领取时（系统事件），此处不发
+  if (!isH5) {
+    try {
+      if (window.FN) {
+        var accs = (window.TDB && window.TDB.accounts) || [], accIds = [];
+        wizard.customers.forEach(function (c) {
+          var em = (c.email || '').toLowerCase();
+          for (var ai = 0; em && ai < accs.length; ai++) if ((accs[ai].email || '').toLowerCase() === em && accIds.indexOf(accs[ai].id) < 0) accIds.push(accs[ai].id);
+        });
+        var to = { enterprise: FuloMaEnt.enterpriseId() }, scopes = ['enterprise'];
+        if (accIds.length) { to.consumer = accIds; scopes.push('consumer'); }
+        FN.emit('distribution.delivered', { ref_no: newId, product_name: items.map(function (i) { return i.name; }).join('、') || '商品权益' }, { to: to, scopes: scopes });
+      }
+    } catch (e) {}
+  }
   showListView();
 }
 

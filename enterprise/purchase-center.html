@@ -368,7 +368,10 @@
   </div>
 </div>
 
-<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/tdb-helpers.js"></script>
+<script src="../data/enterprise-ledger.js"></script>
 <script src="../data/platform-info.js"></script>
 <script>
 // 对公收款账户只读引用：基础配置为唯一权威源（window.FuloMaPlatformInfo 兜底防未定义报错）
@@ -388,6 +391,7 @@
 </script>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('purchase-center', '采购中心', '采购管理', 'purchase-center.html');
   FuloMaTabs.openTab('purchase-center');
@@ -468,7 +472,19 @@
 
   var currentCat = 'all';
   var selectedIds = {};
+  // 余额 = TDB 钱包基数 + 共享增量（EntLedger）；充值单、采购单与平台端/商户端共用存储
+  if (window.EntLedger) EntLedger.patchBalance(FuloMaEnt);
   var currentBalance = (FuloMaEnt.balance ? FuloMaEnt.balance() : 0);
+  function pcNowStr() { var d = new Date(), p = function(n){ return n < 10 ? '0' + n : '' + n; }; return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function pcRecharge(id, amt, method, isBank) {
+    if (!window.EntLedger) return;
+    var t = pcNowStr(), ent = FuloMaEnt.enterprise() || {};
+    EntLedger.addRecharge({ id:id, merchant:(FuloMaEnt.merchantName ? FuloMaEnt.merchantName() : ''), enterpriseId:FuloMaEnt.enterpriseId(), enterprise:FuloMaEnt.enterpriseName(),
+      account:ent.contactEmail || '', siteId:FuloMaEnt.siteId(), amount:amt, method:method, settlement:isBank ? 'bank_transfer' : 'online',
+      status:isBank ? 'pending' : 'success', operator:'企业自助', rechargeTime:t, arrivalTime:isBank ? '' : t,
+      remark:isBank ? '企业对公转账，待平台财务核对银行流水' : '采购中心在线充值', failReason:'',
+      timeline:isBank ? [{ t:t, text:'充值申请创建，等待平台审核' }] : [{ t:t, text:'充值申请创建' }, { t:t, text:'支付成功，金额已到账' }] });
+  }
   var rechargePayMethod = 'bank';
   var rechargeSelectedAmt = 0;
   var pendingOrder = null;   // 购买流程中待支付订单（余额不足时转入充值）
@@ -737,6 +753,8 @@
 
   // ── 线下公对公充值：提交申请，待到账确认（不实时增加余额） ──────────
   function submitBankRecharge(amt) {
+    // 写入共享充值单（待到账），平台端 enterprise-user-recharge 可见并确认/驳回
+    pcRecharge('R' + Date.now(), amt, 'bank_transfer', true);
     document.getElementById('rechargeModal').style.display = 'none';
     document.getElementById('qrPayModal').style.display = 'none';
     FuloMaToast.success('充值申请已提交，等待平台财务核对银行流水后确认到账（预计1-2个工作日）');
@@ -753,6 +771,12 @@
     document.getElementById('rechargeModal').style.display = 'none';
     document.getElementById('qrPayModal').style.display = 'none';
     FuloMaToast.success('充值成功 ' + money(amt) + '，当前余额 ' + money(currentBalance));
+    // 在线渠道即时到账（与 wallet-recharge.html 同口径）：只发企业端、定向当前企业
+    var rcId = 'R' + Date.now();
+    pcRecharge(rcId, amt, rechargePayMethod || 'paypal', false);
+    if (window.EntLedger) EntLedger.addDelta(FuloMaEnt.enterpriseId(), FuloMaEnt.siteId(), amt);
+    try { if (window.FN) FN.emit('recharge.credited', { ref_no: rcId, amount: money(amt) },
+      { scopes: ['enterprise'], to: { enterprise: FuloMaEnt.enterpriseId() } }); } catch (e) {}
     if (pendingOrder) {
       var ord = pendingOrder;
       pendingOrder = null;
@@ -858,7 +882,23 @@
     document.getElementById('bannerBalance').textContent = money(currentBalance);
     setTimeout(function() {
       document.getElementById('bpModal').style.display = 'none';
-      FuloMaToast.success('支付成功，采购订单已提交 ' + genOrderNo());
+      var newOrderNo = genOrderNo();
+      // 写入采购单共享存储（TDB.enterprisePurchaseOrders 覆盖层）：企业端 purchase-order.html 与商户端 enterprise-purchase-orders.html 同源可见
+      try {
+        if (window.EntLedger) {
+          var its = order.items || [], qtySum = its.reduce(function(s, i){ return s + Number(i.qty || 0); }, 0);
+          EntLedger.addPurchase({ id:newOrderNo, orderNo:newOrderNo, merchantId:FuloMaEnt.merchantId(), enterpriseId:FuloMaEnt.enterpriseId(), siteId:FuloMaEnt.siteId(),
+            productId:its[0] ? its[0].id : '', productName:its.map(function(i){ return i.name; }).join('、'),
+            items:its.map(function(i){ return { id:i.id, name:i.name, sku:i.sku || '', price:Number(i.price) || 0, qty:Number(i.qty) || 0 }; }),
+            quantity:qtySum, unitPrice:qtySum ? Math.round(order.total / qtySum * 100) / 100 : 0, amount:order.total,
+            currency:order.currency || FuloMaEnt.currency(), status:'paid', payMethod:'余额支付', isReturnable:false, orderRef:null, createdAt:new Date().toISOString() });
+          EntLedger.addDelta(FuloMaEnt.enterpriseId(), FuloMaEnt.siteId(), -Number(order.total || 0));
+        }
+      } catch (e) {}
+      FuloMaToast.success('支付成功，采购订单已提交 ' + newOrderNo);
+      // 采购下单（余额支付成功）→ 采购单状态通知：定向当前企业
+      try { if (window.FN) FN.emit('purchase.status_changed', { order_no: newOrderNo, status: '已付款，处理中' },
+        { to: { enterprise: FuloMaEnt.enterpriseId() } }); } catch (e) {}
       FuloMaStore._data['cart'] = [];
       updateCartBadge();
       renderProducts();

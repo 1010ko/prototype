@@ -95,9 +95,12 @@
   </div>
 </div>
 
-<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/tdb-helpers.js"></script>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('operators', '操作员管理', '权限管理', 'operators.html');
   FuloMaTabs.openTab('operators');
@@ -119,6 +122,18 @@
   ]);
 
   var statusMap = { active:{text:'启用',cls:'tag--success'}, disabled:{text:'停用',cls:'tag--default'} };
+
+  // 账号开通/密码重置通知：只发企业端、定向当前企业（FuloMaEnt.enterpriseId()）
+  function notifyAccount(userName, ref) {
+    try {
+      if (!window.FN) return;
+      var eid = (window.FuloMaEnt && FuloMaEnt.enterpriseId) ? FuloMaEnt.enterpriseId() : null;
+      if (!eid) return;
+      var site = (window.FuloMaEnt && FuloMaEnt.enterpriseName) ? FuloMaEnt.enterpriseName() : '';
+      FN.emit('account.created', { user_name: userName || '—', site_name: site || 'FuloMax 企业' },
+        { scopes: ['enterprise'], to: { enterprise: eid }, ref: ref });
+    } catch (e) {}
+  }
   var scopeMap = { site:'站点级', enterprise:'企业级' };
 
   function renderStats() {
@@ -186,8 +201,12 @@
       renderTable();
     }
     if (reset) {
+      var rid = reset.getAttribute('data-reset');
       FuloMaConfirm.show({ title:'重置密码', content:'确认将密码重置为 123456 吗？', okText:'确认重置', danger:true, onOk:function() {
+        var ro = FuloMaStore.get(sk('operators'), rid);
+        if (!ro) { FuloMaToast.error('操作员不存在'); renderTable(); return; }
         FuloMaToast.success('密码已重置为 123456');
+        notifyAccount(ro.name, SITE_ID + ':' + rid + ':reset:' + Date.now());
       }});
     }
   });
@@ -213,6 +232,9 @@
       role: document.getElementById('f_role').value
     };
     if (id) {
+      // 编辑时同样校验邮箱唯一（排除自身），原逻辑只在新建时校验
+      var dupE = FuloMaStore.list(sk('operators'), function(o){return o.email === email && o.id !== id;});
+      if (dupE.length > 0) { FuloMaToast.error('该邮箱已被其他操作员使用'); return; }
       FuloMaStore.update(sk('operators'), id, data);
       FuloMaToast.success('操作员已更新');
     } else {
@@ -223,6 +245,7 @@
       data.lastLogin = '-';
       FuloMaStore.add(sk('operators'), data);
       FuloMaToast.success('操作员已创建，初始密码 123456');
+      notifyAccount(data.name, SITE_ID + ':' + data.id + ':created');
     }
     document.getElementById('editModal').style.display = 'none';
     renderTable();

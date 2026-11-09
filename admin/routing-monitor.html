@@ -437,6 +437,8 @@
 </div>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('routing-monitor', '路由监控', '支付管理', 'routing-monitor.html');
   FuloMaTabs.openTab('routing-monitor');
@@ -549,6 +551,34 @@
     { id: 'r9', name: '分期支付路由', code: 'INSTALLMENT', priority: 'P3', condition: '分期标识存在', target: '银行网关', successRate: 98.7, resp: 180, status: 'active', createdAt: '2025-12-15 13:30:00', note: '' },
     { id: 'r10', name: '对公支付路由', code: 'B2B_PAY', priority: 'P2', condition: '企业客户标识', target: '企业银行卡网银', successRate: 99.0, resp: 160, status: 'active', createdAt: '2025-12-18 09:00:00', note: '' }
   ]);
+
+  /* ── 渠道风险通知：受影响商户 = 已启用对应支付方式的商户（TDB.merchantPaymentSettings）；无可识别商户时只发平台 ── */
+  function methodCodeOf(name) {
+    var n = String(name || '').toLowerCase();
+    if (n.indexOf('paypal') > -1) return 'PAYPAL';
+    if (n.indexOf('stripe') > -1) return 'STRIPE';
+    if (n.indexOf('master') > -1) return 'MASTERCARD';
+    if (n.indexOf('visa') > -1) return 'VISA';
+    if (n.indexOf('apple') > -1) return 'APPLE_PAY';
+    return '';
+  }
+  function affectedMerchants(name) {
+    var code = methodCodeOf(name), seen = {}, out = [];
+    if (!code) return out;
+    ((window.TDB && TDB.merchantPaymentSettings) || []).forEach(function(s) {
+      if (s.methodCode === code && s.status === 'active' && s.merchantId && !seen[s.merchantId]) { seen[s.merchantId] = 1; out.push(s.merchantId); }
+    });
+    return out;
+  }
+  function notifyChannelRisk(riskType, channelName) {
+    try {
+      if (!window.FN) return;
+      var mids = affectedMerchants(channelName);
+      FN.emit('risk.channel_degraded', { risk_type: riskType }, mids.length
+        ? { to: { merchant: mids }, scopes: ['merchant', 'platform'] }
+        : { scopes: ['platform'] });
+    } catch (e) {}
+  }
 
   function routePriorityTag(p) {
     var map = { P1: 'tag--error', P2: 'tag--warning', P3: 'tag--primary', P4: 'tag--info', P5: 'tag--default' };
@@ -747,6 +777,7 @@
         okText: '关闭',
         onOk: function() {
           FuloMaStore.update('routeRules', close.id, { status: 'paused' });
+          notifyChannelRisk('路由关闭：' + close.code + '（' + close.target + '）', close.target);
           FuloMaToast.warning('已关闭路由：' + close.code);
           renderRoutes(); updateRouteStats();
         }
@@ -763,6 +794,7 @@
           FuloMaToast.info('正在修复路由：' + fix.code + '...');
           setTimeout(function() {
             FuloMaStore.update('routeRules', fix.id, { status: 'active', successRate: 99.0, resp: 110 });
+            notifyChannelRisk('渠道恢复：' + fix.code + '（' + fix.target + '）', fix.target);
             FuloMaToast.success('路由 ' + fix.code + ' 修复完成');
             renderRoutes(); updateRouteStats();
           }, 800);
@@ -810,7 +842,9 @@
         danger: true,
         okText: '执行修复',
         onOk: function() {
+          var wasHealthy = rc.health === 'healthy' && rc.lifecycle === 'active';
           FuloMaStore.update('channels', rc.id, { health: 'healthy', lifecycle: 'active', successRate: 99.0, latency: 120 });
+          if (!wasHealthy) notifyChannelRisk('渠道恢复：' + rc.channel, rc.channel);
           FuloMaToast.success('渠道「' + rc.channel + '」已修复');
           renderChannels();
         }

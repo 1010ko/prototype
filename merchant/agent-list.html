@@ -42,7 +42,7 @@
           </div>
           <div class="dropdown__menu notify-menu">
             <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
-            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">3 位代理佣金余额超过 $1,000，建议安排结算</div><div class="notify-item__time">20 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">3 位代理已提交佣金提现申请，请在「订单中心 - 提现审核」处理</div><div class="notify-item__time">20 分钟前</div></div></div>
             <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">香港站代理佣金配置已更新，直接佣金 20%</div><div class="notify-item__time">2 小时前</div></div></div>
             <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2 条代理申请待审核</div><div class="notify-item__time">5 小时前</div></div></div>
             <div class="dropdown__divider" style="margin:0;"></div>
@@ -87,7 +87,7 @@
       <div class="kpi-grid">
         <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--primary-color-light);color:var(--primary-color);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="7" r="3.5" stroke="currentColor" stroke-width="1.5"/><path d="M3 17v-1.5a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4V17" stroke="currentColor" stroke-width="1.5"/></svg></div><div class="kpi-card__label">代理总数</div><div class="kpi-card__value" id="agKpiTotal">0</div><div class="kpi-card__sub">不限级层级树</div></div>
         <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--color-success-bg);color:var(--color-success);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 10l4 4 10-10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi-card__label">启用中</div><div class="kpi-card__value" id="agKpiEnabled">0</div><div class="kpi-card__sub">可继续推广与发展下级</div></div>
-        <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--color-warning-bg);color:var(--color-warning);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi-card__label">待结算佣金</div><div class="kpi-card__value" id="agKpiBalance">$0</div><div class="kpi-card__sub">启用代理佣金余额合计</div></div>
+        <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--color-warning-bg);color:var(--color-warning);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi-card__label">可提现佣金余额</div><div class="kpi-card__value" id="agKpiBalance">$0</div><div class="kpi-card__sub">启用代理已结算余额合计</div></div>
         <div class="kpi-card"><div class="kpi-card__icon" style="background:var(--color-error-bg);color:var(--color-error);"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 16V6l6-3 6 3v10" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 16v-4h4v4" stroke="currentColor" stroke-width="1.5"/></svg></div><div class="kpi-card__label">下级代理</div><div class="kpi-card__value" id="agKpiChild">0</div><div class="kpi-card__sub">存在上级的代理数</div></div>
       </div>
 
@@ -192,6 +192,7 @@
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('agent-list', '代理列表', '代理管理', 'agent-list.html');
   FuloMaTabs.openTab('agent-list');
@@ -223,6 +224,18 @@
   function agentOf(id) {
     var a = FuloMaStore.get('ag_agents', id);
     return a || null;
+  }
+  /* 代理 → 消费者账号 ID（通知接收人）：代理档案 accountId → 提现单 → 非发展奖励类佣金 → 已通过的同名同站点申请 */
+  function agentAccountOf(ag) {
+    if (!ag) return null;
+    if (ag.accountId) return ag.accountId;
+    var TD = window.TDB || {}, hit;
+    hit = (TD.withdrawals || []).filter(function (w) { return w.agentId === ag.id && w.accountId; })[0];
+    if (hit) return hit.accountId;
+    hit = (TD.agentCommissions || []).filter(function (c) { return c.agentId === ag.id && c.type !== 'referral' && c.accountId; })[0];
+    if (hit) return hit.accountId;
+    hit = (TD.agentApplications || []).filter(function (p) { return p.status === 'approved' && p.name === ag.name && p.siteId === ag.siteId && p.accountId; })[0];
+    return hit ? hit.accountId : null;
   }
   function siteOf(id) {
     for (var i = 0; i < SITES.length; i++) if (SITES[i].id === id) return SITES[i];
@@ -411,11 +424,13 @@
     if (!a) { FuloMaToast.warning('代理档案不存在'); return; }
     var toEnable = a.status !== 'enabled';
     var children = childrenOf(id);
-    if (!toEnable && children.length) {
+    /* 禁用一律二次确认（原仅有下级时才确认，无下级的禁用会被误点直接生效） */
+    if (!toEnable) {
       FuloMaConfirm.show({
         title: '禁用代理',
         danger: true,
-        content: '该代理名下仍有 ' + children.length + ' 位下级代理。禁用后其本人不再接收新订单佣金，下级代理不受影响；其待结算佣金将保留至恢复启用后再结算。是否继续？',
+        content: (children.length ? '该代理名下仍有 ' + children.length + ' 位下级代理。' : '')
+          + '禁用后其本人不再接收新订单佣金' + (children.length ? '，下级代理不受影响' : '') + '；其待结算佣金将保留至恢复启用后再结算。是否继续？',
         okText: '确认禁用',
         onOk: function () { applyToggle(id, false); },
         onCancel: function () { FuloMaToast.info('已取消禁用'); }
@@ -429,6 +444,12 @@
     FuloMaStore.update('ag_agents', id, { status: toEnable ? 'enabled' : 'disabled' });
     renderTable();
     FuloMaToast.success(toEnable ? '代理已启用，可继续接收订单佣金' : '代理已禁用，不再接收新订单佣金');
+    /* 通知代理本人；反查不到账号（如手工新增、未绑定账号的代理）时不发，避免广播给全体消费者 */
+    var acc = agentAccountOf(agentOf(id));
+    if (acc) {
+      try { if (window.FN) FN.emit('agent.status_changed', { status: toEnable ? '已启用' : '已禁用', reason: '商户调整代理状态' },
+        { to: { consumer: acc }, ref: 'AGS-' + id + '-' + Date.now() }); } catch (e) {}  /* 无业务单号：每次启停唯一 ref，避免同日启用→禁用被幂等吞掉 */
+    }
   }
 
   /* ─── 新增代理 ─── */

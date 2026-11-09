@@ -88,7 +88,7 @@
                   <h1 class="product-hero__title" id="pName">Razer Gold Direct Top-Up PIN (MY) 100</h1>
                   <div class="product-hero__sku" id="pSku">SKU: RG-DTU-RZGPIN-MY-100 · 创建于 2026-05-12</div>
                   <div class="product-hero__tags">
-                    <span class="tag tag--success">在售</span>
+                    <span class="tag tag--success" id="pStatusTag">在售</span>
                     <span class="tag tag--info">直充</span>
                     <span class="tag tag--default">MYR</span>
                     <span class="tag tag--primary">自动履约</span>
@@ -142,7 +142,7 @@
                 <div class="action-stack">
                   <button class="btn btn-primary" onclick="FuloMaToast.success('已进入编辑模式')">编辑商品</button>
                   <button class="btn" onclick="FuloMaToast.info('已复制商品链接到剪贴板')">复制链接</button>
-                  <button class="btn" onclick="FuloMaToast.success('已提交恢复供货申请')">恢复供货</button>
+                  <button class="btn" id="restoreBtn">恢复供货</button>
                   <button class="btn" id="offlineBtn">下架</button>
                   <button class="btn btn-danger" id="deleteBtn">删除</button>
                 </div>
@@ -388,21 +388,88 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/supplier-requests.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   // Check URL param to load specific product (just for demo, otherwise default)
   var params = new URLSearchParams(location.search);
   var pid = params.get('id');
   // For demo, we just show a placeholder if not found - the static HTML already shows a sample.
 
-  document.getElementById('offlineBtn').addEventListener('click', function() {
-    FuloMaConfirm.show({
-      title: '确认下架',
-      content: '下架后商品将不再对外销售，已下单的订单不受影响。是否继续？',
-      danger: true,
-      onOk: function() { FuloMaToast.success('商品已下架'); setTimeout(function() { window.location.href = 'products.html'; }, 800); }
+  /* ── D-11：下架 / 恢复供货 / 调价均为「申请」，写入 SupplierRequests 'audit'（与 admin/product-audit.html 同一份），平台审核后生效 ──
+   * 原逻辑「下架」直接生效、「恢复供货」只弹 toast 且任何状态都可点，与供货项列表（products.html 需审核）口径不一致，统一改为申请制 */
+  var SR = window.SupplierRequests, MY_SID = SR.supplierId();
+  var PD = { id: 'P001', sku: 'RG-DTU-RZGPIN-MY-100', name: (document.getElementById('pName').textContent || '').trim(), price: 100, baseStatus: '在售' };
+  function pdRecords() { return SR.mine('audit', MY_SID).filter(function(r) { return r.productId === PD.id; }); }
+  function pdStatus() {
+    var st = PD.baseStatus;
+    pdRecords().slice().sort(function(a, b) { return String(a.submittedAt).localeCompare(String(b.submittedAt)); }).forEach(function(r) {
+      if (r.status !== '审核通过') return;
+      if (r.type === '下架') st = '下架'; else if (r.type === '恢复供货' || r.type === '上架') st = '在售';
+    });
+    return st;
+  }
+  function pdPending(type) { return pdRecords().filter(function(r) { return r.status === '待审核' && r.type === type; })[0] || null; }
+  function pdRender() {
+    var st = pdStatus(), tag = document.getElementById('pStatusTag');
+    tag.textContent = st; tag.className = 'tag ' + (st === '在售' ? 'tag--success' : 'tag--default');
+    var rb = document.getElementById('restoreBtn'), ob = document.getElementById('offlineBtn');
+    var pr = pdPending('恢复供货'), po = pdPending('下架');
+    var lastRestore = pdRecords().filter(function(r) { return r.type === '恢复供货'; }).sort(function(a, b) { return String(b.submittedAt).localeCompare(String(a.submittedAt)); })[0];
+    rb.disabled = st !== '下架' || !!pr;
+    rb.textContent = pr ? '恢复申请审核中' : (lastRestore && lastRestore.status === '审核驳回' && st === '下架' ? '再次申请恢复' : '恢复供货');
+    rb.title = st !== '下架' ? '在售商品无需恢复供货' : (lastRestore && lastRestore.status === '审核驳回' ? '上次申请已驳回：' + (lastRestore.rejectReason || '') : '');
+    ob.disabled = st !== '在售' || !!po;
+    ob.textContent = po ? '下架审核中' : '下架';
+  }
+  function pdSubmit(type, reason, extra) {
+    if (pdPending(type)) { FuloMaToast.warning('已有待审核的' + type + '申请'); return null; }
+    var rec = SR.add('audit', Object.assign({ id: SR.nextId('AUD'), skuCode: PD.sku, skuName: PD.name, type: type, changeOld: pdStatus(), changeNew: type === '下架' ? '已下架' : '在售',
+      amplitude: '', dir: '', reason: reason, supplier: SR.supplierName(MY_SID), supplierId: MY_SID, source: 'manual', productId: PD.id,
+      submittedAt: SR.now(), status: '待审核', rejectReason: '' }, extra || {}));
+    try {
+      if (window.FN) {
+        if (type === '恢复供货') FN.emit('supply.restore_request', { supplier_name: SR.supplierName(MY_SID), product_name: PD.name, reason: reason }, { to: { platform: '*' }, ref: rec.id });
+        else FN.emit('supply.change_request', { ref_no: rec.id, supplier_name: SR.supplierName(MY_SID), product_name: PD.name }, { to: { platform: '*' } });
+      }
+    } catch (e) {}
+    pdRender();
+    return rec;
+  }
+  // 申请原因输入弹窗（恢复供货 / 下架共用）
+  function pdAskReason(title, placeholder, onOk) {
+    var bd = document.createElement('div');
+    bd.className = 'modal-backdrop'; bd.style.display = 'flex';
+    bd.innerHTML = '<div class="modal"><div class="modal__header"><span>' + title + '</span><span class="modal__close" data-pd-close>×</span></div>' +
+      '<div class="modal__body"><div class="form-item"><label class="form-item__label">申请原因<span style="color:var(--color-error);">*</span></label>' +
+      '<textarea class="form-item__control" id="pdReasonInput" maxlength="200" placeholder="' + placeholder + '"></textarea></div>' +
+      '<div style="font-size:12px;color:var(--text-tertiary);">提交后由平台「供货变更审核」处理，审核期间维持当前状态</div></div>' +
+      '<div class="modal__footer"><button class="btn" data-pd-close>取消</button><button class="btn btn-primary" id="pdReasonOk">提交申请</button></div></div>';
+    document.body.appendChild(bd);
+    bd.querySelectorAll('[data-pd-close]').forEach(function(el) { el.addEventListener('click', function() { bd.remove(); }); });
+    bd.querySelector('#pdReasonOk').addEventListener('click', function() {
+      var v = (bd.querySelector('#pdReasonInput').value || '').trim();
+      if (v.length < 5) { FuloMaToast.warning('申请原因不少于 5 字'); return; }
+      bd.remove(); onOk(v);
+    });
+  }
+  document.getElementById('restoreBtn').addEventListener('click', function() {
+    if (this.disabled) return;
+    pdAskReason('申请恢复供货', '如：上游货源已恢复、渠道故障已修复（5-200 字）', function(reason) {
+      if (pdSubmit('恢复供货', reason)) FuloMaToast.success('恢复供货申请已提交，等待平台审核');
     });
   });
+  document.getElementById('offlineBtn').addEventListener('click', function() {
+    if (this.disabled) return;
+    pdAskReason('申请下架', '如：货源断供、成本倒挂（5-200 字）。已下单的订单不受影响', function(reason) {
+      if (pdSubmit('下架', reason)) FuloMaToast.success('下架申请已提交，审核期间维持在售');
+    });
+  });
+  window.addEventListener('storage', function(e) { if (e.key === SR.KEYS.audit) pdRender(); });
+  pdRender();
   document.getElementById('deleteBtn').addEventListener('click', function() {
     FuloMaConfirm.show({
       title: '确认删除',
@@ -477,6 +544,16 @@
       return;
     }
 
+    // D-11：调价写入共享审核记录（平台 product-audit「价格变更」），通知平台 supply.change_request
+    var skuLabel = (document.getElementById('editSkuName').value || '').trim();
+    var oldTxt = (document.getElementById('currentPrice').value || '').trim();
+    if (!SR.hasPending('audit', function(r) { return r.supplierId === MY_SID && r.productId === PD.id && r.type === '价格变更' && r.skuName === PD.name + ' · ' + skuLabel; })) {
+      var np = parseFloat(newPrice), op = parseFloat(oldTxt.replace(/[^0-9.]/g, '')) || 0, pct = op ? (np - op) / op * 100 : 0;
+      var rec = SR.add('audit', { id: SR.nextId('AUD'), skuCode: (skuLabel.match(/\(([^)]+)\)/) || [])[1] || PD.sku, skuName: PD.name + ' · ' + skuLabel, type: '价格变更',
+        changeOld: oldTxt, changeNew: 'RM' + np.toFixed(2), changeNewValue: np, amplitude: op ? (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%' : '', dir: pct >= 0 ? 'up' : 'down',
+        reason: reason.trim(), supplier: SR.supplierName(MY_SID), supplierId: MY_SID, source: 'manual', productId: PD.id, submittedAt: SR.now(), status: '待审核', rejectReason: '' });
+      try { if (window.FN) FN.emit('supply.change_request', { ref_no: rec.id, supplier_name: SR.supplierName(MY_SID), product_name: rec.skuName }, { to: { platform: '*' } }); } catch (e) {}
+    } else { FuloMaToast.warning('该规格已有待审核的调价申请'); return; }
     FuloMaToast.success('价格调整申请已提交！新价格：RM' + parseFloat(newPrice).toFixed(2) + '，预计审核时间：1个工作日');
     document.getElementById('editPriceModal').style.display = 'none';
   }

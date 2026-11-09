@@ -28,6 +28,10 @@ window.TDBH = {
 
   /* ---- 当前商户 ID ---- */
   merchantId: function () {
+    /* 0. 商户端：统一委托 FuloMaTenant（登录账号映射 + 经营模式校验），与 FMR.current() 同源 */
+    try {
+      if (this.mode() === 'merchant' && window.FuloMaTenant && typeof window.FuloMaTenant.merchantId === 'function') return window.FuloMaTenant.merchantId();
+    } catch (e) { /* ignore */ }
     /* 1. sessionStorage 手动指定 */
     var stored;
     try { stored = sessionStorage.getItem('mockMerchantId'); } catch (e) { /* ignore */ }
@@ -189,6 +193,8 @@ window.TDBH = {
 
   /* ---- 供应商主数据（按 id；无则 null）W0/D-6 ---- */
   supplier: function (id) {
+    /* 2026-11-09：已加载供应商注册表时以 FSR 为准（含扩展供应商、档案覆盖层与启停状态） */
+    if (window.FSR && typeof window.FSR.get === 'function') return window.FSR.get(id);
     var list = (window.TDB && window.TDB.suppliers) || [];
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) return list[i];

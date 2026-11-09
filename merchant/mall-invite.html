@@ -222,6 +222,7 @@
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('mall-invite', '邀请有礼', '营销中心', 'mall-invite.html');
   FuloMaTabs.openTab('mall-invite');
@@ -707,6 +708,21 @@
     });
   }
 
+  /* 邀请人 → 消费者账号 ID（通知接收人）：记录 inviterAccountId → 同商户 accounts 按姓名/邮箱匹配 */
+  function inviterAccountOf(r) {
+    if (!r) return null;
+    if (r.inviterAccountId) return r.inviterAccountId;
+    var accs = (window.TDB && window.TDB.accounts) || [];
+    var hit = accs.filter(function (a) { return a.merchantId === MERCHANT_ID && (a.name === r.inviter || a.email === r.inviter); })[0];
+    return hit ? hit.id : null;
+  }
+  /* 邀请人奖励折算金额 = 券面额 × 发放张数（奖励类型目前仅优惠券） */
+  function inviterRewardMoney(r) {
+    var act = FuloMaStore.get('iv_activities', r.activityId);
+    var rw = act && act.inviter;
+    var c = rw && rw.type === 'coupon' ? findCoupon(rw.refId) : null;
+    return money(c ? Number(c.amount || 0) * Number(rw.qty || 1) : 0);
+  }
   function recallReward(id) {
     var r = FuloMaStore.get('iv_records', id);
     if (!r) { FuloMaToast.warning('记录不存在'); renderTable(); return; }
@@ -714,12 +730,19 @@
     FuloMaConfirm.show({
       title: '追回邀请奖励',
       danger: true,
-      content: '被邀请人「' + r.invitee + '」在 7 天冷却期内发生全额退款，将追回邀请人「' + r.inviter + '」的奖励（从其余额或后续奖励中抵扣）。是否继续？',
+      content: '被邀请人「' + r.invitee + '」在 7 天冷却期内发生全额退款，将追回邀请人「' + r.inviter + '」的奖励（作废本次发放的优惠券，已使用的从后续奖励中抵扣）。是否继续？',
       okText: '确认追回',
       onOk: function () {
+        var cur = FuloMaStore.get('iv_records', id);
+        if (!cur || cur.inviterStatus !== 'cooling') { FuloMaToast.info('该记录已处理，无需重复追回'); renderTable(); return; }
         FuloMaStore.update('iv_records', id, { inviterStatus: 'recalled' });
         renderTable();
-        FuloMaToast.success('奖励已追回，已从邀请人余额中抵扣');
+        FuloMaToast.success('奖励已追回，邀请人本次获得的优惠券已作废');
+        var acc = inviterAccountOf(r);
+        if (acc) {
+          try { if (window.FN) FN.emit('invite.recalled', { amount: inviterRewardMoney(r), reason: '被邀请人冷却期内全额退款' },
+            { to: { consumer: acc }, ref: r.id }); } catch (e) {}
+        }
       },
       onCancel: function () { FuloMaToast.info('已取消追回'); }
     });

@@ -144,6 +144,9 @@
       <div class="card" style="margin-bottom:16px;padding:16px 20px;">
         <div class="filter-bar">
           <input class="fl-input" id="fKeyword" type="text" placeholder="充值单号 / 企业用户名称">
+          <select class="fl-select" id="fMerchant">
+            <option value="">全部商户</option>
+          </select>
           <select class="fl-select" id="fEnterprise">
             <option value="">全部企业用户</option>
           </select>
@@ -225,7 +228,12 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/merchant-registry.js"></script>
+<script src="../data/enterprise-ledger.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('enterprise-user-recharge', '企业充值', '企业管理', 'enterprise-user-recharge.html');
   FuloMaTabs.openTab('enterprise-user-recharge');
@@ -248,6 +256,7 @@
   var METHOD_MAP = {
     stripe:        { text: 'Stripe',     cls: 'pay-online', settlement: 'online' },
     paypal:        { text: 'PayPal',       cls: 'pay-online', settlement: 'online' },
+    third:         { text: '第三方支付',   cls: 'pay-online', settlement: 'online' },
     bank_transfer: { text: '对公转账',     cls: 'pay-bank',   settlement: 'bank_transfer' },
     manual:        { text: '手动入账',     cls: 'pay-bank',   settlement: 'bank_transfer' }
   };
@@ -257,27 +266,63 @@
   };
 
   // ── 企业用户列表 ──────────────────────────────
-  var ENTERPRISES = [
-    { id: 'EU1001', name: 'Shanghai Youyu Tech', account: 'admin@youyu.com', balance: 85600.00 },
-    { id: 'EU1002', name: 'Shenzhen SpeedCharge Network Tech', account: 'ops@suchong.cn', balance: 42300.50 },
-    { id: 'EU1003', name: 'Beijing Huafeitong Tech', account: 'finance@huafei.com', balance: 128900.00 },
-    { id: 'EU1004', name: 'Guangzhou Shijie Media Group', account: 'biz@shijie.media', balance: 67500.00 },
-    { id: 'EU1005', name: 'Chengdu JuhePay Tech', account: 'admin@juhepay.cn', balance: 32000.00 },
-    { id: 'EU1006', name: 'Hangzhou Changgou E-Commerce', account: 'support@changgou.com', balance: 95000.00 }
-  ];
+  /* 企业筛选项取企业注册表 FER（原页内列表混用 e00x 与 EU10xx 旧编号、余额字段未使用） */
+  var ENTERPRISES = window.FER ? FER.list().map(function (e) { return { id: e.id, name: e.name, account: e.contactEmail }; }) : [];
 
   // -- Seed Data --────────────────────────────
   var SEED_RECHARGES = [
-    { id: 'ER20260728001', merchant: 'FuloMax香港站', enterpriseId: 'EU1001', enterprise: 'Shanghai Youyu Tech', account: 'admin@youyu.com', amount: 50000, method: 'paypal', settlement: 'online', status: 'success', operator: 'Manager Zhang', rechargeTime: '2026-07-28 09:30', arrivalTime: '2026-07-28 09:31', remark: 'PayPal自助充值', failReason: '', timeline: [{ t: '2026-07-28 09:30', text: '充值申请创建' }, { t: '2026-07-28 09:31', text: '支付成功，金额已到账' }] },
-    { id: 'ER20260728002', merchant: 'FuloMax香港站', enterpriseId: 'EU1002', enterprise: 'Shenzhen SpeedCharge Network Tech', account: 'ops@suchong.cn', amount: 30000, method: 'stripe', settlement: 'online', status: 'success', operator: 'System', rechargeTime: '2026-07-28 10:15', arrivalTime: '2026-07-28 10:16', remark: '', failReason: '', timeline: [{ t: '2026-07-28 10:15', text: '充值申请创建' }, { t: '2026-07-28 10:16', text: '支付成功，金额已到账' }] },
-    { id: 'ER20260727003', merchant: 'FuloMax新加坡站', enterpriseId: 'EU1005', enterprise: 'Chengdu JuhePay Tech', account: 'admin@juhepay.cn', amount: 100000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'pending', operator: 'Director Li', rechargeTime: '2026-07-27 14:20', arrivalTime: '', remark: '银行对公转账待确认', failReason: '', timeline: [{ t: '2026-07-27 14:20', text: '充值申请创建，等待平台审核' }] },
-    { id: 'ER20260726004', merchant: 'FuloMax日本站', enterpriseId: 'EU1003', enterprise: 'Beijing Huafeitong Tech', account: 'finance@huafei.com', amount: 20000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'processing', operator: 'Manager Zhang', rechargeTime: '2026-07-26 11:08', arrivalTime: '', remark: '已审核通过，等待到账确认', failReason: '', timeline: [{ t: '2026-07-26 11:08', text: '充值申请创建' }, { t: '2026-07-26 15:30', text: '审核通过，进入处理中' }] },
-    { id: 'ER20260725005', merchant: 'FuloMax新加坡站', enterpriseId: 'EU1006', enterprise: 'Hangzhou Changgou E-Commerce', account: 'support@changgou.com', amount: 10000, method: 'manual', settlement: 'bank_transfer', status: 'success', operator: 'Manager Zhang', rechargeTime: '2026-07-25 16:42', arrivalTime: '2026-07-25 16:43', remark: '线下收款手动录入', failReason: '', timeline: [{ t: '2026-07-25 16:42', text: '充值申请创建' }, { t: '2026-07-25 16:43', text: '手动确认到账' }] },
-    { id: 'ER20260724006', merchant: 'FuloMax香港站', enterpriseId: 'EU1004', enterprise: 'Guangzhou Shijie Media Group', account: 'biz@shijie.media', amount: 5000, method: 'paypal', settlement: 'online', status: 'failed', operator: 'System', rechargeTime: '2026-07-24 08:55', arrivalTime: '', remark: '支付超时失败', failReason: '支付网关超时，订单自动关闭', timeline: [{ t: '2026-07-24 08:55', text: '充值申请创建' }, { t: '2026-07-24 09:00', text: '支付超时，标记为失败' }] },
-    { id: 'ER20260723007', merchant: 'FuloMax日本站', enterpriseId: 'EU1001', enterprise: 'Shanghai Youyu Tech', account: 'admin@youyu.com', amount: 80000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'success', operator: 'Manager Zhang', rechargeTime: '2026-07-23 13:20', arrivalTime: '2026-07-23 18:45', remark: '', failReason: '', timeline: [{ t: '2026-07-23 13:20', text: '充值申请创建' }, { t: '2026-07-23 14:00', text: '已通过' }, { t: '2026-07-23 18:45', text: '确认到账' }] },
-    { id: 'ER20260722008', merchant: 'FuloMax新加坡站', enterpriseId: 'EU1005', enterprise: 'Chengdu JuhePay Tech', account: 'admin@juhepay.cn', amount: 50000, method: 'stripe', settlement: 'online', status: 'success', operator: 'System', rechargeTime: '2026-07-22 19:30', arrivalTime: '2026-07-22 19:31', remark: '', failReason: '', timeline: [{ t: '2026-07-22 19:30', text: '充值申请创建' }, { t: '2026-07-22 19:31', text: '支付成功' }] }
+    { id: 'ER20260728001', merchant: 'FuloMax香港站', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', account: 'ryan.cooper@novatech.com', amount: 50000, method: 'paypal', settlement: 'online', status: 'success', operator: 'Manager Zhang', rechargeTime: '2026-07-28 09:30', arrivalTime: '2026-07-28 09:31', remark: 'PayPal自助充值', failReason: '', timeline: [{ t: '2026-07-28 09:30', text: '充值申请创建' }, { t: '2026-07-28 09:31', text: '支付成功，金额已到账' }] },
+    { id: 'ER20260728002', merchant: 'FuloMax香港站', enterpriseId: 'e015', enterprise: 'Shenzhen SpeedCharge Network Tech', account: 'ops@suchong.cn', amount: 30000, method: 'stripe', settlement: 'online', status: 'success', operator: 'System', rechargeTime: '2026-07-28 10:15', arrivalTime: '2026-07-28 10:16', remark: '', failReason: '', timeline: [{ t: '2026-07-28 10:15', text: '充值申请创建' }, { t: '2026-07-28 10:16', text: '支付成功，金额已到账' }] },
+    { id: 'ER20260727003', merchant: 'FuloMax新加坡站', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', account: 'mia.nakamura@pacificdigital.co', amount: 100000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'pending', operator: 'Director Li', rechargeTime: '2026-07-27 14:20', arrivalTime: '', remark: '银行对公转账待确认', failReason: '', timeline: [{ t: '2026-07-27 14:20', text: '充值申请创建，等待平台审核' }] },
+    { id: 'ER20260726004', merchant: 'FuloMax日本站', enterpriseId: 'e003', enterprise: 'Atlas Media Corp', account: 'daniel@atlasmedia.de', amount: 20000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'processing', operator: 'Manager Zhang', rechargeTime: '2026-07-26 11:08', arrivalTime: '', remark: '已审核通过，等待到账确认', failReason: '', timeline: [{ t: '2026-07-26 11:08', text: '充值申请创建' }, { t: '2026-07-26 15:30', text: '审核通过，进入处理中' }] },
+    { id: 'ER20260725005', merchant: 'FuloMax新加坡站', enterpriseId: 'e017', enterprise: 'Hangzhou Changgou E-Commerce', account: 'support@changgou.com', amount: 10000, method: 'manual', settlement: 'bank_transfer', status: 'success', operator: 'Manager Zhang', rechargeTime: '2026-07-25 16:42', arrivalTime: '2026-07-25 16:43', remark: '线下收款手动录入', failReason: '', timeline: [{ t: '2026-07-25 16:42', text: '充值申请创建' }, { t: '2026-07-25 16:43', text: '手动确认到账' }] },
+    { id: 'ER20260724006', merchant: 'FuloMax香港站', enterpriseId: 'e016', enterprise: 'Guangzhou Shijie Media Group', account: 'biz@shijie.media', amount: 5000, method: 'paypal', settlement: 'online', status: 'failed', operator: 'System', rechargeTime: '2026-07-24 08:55', arrivalTime: '', remark: '支付超时失败', failReason: '支付网关超时，订单自动关闭', timeline: [{ t: '2026-07-24 08:55', text: '充值申请创建' }, { t: '2026-07-24 09:00', text: '支付超时，标记为失败' }] },
+    { id: 'ER20260723007', merchant: 'FuloMax日本站', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', account: 'ryan.cooper@novatech.com', amount: 80000, method: 'bank_transfer', settlement: 'bank_transfer', status: 'success', operator: 'Manager Zhang', rechargeTime: '2026-07-23 13:20', arrivalTime: '2026-07-23 18:45', remark: '', failReason: '', timeline: [{ t: '2026-07-23 13:20', text: '充值申请创建' }, { t: '2026-07-23 14:00', text: '已通过' }, { t: '2026-07-23 18:45', text: '确认到账' }] },
+    { id: 'ER20260722008', merchant: 'FuloMax新加坡站', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', account: 'mia.nakamura@pacificdigital.co', amount: 50000, method: 'stripe', settlement: 'online', status: 'success', operator: 'System', rechargeTime: '2026-07-22 19:30', arrivalTime: '2026-07-22 19:31', remark: '', failReason: '', timeline: [{ t: '2026-07-22 19:30', text: '充值申请创建' }, { t: '2026-07-22 19:31', text: '支付成功' }] }
   ];
-  FuloMaStore.init('eu-recharges', SEED_RECHARGES);
+  // 企业充值单唯一存储（与企业端 wallet-recharge / purchase-center 共用）：localStorage['FuloMaStore:eu-recharges']
+  // 先把种子按 id 并入共享存储（不覆盖企业端已提交/平台已处理的记录），再以 persist 方式载入，后续 update 自动回写
+  if (window.EntLedger) EntLedger.mergeRecharges(SEED_RECHARGES);
+  FuloMaStore.init('eu-recharges', SEED_RECHARGES, { persist: true });
+
+  /* 所属商户 = 企业归属商户（企业注册表 FER.merchantId → 商户注册表 FMR.name）；原「商户」字段为站点标签（FuloMax香港站 等），保留为副信息 siteLabel */
+  function attachMerchant(r) {
+    if (!r || r.merchantId) return r;
+    var e = window.FER && FER.get(r.enterpriseId);
+    if (r.siteLabel === undefined) r.siteLabel = r.merchant || '';
+    r.merchantId = e ? e.merchantId : '';
+    r.merchant = r.merchantId ? (window.FMR ? FMR.name(r.merchantId) : r.merchantId) : (r.siteLabel || '');
+    return r;
+  }
+  FuloMaStore.list('eu-recharges').forEach(attachMerchant);
+  function merchantCell(r) { return esc0(r.merchant || '—') + (r.siteLabel ? '<div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;">' + esc0(r.siteLabel) + '</div>' : ''); }
+  function esc0(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  /* 商户筛选项（value = 商户 ID） */
+  (function () {
+    var sel = document.getElementById('fMerchant'), seen = {};
+    if (sel) FuloMaStore.list('eu-recharges').forEach(function (r) {
+      attachMerchant(r);
+      if (!r.merchantId || seen[r.merchantId]) return; seen[r.merchantId] = 1;
+      sel.appendChild(new Option(r.merchant, r.merchantId));
+    });
+  })();
+  // 企业端在其他标签页提交充值后实时刷新
+  window.addEventListener('storage', function (e) {
+    if (!window.EntLedger || e.key !== EntLedger.RC_KEY) return;
+    FuloMaStore._data['eu-recharges'] = EntLedger.recharges(); FuloMaStore._data['eu-recharges'].forEach(attachMerchant);
+    try { renderKPI(); renderCharts(); renderTable(); } catch (err) {}
+  });
+  // 企业钱包增量：确认到账 +，退款 −（站点取充值单 siteId，缺省按企业钱包站点）
+  function walletDelta(r, sign) {
+    try { if (window.EntLedger && r && r.enterpriseId) EntLedger.addDelta(r.enterpriseId, r.siteId || null, sign * Number(r.amount || 0)); } catch (e) {}
+  }
+
+  // 通知接收人：企业注册表 FER 中的企业（e0xx，旧 EU 编号经 FER 换算）；解析不到不投递，避免广播给全体企业
+  function entTenantId(r) { var id = r && r.enterpriseId; if (window.FER) return FER.idByName(id) || ''; return /^e\d+$/.test(String(id || '')) ? id : ''; }
+  function notifyEnt(code, vars, r) {
+    var eid = entTenantId(r); if (!eid) return;
+    try { if (window.FN) FN.emit(code, vars, { to: { enterprise: eid }, scopes: ['enterprise'] }); } catch (e) {}
+  }
 
   function money(n) { return 'US$' + Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
@@ -328,6 +373,7 @@
   function getFiltered() {
     var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
     var eid = document.getElementById('fEnterprise').value;
+    var mid = document.getElementById('fMerchant').value;
     var sm = document.getElementById('fMethod').value;
     var st = document.getElementById('fStatus').value;
     var ds = document.getElementById('fDateStart').value;
@@ -335,6 +381,7 @@
     return FuloMaStore.list('eu-recharges').filter(function(r) {
       if (kw && !(r.id.toLowerCase().indexOf(kw) > -1 || r.enterprise.toLowerCase().indexOf(kw) > -1)) return false;
       if (eid && r.enterpriseId !== eid) return false;
+      if (mid && attachMerchant(r).merchantId !== mid) return false;
       if (sm && r.settlement !== sm) return false;
       if (st && r.status !== st) return false;
       if (ds && r.rechargeTime.slice(0, 10) < ds) return false;
@@ -357,7 +404,7 @@
         var sm = SETTLEMENT_MAP[r.settlement];
         var isOffline = r.settlement === 'bank_transfer';
         var ops = '<a class="action-link" data-act="view" data-id="' + r.id + '">详情</a>';
-        if (isOffline && r.status === 'pending') {
+        if (isOffline && (r.status === 'pending' || r.status === 'processing')) {
           ops += '<a class="action-link" data-act="confirm" data-id="' + r.id + '" style="color:var(--color-success);">确认到账</a>';
           ops += '<a class="action-link" data-act="reject" data-id="' + r.id + '" style="color:var(--color-error);">驳回</a>';
         }
@@ -366,7 +413,7 @@
         }
         return '<tr data-id="' + r.id + '">'
           + '<td><strong style="font-family:monospace;font-size:12px;">' + r.id + '</strong></td>'
-          + '<td>' + (r.merchant || '-') + '</td>'
+          + '<td>' + merchantCell(attachMerchant(r)) + '</td>'
           + '<td><div class="eu-cell"><span class="eu-cell__name">' + r.enterprise + '</span><span class="eu-cell__account">' + r.account + '</span></div></td>'
           + '<td><strong style="color:' + (r.status === 'success' ? 'var(--color-success)' : 'var(--text-primary)') + ';">' + money(r.amount) + '</strong></td>'
           + '<td><span class="method-tag ' + sm.cls + '">' + sm.text + '</span></td>'
@@ -402,11 +449,16 @@
       content: '充值单 ' + r.id + '（' + r.enterprise + '，金额 ' + money(r.amount) + '）已核对银行流水，确认到账？确认后将写入企业钱包余额。',
       okText: '确认到账',
       onOk: function() {
+        // 防重：企业端/其他标签页可能已变更（共享存储），仅待确认态可确认
+        if (window.EntLedger) { var cur = EntLedger.recharges().filter(function(x){ return x.id === r.id; })[0]; if (cur) Object.assign(r, cur); }
+        if (r.status !== 'pending' && r.status !== 'processing') { FuloMaToast.warning('充值单状态已变化，请刷新'); renderTable(); return; }
         var t = nowStr();
         r.status = 'success';
         r.arrivalTime = t;
         r.timeline.push({ t: t, text: '平台财务确认到账，金额已入企业钱包' });
         FuloMaStore.update('eu-recharges', r.id, r);
+        walletDelta(r, 1);
+        notifyEnt('recharge.credited', { ref_no: r.id, amount: money(r.amount) }, r);
         renderKPI(); renderCharts(); renderTable();
         FuloMaToast.success('已确认到账，企业余额已增加 ' + money(r.amount));
       }
@@ -421,11 +473,14 @@
       okText: '确认驳回',
       danger: true,
       onOk: function() {
+        if (window.EntLedger) { var cur = EntLedger.recharges().filter(function(x){ return x.id === r.id; })[0]; if (cur) Object.assign(r, cur); }
+        if (r.status !== 'pending' && r.status !== 'processing') { FuloMaToast.warning('充值单状态已变化，请刷新'); renderTable(); return; }
         var t = nowStr();
         r.status = 'failed';
         r.failReason = '平台财务核对银行流水未通过，已驳回';
         r.timeline.push({ t: t, text: '平台驳回，银行流水核对未通过' });
         FuloMaStore.update('eu-recharges', r.id, r);
+        notifyEnt('recharge.rejected', { ref_no: r.id, reason: r.failReason || '—' }, r);
         renderKPI(); renderCharts(); renderTable();
         FuloMaToast.success('已驳回该充值申请');
       }
@@ -445,6 +500,8 @@
         r.failReason = '已退款';
         r.timeline.push({ t: t, text: '平台退款处理完成，金额已原路退回企业' });
         FuloMaStore.update('eu-recharges', r.id, r);
+        walletDelta(r, -1);
+        notifyEnt('recharge.refunded', { ref_no: r.id, amount: money(r.amount) }, r);
         renderKPI(); renderCharts(); renderTable();
         FuloMaToast.success('退款已处理，金额 ' + money(r.amount) + ' 已退回企业');
       }
@@ -464,7 +521,7 @@
       '<div class="detail-section"><div class="detail-section__title">基本信息</div><div class="detail-grid">'
       + '<div class="detail-item"><span class="detail-item__label">充值单号</span><span class="detail-item__value" style="font-family:monospace;">' + r.id + '</span></div>'
       + '<div class="detail-item"><span class="detail-item__label">当前状态</span><span class="status-badge ' + s.cls + '">' + s.text + '</span></div>'
-      + '<div class="detail-item"><span class="detail-item__label">所属商户</span><span class="detail-item__value">' + (r.merchant || '-') + '</span></div>'
+      + '<div class="detail-item"><span class="detail-item__label">所属商户</span><span class="detail-item__value">' + merchantCell(attachMerchant(r)) + '</span></div>'
       + '<div class="detail-item"><span class="detail-item__label">企业用户</span><span class="detail-item__value">' + r.enterprise + '</span></div>'
       + '<div class="detail-item"><span class="detail-item__label">登录账号</span><span class="detail-item__value">' + r.account + '</span></div>'
       + '<div class="detail-item"><span class="detail-item__label">充值金额</span><span class="detail-item__value" style="color:var(--color-success);font-size:15px;">' + money(r.amount) + '</span></div>'
@@ -486,7 +543,7 @@
     var footer = document.getElementById('detailFooter');
     var isOffline = r.settlement === 'bank_transfer';
     var btns = '<div style="flex:1;"></div>';
-    if (isOffline && r.status === 'pending') {
+    if (isOffline && (r.status === 'pending' || r.status === 'processing')) {
       btns += '<button class="btn btn-primary" data-detail-act="confirm" data-detail-id="' + r.id + '">确认到账</button>';
       btns += '<button class="btn" style="color:var(--color-error);" data-detail-act="reject" data-detail-id="' + r.id + '">驳回</button>';
     } else if (r.status === 'success') {
@@ -511,18 +568,18 @@
   // ── 批量/筛选/导出 ──────────────────────────────
   document.getElementById('btnSearch').addEventListener('click', renderTable);
   document.getElementById('btnReset').addEventListener('click', function() {
-    ['fKeyword', 'fEnterprise', 'fMethod', 'fStatus', 'fDateStart', 'fDateEnd'].forEach(function(id) { document.getElementById(id).value = ''; });
+    ['fKeyword', 'fMerchant', 'fEnterprise', 'fMethod', 'fStatus', 'fDateStart', 'fDateEnd'].forEach(function(id) { document.getElementById(id).value = ''; });
     renderTable();
   });
   document.getElementById('fKeyword').addEventListener('input', renderTable);
-  ['fEnterprise', 'fMethod', 'fStatus'].forEach(function(id) { document.getElementById(id).addEventListener('change', renderTable); });
+  ['fMerchant', 'fEnterprise', 'fMethod', 'fStatus'].forEach(function(id) { document.getElementById(id).addEventListener('change', renderTable); });
 
   document.getElementById('btnExport').addEventListener('click', function() {
     var list = getFiltered();
     if (!list.length) { FuloMaToast.warning('没有可导出的数据'); return; }
     var rows = [['Recharge ID', '所属商户', '企业用户', '登录账号', 'Recharge Amount', '结算方式', 'Payment Method', 'Status', '充值时间', '到账时间', 'Remark']];
     list.forEach(function(r) {
-      rows.push([r.id, r.merchant || '', r.enterprise, r.account, r.amount, SETTLEMENT_MAP[r.settlement].text, METHOD_MAP[r.method].text, STATUS_MAP[r.status].text, r.rechargeTime, r.arrivalTime || '', r.remark || '']);
+      rows.push([r.id, (attachMerchant(r).merchant || '') + (r.siteLabel ? '（' + r.siteLabel + '）' : ''), r.enterprise, r.account, r.amount, SETTLEMENT_MAP[r.settlement].text, METHOD_MAP[r.method].text, STATUS_MAP[r.status].text, r.rechargeTime, r.arrivalTime || '', r.remark || '']);
     });
     var csv = '\ufeff' + rows.map(function(row) { return row.map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

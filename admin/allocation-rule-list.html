@@ -133,7 +133,7 @@
           </div>
           <div class="form-item" style="grid-column:1/3;">
             <label class="form-item__label form-item__label--required">目标供应商</label>
-            <input class="fl-input" name="supplier" data-rule="required" placeholder="如 KasaTech,Hengseng Digital（多个用逗号分隔）">
+            <input class="fl-input" name="supplier" data-rule="required" placeholder="如 KasaTech,Hengseng Digital（多个用逗号分隔，权重写作 KasaTech(60)；不限填「全部供应商」）">
             <div class="form-item__error"></div>
           </div>
           <div class="form-item" style="grid-column:1/3;">
@@ -158,19 +158,51 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
 <script>
   // 规则链 R001–R008（R006/R007 停用），分配方式按规则链口径
   FuloMaStore.init('rules', [
-    { id:'r1', code:'R001', name:'Regional Proximity', priority:1, method:'Regional Proximity', condition:'All Orders', supplier:'KasaTech,Hengseng Digital,ChinaDataCom', enabled:true, desc:'优先分配同区域供应商' },
-    { id:'r2', code:'R002', name:'价格优先分配', priority:2, method:'Price Priority', condition:'金额 > 500', supplier:'Hengseng Digital,JD Digits', enabled:true, desc:'优先分配成本更优的供应商' },
-    { id:'r3', code:'R003', name:'份额优先', priority:2, method:'Share Priority', condition:'份额 > 0', supplier:'All Suppliers', enabled:true, desc:'优先分配份额充足的供应商' },
-    { id:'r4', code:'R004', name:'健康权重分配', priority:3, method:'Health Weight', condition:'供应商健康度 ≥ 良好', supplier:'KasaTech(60),Hengseng Digital(40)', enabled:true, desc:'按供应商健康权重比例分配' },
-    { id:'r5', code:'R005', name:'新品扶持分配', priority:3, method:'New Product Boost', condition:'含新品标识', supplier:'All Suppliers', enabled:true, desc:'对上新商品给予流量扶持' },
-    { id:'r6', code:'R006', name:'Manual Fallback (Legacy)', priority:3, method:'Manual Fallback', condition:'All Orders', supplier:'All Suppliers', enabled:false, desc:'历史人工兜底规则，已停用' },
-    { id:'r7', code:'R007', name:'Large Order Only (Legacy)', priority:3, method:'Price Priority', condition:'金额 > 10000', supplier:'JD Digits,KasaTech', enabled:false, desc:'历史大额订单规则，已停用' },
-    { id:'r8', code:'R008', name:'兜底人工分配', priority:3, method:'Manual Fallback', condition:'全部规则未命中', supplier:'All Suppliers', enabled:true, desc:'所有规则未命中时的兜底' }
+    { id:'r1', code:'R001', name:'Regional Proximity', priority:1, method:'Regional Proximity', condition:'All Orders', supplierIds:['SUP023','SUP024','SUP025'], enabled:true, desc:'优先分配同区域供应商' },
+    { id:'r2', code:'R002', name:'价格优先分配', priority:2, method:'Price Priority', condition:'金额 > 500', supplierIds:['SUP024','SUP026'], enabled:true, desc:'优先分配成本更优的供应商' },
+    { id:'r3', code:'R003', name:'份额优先', priority:2, method:'Share Priority', condition:'份额 > 0', supplierIds:[], enabled:true, desc:'优先分配份额充足的供应商' },
+    { id:'r4', code:'R004', name:'健康权重分配', priority:3, method:'Health Weight', condition:'供应商健康度 ≥ 良好', supplierIds:['SUP023','SUP024'], weights:{ SUP023:60, SUP024:40 }, enabled:true, desc:'按供应商健康权重比例分配' },
+    { id:'r5', code:'R005', name:'新品扶持分配', priority:3, method:'New Product Boost', condition:'含新品标识', supplierIds:[], enabled:true, desc:'对上新商品给予流量扶持' },
+    { id:'r6', code:'R006', name:'Manual Fallback (Legacy)', priority:3, method:'Manual Fallback', condition:'All Orders', supplierIds:[], enabled:false, desc:'历史人工兜底规则，已停用' },
+    { id:'r7', code:'R007', name:'Large Order Only (Legacy)', priority:3, method:'Price Priority', condition:'金额 > 10000', supplierIds:['SUP026','SUP023'], enabled:false, desc:'历史大额订单规则，已停用' },
+    { id:'r8', code:'R008', name:'兜底人工分配', priority:3, method:'Manual Fallback', condition:'全部规则未命中', supplierIds:[], enabled:true, desc:'所有规则未命中时的兜底' }
   ]);
+  /* 规则供应商存 ID 数组（supplierIds，空数组 = 全部供应商；健康权重另存 weights{ID:%}），展示用注册表 FSR.name。
+     旧数据（supplier 为逗号拼接的名称串，如「KasaTech(60),Hengseng Digital(40)」）加载时按 FSR.idByName 迁移，解析不到的名称保留在 unresolved 中提示 */
+  function parseSupplierText(txt) {
+    var out = { supplierIds: [], weights: {}, unresolved: [] };
+    var t = String(txt || '').trim();
+    if (!t || /^(all suppliers|全部供应商)$/i.test(t)) return out;
+    t.split(/[,，、]/).forEach(function (part) {
+      part = part.trim(); if (!part) return;
+      var m = part.match(/^(.*?)\s*[（(]\s*(\d+(?:\.\d+)?)\s*%?\s*[)）]$/), nm = m ? m[1] : part;
+      var id = window.FSR ? FSR.idByName(nm) : '';
+      if (!id) { out.unresolved.push(nm); return; }
+      if (out.supplierIds.indexOf(id) < 0) out.supplierIds.push(id);
+      if (m) out.weights[id] = Number(m[2]);
+    });
+    return out;
+  }
+  function migrateRule(r) {
+    if (Array.isArray(r.supplierIds)) return r;
+    var p = parseSupplierText(r.supplier);
+    r.supplierIds = p.supplierIds; if (Object.keys(p.weights).length) r.weights = p.weights; if (p.unresolved.length) r.unresolved = p.unresolved;
+    delete r.supplier;
+    return r;
+  }
+  FuloMaStore.list('rules').forEach(migrateRule);
+  function supplierLabel(r, sep) {
+    var ids = r.supplierIds || [];
+    if (!ids.length && !(r.unresolved || []).length) return '全部供应商';
+    return ids.map(function (id) { return (window.FSR ? FSR.name(id) : id) + (r.weights && r.weights[id] != null ? '(' + r.weights[id] + ')' : ''); })
+      .concat((r.unresolved || []).map(function (n) { return n + '（未入档）'; })).join(sep || '，');
+  }
 
   var editingId = null;
   var modalEnabled = true;
@@ -210,7 +242,7 @@
         + '<td>'+r.name+(r.desc?'<div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;">'+r.desc+'</div>':'')+'</td>'
         + '<td><span class="tag tag--info">'+r.method+'</span></td>'
         + '<td>'+conditions+'</td>'
-        + '<td style="font-size:13px;">'+r.supplier+'</td>'
+        + '<td style="font-size:13px;">'+supplierLabel(r)+'</td>'
         + '<td>'+sw+'</td>'
         + '<td style="white-space:nowrap;"><a class="action-link" data-action="edit" data-id="'+r.id+'">编辑</a><a class="action-link action-link-danger" data-action="delete" data-id="'+r.id+'">删除</a></td>'
         + '</tr>';
@@ -285,7 +317,7 @@
       var r = FuloMaStore.get('rules', id);
       document.getElementById('modalTitle').textContent = '编辑分配规则';
       form.code.value = r.code; form.name.value = r.name; form.priority.value = r.priority;
-      form.method.value = r.method; form.supplier.value = r.supplier;
+      form.method.value = r.method; form.supplier.value = supplierLabel(r, ',');
       form.condition.value = r.condition; form.desc.value = r.desc;
       modalEnabled = r.enabled;
       if (!r.enabled) { sw.classList.remove('switch--checked'); document.getElementById('enableLabel').textContent='已禁用'; }
@@ -319,11 +351,13 @@
       name: form.name.value.trim(),
       priority: parseInt(form.priority.value),
       method: form.method.value,
-      supplier: form.supplier.value.trim(),
       condition: form.condition.value.trim() || 'All Orders',
       desc: form.desc.value.trim(),
       enabled: modalEnabled
     };
+    var parsed = parseSupplierText(form.supplier.value);
+    if (parsed.unresolved.length) { FuloMaToast.error('以下供应商不在供应商档案中：' + parsed.unresolved.join('、')); return; }
+    data.supplierIds = parsed.supplierIds; data.weights = Object.keys(parsed.weights).length ? parsed.weights : undefined; data.unresolved = undefined;
     if (editingId) { FuloMaStore.update('rules', editingId, data); FuloMaToast.success('规则已更新'); }
     else { FuloMaStore.add('rules', data); FuloMaToast.success('规则已创建'); }
     document.getElementById('ruleModal').style.display='none';

@@ -269,6 +269,7 @@
 <script src="../data/tenant-db.js"></script>
 <script src="../data/tdb-helpers.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   // ── 多租户上下文（W2 统一口径，禁止自造 localStorage key） ──
   FuloMaTenant.sync();
@@ -295,13 +296,19 @@
   var TYPE_MAP = { dispute:{text:'售后申请（协商类）',cls:'tag--primary'}, code:{text:'卡密问题',cls:'tag--warning'}, refund:{text:'退款申请',cls:'tag--info'}, other:{text:'其他问题',cls:'tag--default'} };
   var AS_STATUS = { pending:{text:'待审核',cls:'tag--warning'}, approved:{text:'已通过',cls:'tag--success'}, rejected:{text:'已拒绝',cls:'tag--error'}, reported:{text:'已上报',cls:'tag--info'}, refunding:{text:'退款中',cls:'tag--processing'}, completed:{text:'已退款',cls:'tag--success'}, failed:{text:'退款失败',cls:'tag--error'}, withdrawn:{text:'已撤销',cls:'tag--default'} };
 
+  /* 演示种子工单无消费者账号：按当前商户的消费者账号（TDB.accounts）轮询分配 accountId，供通知定向（opts.to.consumer） */
+  function assignAccounts(rows){
+    var accs = (window.TDBH && TDBH.accountsOf) ? TDBH.accountsOf(MERCHANT_ID) : [];
+    if (accs.length) rows.forEach(function(r,i){ if (!r.accountId) r.accountId = accs[i % accs.length].id; });
+    return rows;
+  }
   // 站点维度：按当前商户下的商城站点轮询分配 siteId/siteName（保留全部站点，供列表「所属商城站点」列与筛选使用）
   function assignSites(rows){
     var list = (FuloMaTenant.sites()||[]).filter(function(s){ return s.merchantId === MERCHANT_ID; });
     rows.forEach(function(r,i){ var s = list[i % Math.max(1, list.length)]; r.siteId = s.id; r.siteName = s.name; });
     return rows;
   }
-  var SEED = assignSites([
+  var SEED = assignAccounts(assignSites([
     { no:'AS20260715001', orderNo:'MER202607150012', user:'陈晓', type:'refund', amount:99, product:'Google Play $100 礼品卡', qty:1, reason:'充值未到账', status:'pending', applyAt:'2026-07-15 09:12', note:'' },
     { no:'AS20260715002', orderNo:'MER202607140008', user:'李华', type:'other', amount:258, product:'Steam 钱包充值码', qty:2, reason:'商品与描述不符', status:'pending', applyAt:'2026-07-15 11:40', note:'' },
     { no:'AS20260715003', orderNo:'MER202607130021', user:'王芳', type:'other', amount:178, product:'Netflix 月卡', qty:1, reason:'规格选错', status:'pending', applyAt:'2026-07-15 14:05', note:'' },
@@ -309,7 +316,7 @@
     { no:'AS20260713002', orderNo:'MER202607110009', user:'孙琳', type:'code', amount:320, product:'Xbox Game Pass', qty:3, reason:'质量问题', status:'rejected', applyAt:'2026-07-13 16:30', note:'证据不足' },
     { no:'AS20260712003', orderNo:'MER202607100015', user:'周杰', type:'refund', amount:128, product:'Apple Music 季卡', qty:1, reason:'充值未到账', status:'approved', applyAt:'2026-07-12 08:50', note:'供应商确认未发货' },
     { no:'AS20260716001', orderNo:'MER202607150020', user:'刘洋', type:'code', amount:199, product:'PlayStation 点卡', qty:1, reason:'商品无法使用', status:'reported', applyAt:'2026-07-16 14:30', note:'已联系供应商核实' }
-  ]);
+  ]));
   /* FuloMaStore 以 item.id 为主键，补齐 id 保证 get/update 可命中；kind 仅用于行动路由（列表不再展示类别拆分） */
   SEED.forEach(function(t){ if (!t.id) t.id = t.no; t.kind = 'as'; });
   FuloMaStore.init('asTickets', SEED);
@@ -335,6 +342,11 @@
       all[orderId] = ov;
       localStorage.setItem(AS_ORDER_OV_KEY, JSON.stringify(all));
     } catch(e) {}
+  }
+  /* 发起售后前的订单状态（消费端提交时写入共享工单 prevOrderStatus；缺省已完成）。工单结束且未退款时据此回写订单 */
+  function prevOrderStatusOf(ticketId) {
+    var t = sharedTicketsAll().filter(function(x){ return x.id === ticketId; })[0];
+    return (t && t.prevOrderStatus) || 'completed';
   }
   /* 将消费端提交的共享工单合并进 FuloMaStore（按 id 去重） */
   function mergeSharedTickets() {
@@ -365,10 +377,11 @@
           no: t.id, id: t.id, kind: 'dp',
           orderNo: t.orderNo, user: t.userName, userId: t.userId,
           type: 'dispute', reasonType: dpReasonType, amount: t.amount, paid: t.amount, product: t.product, qty: t.qty,
-          status: 'pending', raisedAt: t.applyAt,
+          /* 使用共享工单的实际状态（消费端撤销 / 平台已处置等），未知值兜底待受理 */
+          status: DP_STATUS[t.status] ? t.status : 'pending', raisedAt: t.applyAt,
           reason: t.desc || t.reasonLabel || '',
           evidence: dpEvidence,
-          timeline: [{ at: t.applyAt, actor: t.userName + '（消费者）', action:'提起售后申请（协商类）', desc: t.desc || '' }],
+          timeline: (t.timeline && t.timeline.length) ? t.timeline : [{ at: t.applyAt, actor: t.userName + '（消费者）', action:'提起售后申请（协商类）', desc: t.desc || '' }],
           siteId: t.siteId, siteName: t.siteName, _orderId: t.orderId
         });
         return;
@@ -397,7 +410,7 @@
   // 协商工单（原「争议处置」已升级为「售后协商」）
   // 字段：协商工单号 / 问题描述 / 协商记录 / 举证材料
   // 流程：待受理→受理｜协商中→售后协商（协商退款上报平台 / 协商补发 / 升级平台 / 关闭协商）
-  // 上报平台（reported）后由平台「售后监控」介入，商户侧只读
+  // 上报平台（reported）后由平台「售后治理台」介入，商户侧只读
   // 所有写操作均「前置校验 → 二次确认 → Toast 反馈 → 重渲染」并同步共享工单存储
   // ══════════════════════════════════════════════════════════
   var DP_STORE = 'dpDisputes';
@@ -411,10 +424,10 @@
     closed:{text:'已关闭',cls:'tag--default'},
     withdrawn:{text:'已撤销',cls:'tag--default'}
   };
-  var DP_FINAL = { resolved:1, closed:1 };
+  var DP_FINAL = { resolved:1, closed:1, withdrawn:1 };
   var DP_ACTOR = '客服 · 张小满';
 
-  var DP_SEED = assignSites([
+  var DP_SEED = assignAccounts(assignSites([
     { no:'DP20260716001', orderNo:'MER202607150012', user:'陈晓', userId:'U10231', type:'dispute', reasonType:'not_received', amount:99, paid:99, product:'Google Play $100 礼品卡', qty:1, status:'pending',
       raisedAt:'2026-07-16 09:12', reason:'下单后 48 小时仍未收到卡密，客服未给出明确答复',
       evidence:[{side:'buyer',name:'订单支付截图.png',note:'订单已支付成功，未见发货'},{side:'buyer',name:'客服对话记录.png',note:'客服三次未回复发货时间'}] },
@@ -449,7 +462,7 @@
       raisedAt:'2026-07-09 13:40', reason:'卡密无法使用，要求退款', evidence:[],
       timeline:[{at:'2026-07-09 15:00',actor:'客服 · 张小满',action:'关闭协商',dot:'error',desc:'消费者未在时限内补充材料，材料不足关闭'}],
       result:{action:'关闭协商（材料不足）',operator:'客服 · 张小满',at:'2026-07-09 15:00',reason:'多次联系消费者补充卡密失败截图未果，材料不足，可补充材料后重新提起'} }
-  ]);
+  ]));
   DP_SEED.forEach(function(d){
     d.id = d.no;
     d.kind = 'dp';
@@ -626,24 +639,56 @@
       sharedTicketsSave(list);
     }
   }
+  /* 共享工单的时间线（FuloMaStore 合并时未带 timeline，追加节点须以共享工单为准，避免覆盖消费端已有记录） */
+  function sharedTimelineOf(ticketId, t) {
+    var sh = sharedTicketsAll().filter(function(x){ return x.id === ticketId; })[0];
+    return (sh && sh.timeline) || (t && t.timeline) || [];
+  }
+  /* 通知接收人：售后申请人的消费者账号 ID（TDB.accounts[].id）
+     口径：工单 accountId → userId 本身为 acc* → users[].email / 共享工单 userEmail → accounts[].email（同商户） */
+  function asAccountOf(t) {
+    if (!t) return null;
+    var sh = sharedTicketsAll().filter(function(x){ return x.id === t.id; })[0] || {};
+    if (t.accountId || sh.accountId) return t.accountId || sh.accountId;
+    var uid = String(t.userId || sh.userId || '');
+    if (/^acc/.test(uid)) return uid;
+    var TD = window.TDB || {};
+    var email = t.userEmail || sh.userEmail;
+    if (!email && uid) { var u = (TD.users || []).filter(function(x){ return x.id === uid; })[0]; email = u && u.email; }
+    if (!email) return null;
+    var a = (TD.accounts || []).filter(function(x){ return x.email === email && (!x.merchantId || x.merchantId === MERCHANT_ID); })[0];
+    return a ? a.id : null;
+  }
   function doReview(status) {
     var no = document.getElementById('rvNo').value;
-    var note = document.getElementById('rvNote').value;
+    var note = (document.getElementById('rvNote').value || '').trim();
     var t = FuloMaStore.get('asTickets', no);
+    /* 只允许审核「待审核」工单（消费者可能已撤销 / 已被他人处理） */
+    if (!t || t.status !== 'pending') {
+      document.getElementById('reviewModal').style.display = 'none';
+      FuloMaToast.warning('该售后工单已处理或已撤销，无需重复审核'); renderAll(); return;
+    }
     FuloMaStore.update('asTickets', no, { status: status, note: note });
     document.getElementById('reviewModal').style.display = 'none';
     syncSharedTicket(no, { status: status, reviewNote: note, reviewedAt: dpNow(),
-      timeline: (t && t.timeline || []).concat([{ at: dpNow(), actor: DP_ACTOR, action: (status === 'approved' ? '审核通过' : '审核拒绝'), desc: (note || '') }])
+      timeline: sharedTimelineOf(no, t).concat([{ at: dpNow(), actor: DP_ACTOR, action: (status === 'approved' ? '审核通过' : '审核拒绝'), desc: (note || '') }])
     });
     if (t && t._orderId) {
       if (status === 'approved') {
         orderOvSetStatus(t._orderId, 'refunding');   /* 审核通过 → 订单保持退款中 */
       } else if (status === 'rejected') {
-        orderOvSetStatus(t._orderId, 'completed');   /* 审核拒绝 → 订单恢复已完成 */
+        orderOvSetStatus(t._orderId, prevOrderStatusOf(no));   /* 审核拒绝 → 订单恢复发起售后前状态（缺省已完成），售后结束，消费者可在上限内重新申请 */
       }
     }
     if (status === 'approved') { FuloMaToast.success('已通过该售后工单'); } else { FuloMaToast.success('已拒绝该售后工单'); }
     renderAll();
+    /* 通知：取不到申请人账号时不发消费端（避免 to 缺省广播给全体消费者）。
+       售后工单（退款类）审核通过后须「发起退款」上报平台，消费者只在上报时收 aftersale.reported，此处通过不再发 aftersale.approved（协调去重规则） */
+    var acc = asAccountOf(t);
+    if (status === 'rejected') {
+      try { if (window.FN) FN.emit('aftersale.rejected', { ref_no: no, reason: note || '商户驳回' },
+        { to: { consumer: acc, merchant: MERCHANT_ID }, scopes: acc ? ['consumer', 'merchant'] : ['merchant'] }); } catch (e) {}
+    }
   }
 
   // ── 统一详情（售后 / 争议 共用一个弹窗）──
@@ -725,8 +770,20 @@
         var syncPatch = { status: to, timeline: newTimeline, refunded: patch.refunded };
         if (patch.result) syncPatch.result = patch.result;
         syncSharedTicket(no, syncPatch);
+        /* 协商补发解决 / 关闭协商（均未退款）→ 订单退出退款中，回到发起售后前的状态 */
+        if (d._orderId && (to === 'closed' || (to === 'resolved' && !(Number(opt.amount) > 0)))) {
+          orderOvSetStatus(d._orderId, prevOrderStatusOf(no));
+        }
         FuloMaToast.success(opt.success || ('已流转至「' + DP_STATUS[to].text + '」'));
         renderAll();
+        /* 协商退款上报 / 升级平台 → 通知平台（运营全体）+ 商户本方 + 申请人回执；协商补发达成（不涉及退款）→ aftersale.approved */
+        var dAcc = asAccountOf(d);
+        if (to === 'reported') {
+          try { if (window.FN) FN.emit('aftersale.reported', { ref_no: d.no, amount: dpMoney(opt.amount || dpRefundable(d)) },
+            { to: { platform: '*', merchant: MERCHANT_ID, consumer: dAcc }, scopes: dAcc ? ['platform', 'merchant', 'consumer'] : ['platform', 'merchant'] }); } catch (e) {}
+        } else if (to === 'resolved' && !(Number(opt.amount) > 0) && dAcc) {
+          try { if (window.FN) FN.emit('aftersale.approved', { ref_no: d.no }, { to: { consumer: dAcc } }); } catch (e) {}
+        }
       }
     });
   }
@@ -817,7 +874,7 @@
         return;
       }
       opt = { action:'协商退款（已上报平台执行）', dot:'success', resultAction:'协商退款（已上报平台执行）', amount:amt, reason:'协商达成退款 ' + dpMoney(amt) + '，已上报平台执行', desc:'与消费者达成退款协议 ' + dpMoney(amt) + '，已上报平台执行退款' };
-      opt.success = '已上报平台执行退款 ' + dpMoney(amt) + '，等待平台「售后监控」处置';
+      opt.success = '已上报平台执行退款 ' + dpMoney(amt) + '，等待平台「售后治理台」处置';
       document.getElementById('dpHandleModal').style.display = 'none';
       dpApply(no, 'reported', opt);
       return;
@@ -841,7 +898,7 @@
     }
     if (act === 'escalate') {
       opt = { action:'升级平台', dot:'warning', resultAction:'', reason:note, desc:'协商未达成一致，升级平台介入处置：' + note };
-      opt.success = '协商工单 ' + no + ' 已升级平台，由平台「售后监控」介入处置';
+      opt.success = '协商工单 ' + no + ' 已升级平台，由平台「售后治理台」介入处置';
       document.getElementById('dpHandleModal').style.display = 'none';
       dpApply(no, 'reported', opt);
       return;
@@ -918,11 +975,16 @@
       /* 发起退款 = 上报平台（钱在平台，由平台执行退款） */
       FuloMaConfirm.show({ title:'上报平台退款', content:'确认将工单 '+no+' 上报平台执行退款？', onOk:function() {
         var t = FuloMaStore.get('asTickets', no);
-        FuloMaStore.update('asTickets', no, { status:'reported', note:(FuloMaStore.get('asTickets', no).note||'')+' [已上报平台]' });
+        /* 仅「已通过」工单可上报，防止重复上报或对已撤销工单上报 */
+        if (!t || t.status !== 'approved') { FuloMaToast.warning('该工单当前状态不可上报平台'); renderAll(); return; }
+        FuloMaStore.update('asTickets', no, { status:'reported', note:(t.note||'')+' [已上报平台]' });
         syncSharedTicket(no, { status: 'reported', reviewedAt: dpNow(),
-          timeline: (t && t.timeline || []).concat([{ at: dpNow(), actor: DP_ACTOR, action: '上报平台退款', desc: '商户已上报，待平台执行退款' }])
+          timeline: sharedTimelineOf(no, t).concat([{ at: dpNow(), actor: DP_ACTOR, action: '上报平台退款', desc: '商户已上报，待平台执行退款' }])
         });
         FuloMaToast.success('已上报平台，等待平台执行退款'); renderAll();
+        var rAcc = asAccountOf(t);
+        try { if (window.FN) FN.emit('aftersale.reported', { ref_no: no, amount: fmtMoney(t.amount) },
+          { to: { platform: '*', merchant: MERCHANT_ID, consumer: rAcc }, scopes: rAcc ? ['platform', 'merchant', 'consumer'] : ['platform', 'merchant'] }); } catch (e) {}
       }});
     }
     else if (act === 'accept') dpOpenAccept(no);

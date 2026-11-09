@@ -343,7 +343,10 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js"></script>
+<script src="../data/merchant-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('merchant-product-auth', '商品授权', '商户管理', 'merchant-product-auth.html');
   FuloMaTabs.openTab('merchant-product-auth');
@@ -357,14 +360,10 @@
   }
 
   // ── 种子数据（SPU 模型：SPU 本身不带价格，供货价与建议零售价均为 SKU 粒度） ──────────────────────────────
-  var SEED_MERCHANTS = [
-    { id: 'M1001', name: '上海游娱科技', contact: '王经理', phone: '13800138001', mode: 'API', status: 'active' },
-    { id: 'M1002', name: '深圳速充网络', contact: '李总监', phone: '13900139002', mode: 'API', status: 'active' },
-    { id: 'M1003', name: '北京话费通', contact: '张主管', phone: '13700137003', mode: 'API', status: 'active' },
-    { id: 'M1004', name: '广州视界传媒', contact: '陈经理', phone: '13600136004', mode: '商城', status: 'disabled' },
-    { id: 'M1005', name: '成都聚合支付', contact: '赵总', phone: '13500135005', mode: '商城', status: 'active' },
-    { id: 'M1006', name: '杭州畅购电商', contact: '孙经理', phone: '13400134006', mode: 'API', status: 'active' }
-  ];
+  // 商户主数据：data/merchant-registry.js（TDB m001~m003 + 平台扩展 m004~m013，与商户列表/商户端同一 ID 与名称；状态含商户列表启用/禁用覆盖）
+  var SEED_MERCHANTS = FMR.list().map(function(m) {
+    return { id: m.id, name: m.name, contact: m.contactName || '—', phone: m.contactPhone || '', mode: m.mode === 'mall' ? '商城' : 'API', status: m.status };
+  });
 
   var ALL_PRODUCTS = [
     { spu: 'RG-SPU-001', name: 'Razer Gold PINless Reload', category: '游戏充值', region: '马来西亚', currency: 'MYR',
@@ -406,16 +405,16 @@
 
   // 授权记录（按 SPU 整品粒度：一商品=一授权单元，包含全部SKU）
   var SEED_AUTHS = [
-    { id: 'A001', merchantId: 'M1001', spu: 'RG-SPU-001', status: 'active', createdAt: '2025-08-20' },
-    { id: 'A002', merchantId: 'M1001', spu: 'RG-SPU-002', status: 'active', createdAt: '2025-08-22' },
-    { id: 'A003', merchantId: 'M1001', spu: 'RG-SPU-003', status: 'active', createdAt: '2025-09-01' },
-    { id: 'A004', merchantId: 'M1001', spu: 'RG-SPU-006', status: 'revoked', createdAt: '2025-09-15', platformOff: true },
-    { id: 'A005', merchantId: 'M1002', spu: 'RG-SPU-004', status: 'active', createdAt: '2025-09-10' },
-    { id: 'A006', merchantId: 'M1002', spu: 'RG-SPU-005', status: 'pending', createdAt: '2025-09-10' },
-    { id: 'A007', merchantId: 'M1003', spu: 'RG-SPU-004', status: 'active', createdAt: '2025-10-25' },
-    { id: 'A008', merchantId: 'M1005', spu: 'RG-SPU-001', status: 'active', createdAt: '2026-01-15' },
-    { id: 'A009', merchantId: 'M1005', spu: 'RG-SPU-007', status: 'suspended', createdAt: '2026-01-20', suspendReason: '商户违规调查中，临时冻结售卖' },
-    { id: 'A010', merchantId: 'M1006', spu: 'RG-SPU-002', status: 'pending', createdAt: '2026-02-02' }
+    { id: 'A001', merchantId: 'm001', spu: 'RG-SPU-001', status: 'active', createdAt: '2025-08-20' },
+    { id: 'A002', merchantId: 'm001', spu: 'RG-SPU-002', status: 'active', createdAt: '2025-08-22' },
+    { id: 'A003', merchantId: 'm001', spu: 'RG-SPU-003', status: 'active', createdAt: '2025-09-01' },
+    { id: 'A004', merchantId: 'm001', spu: 'RG-SPU-006', status: 'revoked', createdAt: '2025-09-15', platformOff: true },
+    { id: 'A005', merchantId: 'm004', spu: 'RG-SPU-004', status: 'active', createdAt: '2026-04-10' },
+    { id: 'A006', merchantId: 'm004', spu: 'RG-SPU-005', status: 'pending', createdAt: '2026-04-10' },
+    { id: 'A007', merchantId: 'm005', spu: 'RG-SPU-004', status: 'active', createdAt: '2026-04-25' },
+    { id: 'A008', merchantId: 'm006', spu: 'RG-SPU-001', status: 'active', createdAt: '2026-05-25' },
+    { id: 'A009', merchantId: 'm006', spu: 'RG-SPU-007', status: 'suspended', createdAt: '2026-06-02', suspendReason: '商户违规调查中，临时冻结售卖' },
+    { id: 'A010', merchantId: 'm007', spu: 'RG-SPU-002', status: 'pending', createdAt: '2026-06-05' }
   ];
 
   var AUTH_STATUS = {
@@ -502,7 +501,9 @@
     renderMerchantList();
     renderQuickMerchantDropdown();
     loadAuthTable();
-    document.getElementById('btnAddAuth').disabled = false;
+    // 禁用商户（D-05 禁用后不能交易）不可新增授权，仅可查看/导出存量授权
+    document.getElementById('btnAddAuth').disabled = m.status !== 'active';
+    document.getElementById('btnAddAuth').title = m.status !== 'active' ? '商户已禁用，不可新增授权' : '';
     document.getElementById('btnExportAuth').disabled = false;
     document.getElementById('filterBar').style.display = 'flex';
     document.getElementById('rightTitle').textContent = m.name + ' 的授权商品';
@@ -921,8 +922,10 @@
     var a = SEED_AUTHS.find(function(x) { return x.id === aid; });
     if (!a) return;
     var result = document.querySelector('input[name="rvResult"]:checked').value;
+    var authId = a.id, authMid = a.merchantId;  // 驳回会删除记录，先取通知所需字段
     if (result === 'approve') {
       a.status = 'active';
+      if (authMid) { try { if (window.FN) FN.emit('auth.result', { ref_no: authId, reason: '审核通过' }, { scopes: ['merchant'], to: { merchant: authMid } }); } catch (e) {} }
       FuloMaToast.success('已审核通过');
     } else {
       var reason = document.getElementById('rvReason').value.trim();
@@ -934,6 +937,7 @@
       // 审核驳回：记录删除（遵循 PRD）
       var idx = SEED_AUTHS.findIndex(function(x) { return x.id === aid; });
       if (idx > -1) SEED_AUTHS.splice(idx, 1);
+      if (authMid) { try { if (window.FN) FN.emit('auth.result', { ref_no: authId, reason: '审核驳回：' + reason }, { scopes: ['merchant'], to: { merchant: authMid } }); } catch (e) {} }
       FuloMaToast.success('已驳回授权申请，记录已删除');
     }
     document.getElementById('reviewModal').style.display = 'none';

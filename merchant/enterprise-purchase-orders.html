@@ -87,7 +87,7 @@
           </div>
           <div class="dropdown__menu notify-menu">
             <div class="notify-menu__head"><span>消息通知</span><a href="javascript:void(0)" data-notify-read-all>全部已读</a></div>
-            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">腾讯互娱 提交了一笔企业采购订单</div><div class="notify-item__time">12 分钟前</div></div></div>
+            <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">NovaTech Solutions 提交了一笔企业采购订单</div><div class="notify-item__time">12 分钟前</div></div></div>
             <div class="notify-item" data-notify><span class="notify-item__dot"></span><div><div class="notify-item__text">2026-06 结算账单待出账</div><div class="notify-item__time">2 小时前</div></div></div>
             <div class="dropdown__divider" style="margin:0;"></div>
             <a class="dropdown__item" style="justify-content:center;color:var(--primary-color);" href="notification.html" data-notify-more>查看全部通知</a>
@@ -224,11 +224,22 @@
 
 
 <script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
 <script src="../data/tdb-helpers.js"></script>
+<script src="../data/supplier-registry.js"></script>
+<script src="../data/enterprise-ledger.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
-  // ── 确保使用商城商户(m002 = Global Arcade) ──
-  try { sessionStorage.setItem('mockMerchantId', 'm002'); } catch(e) {}
+  /* 企业采购单承接供应商：按商品类目取注册表中的真实供应商（原「模拟供应商 API」/「Supplier A–F」占位名，且与商品供货关系错配）；展示名取 FSR.name */
+  var EPO_SUPPLY = [[/视频VIP/, 'SUP015'], [/音乐会员/, 'SUP014'], [/游戏点卡/, 'SUP010'], [/话费充值/, 'SUP027'], [/云存储/, 'SUP014'], [/电商购物卡/, 'SUP007'], [/办公软件/, 'SUP012']];
+  function epoSupplierFor(o) {
+    var id = 'SUP015';
+    for (var i = 0; i < EPO_SUPPLY.length; i++) if (EPO_SUPPLY[i][0].test(o.productName || '')) { id = EPO_SUPPLY[i][1]; break; }
+    return { id: id, name: window.FSR ? FSR.name(id) : id };
+  }
+  // ── 当前商户（商城模式登录 = m002 Global Arcade） ──
+  try { FuloMaTenant.sync(); } catch (e) {} // 当前商户取登录账号（FuloMaTenant 统一口径），不再强制写死 m002
 
   // -- Tab Registration --
   FuloMaTabs.register('enterprise-purchase-orders', '企业采购订单', '企业管理', 'enterprise-purchase-orders.html');
@@ -284,7 +295,7 @@
     var TDB_ORDS = T.enterprisePurchaseOrders || [];
     var PRODS = T.products || [];
     var SITE_PRODS = T.siteProducts || [];
-    var ENTS = T.enterprises || [];
+    var ENTS = window.FER ? FER.list() : (T.enterprises || []);   /* 企业名取注册表 FER（原种子写成 Tencent/ByteDance，与 TDB 不符） */
 
     function entName(id) {
       for (var i = 0; i < ENTS.length; i++) if (ENTS[i].id === id) return ENTS[i].name;
@@ -314,12 +325,14 @@
     TDB_ORDS.forEach(function (o) {
       if (o.merchantId !== TDBH.merchantId()) return;
       var mp = mapStatus(o.status);
+      /* 企业端在付款前取消的单：未支付 */
+      if (o.status === 'cancelled' && !o.payMethod) mp = { payStatus: 'unpaid', fulfillStatus: 'cancelled' };
       var submitTime = TDBH.fx.datetime(o.createdAt) || nowStr();
       result.push({
         id: o.id, merchantId: o.merchantId,
         siteId: o.siteId,
         enterpriseId: o.enterpriseId, enterprise: entName(o.enterpriseId),
-        productId: o.productId, productName: prodName(o.productId), sku: prodName(o.productId),
+        productId: o.productId, productName: o.productName || prodName(o.productId), sku: o.productName || prodName(o.productId),
         cardType: 'activation', /* TDB 无卡密类型字段，默认激活码 */
         qty: o.quantity, unitPrice: o.unitPrice, totalAmount: o.amount,
         payStatus: mp.payStatus, fulfillStatus: mp.fulfillStatus,
@@ -356,6 +369,8 @@
       for (var i = 0; i < T.enterprisePurchaseOrders.length; i++) {
         if (T.enterprisePurchaseOrders[i].id === id) {
           for (var k in patch) T.enterprisePurchaseOrders[i][k] = patch[k];
+          /* 持久化到企业采购单共享覆盖层（EntLedger），企业端 purchase-order.html 同源可见 */
+          try { if (window.EntLedger) EntLedger.patchPurchase(id, patch); } catch (e) {}
           return true;
         }
       }
@@ -365,22 +380,22 @@
 
   // ── 种子数据（16 条，覆盖支付/履约状态组合，属本商户 m002）──────────────────────────────
   var SEED_ORDERS = [
-    { id: 'PO20261006001', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 200, unitPrice: 94, totalAmount: 18800, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 09:15:33', payTime: '2026-10-06 09:20:11', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006002', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 500, unitPrice: 24, totalAmount: 12000, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 500, supplier: 'Supplier B - Membership Service', submitTime: '2026-10-05 16:42:10', payTime: '2026-10-05 16:45:00', fulfillTime: '2026-10-05 17:00:00', completeTime: '2026-10-05 17:30:00', cancelReason: '', failReason: '' },
-    { id: 'PO20261006003', merchantId: 'm002', siteId: 's002', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '游戏点卡1000点', sku: '1000点·通用', cardType: 'recharge', qty: 1000, unitPrice: 9.8, totalAmount: 9800, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 1000, supplier: 'Supplier C - Game Top-up', submitTime: '2026-10-05 11:28:45', payTime: '2026-10-05 11:30:00', fulfillTime: '2026-10-05 12:00:00', completeTime: '2026-10-05 13:15:00', cancelReason: '', failReason: '' },
-    { id: 'PO20261006004', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '办公软件激活码', sku: '专业版·1年授权', cardType: 'activation', qty: 50, unitPrice: 280, totalAmount: 14000, payStatus: 'unpaid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 10:05:18', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006005', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 100, unitPrice: 96, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 40, supplier: 'Supplier A - Digital Content', submitTime: '2026-10-06 08:30:00', payTime: '2026-10-06 08:35:00', fulfillTime: '2026-10-06 09:00:00', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006006', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '话费充值$50', sku: '手机话费·$50面额', cardType: 'recharge', qty: 300, unitPrice: 48.5, totalAmount: 14550, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 120, supplier: 'Supplier D - Airtime Top-up', submitTime: '2026-10-04 14:20:33', payTime: '2026-10-04 14:25:00', fulfillTime: '2026-10-04 14:50:00', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006007', merchantId: 'm002', siteId: 's002', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '云存储空间1TB', sku: '1TB·年度订阅', cardType: 'activation', qty: 60, unitPrice: 180, totalAmount: 10800, payStatus: 'paid', fulfillStatus: 'failed', shareQty: 35, supplier: 'Supplier E - Cloud Service', submitTime: '2026-10-01 17:10:55', payTime: '2026-10-01 17:15:00', fulfillTime: '2026-10-01 17:40:00', completeTime: '', cancelReason: '', failReason: '供应商接口异常，部分卡密未返回' },
-    { id: 'PO20261006008', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '视频VIP月卡', sku: 'VIP月度·1个月', cardType: 'activation', qty: 80, unitPrice: 12, totalAmount: 960, payStatus: 'unpaid', fulfillStatus: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-10-02 09:00:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '30分钟未支付，系统自动取消', failReason: '' },
-    { id: 'PO20261006009', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '音乐会员年卡', sku: '年度会员·12个月', cardType: 'card-key', qty: 150, unitPrice: 88, totalAmount: 13200, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 150, supplier: 'Supplier B - Membership Service', submitTime: '2026-09-30 10:12:00', payTime: '2026-09-30 10:15:00', fulfillTime: '2026-09-30 10:40:00', completeTime: '2026-09-30 11:20:00', cancelReason: '', failReason: '' },
-    { id: 'PO20261006010', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '电商购物卡$500', sku: '购物卡·$500面额', cardType: 'recharge', qty: 40, unitPrice: 480, totalAmount: 19200, payStatus: 'unpaid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 11:40:22', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006011', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '视频VIP季卡', sku: 'VIP季度·3个月', cardType: 'activation', qty: 120, unitPrice: 26, totalAmount: 3120, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 90, supplier: 'Supplier A - Digital Content', submitTime: '2026-10-03 15:05:10', payTime: '2026-10-03 15:08:00', fulfillTime: '2026-10-03 15:30:00', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006012', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '游戏点卡500点', sku: '500点·通用', cardType: 'recharge', qty: 800, unitPrice: 4.9, totalAmount: 3920, payStatus: 'paid', fulfillStatus: 'failed', shareQty: 500, supplier: 'Supplier C - Game Top-up', submitTime: '2026-09-29 13:22:41', payTime: '2026-09-29 13:25:00', fulfillTime: '2026-09-29 13:50:00', completeTime: '', cancelReason: '', failReason: '上游供货商份额不足，履约中断' },
-    { id: 'PO20261006013', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 300, unitPrice: 24, totalAmount: 7200, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 300, supplier: 'Supplier B - Membership Service', submitTime: '2026-09-28 09:48:00', payTime: '2026-09-28 09:52:00', fulfillTime: '2026-09-28 10:10:00', completeTime: '2026-09-28 10:55:00', cancelReason: '', failReason: '' },
-    { id: 'PO20261006014', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'Tencent Interactive Entertainment', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 60, unitPrice: 92, totalAmount: 5520, payStatus: 'unpaid', fulfillStatus: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-09-27 16:30:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '企业主动取消，暂不采购', failReason: '' },
-    { id: 'PO20261006015', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '云存储空间2TB', sku: '2TB·年度订阅', cardType: 'activation', qty: 30, unitPrice: 320, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 07:55:00', payTime: '2026-10-06 07:58:00', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
-    { id: 'PO20261006016', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'ByteDance', productName: '电商购物卡$200', sku: '购物卡·$200面额', cardType: 'recharge', qty: 100, unitPrice: 190, totalAmount: 19000, payStatus: 'paid', fulfillStatus: 'cancelled', shareQty: 0, supplier: 'Supplier F - E-commerce Voucher', submitTime: '2026-09-26 11:15:00', payTime: '2026-09-26 11:18:00', fulfillTime: '', completeTime: '', cancelReason: '运营取消：采购单信息有误，已退回余额', failReason: '' }
+    { id: 'PO20261006001', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 200, unitPrice: 94, totalAmount: 18800, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 09:15:33', payTime: '2026-10-06 09:20:11', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006002', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 500, unitPrice: 24, totalAmount: 12000, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 500, supplier: 'Apex Virtual Goods Ltd', supplierId: 'SUP014', submitTime: '2026-10-05 16:42:10', payTime: '2026-10-05 16:45:00', fulfillTime: '2026-10-05 17:00:00', completeTime: '2026-10-05 17:30:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006003', merchantId: 'm002', siteId: 's002', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', productName: '游戏点卡1000点', sku: '1000点·通用', cardType: 'recharge', qty: 1000, unitPrice: 9.8, totalAmount: 9800, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 1000, supplier: 'SEA Digital Hub Pte Ltd', supplierId: 'SUP010', submitTime: '2026-10-05 11:28:45', payTime: '2026-10-05 11:30:00', fulfillTime: '2026-10-05 12:00:00', completeTime: '2026-10-05 13:15:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006004', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', productName: '办公软件激活码', sku: '专业版·1年授权', cardType: 'activation', qty: 50, unitPrice: 280, totalAmount: 14000, payStatus: 'unpaid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 10:05:18', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006005', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 100, unitPrice: 96, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 40, supplier: '星辰科技有限公司', supplierId: 'SUP015', submitTime: '2026-10-06 08:30:00', payTime: '2026-10-06 08:35:00', fulfillTime: '2026-10-06 09:00:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006006', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', productName: '话费充值$50', sku: '手机话费·$50面额', cardType: 'recharge', qty: 300, unitPrice: 48.5, totalAmount: 14550, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 120, supplier: '阿里云通信', supplierId: 'SUP027', submitTime: '2026-10-04 14:20:33', payTime: '2026-10-04 14:25:00', fulfillTime: '2026-10-04 14:50:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006007', merchantId: 'm002', siteId: 's002', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', productName: '云存储空间1TB', sku: '1TB·年度订阅', cardType: 'activation', qty: 60, unitPrice: 180, totalAmount: 10800, payStatus: 'paid', fulfillStatus: 'failed', shareQty: 35, supplier: 'Apex Virtual Goods Ltd', supplierId: 'SUP014', submitTime: '2026-10-01 17:10:55', payTime: '2026-10-01 17:15:00', fulfillTime: '2026-10-01 17:40:00', completeTime: '', cancelReason: '', failReason: '供应商接口异常，部分卡密未返回' },
+    { id: 'PO20261006008', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', productName: '视频VIP月卡', sku: 'VIP月度·1个月', cardType: 'activation', qty: 80, unitPrice: 12, totalAmount: 960, payStatus: 'unpaid', fulfillStatus: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-10-02 09:00:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '30分钟未支付，系统自动取消', failReason: '' },
+    { id: 'PO20261006009', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', productName: '音乐会员年卡', sku: '年度会员·12个月', cardType: 'card-key', qty: 150, unitPrice: 88, totalAmount: 13200, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 150, supplier: 'Apex Virtual Goods Ltd', supplierId: 'SUP014', submitTime: '2026-09-30 10:12:00', payTime: '2026-09-30 10:15:00', fulfillTime: '2026-09-30 10:40:00', completeTime: '2026-09-30 11:20:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006010', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', productName: '电商购物卡$500', sku: '购物卡·$500面额', cardType: 'recharge', qty: 40, unitPrice: 480, totalAmount: 19200, payStatus: 'unpaid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 11:40:22', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006011', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', productName: '视频VIP季卡', sku: 'VIP季度·3个月', cardType: 'activation', qty: 120, unitPrice: 26, totalAmount: 3120, payStatus: 'paid', fulfillStatus: 'fulfilling', shareQty: 90, supplier: '星辰科技有限公司', supplierId: 'SUP015', submitTime: '2026-10-03 15:05:10', payTime: '2026-10-03 15:08:00', fulfillTime: '2026-10-03 15:30:00', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006012', merchantId: 'm002', siteId: 's001', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', productName: '游戏点卡500点', sku: '500点·通用', cardType: 'recharge', qty: 800, unitPrice: 4.9, totalAmount: 3920, payStatus: 'paid', fulfillStatus: 'failed', shareQty: 500, supplier: 'SEA Digital Hub Pte Ltd', supplierId: 'SUP010', submitTime: '2026-09-29 13:22:41', payTime: '2026-09-29 13:25:00', fulfillTime: '2026-09-29 13:50:00', completeTime: '', cancelReason: '', failReason: '上游供货商份额不足，履约中断' },
+    { id: 'PO20261006013', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', productName: '音乐会员季卡', sku: '季度会员·3个月', cardType: 'card-key', qty: 300, unitPrice: 24, totalAmount: 7200, payStatus: 'paid', fulfillStatus: 'completed', shareQty: 300, supplier: 'Apex Virtual Goods Ltd', supplierId: 'SUP014', submitTime: '2026-09-28 09:48:00', payTime: '2026-09-28 09:52:00', fulfillTime: '2026-09-28 10:10:00', completeTime: '2026-09-28 10:55:00', cancelReason: '', failReason: '' },
+    { id: 'PO20261006014', merchantId: 'm002', siteId: 's001', enterpriseId: 'e001', enterprise: 'NovaTech Solutions', productName: '视频VIP年卡', sku: 'VIP年度·12个月', cardType: 'activation', qty: 60, unitPrice: 92, totalAmount: 5520, payStatus: 'unpaid', fulfillStatus: 'cancelled', shareQty: 0, supplier: '', submitTime: '2026-09-27 16:30:00', payTime: '', fulfillTime: '', completeTime: '', cancelReason: '企业主动取消，暂不采购', failReason: '' },
+    { id: 'PO20261006015', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', productName: '云存储空间2TB', sku: '2TB·年度订阅', cardType: 'activation', qty: 30, unitPrice: 320, totalAmount: 9600, payStatus: 'paid', fulfillStatus: 'pending', shareQty: 0, supplier: '', submitTime: '2026-10-06 07:55:00', payTime: '2026-10-06 07:58:00', fulfillTime: '', completeTime: '', cancelReason: '', failReason: '' },
+    { id: 'PO20261006016', merchantId: 'm002', siteId: 's002', enterpriseId: 'e002', enterprise: 'Pacific Digital Group', productName: '电商购物卡$200', sku: '购物卡·$200面额', cardType: 'recharge', qty: 100, unitPrice: 190, totalAmount: 19000, payStatus: 'paid', fulfillStatus: 'cancelled', shareQty: 0, supplier: 'Giftaway Gift Card Platform', supplierId: 'SUP007', submitTime: '2026-09-26 11:15:00', payTime: '2026-09-26 11:18:00', fulfillTime: '', completeTime: '', cancelReason: '运营取消：采购单信息有误，已退回余额', failReason: '' }
   ];
   // ── 仅取本商户记录（MER-15：TDB + SEED 兼容层）─────────────────────────────
   function myOrders() {
@@ -510,7 +525,16 @@
       content: '将向企业「' + o.enterprise + '」发送余额不足催款通知（采购单号 ' + o.id + ' · 金额 ' + money(o.totalAmount, o.siteId) + '）。',
       okText: '发送催款',
       onOk: function() {
-        FuloMaToast.success('已发送催款通知给企业联系人');
+        var cur = findOrder(id);
+        if (!cur || cur.payStatus !== 'unpaid' || cur.fulfillStatus === 'cancelled') { FuloMaToast.info('采购单已支付或已关闭，无需催款'); load(true); return; }
+        /* 付款截止：无字段时取当前 +3 天 */
+        var due = new Date(Date.now() + 3 * 86400000);
+        var dueStr = due.getFullYear() + '-' + ('0' + (due.getMonth() + 1)).slice(-2) + '-' + ('0' + due.getDate()).slice(-2);
+        var r = null;
+        try { if (window.FN) r = FN.emit('purchase.payment_reminder', { order_no: cur.id, amount: money(cur.totalAmount, cur.siteId), time: dueStr },
+          { to: { enterprise: cur.enterpriseId }, ref: cur.id + '-' + Date.now() }); } catch (e) {}
+        if (r && r.ok) FuloMaToast.success('催款通知已发送至企业「' + cur.enterprise + '」（付款截止 ' + dueStr + '）');
+        else FuloMaToast.warning('催款通知发送失败' + (r && r.reason ? '：' + r.reason : '（通知服务不可用）') + '，请稍后重试');
       }
     });
   }
@@ -524,9 +548,12 @@
       okText: '触发履约',
       onOk: function() {
         var now = nowStr();
-        patchPageOrder(id, { fulfillStatus: 'fulfilling', fulfillTime: now, shareQty: Math.floor(o.qty * 0.4), supplier: '模拟供应商 API' });
+        var sup = epoSupplierFor(o);
+        patchPageOrder(id, { fulfillStatus: 'fulfilling', fulfillTime: now, shareQty: Math.floor(o.qty * 0.4), supplier: sup.name, supplierId: sup.id });
         load(true);
         FuloMaToast.success('履约已触发，份额发放中（' + Math.floor(o.qty * 0.4) + '/' + o.qty + '）');
+        try { if (window.FN) FN.emit('purchase.status_changed', { order_no: o.id, status: '发放中' },
+          { scopes: ['enterprise'], to: { enterprise: o.enterpriseId } }); } catch (e) {}
       }
     });
   }
@@ -543,6 +570,8 @@
         patchPageOrder(id, { fulfillStatus: 'completed', completeTime: now, shareQty: o.qty });
         load(true);
         FuloMaToast.success('已强制完成');
+        try { if (window.FN) FN.emit('purchase.status_changed', { order_no: o.id, status: '已完成' },
+          { scopes: ['enterprise'], to: { enterprise: o.enterpriseId } }); } catch (e) {}
       }
     });
   }
@@ -558,6 +587,8 @@
         patchPageOrder(id, { fulfillStatus: 'fulfilling', failReason: '', shareQty: Math.floor(o.qty * 0.3) });
         load(true);
         FuloMaToast.success('已重新触发履约');
+        try { if (window.FN) FN.emit('purchase.status_changed', { order_no: o.id, status: '发放中' },
+          { scopes: ['enterprise'], to: { enterprise: o.enterpriseId } }); } catch (e) {}
       }
     });
   }
@@ -574,6 +605,8 @@
         patchPageOrder(id, { fulfillStatus: 'completed', completeTime: now, shareQty: o.qty });
         load(true);
         FuloMaToast.success('供应商回调成功，履约已完成');
+        try { if (window.FN) FN.emit('purchase.status_changed', { order_no: o.id, status: '已完成' },
+          { scopes: ['enterprise'], to: { enterprise: o.enterpriseId } }); } catch (e) {}
       }
     });
   }
@@ -589,6 +622,8 @@
         patchPageOrder(id, { fulfillStatus: 'failed', failReason: '供应商接口异常，份额发放中断（模拟）' });
         load(true);
         FuloMaToast.warning('供应商回调失败，可重试或终止履约');
+        try { if (window.FN) FN.emit('purchase.status_changed', { order_no: o.id, status: '履约失败' },
+          { scopes: ['enterprise'], to: { enterprise: o.enterpriseId } }); } catch (e) {}
       }
     });
   }
@@ -605,6 +640,8 @@
         patchPageOrder(id, { fulfillStatus: 'cancelled', cancelReason: '履约失败后终止，资金进入冻结池待财务处理' });
         load(true);
         FuloMaToast.warning('已终止履约，资金进入冻结池待财务处理');
+        try { if (window.FN) FN.emit('purchase.status_changed', { order_no: o.id, status: '已关闭' },
+          { scopes: ['enterprise'], to: { enterprise: o.enterpriseId } }); } catch (e) {}
       }
     });
   }
@@ -617,9 +654,11 @@
       content: '确认取消采购单 ' + o.id + '？当前未支付，取消后订单关闭，不会产生资金变动。',
       okText: '确认取消',
       onOk: function() {
-        patchPageOrder(id, { fulfillStatus: 'cancelled', cancelReason: '企业主动取消采购（未支付）' });
+        patchPageOrder(id, { fulfillStatus: 'cancelled', cancelReason: '商户取消采购（未支付）' });
         load(true);
         FuloMaToast.success('采购单已取消');
+        try { if (window.FN) FN.emit('purchase.status_changed', { order_no: o.id, status: '已关闭' },
+          { scopes: ['enterprise'], to: { enterprise: o.enterpriseId } }); } catch (e) {}
       }
     });
   }
@@ -636,6 +675,8 @@
         patchPageOrder(id, { fulfillStatus: 'cancelled', cancelReason: '运营取消：采购单异常，资金进入冻结池（不可退回）' });
         load(true);
         FuloMaToast.warning('已取消，资金进入冻结池待财务处理');
+        try { if (window.FN) FN.emit('purchase.status_changed', { order_no: o.id, status: '已关闭' },
+          { scopes: ['enterprise'], to: { enterprise: o.enterpriseId } }); } catch (e) {}
       }
     });
   }

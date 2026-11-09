@@ -585,6 +585,13 @@ FY.tenant = {
         if (name) for (var j = 0; j < list.length; j++) if (list[j].name === name) return list[j];
         return null;
     },
+    /* 当前账号在当前站点的代理档案（TDB.agents，按 accountId + siteId 命中）；enabled 即代理身份，无需再走申请 */
+    agentRecord: function () {
+        var a = this.account(), sid = this.siteId(), list = (window.TDB && window.TDB.agents) || [];
+        for (var i = 0; a && i < list.length; i++) if (list[i].accountId === a.id && list[i].siteId === sid) return list[i];
+        return null;
+    },
+    isAgent: function () { var r = this.agentRecord(); return !!r && r.status === 'enabled'; },
     /* 账号是否被封禁/注销（商户级封禁拦截、注销匿名化，BR-71/BR-58） */
     isBanned: function () { var a = this.account(); return !!a && (a.anonymized === true || a.banned === true); },
     /* 当前站点 + 当前账号的储值余额（BR-63/BR-68，无有效期）— 可用余额(可消费) */
@@ -710,6 +717,28 @@ FY.db = {
         if (!u) return arr;
         return arr.filter(function (o) { return o.userId === u.id; });
     },
+    /* 商品解析：pid 兼容平台 SPU（p001）与站点商品 id（sp001）。当前站点副本优先，其次任意站点副本，最后平台 SPU */
+    productByAnyId: function (pid) {
+        if (!pid) return null;
+        var hit = function (p) { return p.productId === pid || p.id === pid; };
+        var cur = this.siteProducts().filter(hit)[0];
+        if (cur) return cur;
+        var T = window.TDB || {};
+        return (T.siteProducts || []).filter(hit)[0] || (T.products || []).filter(function (p) { return p.id === pid; })[0] || null;
+    },
+    /* 商品承接供应商：站点副本 supplierId，缺失时回落其平台 SPU；解析不到返回 '' */
+    supplierIdOfProduct: function (pid) {
+        var p = this.productByAnyId(pid);
+        if (!p) return '';
+        if (p.supplierId) return p.supplierId;
+        var spu = ((window.TDB && window.TDB.products) || []).filter(function (x) { return x.id === p.productId; })[0];
+        return (spu && spu.supplierId) || '';
+    },
+    /* 支付成功但解析不到供应商：不静默跳过，告警平台人工分配 */
+    reportNoSupplier: function (orderId, pid) {
+        try { console.warn('[order] 未解析到供应商', orderId, pid); } catch (e) {}
+        try { if (window.FN) FN.emit('order.fulfill_failed', { order_no: orderId, reason: '商品 ' + (pid || '—') + ' 未解析到供应商，待平台人工分配' }, { scopes: ['platform'], to: { platform: '*' }, ref: orderId + '#no-supplier' }); } catch (e) {}
+    },
     order: function (id) {
         var list = (window.TDB && window.TDB.orders) || [];
         for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -826,27 +855,8 @@ FY.db = {
 FY.tdb = {
     _applied: false,
     applyOverrides: function () {
-        if (this._applied || !window.TDB) return;
-        this._applied = true;
-        /* 佣金状态覆盖（提现冻结等） */
-        var overrides = FY.store.get('fulomax_commission_overrides', []);
-        if (overrides.length && window.TDB.agentCommissions) {
-            var map = {};
-            overrides.forEach(function (o) { map[o.id] = o; });
-            window.TDB.agentCommissions.forEach(function (c) {
-                if (map[c.id]) {
-                    c.status = map[c.id].status;
-                    c.withdrawOrderId = map[c.id].withdrawOrderId || '';
-                }
-            });
-        }
-        /* 新增提现单合并（去重 by id） */
-        var extra = FY.store.get('fulomax_withdrawals_extra', []);
-        if (extra.length && window.TDB.withdrawals) {
-            var existIds = {};
-            window.TDB.withdrawals.forEach(function (w) { existIds[w.id] = true; });
-            extra.forEach(function (w) { if (!existIds[w.id]) window.TDB.withdrawals.unshift(w); });
-        }
+        /* 回写逻辑统一在 data/tenant-db.js 的 TDBRT（商户端、平台端同样加载），这里保留调用入口 */
+        if (window.TDBRT) window.TDBRT.apply();
     }
 };
 
@@ -2010,10 +2020,16 @@ function fySyncNotifyBadge() {
     if (!b) return;
     var n = 0;
     try {
-        var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}');
-        n = (d.messages || []).filter(function (m) {
-            return m.scope === 'consumer' && m.readState === 'unread' && !m.deferred;
-        }).length;
+        if (window.FN && FN.unread) n = FN.unread('consumer');
+        else {
+            /* 2026-11-09：只计「发给当前账号或全体」的未读（账号 ID 取 FY.tenant.account().id） */
+            var d = JSON.parse(localStorage.getItem('fuloma:notify:v1') || '{}'), a = FY.tenant && FY.tenant.account ? FY.tenant.account() : null, me = a ? String(a.id) : null;
+            n = (d.messages || []).filter(function (m) {
+                var all = !m.receiverId || m.receiverId === '*';
+                if (m.scope !== 'consumer' || m.deferred || (me && !all && String(m.receiverId) !== me)) return false;
+                return ((all && me && m.states && m.states[me]) || m.readState) === 'unread';
+            }).length;
+        }
     } catch (e) { }
     b.textContent = n > 99 ? '99+' : n;
     b.style.display = n ? 'flex' : 'none';

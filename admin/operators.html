@@ -187,6 +187,7 @@
 </div>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('operators', '操作员列表', '权限管理', 'operators.html');
   FuloMaTabs.openTab('operators');
@@ -359,7 +360,11 @@
         title: '重置密码',
         content: '确定要为操作员「' + o.name + '」重置登录密码吗？重置后系统将生成新密码并通过短信发送给该操作员。',
         okText: '重置', danger: true,
-        onOk: function() { FuloMaToast.success('密码已重置，新密码已发送至 ' + maskPhone(o.phone)); }
+        onOk: function() {
+          // 通知：账号凭据重置 → 仅发该操作员本人（平台端收件箱按操作员 ID 定向）
+          try { if (window.FN) FN.emit('account.created', { user_name: o.account || o.name || String(o.id), site_name: 'FuloMa 管理平台' }, { scopes: ['platform'], to: { platform: String(o.id) }, ref: 'PWD-' + o.id + '-' + Date.now() }); } catch (e) {}
+          FuloMaToast.success('密码已重置，新密码已发送至 ' + maskPhone(o.phone));
+        }
       });
       return;
     }
@@ -394,12 +399,19 @@
       status: document.getElementById('opStatus').value,
       remark: document.getElementById('opRemark').value.trim()
     };
+    // 登录账号必须唯一（排除自身）
+    var dupAcc = FuloMaStore.list('operators:list').some(function(x) { return String(x.id) !== String(id) && String(x.account || '').toLowerCase() === data.account.toLowerCase(); });
+    if (dupAcc) { FuloMaToast.error('登录账号「' + data.account + '」已存在'); return; }
     if (!isAdd) {
       FuloMaStore.update('operators:list', parseInt(id, 10), data);
       FuloMaToast.success('操作员「' + data.name + '」已更新');
     } else {
       data.lastLogin = '从未登录';
-      FuloMaStore.add('operators:list', data);
+      // 显式分配数字 ID：表格按 parseInt(data-id) 取记录，FuloMaStore 默认的 'id_xxx' 会导致新行的查看/编辑/重置/启停全部失效
+      data.id = FuloMaStore.list('operators:list').reduce(function(m, x) { var n = parseInt(x.id, 10) || 0; return n > m ? n : m; }, 0) + 1;
+      var created = FuloMaStore.add('operators:list', data);
+      // 通知：新操作员账号开通 → 仅发该操作员
+      try { if (window.FN) FN.emit('account.created', { user_name: data.account || data.name, site_name: 'FuloMa 管理平台' }, { scopes: ['platform'], to: { platform: String(created.id) }, ref: 'ACC-OP-' + created.id }); } catch (e) {}
       PAGE.page = 1; // 新增记录 unshift 置顶，回第 1 页
       FuloMaToast.success('操作员「' + data.name + '」已创建，初始密码已发送至手机');
     }

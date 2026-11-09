@@ -362,8 +362,11 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
 <script src="dictionaries.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
 (function() {
   'use strict';
@@ -387,13 +390,15 @@
   var DEFAULT_CURRENCY = 'USD';
 
   // -- Supplier candidates (shared dropdown) --
+  // 只维护「供应商 ID → 对接适配器」；名称一律取供应商注册表 FSR.name（原内联名称与档案写法不一致）
   var SUPPLIERS = [
-    { name: 'G2A 全球数字商品', adapter: 'g2a-api', source: 'api' },
-    { name: 'MOL Accessportal Sdn Bhd', adapter: 'molap-api', source: 'api' },
-    { name: 'CodesWholesale Digital Distribution', adapter: 'codeswholesale-api', source: 'api' },
-    { name: 'Kinguin 全球游戏分发', adapter: 'kinguin-api', source: 'api' },
-    { name: 'Razer Online Pte Ltd', adapter: 'ropl-api', source: 'api' }
+    { supplierId: 'SUP003', adapter: 'g2a-api', source: 'api' },
+    { supplierId: 'SUP001', adapter: 'molap-api', source: 'api' },
+    { supplierId: 'SUP006', adapter: 'codeswholesale-api', source: 'api' },
+    { supplierId: 'SUP004', adapter: 'kinguin-api', source: 'api' },
+    { supplierId: 'SUP002', adapter: 'ropl-api', source: 'api' }
   ];
+  SUPPLIERS.forEach(function (s) { s.name = window.FSR ? FSR.name(s.supplierId) : s.supplierId; });
 
   // -- Seed data (14 records, covering Platform Added/File Import/API Pull sources & On Shelf/Off Shelf/Pending Review) --
   // Template mapping: E-PIN/Gift Card → c1 (zero fields), Direct Top-Up → c4 (account+region)
@@ -413,6 +418,30 @@
     { name: 'Google Play Gift Code 100 USD', code: 'RG-GFT-GOOGLE-US-100', supplier: 'G2A 全球数字商品', category: 'Gift Card', price: 92.00, currency: 'USD', status: 'off', type: 'API Pull', deliveryForm: 'Single-Segment Code (e.g. Redemption Code)', fulfillMode: 'No Code Pool - Direct Fulfill', template: 'c1' },
     { name: 'Mobile Legends Diamonds 500 (SG)', code: 'RG-DTU-MLBB-SG-500', supplier: 'Razer Online Pte Ltd', category: 'Direct', price: 18.90, currency: 'SGD', status: 'on', type: 'Platform Added', deliveryForm: 'Single-Segment Code (e.g. Redemption Code)', fulfillMode: 'Code Pool - Auto Fulfill', template: 'c4' }
   ];
+
+  /* 种子供货项的供应商名称按注册表规范（补 supplierId，展示名取 FSR.name） */
+  if (window.FSR) FSR.normalizeRows(SEED, 'supplier', 'supplierId');
+  /* 通知：供货项 supplier 存名称，经注册表 FSR.idByName 解析 supplierId（兼容各写法）；解析不到时不向供应商端广播 */
+  function supplierIdOf(name) {
+    if (window.FSR) return FSR.idByName(name);
+    var s = SUPPLIERS.find(function(x) { return x.name === name; });
+    return s && s.supplierId;
+  }
+  function notifySupplyPaused(item, reason) {
+    try {
+      if (!window.FN || !item) return;
+      var sid = supplierIdOf(item.supplier);
+      FN.emit('supply.paused', { product_name: item.name || item.code || item.id, reason: reason || '平台下架供货项' },
+        sid ? { to: { supplier: sid }, ref: item.id + ':off:' + Date.now() } : { scopes: ['platform'], ref: item.id + ':off:' + Date.now() });
+    } catch (e) {}
+  }
+  function notifySupplyAdded(item) {
+    try {
+      var sid = item && supplierIdOf(item.supplier);
+      if (!window.FN || !sid) return;
+      FN.emit('supply_item.added', { product_name: item.name || item.code }, { to: { supplier: sid }, ref: item.id });
+    } catch (e) {}
+  }
 
   // 初始化 Store
   FuloMaStore.init(STORE_KEY, SEED.map(function(item, i) {
@@ -738,20 +767,24 @@
 
     if (editId) {
       // 编辑
-      FuloMaStore.update(STORE_KEY, editId, {
+      var before = FuloMaStore.get(STORE_KEY, editId);
+      var after = FuloMaStore.update(STORE_KEY, editId, {
         name: name, code: code, supplier: supplier, category: category,
         price: price, currency: currency, status: status,
         deliveryForm: deliveryForm, fulfillMode: fulfillMode, template: template
       });
+      /* 编辑中把在架供货项改为下架，等同平台下架 → 通知供应商 */
+      if (before && before.status === 'on' && after && after.status === 'off') notifySupplyPaused(after, '平台下架供货项');
       FuloMaToast.success('供货项「' + name + '」已更新');
     } else {
       // 新增（平台新增，直接生效）
-      FuloMaStore.add(STORE_KEY, {
+      var added = FuloMaStore.add(STORE_KEY, {
         name: name, code: code, supplier: supplier, category: category,
         price: price, currency: currency, status: status,
         type: 'Platform Added',
         deliveryForm: deliveryForm, fulfillMode: fulfillMode, template: template
       });
+      notifySupplyAdded(added);
       FuloMaToast.success('供货项「' + name + '」已创建并直接生效');
       currentPage = 1; // reset to page 1 for new entry
     }
@@ -819,7 +852,11 @@
       danger: true,
       onOk: function() {
         selectedIds.forEach(function(id) {
-          FuloMaStore.update(STORE_KEY, id, { status: 'off' });
+          var cur = FuloMaStore.get(STORE_KEY, id);
+          var wasOn = cur && cur.status === 'on';
+          var upd = FuloMaStore.update(STORE_KEY, id, { status: 'off' });
+          /* 逐条通知；本来就不在架的（已下架 / 待审核）不算下架，不发 */
+          if (wasOn && upd) notifySupplyPaused(upd, '平台下架供货项');
         });
         var n = selectedIds.length;
         selectedIds = [];

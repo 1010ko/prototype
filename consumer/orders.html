@@ -11,6 +11,7 @@
 
     <script src="../data/platform-info.js"></script>
   <script src="common.js?v=10"></script>
+  <script src="../data/notification-center.js"></script>
     <link rel="stylesheet" href="consumer.css?v=4">
     <style>
         /* ===== page: orders —— F1 完整八态列表 ===== */
@@ -164,8 +165,10 @@
     PENDING_PAY: 'pending', PENDING_ALLOC: 'paid',
     PENDING_DELIVERY: 'fulfilling', DELIVERING: 'fulfilled',
     COMPLETED: 'completed', REFUNDING: 'refunding', REFUNDED: 'refunded',
-    CANCELLED: 'closed', ALLOC_FAILED: 'refunding', FAILED: 'refunding'
+    CANCELLED: 'closed', ALLOC_FAILED: 'paid', FAILED: 'fulfilling'
   };
+  /* 旧失败态 → 子状态（与 order-detail.html 映射表一致；子状态只在详情页展示，主状态不变） */
+  var LEGACY_SUB = { ALLOC_FAILED: 'alloc_failed', FAILED: 'deliver_failed' };
   /* 合法迁移图（PRD §2.1）：NEXT[当前态][动作] = 目标态；缺省即不可达 */
   var NEXT = {
     pending:    { pay: 'paid', cancel: 'closed' },
@@ -217,11 +220,7 @@
   }
   /* 站点商品副本优先，回落平台 SPU */
   function productOf(pid) {
-    var sp = FY.db.siteProducts() || [];
-    for (var i = 0; i < sp.length; i++) if (sp[i].productId === pid) return sp[i];
-    var ps = (window.TDB && window.TDB.products) || [];
-    for (var j = 0; j < ps.length; j++) if (ps[j].id === pid) return ps[j];
-    return null;
+    return FY.db.productByAnyId(pid);
   }
   function f1Status(row) {
     if (!row) return 'pending';
@@ -269,6 +268,7 @@
     var all = ovAll();
     var ov = all[id] || {};
     ov.status = to;
+    if (to !== 'refunding' && to !== 'refunded') delete ov.sub;   /* 主干推进后失败子状态失效 */
     ov.updatedAt = nowStr();
     all[id] = ov;
     ovSave(all);
@@ -280,6 +280,22 @@
     ov.archived = !!flag;
     all[id] = ov;
     ovSave(all);
+  }
+  /* ============================ 通知接入（FN.emit 只在状态写入成功后调用，失败不影响业务） ============================ */
+  /* 下单账号：订单 userId → users.email → accounts.id；取不到回落当前登录账号 */
+  function accIdOf(row) {
+    var T = window.TDB || {}, us = T.users || [], ac = T.accounts || [], u = null, i;
+    for (i = 0; row && i < us.length; i++) if (us[i].id === row.userId) { u = us[i]; break; }
+    for (i = 0; u && i < ac.length; i++) if (ac[i].email === u.email) return ac[i].id;
+    var a = FY.tenant.account(); return a ? a.id : '';
+  }
+  /* 定向接收人：只投递取得到 ID 的端（opts.to 缺省会被中台解析为该端全体） */
+  function nOpts(id, scopes) {
+    var row = rowOf(id) || {}, v = row.id ? viewOf(row) : {};
+    var ids = { consumer: accIdOf(row), merchant: row.merchantId || FY.tenant.merchantId(), supplier: v.supplierId || '' };
+    var to = {}, sc = [];
+    scopes.forEach(function (s) { if (ids[s]) { to[s] = ids[s]; sc.push(s); } });
+    return { to: to, scopes: sc };
   }
   /* ============================ i18n ============================ */
   var DICT = {
@@ -622,9 +638,15 @@
         var btn = document.getElementById('fyPayOk');
         var fail = document.getElementById('fyPayFail').checked;
         runBtn(btn, function () {
-          if (fail) return { ok: false, msg: L('pay_failed') };
+          if (fail) {
+            try { if (window.FN) FN.emit('order.pay_failed', { order_no: payState.id, reason: L('pay_failed') }, nOpts(payState.id, ['consumer'])); } catch (e) {}
+            return { ok: false, msg: L('pay_failed') };
+          }
           var r = move(payState.id, 'pay');
-          if (r.ok) { FY.modal.close('fyPayModal'); r.msg = L('pay_success'); }
+          if (r.ok) {
+            FY.modal.close('fyPayModal'); r.msg = L('pay_success');
+            try { if (window.FN) { var pv = viewOf(rowOf(payState.id)); FN.emit('order.paid', { order_no: pv.id, amount: money(pv.amount) }, nOpts(pv.id, ['consumer', 'merchant', 'supplier'])); if (!pv.supplierId) FY.db.reportNoSupplier(pv.id, pv.productId); } } catch (e) {}
+          }
           return r;
         });
       }
@@ -637,12 +659,23 @@
       case 'pay': openPay(id); break;
       case 'cancel':
         FY.confirm.show(L('confirm_cancel_title'), L('confirm_cancel', { no: id }), function () {
-          runBtn(btn, function () { return move(id, 'cancel'); });
+          runBtn(btn, function () {
+            var r = move(id, 'cancel');
+            if (r.ok) { try { if (window.FN) FN.emit('order.cancelled', { order_no: id, reason: '用户主动取消' }, nOpts(id, ['consumer', 'merchant'])); } catch (e) {} }
+            return r;
+          });
         });
         break;
+      /* fulfill / done / refundDone 为演示按钮（生产由供应商履约、平台退款驱动），不发通知，避免与真实触发端重复 */
       case 'fulfill': runBtn(btn, function () { return move(id, 'fulfill'); }); break;
       case 'done': runBtn(btn, function () { return move(id, 'done'); }); break;
-      case 'complete': runBtn(btn, function () { return move(id, 'complete'); }); break;
+      case 'complete':
+        runBtn(btn, function () {
+          var r = move(id, 'complete');
+          if (r.ok) { try { if (window.FN) FN.emit('order.completed', { order_no: id }, nOpts(id, ['consumer', 'supplier'])); } catch (e) {} }
+          return r;
+        });
+        break;
       case 'refundDone': runBtn(btn, function () { return move(id, 'refunded'); }); break;
       case 'aftersale':
         window.location.href = 'aftersale.html?order=' + encodeURIComponent(id);
@@ -767,19 +800,21 @@
       }
     }
 
-    /* 3. 叠加层自动清理：过期订单 id 丢弃；archived 标记丢弃（演示数据不做归档） */
+    /* 3. 叠加层自动清理：只丢弃失效订单 id；其余条目原样保留（sub 子状态 / cardCodes 卡密缓存 / archived 归档 / timeline 等），
+     *    旧失败态值顺带归一为「主状态 + 子状态」 */
     var base = baseRows();
     var ov = ovAll();
     var needsFix = false;
     var fixed = {};
     Object.keys(ov).forEach(function (k) {
       var entry = ov[k];
-      if (!base.some(function (r) { return r.id === k; })) { needsFix = true; return; } /* 过期 id → 丢弃 */
-      if (entry.archived) { needsFix = true; } /* 演示环境不清空订单 */
-      var copy = {};
-      if (entry.status) copy.status = entry.status;
-      if (entry.afterSaleId) copy.afterSaleId = entry.afterSaleId;
-      if (Object.keys(copy).length) fixed[k] = copy;
+      if (!base.some(function (r) { return r.id === k; })) { needsFix = true; return; } /* 失效 id → 丢弃 */
+      if (entry && LEGACY_SUB[entry.status]) {
+        entry.sub = entry.sub || LEGACY_SUB[entry.status];
+        entry.status = LEGACY[entry.status];
+        needsFix = true;
+      }
+      fixed[k] = entry;
     });
     if (needsFix) ovSave(fixed);
 

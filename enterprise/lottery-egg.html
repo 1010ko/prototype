@@ -405,9 +405,12 @@
   </div>
 </div>
 
-<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/tdb-helpers.js"></script>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('lottery-egg', '砸金蛋抽奖', '发放工具', 'lottery-egg.html');
   FuloMaTabs.openTab('lottery-egg');
@@ -1234,6 +1237,27 @@
   $('cfgSaveTopBtn').addEventListener('click', saveConfig);
 
   /* ════════════ H5 预览（模拟真实抽奖页面） ════════════ */
+  /* 中奖通知（H5 预览即模拟真实抽奖页）：接收人 = 当前消费端身份（FN.identity('consumer')，
+     或同浏览器消费端已登录账号按邮箱映射 TDB.accounts）；解析不到参与者时不发（不广播给消费端全体）；
+     「谢谢参与」/「空」不是奖品，不发 */
+  function isNoPrize(prize) { return !prize || prize === '谢谢参与' || prize === '空'; }
+  function lotteryPlayerAccountId() {
+    try { var id = window.FN && FN.identity && FN.identity('consumer'); if (id) return id; } catch (e) {}
+    try {
+      if (localStorage.getItem('fulomax_isLoggedIn') !== '1') return null;
+      var u = JSON.parse(localStorage.getItem('fulomax_user') || localStorage.getItem('fulomax_current_user') || 'null');
+      var accs = (window.TDB && window.TDB.accounts) || [];
+      for (var i = 0; u && u.email && i < accs.length; i++) if (accs[i].email === u.email) return accs[i].id;
+    } catch (e) {}
+    return null;
+  }
+  function notifyLotteryWon(act, prize) {
+    if (isNoPrize(prize)) return;
+    try {
+      var acc = lotteryPlayerAccountId();
+      if (acc && window.FN) FN.emit('lottery.won', { product_name: prize, ref_no: (act && act.id ? act.id : 'LT') + '-' + Date.now() }, { to: { consumer: acc } });
+    } catch (e) {}
+  }
   var LOTTERY_TYPE = { icon: '🥚', name: '砸金蛋抽奖', action: '砸蛋抽奖' };
 
   function buildH5Link(id) { return 'https://h5.fulomax.com/lottery/egg/' + id; }
@@ -1264,7 +1288,11 @@
     var winnersHtml = recs.slice(0,3).map(function(r){ return '<div>'+(r.user||'用户')+' 抽中 <b>'+(r.prize||'奖品')+'</b></div>'; }).join('') || '<div style="color:var(--text-quaternary);">暂无中奖记录</div>';
 
     function phoneBrand(){ return '<div class="phone-brandbar"><div class="phone-brand-logo">F</div><div><div class="phone-brand-name">FuloMa 抽奖中心</div><div class="phone-brand-sub">'+LOTTERY_TYPE.name+' · 安心参与</div></div></div>'; }
-    function showResult(icon,prize){ $('phoneContent').innerHTML = phoneBrand() + '<div class="phone-result"><div class="phone-result__icon">'+icon+'</div><div class="phone-result__title">恭喜中奖</div><div class="phone-result__prize">'+prize+'</div><div class="phone-result__desc">奖品已发放至您的账户，请在「我的订单」查看</div></div>'; }
+    function showResult(icon,prize){
+      if (isNoPrize(prize)) { $('phoneContent').innerHTML = phoneBrand() + '<div class="phone-result"><div class="phone-result__icon">🙏</div><div class="phone-result__title">很遗憾，未中奖</div><div class="phone-result__prize">'+(prize||'谢谢参与')+'</div><div class="phone-result__desc">感谢参与，下次好运</div></div>'; return; }
+      $('phoneContent').innerHTML = phoneBrand() + '<div class="phone-result"><div class="phone-result__icon">'+icon+'</div><div class="phone-result__title">恭喜中奖</div><div class="phone-result__prize">'+prize+'</div><div class="phone-result__desc">奖品已发放至您的账户，请在「我的订单」查看</div></div>';
+      notifyLotteryWon(t, prize);
+    }
     $('phoneContent').innerHTML =
       phoneBrand() +
       '<div class="phone-act-card" style="text-align:center;">' +

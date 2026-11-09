@@ -218,6 +218,7 @@
               <option value="price_change">价格变更</option>
               <option value="mode_change">供货模式变更</option>
               <option value="shelf_change">下架申请</option>
+              <option value="restore">恢复供货</option>
             </select>
           </div>
           <div class="filter-item">
@@ -393,7 +394,11 @@
 
 <!-- 供货项详情（已改为 FuloMaDrawer） -->
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/supplier-requests.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   // ── 供货项数据 ──────────────────────────────
   var seedProducts = [
@@ -409,14 +414,77 @@
     { id: 10, name: 'Steam Wallet $50', sku: 'SKU-UC010', fulfillmentType: 'api', supplyMode: 'auto_deduction', price: 29.90, settleCurrency: 'HKD', status: '在售', priceAudit: false }
   ];
 
-  // ── 变更申请数据 ─────────────────────────────
-  var auditListData = [
+  // ── 变更申请数据（D-11：与平台 admin/product-audit.html 共用 SupplierRequests 'audit' = localStorage['fuloma:sr:supply-audit:v1']）──
+  // 本页只展示当前供应商的申请；平台审核通过后，价格 / 供货模式 / 上下架结果回写到本页供货项
+  var SR = window.SupplierRequests;
+  var MY_SID = SR.supplierId();
+  var BASE_PRODUCTS = JSON.parse(JSON.stringify(seedProducts));
+  var LEGACY_AUDITS = [
     { id: 1, productId: 7, name: 'Netflix Premium 年度', type: 'price_change', content: 'HK$120.00 → HK$115.00 (申请降价)', submitTime: '2026-07-11 09:30', status: 'pending' },
     { id: 2, productId: 1, name: 'Steam礼品卡 $10 (US)', type: 'mode_change', content: '手动供货 → 自动核销', submitTime: '2026-07-10 14:20', status: 'reviewing' },
     { id: 3, productId: 3, name: 'PSN充值卡 $20 (US)', type: 'shelf_change', content: '在售 → 申请下架（货源断了）', submitTime: '2026-07-09 16:45', status: 'approved' },
     { id: 4, productId: 6, name: 'Roblox 800 Robux', type: 'price_change', content: 'HK$65.00 → HK$70.00 (申请涨价)', submitTime: '2026-07-08 11:15', status: 'rejected', reasons: ['涨幅超过平台规定的10%上限', '请提供成本上涨证明'] },
     { id: 5, productId: 2, name: 'Google Play礼品卡 $5 (US)', type: 'price_change', content: 'HK$45.00 → HK$48.00 (申请涨价)', submitTime: '2026-07-07 10:00', status: 'rejected', reasons: ['无成本变动证明文件'] }
   ];
+  var TYPE_S2Z = { price_change: '价格变更', mode_change: '供货模式变更', shelf_change: '下架', restore: '恢复供货' };
+  var TYPE_Z2S = { '价格变更': 'price_change', '供货模式变更': 'mode_change', '下架': 'shelf_change', '恢复供货': 'restore', '上架': 'restore' };
+  var STATUS_Z2S = { '待审核': 'pending', '审核通过': 'approved', '审核驳回': 'rejected' };
+  function findProduct(id) { return seedProducts.find(function(x) { return x.id === id; }); }
+  function legacyToShared(a) {
+    var p = findProduct(a.productId), parts = String(a.content).split('→');
+    var type = a.type === 'shelf_change' && /上架/.test(a.content) ? '恢复供货' : TYPE_S2Z[a.type];
+    return { id: MY_SID + '-A' + a.id, skuCode: p ? p.sku : '', skuName: a.name, type: type,
+      changeOld: (parts[0] || '').trim(), changeNew: (parts[1] || '').replace(/\(.*\)|（.*）/g, '').trim(), amplitude: '', dir: '',
+      reason: (String(a.content).match(/[（(](.*)[)）]/) || [])[1] || '', supplier: SR.supplierName(MY_SID), supplierId: MY_SID, source: 'manual',
+      productId: a.productId, submittedAt: a.submitTime, status: a.status === 'approved' ? '审核通过' : (a.status === 'rejected' ? '审核驳回' : '待审核'),
+      rejectReason: (a.reasons || []).join('；') };
+  }
+  function sharedToView(r) {
+    return { id: r.id, productId: r.productId, name: r.skuName, type: TYPE_Z2S[r.type] || 'price_change',
+      content: (r.changeOld || '') + ' → ' + (r.changeNew || '') + (r.reason ? '（' + r.reason + '）' : ''),
+      submitTime: r.submittedAt, status: STATUS_Z2S[r.status] || 'pending', reasons: r.rejectReason ? String(r.rejectReason).split('；') : null,
+      reviewedAt: r.reviewedAt || '', reviewer: r.reviewer || '' };
+  }
+  var auditListData = [];
+  // 重新读取共享申请，并把已通过的申请效果按提交时间顺序叠加到供货项（价格 / 模式 / 上下架）
+  function reloadAudits() {
+    var mine = SR.mine('audit', MY_SID);
+    seedProducts.forEach(function(p) { var b = BASE_PRODUCTS.find(function(x) { return x.id === p.id; }); if (b) { p.price = b.price; p.supplyMode = b.supplyMode; p.status = b.status; } p.priceAudit = false; });
+    mine.slice().sort(function(a, b) { return String(a.submittedAt).localeCompare(String(b.submittedAt)); }).forEach(function(r) {
+      var p = findProduct(r.productId); if (!p) return;
+      if (r.status === '待审核' && r.type === '价格变更') p.priceAudit = true;
+      if (r.status !== '审核通过') return;
+      if (r.type === '价格变更' && typeof r.changeNewValue === 'number') p.price = r.changeNewValue;
+      else if (r.type === '供货模式变更' && r.changeNewValue) p.supplyMode = r.changeNewValue;
+      else if (r.type === '下架') p.status = '下架';
+      else if (r.type === '恢复供货' || r.type === '上架') p.status = '在售';
+    });
+    auditListData = mine.map(sharedToView).sort(function(a, b) { return String(b.submitTime).localeCompare(String(a.submitTime)); });
+  }
+  SR.mergeSeed('audit', LEGACY_AUDITS.map(legacyToShared));
+  // 提交变更 / 恢复申请：同一供货项同一类型只能有 1 条待审核
+  function submitAudit(p, type, oldTxt, newTxt, newVal, reason, quiet) {
+    if (SR.hasPending('audit', function(r) { return r.supplierId === MY_SID && r.productId === p.id && r.type === type; })) {
+      if (!quiet) FuloMaToast.warning('「' + p.name + '」已有待审核的' + type + '申请，请等待平台审核');
+      return null;
+    }
+    var amp = '', dir = '';
+    if (type === '价格变更' && typeof newVal === 'number' && p.price) { var pct = (newVal - p.price) / p.price * 100; amp = (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%'; dir = pct >= 0 ? 'up' : 'down'; }
+    var rec = SR.add('audit', { id: SR.nextId('AUD'), skuCode: p.sku, skuName: p.name, type: type, changeOld: oldTxt, changeNew: newTxt, changeNewValue: newVal,
+      amplitude: amp, dir: dir, reason: reason || '', supplier: SR.supplierName(MY_SID), supplierId: MY_SID, source: 'manual', productId: p.id,
+      submittedAt: SR.now(), status: '待审核', rejectReason: '' });
+    try {
+      if (window.FN) {
+        if (type === '恢复供货') FN.emit('supply.restore_request', { supplier_name: SR.supplierName(MY_SID), product_name: p.name, reason: reason || '供应商申请恢复供货' }, { to: { platform: '*' }, ref: rec.id });
+        else FN.emit('supply.change_request', { ref_no: rec.id, supplier_name: SR.supplierName(MY_SID), product_name: p.name }, { to: { platform: '*' } });
+      }
+    } catch (e) {}
+    reloadAudits();
+    return rec;
+  }
+  // 平台端在其他标签页审核后同步
+  window.addEventListener('storage', function(e) { if (e.key === SR.KEYS.audit) { reloadAudits(); applyFilter(); applyAuditFilter(); updateStats(); } });
+  reloadAudits();
 
   var priceInReview = {};
   var selectedSupplyMode = '';
@@ -483,7 +551,7 @@
         '<a class="action-link" onclick="openEditPrice(' + p.id + ')">编辑价格</a>' +
         '<a class="action-link" onclick="openSetSupplyMode(' + p.id + ')">设置模式</a>' +
         '<a class="action-link" onclick="openProductDetail(' + p.id + ')">详情</a>' +
-        '<a class="action-link" onclick="openShelfChange(' + p.id + ')">' + (p.status === '在售' ? '申请下架' : '申请上架') + '</a>';
+        '<a class="action-link" onclick="openShelfChange(' + p.id + ')">' + (p.status === '在售' ? '申请下架' : '申请恢复供货') + '</a>';
       return '<tr>' +
         '<td><input type="checkbox" class="row-checkbox" data-id="' + p.id + '"></td>' +
         '<td><div class="product-cell">' +
@@ -556,17 +624,10 @@
     if (!newPrice || isNaN(newPrice) || newPrice <= 0) { FuloMaToast.error('请输入有效的价格'); return; }
     if (!reason) { FuloMaToast.error('请选择变更原因'); return; }
     var oldPrice = currentEditProduct.price;
-    auditListData.unshift({
-      id: ++lastAuditIdCounter,
-      productId: currentEditProduct.id,
-      name: currentEditProduct.name,
-      type: 'price_change',
-      content: 'HK$' + oldPrice.toFixed(2) + ' → HK$' + newPrice.toFixed(2),
-      submitTime: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-'),
-      status: 'pending'
-    });
+    if (newPrice === oldPrice) { FuloMaToast.warning('新价格与当前价格相同'); return; }
+    var remark = (document.getElementById('editPriceRemark').value || '').trim();
+    if (!submitAudit(currentEditProduct, '价格变更', 'HK$' + oldPrice.toFixed(2), 'HK$' + newPrice.toFixed(2), newPrice, reason + (remark ? '：' + remark : ''))) return;
     priceInReview[currentEditProduct.id] = true;
-    currentEditProduct.priceAudit = true;
     document.getElementById('editPriceModal').style.display = 'none';
     applyFilter();
     renderAuditTable(auditListData);
@@ -611,15 +672,7 @@
     if (selectedSupplyMode === currentSupplyModeProduct.supplyMode) { FuloMaToast.warning('新模式与当前模式相同'); return; }
     var oldLabel = supplyModeMap[currentSupplyModeProduct.supplyMode] ? supplyModeMap[currentSupplyModeProduct.supplyMode].label : currentSupplyModeProduct.supplyMode;
     var newLabel = supplyModeMap[selectedSupplyMode] ? supplyModeMap[selectedSupplyMode].label : selectedSupplyMode;
-    auditListData.unshift({
-      id: ++lastAuditIdCounter,
-      productId: currentSupplyModeProduct.id,
-      name: currentSupplyModeProduct.name,
-      type: 'mode_change',
-      content: oldLabel + ' → ' + newLabel,
-      submitTime: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-'),
-      status: 'pending'
-    });
+    if (!submitAudit(currentSupplyModeProduct, '供货模式变更', oldLabel, newLabel, selectedSupplyMode, '申请切换供货模式')) return;
     document.getElementById('setSupplyModeModal').style.display = 'none';
     renderAuditTable(auditListData);
     updateStats();
@@ -637,7 +690,7 @@
     document.getElementById('shelfChangeSku').textContent = p.sku;
     document.getElementById('shelfChangeCurrent').textContent = p.status;
     document.getElementById('shelfChangeTarget').textContent = toOff ? '下架' : '在售';
-    document.getElementById('shelfChangeTitle').textContent = toOff ? '申请下架' : '申请上架';
+    document.getElementById('shelfChangeTitle').textContent = toOff ? '申请下架' : '申请恢复供货';
     document.getElementById('shelfChangeReason').value = '';
     document.getElementById('shelfChangeRemark').value = '';
     document.getElementById('shelfChangeModal').style.display = 'flex';
@@ -648,19 +701,14 @@
     var reason = document.getElementById('shelfChangeReason').value;
     if (!reason) { FuloMaToast.warning('请选择变更原因'); return; }
     var toOff = currentShelfProduct.status === '在售';
-    auditListData.unshift({
-      id: ++lastAuditIdCounter,
-      productId: currentShelfProduct.id,
-      name: currentShelfProduct.name,
-      type: 'shelf_change',
-      content: (toOff ? '在售 → 申请下架' : '下架 → 申请上架') + '（' + reason + '）',
-      submitTime: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-'),
-      status: 'pending'
-    });
+    var remark2 = (document.getElementById('shelfChangeRemark').value || '').trim();
+    // 下架中的供货项「申请上架」= 恢复供货申请（supply.restore_request），平台 product-audit 按类型「恢复供货」审核
+    if (!submitAudit(currentShelfProduct, toOff ? '下架' : '恢复供货', currentShelfProduct.status, toOff ? '已下架' : '在售', null, reason + (remark2 ? '：' + remark2 : ''))) return;
     document.getElementById('shelfChangeModal').style.display = 'none';
+    applyFilter();
     renderAuditTable(auditListData);
     updateStats();
-    FuloMaToast.success('下架/上架申请已提交，审核期间维持原状态');
+    FuloMaToast.success(toOff ? '下架申请已提交，审核期间维持原状态' : '恢复供货申请已提交，等待平台审核');
   });
 
   // ── 供货项详情 ─────────────────────────────────
@@ -695,7 +743,8 @@
     var typeMap = {
       price_change: '<span class="tag tag--warning">价格变更</span>',
       mode_change: '<span class="tag tag--info">模式变更</span>',
-      shelf_change: '<span class="tag tag--error">下架申请</span>'
+      shelf_change: '<span class="tag tag--error">下架申请</span>',
+      restore: '<span class="tag tag--success">恢复供货</span>'
     };
     var statusMap = {
       pending: '<span class="tag tag--warning">待审核</span>',
@@ -707,9 +756,9 @@
       var p = seedProducts.find(function(x) { return x.id === item.productId; });
       var actionBtn = '';
       if (item.status === 'rejected') {
-        actionBtn = '<a class="action-link action-link-danger" onclick="openRejectDetail(' + item.id + ')">查看驳回</a>';
+        actionBtn = '<a class="action-link action-link-danger" onclick="openRejectDetail(\'' + item.id + '\')">查看驳回</a>';
       } else {
-        actionBtn = '<a class="action-link" onclick="openAuditDetail(' + item.id + ')">查看详情</a>';
+        actionBtn = '<a class="action-link" onclick="openAuditDetail(\'' + item.id + '\')">查看详情</a>';
       }
       return '<tr>' +
         '<td><div class="product-cell"><div class="product-thumb">' + thumb(item.name) + '</div><div class="product-info"><div class="product-name">' + item.name + '</div><div class="product-sku">' + (p ? p.sku : '-') + '</div></div></div></td>' +
@@ -754,15 +803,15 @@
     if (!item) return;
     currentAuditItem = item;
     var p = seedProducts.find(function(x) { return x.id === item.productId; });
-    var typeLabels = { price_change: '价格变更', mode_change: '供货模式变更', shelf_change: '下架申请' };
+    var typeLabels = { price_change: '价格变更', mode_change: '供货模式变更', shelf_change: '下架申请', restore: '恢复供货' };
     var html = '<div class="field"><label class="field-label">商品名称</label><div style="padding:8px 0;">' + item.name + '</div></div>';
     html += '<div class="field"><label class="field-label">SKU编码</label><div style="padding:8px 0;">' + (p ? p.sku : '-') + '</div></div>';
     html += '<div class="field"><label class="field-label">审核类型</label><div style="padding:8px 0;">' + (typeLabels[item.type] || '-') + '</div></div>';
     html += '<div class="field"><label class="field-label">变更内容</label><div style="padding:8px 0;">' + item.content + '</div></div>';
     html += '<div class="field"><label class="field-label">提交时间</label><div style="padding:8px 0;">' + item.submitTime + '</div></div>';
     if (item.status === 'approved' || item.status === 'rejected' || item.status === 'reviewing') {
-      html += '<div class="field"><label class="field-label">审核时间</label><div style="padding:8px 0;">' + (item.status === 'reviewing' ? '审核中...' : '2026-07-12 11:30:00') + '</div></div>';
-      html += '<div class="field"><label class="field-label">审核人员</label><div style="padding:8px 0;">' + (item.status === 'reviewing' ? '-' : '张审核员') + '</div></div>';
+      html += '<div class="field"><label class="field-label">审核时间</label><div style="padding:8px 0;">' + (item.status === 'reviewing' ? '审核中...' : (item.reviewedAt || '—')) + '</div></div>';
+      html += '<div class="field"><label class="field-label">审核人员</label><div style="padding:8px 0;">' + (item.status === 'reviewing' ? '-' : (item.reviewer || '平台审核员')) + '</div></div>';
       html += '<div class="field"><label class="field-label">审核意见</label><div style="padding:8px 0;">' + (item.status === 'approved' ? '合格，同意变更' : (item.reasons ? item.reasons.join('; ') : '不符合规定')) + '</div></div>';
     }
     document.getElementById('auditDetailBody').innerHTML = html;
@@ -775,14 +824,14 @@
     if (!item || item.status !== 'rejected') return;
     currentAuditItem = item;
     var p = seedProducts.find(function(x) { return x.id === item.productId; });
-    var typeLabels = { price_change: '价格变更', mode_change: '供货模式变更', shelf_change: '下架申请' };
+    var typeLabels = { price_change: '价格变更', mode_change: '供货模式变更', shelf_change: '下架申请', restore: '恢复供货' };
     var reasons = item.reasons || ['不符合平台规定'];
     var html = '<div class="field"><label class="field-label">商品名称</label><div style="padding:8px 0;">' + item.name + '</div></div>';
     html += '<div class="field"><label class="field-label">SKU编码</label><div style="padding:8px 0;">' + (p ? p.sku : '-') + '</div></div>';
     html += '<div class="field"><label class="field-label">审核类型</label><div style="padding:8px 0;">' + (typeLabels[item.type] || '-') + '</div></div>';
     html += '<div class="field"><label class="field-label">提交时间</label><div style="padding:8px 0;">' + item.submitTime + '</div></div>';
-    html += '<div class="field"><label class="field-label">审核时间</label><div style="padding:8px 0;">2026-07-11 15:20:00</div></div>';
-    html += '<div class="field"><label class="field-label">审核人员</label><div style="padding:8px 0;">张审核员</div></div>';
+    html += '<div class="field"><label class="field-label">审核时间</label><div style="padding:8px 0;">' + (item.reviewedAt || '—') + '</div></div>';
+    html += '<div class="field"><label class="field-label">审核人员</label><div style="padding:8px 0;">' + (item.reviewer || '平台审核员') + '</div></div>';
     html += '<div style="margin-top:16px;"><div style="font-weight:600;color:var(--color-error);margin-bottom:8px;">驳回原因</div><ul style="list-style:none;padding:0;">';
     reasons.forEach(function(r, i) {
       html += '<li style="padding:8px 0;border-bottom:1px solid var(--border-color-secondary);font-size:13px;">' + (i + 1) + '. ' + r + '</li>';
@@ -799,6 +848,9 @@
       openEditPrice(currentAuditItem.productId);
     } else if (currentAuditItem.type === 'mode_change') {
       openSetSupplyMode(currentAuditItem.productId);
+    } else if (currentAuditItem.type === 'restore' || currentAuditItem.type === 'shelf_change') {
+      // 驳回后可再次申请（恢复供货 / 下架）
+      openShelfChange(currentAuditItem.productId);
     }
   });
 
@@ -810,25 +862,17 @@
       title: '批量申请下架',
       content: '将为选中的 ' + checked.length + ' 个供货项提交下架申请，是否继续？',
       onOk: function() {
+        var n = 0;
         checked.forEach(function(cb) {
           var id = parseInt(cb.getAttribute('data-id'));
           var p = seedProducts.find(function(x) { return x.id === id; });
-          if (p && p.status === '在售') {
-            auditListData.unshift({
-              id: ++lastAuditIdCounter,
-              productId: p.id,
-              name: p.name,
-              type: 'shelf_change',
-              content: '在售 → 批量申请下架',
-              submitTime: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-'),
-              status: 'pending'
-            });
-          }
+          // 逐条提交、逐条通知；已下架或已有待审核下架申请的跳过
+          if (p && p.status === '在售' && submitAudit(p, '下架', '在售', '已下架', null, '批量申请下架', true)) n++;
         });
         applyFilter();
         renderAuditTable(auditListData);
         updateStats();
-        FuloMaToast.success('已提交 ' + checked.length + ' 个下架申请');
+        FuloMaToast.success('已提交 ' + n + ' 个下架申请' + (checked.length > n ? '（' + (checked.length - n) + ' 个已下架或已有待审核申请，已跳过）' : ''));
       }
     });
   });

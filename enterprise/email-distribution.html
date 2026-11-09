@@ -335,9 +335,12 @@
   </div>
 </div>
 
-<script src="../data/tenant-db.js"></script><script src="../data/tdb-helpers.js"></script>
+<script src="../data/tenant-db.js"></script>
+<script src="../data/enterprise-registry.js"></script>
+<script src="../data/tdb-helpers.js"></script>
 
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/notification-center.js"></script>
 <script>
   FuloMaTabs.register('email-distribution', '邮箱发放', '发放工具', 'email-distribution.html');
   FuloMaTabs.openTab('email-distribution');
@@ -1135,12 +1138,12 @@
       if (sent >= total) {
         clearInterval(timer);
         $('sendProgressLabel').textContent = '发送完成';
-        finishSend(total);
+        finishSend(total, emails);
       }
     }, 120);
   }
 
-  function finishSend(total) {
+  function finishSend(total, emails) {
     sendFinished = true;
     var btn = $('btnConfirmSend');
     btn.classList.remove('btn-disabled', 'btn-primary');
@@ -1150,8 +1153,9 @@
     $('btnBackList').style.display = '';
 
     // 本次会话内新增一条演示发放记录（演示数据，非持久化）
+    var grantId = 'L' + Date.now();
     LOCAL_GRANTS.unshift({
-      id: 'L' + Date.now(),
+      id: grantId,
       title: subjectInput.value.trim() || '未命名发放活动',
       type: 'goods',
       siteId: document.getElementById('wzSiteSelect').value || ent('siteId'),
@@ -1161,10 +1165,23 @@
       pendingCount: total,
       status: 'sent',
       validDays: 30,
-      expireAt: '—',
-      siteId: ent('siteId')
+      expireAt: '—'
     });
     FuloMaToast.success('邮件发送完成，共发送 ' + total + ' 封');
+    // 发放完成通知：发起企业 + 有消费账号的收件邮箱（按邮箱映射 TDB.accounts；无账号只走邮件不发站内信）
+    try {
+      if (window.FN) {
+        var accs = (window.TDB && window.TDB.accounts) || [], accIds = [];
+        (emails || []).forEach(function (em) {
+          em = String(em || '').toLowerCase();
+          for (var ai = 0; em && ai < accs.length; ai++) if ((accs[ai].email || '').toLowerCase() === em && accIds.indexOf(accs[ai].id) < 0) accIds.push(accs[ai].id);
+        });
+        var pNames = Object.keys(selectedProducts).map(function (pid) { var p = PRODUCTS.find(function (x) { return String(x.pid) === String(pid); }); return p ? p.name : ''; }).filter(Boolean);
+        var to = { enterprise: FuloMaEnt.enterpriseId() }, scopes = ['enterprise'];
+        if (accIds.length) { to.consumer = accIds; scopes.push('consumer'); }
+        FN.emit('distribution.delivered', { ref_no: grantId, product_name: pNames.join('、') || subjectInput.value.trim() || '邮件发放' }, { to: to, scopes: scopes });
+      }
+    } catch (e) {}
   }
 
   /* ════════════════════ 向导导航 ════════════════════ */

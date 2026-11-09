@@ -64,8 +64,8 @@
     <div class="admin-content">
       <div class="stat-mini-row">
         <div class="stat-mini"><div class="stat-mini__label">今日订单</div><div class="stat-mini__value">128</div><div class="stat-mini__trend" style="color:var(--color-success);">↑ 8.2%</div></div>
-        <div class="stat-mini"><div class="stat-mini__label">待履约</div><div class="stat-mini__value" style="color:var(--color-warning);">28</div><div class="stat-mini__trend" style="color:var(--text-tertiary);">需尽快处理</div></div>
-        <div class="stat-mini"><div class="stat-mini__label">处理中超时</div><div class="stat-mini__value" style="color:var(--color-error);">3</div><div class="stat-mini__trend" style="color:var(--color-error);">超 6 小时</div></div>
+        <div class="stat-mini"><div class="stat-mini__label">待履约</div><div class="stat-mini__value" id="kpiPending" style="color:var(--color-warning);">0</div><div class="stat-mini__trend" style="color:var(--text-tertiary);">需尽快处理</div></div>
+        <div class="stat-mini"><div class="stat-mini__label">履约超时</div><div class="stat-mini__value" id="kpiOvertime" style="color:var(--color-error);">0</div><div class="stat-mini__trend" style="color:var(--color-error);">待履约超 24 小时</div></div>
         <div class="stat-mini"><div class="stat-mini__label">今日已履约</div><div class="stat-mini__value">96</div><div class="stat-mini__trend" style="color:var(--color-success);">履约率 75%</div></div>
         <div class="stat-mini"><div class="stat-mini__label">今日GMV</div><div class="stat-mini__value">HK$48,720</div><div class="stat-mini__trend" style="color:var(--color-success);">↑ 12.5%</div></div>
       </div>
@@ -147,15 +147,9 @@
       <div class="field"><label class="field-label">拒单原因 <span style="color:var(--color-error);">*</span></label>
         <select class="fl-select" id="rejectReason" onchange="document.getElementById('rejectDetailGroup').style.display = this.value === 'other' ? 'block' : 'none'">
           <option value="">请选择拒单原因</option>
-          <option value="supply_paused">暂停供货（暂不可售）</option>
-          <option value="price_error">价格异常（定价错误）</option>
-          <option value="region_limit">地区限制</option>
-          <option value="product_offline">商品已下架</option>
-          <option value="system_error">系统故障</option>
-          <option value="other">其他原因</option>
         </select>
       </div>
-      <div class="field" id="rejectDetailGroup" style="display:none;"><label class="field-label">详细说明</label><textarea class="fl-textarea" id="rejectDetail" rows="3" placeholder="请详细描述拒单原因..."></textarea></div>
+      <div class="field" id="rejectDetailGroup" style="display:none;"><label class="field-label">详细说明 <span style="color:var(--color-error);">*</span></label><textarea class="fl-textarea" id="rejectDetail" rows="3" placeholder="选择「其他原因」时必填，不少于 10 字"></textarea></div>
       <div class="field"><label class="field-label">备注（可选）</label><textarea class="fl-textarea" id="rejectRemark" rows="2" placeholder="补充说明或给客户的留言..."></textarea></div>
       <div style="padding:8px;background:var(--color-warning-bg);border-radius:6px;font-size:11px;color:var(--text-tertiary);line-height:1.8;">
         <strong>提示：</strong>频繁拒单可能导致：<br>• 供应商评级下降<br>• 订单分配优先级降低<br>• 严重者可能被暂停合作资格
@@ -174,55 +168,54 @@
   </div>
 </div>
 
+<script src="../data/tenant-db.js?v=3"></script>
+<script src="../data/supplier-registry.js"></script>
 <script src="fuloma-design.js?v=20261106"></script>
+<script src="../data/supplier-orders.js"></script>
+<script src="../data/supplier-requests.js"></script>
+<script src="../data/notification-center.js"></script>
 <script>
-  // 订单数据（匹配旧版数据结构）
-  var orderData = [
-    { id:'PO-S20260407-001', buyer:'北京优选科技', buyerInitial:'北', product:'视频VIP年卡 ×50', qty:50, amount:8400, payment:'信用卡', priority:'high', status:'pending_confirmation', time:'2026-04-07 14:30' },
-    { id:'PO-S20260407-002', buyer:'上海惠民商贸', buyerInitial:'上', product:'音乐会员季卡 ×100', qty:100, amount:6800, payment:'电子钱包', priority:'normal', status:'assigned', time:'2026-04-07 13:15' },
-    { id:'PO-S20260406-089', buyer:'广州天河电商', buyerInitial:'广', product:'加油充值券 ×200', qty:200, amount:18400, payment:'银行转账', priority:'normal', status:'completed', time:'2026-04-06 17:45' },
-    { id:'PO-S20260406-088', buyer:'深圳南山科技', buyerInitial:'深', product:'游戏点卡包 ×80', qty:80, amount:3360, payment:'信用卡', priority:'normal', status:'completed', time:'2026-04-06 15:20' },
-    { id:'PO-S20260405-090', buyer:'杭州云创科技', buyerInitial:'杭', product:'WPS超级会员年卡 ×30', qty:30, amount:2970, payment:'电子钱包', priority:'normal', status:'pending_complete', time:'2026-04-05 10:15' },
-    { id:'PO-S20260404-091', buyer:'南京新媒体', buyerInitial:'南', product:'视频VIP年卡 ×20', qty:20, amount:3360, payment:'信用卡', priority:'urgent', status:'pending_confirmation', time:'2026-04-04 09:30' },
-    { id:'PO-S20260403-092', buyer:'成都文创', buyerInitial:'成', product:'音乐会员季卡 ×50', qty:50, amount:3400, payment:'电子钱包', priority:'normal', status:'shipped', time:'2026-04-03 14:20' },
-    { id:'PO-S20260402-093', buyer:'武汉科技', buyerInitial:'武', product:'加油充值券 ×100', qty:100, amount:9200, payment:'银行转账', priority:'low', status:'fulfill_failed', time:'2026-04-02 11:00' },
-    { id:'PO-S20260401-094', buyer:'重庆电商', buyerInitial:'重', product:'游戏点卡包 ×60', qty:60, amount:2520, payment:'信用卡', priority:'normal', status:'cancelled', time:'2026-04-01 16:45' },
-    { id:'PO-S20260331-095', buyer:'苏州网络', buyerInitial:'苏', product:'WPS超级会员年卡 ×15', qty:15, amount:1485, payment:'电子钱包', priority:'normal', status:'refunding', time:'2026-03-31 10:22' }
-  ];
+  // 订单数据：与 order-detail.html 共用 data/supplier-orders.js（localStorage 持久化，状态变更两页一致）
+  var SO = window.SupplierOrders;
+  var STATUS_MAP = SO.STATUS_MAP;
+  var PRIORITY_MAP = SO.PRIORITY_MAP;
 
   var currentOrderId = '';
   var batchActionType = '';
   var currentStatus = 'all';
 
-  var STATUS_MAP = {
-    unassigned: { label:'未分配', cls:'default' },
-    pending_confirmation: { label:'待确认', cls:'warning' },
-    assigned: { label:'待履约', cls:'info' },
-    shipped: { label:'已履约', cls:'success' },
-    pending_complete: { label:'待完成', cls:'info' },
-    completed: { label:'已完成', cls:'success' },
-    reallocate_pending: { label:'待重新分配', cls:'warning' },
-    fulfill_failed: { label:'履约失败', cls:'error' },
-    completed_abnormal: { label:'已完成(异常)', cls:'warning' },
-    cancelled: { label:'已取消', cls:'default' },
-    refunding: { label:'退款中', cls:'warning' },
-    refunded: { label:'已退款', cls:'error' }
-  };
-  var PRIORITY_MAP = {
-    high: { label:'紧急', cls:'urgent' },
-    normal: { label:'普通', cls:'normal' },
-    low: { label:'低', cls:'low' }
-  };
+  /* 只列当前供应商身份（FSR.currentId()）承接的订单；原 SO.list() 返回全部供应商订单 */
+  function orders() { return SO.mine ? SO.mine() : SO.list(); }
+  function fmtMoney(sym, n) { return sym + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function detailUrl(id) { return 'order-detail.html?no=' + encodeURIComponent(id); }
 
   function openModal(id) { var m = document.getElementById(id); if (m) { m.style.display = 'flex'; document.body.style.overflow = 'hidden'; } }
   function closeModal(id) { var m = document.getElementById(id); if (m) { m.style.display = 'none'; document.body.style.overflow = ''; } }
 
+  // 拒单原因选项（与详情页共用 SO.REJECT_REASONS）
+  (function renderRejectReasons() {
+    var sel = document.getElementById('rejectReason');
+    sel.innerHTML = '<option value="">请选择拒单原因</option>' + SO.REJECT_REASONS.map(function(r) {
+      return '<option value="' + r.value + '">' + r.label + '</option>';
+    }).join('');
+  })();
+
+  // KPI：待履约、履约超时按 SLA 实时计算（待履约自确认接单起超 24 小时，BR-02）
+  function renderKpi() {
+    var list = orders();
+    var pending = list.filter(function(o) { return o.status === 'assigned'; });
+    var overtime = pending.filter(function(o) { return SO.isOvertime(o); });
+    document.getElementById('kpiPending').textContent = pending.length;
+    document.getElementById('kpiOvertime').textContent = overtime.length;
+  }
+
   function renderStatusTabs() {
     var box = document.getElementById('statusTabs');
     if (!box) return;
-    var html = '<div class="tab-item' + (currentStatus === 'all' ? ' active' : '') + '" data-status="all">全部<span class="count">' + orderData.length + '</span></div>';
+    var list = orders();
+    var html = '<div class="tab-item' + (currentStatus === 'all' ? ' active' : '') + '" data-status="all">全部<span class="count">' + list.length + '</span></div>';
     Object.keys(STATUS_MAP).forEach(function(k) {
-      var n = orderData.filter(function(o) { return o.status === k; }).length;
+      var n = list.filter(function(o) { return o.status === k; }).length;
       html += '<div class="tab-item' + (currentStatus === k ? ' active' : '') + '" data-status="' + k + '">' + STATUS_MAP[k].label + '<span class="count">' + n + '</span></div>';
     });
     box.innerHTML = html;
@@ -233,6 +226,7 @@
   }
 
   function renderTable() {
+    renderKpi();
     renderStatusTabs();
     var tbody = document.getElementById('ordersTbody');
     var empty = document.getElementById('emptyState');
@@ -240,9 +234,9 @@
     var df = document.getElementById('dateFrom').value;
     var dt = document.getElementById('dateTo').value;
 
-    var filtered = orderData.filter(function(o) {
+    var filtered = orders().filter(function(o) {
       var match = true;
-      if (kw) match = match && (o.id.toLowerCase().indexOf(kw) >= 0 || o.product.toLowerCase().indexOf(kw) >= 0);
+      if (kw) match = match && (o.id.toLowerCase().indexOf(kw) >= 0 || o.productName.toLowerCase().indexOf(kw) >= 0);
       if (currentStatus !== 'all') match = match && o.status === currentStatus;
       if (df) match = match && o.time >= df;
       if (dt) match = match && o.time <= dt + ' 23:59';
@@ -255,19 +249,22 @@
     empty.style.display = 'none';
     tbody.innerHTML = filtered.map(function(o) {
       var sm = STATUS_MAP[o.status] || { label:o.status, cls:'default' };
+      var pm = PRIORITY_MAP[o.priority];
       var selectable = o.status === 'pending_confirmation';
-      var actions = '<a class="action-link" onclick="viewOrder(\'' + o.id + '\')">详情</a>';
+      var actions = '<a class="action-link" href="' + detailUrl(o.id) + '">详情</a>';
       if (selectable) actions += '<a class="action-link" onclick="confirmOrder(\'' + o.id + '\')">确认</a><a class="action-link action-link--danger" onclick="openReject(\'' + o.id + '\')">拒绝</a>';
-      if (o.status === 'assigned') actions += '<a class="action-link" href="fulfillment.html?no=' + o.id + '">履约</a>';
+      if (o.status === 'assigned') actions += '<a class="action-link" href="fulfillment.html?no=' + encodeURIComponent(o.id) + '">履约</a>';
       var checkCell = selectable
         ? '<input type="checkbox" class="ord-cb" value="' + o.id + '" onchange="updateBatchButtons()">'
         : '<input type="checkbox" disabled title="仅待确认订单支持批量确认/拒绝">';
+      var overtimeTag = SO.isOvertime(o) ? '<span class="priority-tag priority-tag--urgent">超时</span>' : '';
+      var priorityTag = (pm && o.priority !== 'normal') ? '<span class="priority-tag priority-tag--' + pm.cls + '">' + pm.label + '</span>' : '';
       return '<tr>' +
         '<td>' + checkCell + '</td>' +
-        '<td><div style="display:flex;flex-direction:column;gap:2px;"><span class="order-id" onclick="viewOrder(\'' + o.id + '\')">' + o.id + '</span><span style="font-size:11px;color:var(--text-tertiary);">' + o.time + '</span></div></td>' +
-        '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;">' + o.product + '</td>' +
+        '<td><div style="display:flex;flex-direction:column;gap:2px;"><span><span class="order-id" title="快速预览" onclick="viewOrder(\'' + o.id + '\')">' + o.id + '</span>' + priorityTag + overtimeTag + '</span><span style="font-size:11px;color:var(--text-tertiary);">' + o.time + '</span></div></td>' +
+        '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;">' + o.productName + '</td>' +
         '<td style="font-weight:600;">' + o.qty + '</td>' +
-        '<td><span style="font-weight:700;color:var(--primary-color);">HK$' + (o.supplyPrice || (o.amount / o.qty).toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '</span></td>' +
+        '<td><span style="font-weight:700;color:var(--primary-color);">' + fmtMoney(SO.curSym(o.currency), o.productUnit) + '</span></td>' +
         '<td><span class="tag tag--' + sm.cls + '">' + sm.label + '</span></td>' +
         '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' + actions + '</div></td>' +
       '</tr>';
@@ -276,33 +273,61 @@
     updateBatchButtons();
   }
 
+  // 快速预览抽屉（点击订单号），底部提供「查看完整详情」进入详情页
   function viewOrder(id) {
-    var o = orderData.find(function(x) { return x.id === id; });
+    var o = SO.get(id);
     if (!o) { FuloMaToast.error('订单不存在'); return; }
     var sm = STATUS_MAP[o.status] || { label: o.status, cls: 'default' };
     var pm = PRIORITY_MAP[o.priority] || PRIORITY_MAP.normal;
-    var supplyPrice = o.supplyPrice || (o.amount / o.qty).toFixed(2);
+    var sym = SO.curSym(o.currency);
     var body = '';
     body += '<div style="margin-bottom:20px;">';
     body += '<div style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-primary);">基本信息</div>';
     body += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;font-size:13px;">';
     body += '<div><span style="color:var(--text-tertiary);">订单号</span><div style="color:var(--primary-color);font-weight:500;">' + o.id + '</div></div>';
     body += '<div><span style="color:var(--text-tertiary);">下单时间</span><div>' + o.time + '</div></div>';
-    body += '<div><span style="color:var(--text-tertiary);">商品</span><div>' + o.product + '</div></div>';
+    body += '<div><span style="color:var(--text-tertiary);">商品</span><div>' + o.productName + '</div></div>';
     body += '<div><span style="color:var(--text-tertiary);">数量</span><div style="font-weight:600;">' + o.qty + '</div></div>';
-    body += '<div><span style="color:var(--text-tertiary);">供货价</span><div style="font-weight:700;color:var(--primary-color);">HK$' + String(supplyPrice).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '</div></div>';
-    body += '<div><span style="color:var(--text-tertiary);">订单金额</span><div style="font-weight:600;">HK$' + o.amount.toLocaleString() + '</div></div>';
+    body += '<div><span style="color:var(--text-tertiary);">供货价</span><div style="font-weight:700;color:var(--primary-color);">' + fmtMoney(sym, o.productUnit) + '</div></div>';
+    body += '<div><span style="color:var(--text-tertiary);">订单金额</span><div style="font-weight:600;">' + fmtMoney(sym, o.amount) + '</div></div>';
     body += '<div><span style="color:var(--text-tertiary);">优先级</span><div><span class="priority-tag priority-tag--' + pm.cls + '">' + pm.label + '</span></div></div>';
     body += '<div><span style="color:var(--text-tertiary);">状态</span><div><span class="tag tag--' + sm.cls + '">' + sm.label + '</span></div></div>';
     body += '</div></div>';
-    FuloMaDrawer.open({ title: '订单详情 · ' + o.id, body: body });
+    FuloMaDrawer.open({ title: '订单详情 · ' + o.id, body: body,
+      footer: '<button class="btn" onclick="document.querySelector(\'.drawer-backdrop\').remove()">关闭</button><button class="btn btn-primary" onclick="window.location.href=\'' + detailUrl(o.id) + '\'">查看完整详情</button>' });
+  }
+
+  function nowStr() {
+    var d = new Date(), p = function(n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function confirmTimeline(o) {
+    var tl = (o.timeline || []).slice();
+    tl[1] = { step: 2, name: '订单确认', time: nowStr(), status: 'done', desc: '供应商确认接单' };
+    return tl;
+  }
+  function rejectTimeline(o, reasonText, detail) {
+    var tl = (o.timeline || []).slice();
+    tl[1] = { step: 2, name: '订单确认', time: nowStr(), status: 'error', desc: '供应商拒单（' + reasonText + '）' + (detail ? '：' + detail : '') + '，已退回平台重新分配' };
+    return tl;
+  }
+
+  // D-11：接单 / 拒单通知平台（拒单进入「待重新分配」，平台 supplier-allocation.html 可见并重新分配）
+  function mySupplierName() { return (window.SupplierRequests ? SupplierRequests.supplierName() : '') || '星辰科技有限公司'; }
+  function notifyAccepted(id) {
+    try { if (window.FN) FN.emit('order.accepted', { order_no: id, supplier_name: mySupplierName() }, { to: { platform: '*' } }); } catch (e) {}
+  }
+  function notifyRejected(id, reasonText) {
+    try { if (window.FN) FN.emit('order.rejected', { order_no: id, supplier_name: mySupplierName(), reason: reasonText || '供应商拒单' }, { to: { platform: '*' } }); } catch (e) {}
   }
   function confirmOrder(id) {
     FuloMaConfirm.show({ title:'确认接单', content:'确认接受订单 ' + id + ' 吗？接受后请前往履约管理及时完成履约。', onOk:function() {
-      var o = orderData.find(function(x) { return x.id === id; });
-      if (o) o.status = 'assigned';
+      var o = SO.get(id);
+      if (!o || o.status !== 'pending_confirmation') { FuloMaToast.warning('订单状态已变化，请刷新'); renderTable(); return; }
+      SO.update(id, { status: 'assigned', deliveryStatus: '待履约', timeline: confirmTimeline(o) });
       renderTable();
       FuloMaToast.success('订单 ' + id + ' 已确认，可前往履约管理进行履约');
+      notifyAccepted(id);
     } });
   }
 
@@ -318,11 +343,19 @@
   }
   function confirmReject() {
     var reason = document.getElementById('rejectReason').value;
+    var detail = document.getElementById('rejectDetail').value.trim();
     if (!reason) { FuloMaToast.error('请选择拒单原因'); return; }
-    var o = orderData.find(function(x) { return x.id === currentOrderId; });
-    if (o) o.status = 'reallocate_pending';
+    if (reason === 'other' && detail.length < 10) { FuloMaToast.warning('选择「其他原因」时，详细说明不少于 10 字'); return; }
+    var o = SO.get(currentOrderId);
+    if (!o || o.status !== 'pending_confirmation') { closeModal('rejectModal'); FuloMaToast.warning('订单状态已变化，请刷新'); renderTable(); return; }
+    SO.update(currentOrderId, {
+      status: 'reallocate_pending', deliveryStatus: '已拒单',
+      rejectReason: reason, rejectDetail: detail, rejectRemark: document.getElementById('rejectRemark').value.trim(),
+      timeline: rejectTimeline(o, SO.reasonLabel(reason), detail)
+    });
     closeModal('rejectModal'); renderTable();
-    FuloMaToast.success('订单 ' + currentOrderId + ' 已拒绝');
+    FuloMaToast.success('订单 ' + currentOrderId + ' 已拒绝，已退回平台重新分配');
+    notifyRejected(currentOrderId, SO.reasonLabel(reason) + (detail ? '：' + detail : ''));
   }
 
   function toggleSelectAll() {
@@ -337,23 +370,28 @@
     batchActionType = type;
     var checked = document.querySelectorAll('.ord-cb:checked'); var count = checked.length;
     var names = { confirm:'批量确认', reject:'批量拒绝' };
-    document.getElementById('batchModalText').textContent = '确定要对选中的 ' + count + ' 个订单执行"' + names[type] + '"操作吗？';
+    document.getElementById('batchModalText').textContent = '确定要对选中的 ' + count + ' 个订单执行"' + names[type] + '"操作吗？' + (type === 'reject' ? '（拒单原因记为「其他原因：批量拒绝」）' : '');
     openModal('batchModal');
   }
   function confirmBatch() {
     var checked = document.querySelectorAll('.ord-cb:checked'); var ids = Array.from(checked).map(function(c) { return c.value; });
     var isConfirm = batchActionType === 'confirm';
+    var done = 0;
     ids.forEach(function(id) {
-      var o = orderData.find(function(x) { return x.id === id; });
-      if (o) o.status = isConfirm ? 'assigned' : 'reallocate_pending';
+      var o = SO.get(id);
+      if (!o || o.status !== 'pending_confirmation') return;
+      if (isConfirm) { SO.update(id, { status: 'assigned', deliveryStatus: '待履约', timeline: confirmTimeline(o) }); notifyAccepted(id); }
+      else { SO.update(id, { status: 'reallocate_pending', deliveryStatus: '已拒单', rejectReason: 'other', rejectDetail: '批量拒绝', timeline: rejectTimeline(o, SO.reasonLabel('other'), '批量拒绝') }); notifyRejected(id, SO.reasonLabel('other') + '：批量拒绝'); }
+      done++;
     });
     closeModal('batchModal');
-    FuloMaToast.success('批量' + (isConfirm ? '确认' : '拒绝') + '操作成功！共处理 ' + ids.length + ' 个订单' + (isConfirm ? '，可前往履约管理进行履约' : ''));
+    FuloMaToast.success('批量' + (isConfirm ? '确认' : '拒绝') + '操作成功！共处理 ' + done + ' 个订单' + (isConfirm ? '，可前往履约管理进行履约' : ''));
     renderTable();
   }
 
-  // 弹窗背景关闭
+  // 弹窗关闭：遮罩 / × / 取消 / ESC
   document.querySelectorAll('.modal-backdrop').forEach(function(overlay) { overlay.addEventListener('click', function(e) { if (e.target === this) closeModal(this.id); }); });
+  document.querySelectorAll('.modal-backdrop [data-modal-close]').forEach(function(el) { el.addEventListener('click', function() { var m = el.closest('.modal-backdrop'); if (m) closeModal(m.id); }); });
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop').forEach(function(m) { if (m.style.display === 'flex') closeModal(m.id); }); });
 
   // 绑定事件
