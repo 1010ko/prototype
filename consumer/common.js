@@ -263,12 +263,11 @@ FY.i18n = {
             footer_shop: '商城', footer_account: '账户', footer_support: '支持', footer_legal: '法务',
             footer_home: '首页', footer_products: '全部商品', footer_coupons: '优惠券',
             footer_orders: '我的订单', footer_wallet2: '钱包', footer_profile: '个人中心',
-            footer_service: '客服中心', footer_agreement: '用户协议', footer_privacy: '隐私政策',
+            footer_service: '客服中心', footer_blog: '博客', footer_sitemap: '网站地图', footer_agreement: '用户协议', footer_privacy: '隐私政策',
             footer_business: '商务合作', footer_copyright: FY.pf('copyright', '© 2026 FuloMax. All rights reserved.'),
             nav_invite: '邀请有礼',
             footer_business_supply: '供应合作', footer_business_agent: '商务代理', footer_business_enterprise: '企业合作',
             footer_contact: '联系客服', footer_email: '客服邮箱', footer_facebook: 'Facebook', footer_telegram: 'Telegram', footer_twitter: 'X (Twitter)',
-            footer_blog: '博客', footer_sitemap: '网站地图',
             co_title: '商务合作申请', co_sub: '请填写以下信息，我们将在 1-2 个工作日内与您联系。',
             co_type: '合作类型', co_company: '公司名称', co_contact_name: '联系名称', co_contact_way: '联系方式（手机号码 / 邮件）',
             co_company_ph: '请输入公司全称', co_contact_name_ph: '请输入联系人姓名', co_contact_way_ph: '手机号或邮箱', co_remark: '合作诉求（选填）',
@@ -319,12 +318,11 @@ FY.i18n = {
             footer_shop: 'Shop', footer_account: 'Account', footer_support: 'Support', footer_legal: 'Legal',
             footer_home: 'Home', footer_products: 'All Products', footer_coupons: 'Coupons',
             footer_orders: 'My Orders', footer_wallet2: 'Wallet', footer_profile: 'Profile',
-            footer_service: 'Support Center', footer_agreement: 'Terms of Service', footer_privacy: 'Privacy Policy',
+            footer_service: 'Support Center', footer_blog: 'Blog', footer_sitemap: 'Sitemap', footer_agreement: 'Terms of Service', footer_privacy: 'Privacy Policy',
             footer_business: 'Business Cooperation', footer_copyright: FY.pf('copyright', '© 2026 FuloMax. All rights reserved.'),
             nav_invite: 'Invite & Earn',
             footer_business_supply: 'Supply Partners', footer_business_agent: 'Business Agents', footer_business_enterprise: 'Enterprise',
             footer_contact: 'Contact Us', footer_email: 'Support Email', footer_facebook: 'Facebook', footer_telegram: 'Telegram', footer_twitter: 'X (Twitter)',
-            footer_blog: 'Blog', footer_sitemap: 'Sitemap',
             co_title: 'Business Cooperation', co_sub: 'Fill in the form below and our team will contact you within 1-2 business days.',
             co_type: 'Cooperation Type', co_company: 'Company Name', co_contact_name: 'Contact Person', co_contact_way: 'Phone / Email',
             co_company_ph: 'Enter your company name', co_contact_name_ph: 'Enter contact name', co_contact_way_ph: 'Phone number or email', co_remark: 'Your requirements (optional)',
@@ -375,12 +373,11 @@ FY.i18n = {
             footer_shop: 'ショップ', footer_account: 'アカウント', footer_support: 'サポート', footer_legal: '法務',
             footer_home: 'ホーム', footer_products: 'すべての商品', footer_coupons: 'クーポン',
             footer_orders: '注文履歴', footer_wallet2: 'ウォレット', footer_profile: 'マイページ',
-            footer_service: 'サポートセンター', footer_agreement: '利用規約', footer_privacy: 'プライバシーポリシー',
+            footer_service: 'サポートセンター', footer_blog: 'ブログ', footer_sitemap: 'サイトマップ', footer_agreement: '利用規約', footer_privacy: 'プライバシーポリシー',
             footer_business: 'ビジネス連携',
             nav_invite: '招待特典',
             footer_business_supply: '供給提携', footer_business_agent: 'ビジネス代理', footer_business_enterprise: '企業提携',
             footer_contact: 'お問い合わせ', footer_email: 'サポートメール', footer_facebook: 'Facebook', footer_telegram: 'Telegram', footer_twitter: 'X (Twitter)',
-            footer_blog: 'ブログ', footer_sitemap: 'サイトマップ',
             co_title: 'ビジネス提携のお申し込み', co_sub: '以下をご記入ください。1〜2 営業日以内にご連絡します。',
             co_type: '提携の種類', co_company: '会社名', co_contact_name: 'ご担当者名', co_contact_way: '連絡先（電話番号 / メール）',
             co_company_ph: '会社名をご入力ください', co_contact_name_ph: 'ご担当者名をご入力ください', co_contact_way_ph: '電話番号またはメール', co_remark: 'ご要望（任意）',
@@ -1728,18 +1725,15 @@ FY.shell = {
             '      <a href="' + FY.pf('socialTelegram', 'https://t.me/') + '" target="_blank" rel="noopener" data-i18n="footer_telegram">' + FY.t('footer_telegram') + '</a>' +
             '      <a href="' + FY.pf('socialX', 'https://x.com/') + '" target="_blank" rel="noopener" data-i18n="footer_twitter">' + FY.t('footer_twitter') + '</a></div>' +
             '    <div class="fx-footer__col"><h4 data-i18n="footer_support">' + FY.t('footer_support') + '</h4>' +
-            '      <a href="customer-service.html" data-i18n="footer_service">' + FY.t('footer_service') + '</a></div>' +
+            '      <a href="customer-service.html" data-i18n="footer_service">' + FY.t('footer_service') + '</a>' +
+            '      <a href="blog.html" data-i18n="footer_blog">' + FY.t('footer_blog') + '</a>' +
+            '      <a href="sitemap.html" data-i18n="footer_sitemap">' + FY.t('footer_sitemap') + '</a></div>' +
             '    <div class="fx-footer__col"><h4 data-i18n="footer_legal">' + FY.t('footer_legal') + '</h4>' +
             '      <a href="agreement.html" data-i18n="footer_agreement">' + FY.t('footer_agreement') + '</a>' +
             '      <a href="privacy.html" data-i18n="footer_privacy">' + FY.t('footer_privacy') + '</a></div>' +
             '  </div>' +
             '</div>' +
-            '<div class="fx-footer__bar">' +
-            '  <div class="fx-footer__links">' +
-            '    <a href="blog.html" data-i18n="footer_blog">' + FY.t('footer_blog') + '</a>' +
-            '    <a href="sitemap.html" data-i18n="footer_sitemap">' + FY.t('footer_sitemap') + '</a>' +
-            '  </div>' +
-            '  <span data-i18n="footer_copyright">' + FY.t('footer_copyright') + '</span></div>';
+            '<div class="fx-footer__bar"><span data-i18n="footer_copyright">' + FY.t('footer_copyright') + '</span></div>';
         document.body.appendChild(footer);
     },
     /* 底部 Tab Bar（≤768px 显示，5 项主入口）。

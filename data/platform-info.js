@@ -1,7 +1,7 @@
 /**
  * FuloMa 基础配置 — 平台级唯一权威源
  * PRD: 01-PRD/01-平台端/11-系统管理/06-平台信息设置.md v2.0（显示名「基础配置」）
- * 原型: admin/platform-info-settings.html
+ * 原型: admin/params.html「基本配置」Tab（原 admin/platform-info-settings.html，2026-11-20 迁入并删除独立页）
  *
  * 契约（键名固定，勿随意改名；既有消费方依赖 holder / bankName / bankAccount / contactEmail）：
  *   window.FuloMaPlatformInfo = {
@@ -13,10 +13,10 @@
  *   }
  *
  * 用途：
- *   - admin/platform-info-settings.html 读写本源（保存即生效，BR-05）。
- *     2026-11-07 起平台页仅维护 平台身份与品牌 + 对公收款账户 两类；
- *     联系与客服、协议/隐私等合规链接与商户端商城工作台（客服配置/商城基础配置）重叠，
- *     平台页不再维护，下列相关键作为平台级默认值静态保留，仅供消费方兜底引用。
+ *   - admin/params.html「基本配置」Tab 读写本源的对公收款账户字段（保存即生效，BR-05）。
+ *     2026-11-20 起独立页 platform-info-settings.html 删除，对公收款账户迁入本 Tab；
+ *     平台身份与品牌（platformName/platformNameEn/companyName/logoUrl/copyright）不再提供编辑入口，
+ *     连同联系与客服、协议/隐私等合规链接，相关键作为平台级默认值静态保留，仅供消费方兜底引用。
  *   - 消费方只读引用（BR-01），禁止本地硬编码：
  *     ①充值管理 ②商户结算 ③供应商结算 ④企业充值 ⑤商户端资金账户说明（对公账户信息）
  *     ⑥商户端登录页（客服电话/客服邮箱/版权/帮助中心）
